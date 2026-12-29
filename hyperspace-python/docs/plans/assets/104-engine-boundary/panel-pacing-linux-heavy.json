@@ -1,0 +1,119 @@
+{
+ "tool": "tools/picture_spike/pacing",
+ "machine": {
+  "system": "Linux",
+  "machine": "x86_64",
+  "python": "3.14.6",
+  "moderngl": "5.12.0"
+ },
+ "gl": "llvmpipe (LLVM 20.1.2, 256 bits)",
+ "args": {
+  "paces": "paced,vsync,late",
+  "insets": "on",
+  "display": "sim",
+  "hz": 60.0,
+  "ppm": 1700.0,
+  "work": 18.0,
+  "spike": 0,
+  "spike_ms": 25.0,
+  "seconds": 12.0,
+  "repeat": 1,
+  "option": "s3",
+  "out": "320x180"
+ },
+ "cells": [
+  {
+   "option": "s3",
+   "readers": 1,
+   "repeat": 0,
+   "pace": "paced",
+   "inset": "on",
+   "hz": 30.1,
+   "seen": 0.4965,
+   "seen_worst_s": 0.4915,
+   "read_ms": [
+    11.968036,
+    14.320265
+   ],
+   "swap_ms": [
+    30.323539,
+    33.62711
+   ],
+   "on_screen": 0.4965,
+   "screen_ms": [
+    37.861884,
+    47.659296
+   ],
+   "missed": null,
+   "gap_ms": [
+    33.45898,
+    37.39659
+   ],
+   "cpu_ms": 18.81,
+   "cpu_ms_per_s": 582.5,
+   "screens": []
+  },
+  {
+   "option": "s3",
+   "readers": 1,
+   "repeat": 0,
+   "pace": "vsync",
+   "inset": "on",
+   "hz": 30.0,
+   "seen": 0.4965,
+   "seen_worst_s": 0.4833,
+   "read_ms": [
+    9.646542,
+    17.665169
+   ],
+   "swap_ms": [
+    40.468069,
+    49.566043
+   ],
+   "on_screen": 0.4965,
+   "screen_ms": [
+    40.360077,
+    49.430383
+   ],
+   "missed": 422,
+   "gap_ms": [
+    33.276168,
+    33.433172
+   ],
+   "cpu_ms": 19.478,
+   "cpu_ms_per_s": 580.2,
+   "screens": []
+  },
+  {
+   "option": "s3",
+   "readers": 1,
+   "repeat": 0,
+   "pace": "late",
+   "inset": "on",
+   "hz": 30.0,
+   "seen": 0.4979,
+   "seen_worst_s": 0.4833,
+   "read_ms": [
+    11.337846,
+    26.407126
+   ],
+   "swap_ms": [
+    23.924042,
+    35.875804
+   ],
+   "on_screen": 0.4979,
+   "screen_ms": [
+    23.766655,
+    35.791245
+   ],
+   "missed": 422,
+   "gap_ms": [
+    33.276729,
+    33.589378
+   ],
+   "cpu_ms": 18.933,
+   "cpu_ms_per_s": 581.4,
+   "screens": []
+  }
+ ]
+}

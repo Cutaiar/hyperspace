@@ -1,11 +1,12 @@
-"""The hidapi road (plan 42): Sony pads over USB and Bluetooth, and tapes.
+"""The hidapi road: Sony pads over USB and Bluetooth, and tapes.
 
 **One reader thread per pad** (`HidPad`), as `gamepad.UsbPad` reads a
 wired 360 pad: it opens the device by path, reads feature report 0x05
 (the motion calibration — and, over Bluetooth, what makes the pad switch
 from its 10-byte simple report to the full one with the touchpad, the
 sensors and the Edge's buttons), then reads reports as they come
-(`sony.decode`), keeping the latest. Outputs go out from the same
+(`sony.decode`), keeping the latest. A Sony pad is opened shared, a
+Nintendo pad exclusively (`open_path`). Outputs go out from the same
 thread — hidapi is not promised to be safe across threads on one device
 — when the wanted `Effects` differ from the last sent, at most
 `OUT_HZ` a second. A read that fails ends the thread; the hub notices
@@ -52,6 +53,10 @@ RESETUP_S = 1.0
 QUIET_S = 3.0
 DRAIN_MAX = 64             # reports read in one go before the outputs get a turn
 TAPE_SCHEMA = "hyperspace.padtape/1"
+# hidapi's exclusive switch is the process's, not a device's: it is set and
+# the device opened under this lock, so two readers opening at once each get
+# the open they asked for
+_OPEN_LOCK = threading.Lock()
 
 
 def available() -> bool:
@@ -83,7 +88,7 @@ def pad_devices(enumerate_=None) -> list[dict]:
             if vid == models.NINTENDO_VID and _on_usb(d):
                 # over USB a Joy-Con (in a grip) or a Pro Controller first wants the
                 # 0x80 handshake the codec does not send: left to GLFW until a hand
-                # has checked one (plan 46 "To revisit")
+                # has checked one
                 continue
             path = d.get("path")
             if path in seen:
@@ -93,7 +98,35 @@ def pad_devices(enumerate_=None) -> list[dict]:
     return out
 
 
-sony_devices = pad_devices     # plan 42's name
+sony_devices = pad_devices     # the Sony-only name
+
+
+def _exclusive(hid_module, on: bool) -> None:
+    """Set hidapi's macOS switch for the opens that follow: exclusive (the
+    device seized: macOS's drivers and GLFW get none of its reports) or shared. The wheel
+    exports the call without wrapping it; where the platform has no such
+    switch (hidraw is always shared) nothing is done."""
+    try:
+        import ctypes
+        ctypes.CDLL(hid_module.__file__).hid_darwin_set_open_exclusive(1 if on else 0)
+    except (AttributeError, OSError):
+        pass
+
+
+def open_path(path, shared: bool):
+    """A hidapi device opened by path, shared or exclusively.
+
+    macOS's own game controller driver times a Bluetooth pad's idleness
+    from the reports it reads, and disconnects the pad after fifteen
+    minutes of none. An exclusive open takes every report away from that
+    driver, so a pad in use reads to it as idle: a pad that driver
+    disconnects is opened shared."""
+    import hid
+    with _OPEN_LOCK:
+        _exclusive(hid, not shared)
+        dev = hid.device()
+        dev.open_path(path)
+    return dev
 
 
 def codec_for(model):
@@ -115,7 +148,7 @@ def _on_usb(info: dict) -> bool:
     """Is this device on a USB bus? hidapi's bus_type where it says (1);
     before 0.14 the interface number tells: a USB device has one (0 or
     more), a Bluetooth device reports −1 (a Joy-Con over Bluetooth on
-    macOS, 2026-11-02). Unknown both ways reads as USB — a Nintendo pad
+    macOS). Unknown both ways reads as USB — a Nintendo pad
     is never seized on a guess."""
     hint = _bt_hint(info)
     if hint is not None:
@@ -158,14 +191,19 @@ class Recorder:
 
 class HidPad:
     """One pad read over hidapi on a thread of its own — a Sony pad, or a
-    Joy-Con (plan 43), each through its codec (`codec_for`). `latest()`
+    Joy-Con, each through its codec (`codec_for`). `latest()`
     is the newest `sony.Frame` (None before the first, or once stale);
     `send(effects)` asks for an output; `close()` stops the thread.
-    `opener` makes the device (tests hand in a fake)."""
+    `opener` makes the device (tests hand in a fake). `shared` says how
+    the device is opened (`open_path`); None is the codec's own: a Sony
+    pad shared, so macOS sees it in use and leaves it connected, a
+    Nintendo pad exclusively, so no other driver's setup crosses the
+    codec's."""
 
     road = "hid"
 
-    def __init__(self, info: dict, start: bool = True, opener=None, recorder=None):
+    def __init__(self, info: dict, start: bool = True, opener=None, recorder=None,
+                 shared: bool | None = None):
         self.info = dict(info)
         self.path = info.get("path")
         self.vid = int(info.get("vendor_id") or 0)
@@ -175,7 +213,8 @@ class HidPad:
         self.name = self.model.name
         self.codec = codec_for(self.model)
         self.nintendo = self.codec is nintendo
-        self.kind = nintendo.kind_of(self.model.id) if self.nintendo else ""
+        self.kind = models.nintendo_kind(self.model.id) if self.nintendo else ""
+        self.shared = (not self.nintendo) if shared is None else bool(shared)
         self.bt_hint = _bt_hint(self.info)    # what hidapi said of the link, if it did
         self.transport = ""          # "usb" / "bluetooth", once a report says
         self.calibration = self.codec.Calibration()
@@ -265,10 +304,7 @@ class HidPad:
     def _open(self):
         if self.opener is not None:
             return self.opener(self.info)
-        import hid
-        dev = hid.device()
-        dev.open_path(self.path)
-        return dev
+        return open_path(self.path, self.shared)
 
     def _run(self) -> None:
         dev = None
@@ -451,7 +487,7 @@ class TapePad:
         self.transport = str(head.get("transport") or "usb")
         self.codec = codec_for(self.model)
         self.nintendo = self.codec is nintendo
-        self.kind = nintendo.kind_of(self.model.id) if self.nintendo else ""
+        self.kind = models.nintendo_kind(self.model.id) if self.nintendo else ""
         self.bt_hint = self.transport == "bluetooth"
         self.calibration = self.codec.Calibration()
         self.axis_map = nintendo.axis_map_for(self.kind) if self.nintendo else None
@@ -544,8 +580,8 @@ class Turn:
     have wrapped through; at most `gesture.REPORT_DT_MAX` a report (the
     first after a real gap). `take` hands the sum over and starts again.
 
-    **A Joy-Con's gyro offset is learned here** (`learn`; other pads as they
-    were), so a pad whose rest reads past the dead band never turns the shape
+    **A Joy-Con's gyro offset is learned here** (`learn`; other pads are not corrected), so a pad whose
+    rest reads past the dead band never turns the shape
     on its own: a sensor axis that holds
     within `OFFSET_SPREAD_DPS`, under `OFFSET_MAX_DPS` on all three, for
     `OFFSET_S` of sensor time is at rest, and its mean becomes the offset
@@ -631,6 +667,7 @@ class HidHub:
         self.note = ""
         self._lock = threading.Lock()
         self._alive = True
+        self._wake = threading.Event()   # set by `close`: the scan thread stops now
         self._thread = None
         if start:
             self.start()
@@ -644,8 +681,11 @@ class HidHub:
             self._thread.start()
 
     def _run(self) -> None:
+        # an event, not a sleep: `close` sets it and the thread leaves at once,
+        # instead of waking after the quit to scan into a finalising interpreter
         while self._alive:
-            time.sleep(SCAN_S)
+            if self._wake.wait(SCAN_S):
+                break
             if self._alive:
                 self.scan()
 
@@ -707,12 +747,18 @@ class HidHub:
         on the way out — and wait up to `join` seconds for the threads, so
         a restart's new image finds the pads free (as `gamepad.UsbPad`)."""
         self._alive = False
+        self._wake.set()
         with self._lock:
             readers = list(self.readers.values())
             self.readers.clear()
             self.held.clear()
         for r in readers:
             r.close()
+        # the scan thread too: a daemon left running into interpreter shutdown can
+        # hang the exit, so it is joined here rather than left to finalisation
+        t = self._thread
+        if t is not None and t.is_alive() and join and t is not threading.current_thread():
+            t.join(join)
         for r in readers:
             t = getattr(r, "_thread", None)
             if t is not None and t.is_alive() and join:

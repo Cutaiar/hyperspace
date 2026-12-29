@@ -1,0 +1,121 @@
+{
+  "panels": [
+    {
+      "of": "panel",
+      "panel": "panel.3",
+      "pid": 7990,
+      "heard_s": 0.3,
+      "said": [],
+      "frames": 3895,
+      "current_ms": 8.699,
+      "mean_ms": 9.81,
+      "p50_ms": 9.091,
+      "p99_ms": 17.539,
+      "max_ms": 20.976,
+      "count": 1020,
+      "over": {
+        "16.7": 26,
+        "20": 1,
+        "33.4": 0
+      },
+      "window_s": 10.006,
+      "loop_hz": 101.93,
+      "parts": {
+        "pace": {
+          "mean_ms": 3.963,
+          "max_ms": 12.904
+        },
+        "events": {
+          "mean_ms": 0.134,
+          "max_ms": 10.802
+        },
+        "wire": {
+          "mean_ms": 0.503,
+          "max_ms": 0.987
+        },
+        "pictures": {
+          "mean_ms": 0.307,
+          "max_ms": 0.75
+        },
+        "draw": {
+          "mean_ms": 4.004,
+          "max_ms": 5.095
+        },
+        "render": {
+          "mean_ms": 0.165,
+          "max_ms": 0.442
+        },
+        "swap": {
+          "mean_ms": 0.728,
+          "max_ms": 5.825
+        },
+        "other": {
+          "mean_ms": 0.005,
+          "max_ms": 0.013
+        }
+      },
+      "hitches": [
+        {
+          "ms": 384.2,
+          "ago_s": 37.8,
+          "part": "wire",
+          "parts": {
+            "pace": 0.1,
+            "events": 43.2,
+            "draw": 19.7,
+            "wire": 316.9,
+            "render": 2.2,
+            "swap": 2.0
+          },
+          "cpu_ms": 5.2,
+          "preempted": 0,
+          "preempted_of": "process",
+          "frame_cpu_ms": 59.7,
+          "load": 6.5
+        },
+        {
+          "ms": 54.8,
+          "ago_s": 37.8,
+          "part": "wire",
+          "parts": {
+            "events": 0.9,
+            "draw": 3.9,
+            "wire": 47.8,
+            "pictures": 0.3,
+            "render": 1.3,
+            "swap": 0.5
+          },
+          "cpu_ms": 0.9,
+          "preempted": 0,
+          "preempted_of": "process",
+          "frame_cpu_ms": 7.5,
+          "load": 6.5
+        },
+        {
+          "ms": 50.8,
+          "ago_s": 37.7,
+          "part": "pictures",
+          "parts": {
+            "pace": 9.4,
+            "events": 9.4,
+            "draw": 4.4,
+            "wire": 9.5,
+            "pictures": 11.4,
+            "render": 0.3,
+            "swap": 6.3
+          },
+          "cpu_ms": 9.8,
+          "preempted": 0,
+          "preempted_of": "process",
+          "frame_cpu_ms": 19.5,
+          "load": 6.5
+        }
+      ],
+      "stalest": {
+        "read": "key_chords",
+        "age_s": 0.0
+      }
+    }
+  ],
+  "process": "its own process, pid 7990, up 39 s, started again 1 time (it last ended by SIGKILL)"
+}

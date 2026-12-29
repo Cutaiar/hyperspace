@@ -1,0 +1,21 @@
+UNSUPPORTED (log once): POSSIBLE ISSUE: unit 3 GLD_TEXTURE_INDEX_2D is unloadable and bound to sampler type (Float) - using zero texture because texture unloadable
+0 client(s), idle: frame {'p50': 2.285, 'p99': 3.749, 'mean': 2.443}, Shared.frame CPU {'p50': 0.001, 'p99': 0.007, 'mean': 0.001}, frames with an atlas publish {}; published {}
+publish: syphon out hyperspace onair: NSOpenGLContextNotFoundException: Could not get current NSOpenGLContext.
+publish: syphon out hyperspace nodes 1: NSOpenGLContextNotFoundException: Could not get current NSOpenGLContext.
+1 client(s), idle: frame {'p50': 2.305, 'p99': 5.037, 'mean': 2.544}, Shared.frame CPU {'p50': 0.016, 'p99': 0.049, 'mean': 0.02}, frames with an atlas publish {'p50': 2.31, 'p99': 6.03, 'mean': 2.509}; published {'onair': 360, 'nodes 1': 90}
+publish: syphon out hyperspace onair: NSOpenGLContextNotFoundException: Could not get current NSOpenGLContext.
+publish: syphon out hyperspace nodes 1: NSOpenGLContextNotFoundException: Could not get current NSOpenGLContext.
+1 client(s), active: frame {'p50': 2.413, 'p99': 3.861, 'mean': 2.581}, Shared.frame CPU {'p50': 0.016, 'p99': 0.403, 'mean': 0.094}, frames with an atlas publish {'p50': 2.503, 'p99': 4.086, 'mean': 2.661}; published {'onair': 360, 'nodes 1': 90}
+publish: syphon out hyperspace onair: NSOpenGLContextNotFoundException: Could not get current NSOpenGLContext.
+publish: syphon out hyperspace nodes 1: NSOpenGLContextNotFoundException: Could not get current NSOpenGLContext.
+2 client(s), idle: frame {'p50': 2.674, 'p99': 4.744, 'mean': 2.675}, Shared.frame CPU {'p50': 0.019, 'p99': 0.056, 'mean': 0.024}, frames with an atlas publish {'p50': 2.646, 'p99': 5.4, 'mean': 2.676}; published {'onair': 360, 'nodes 1': 90}
+publish: syphon out hyperspace onair: NSOpenGLContextNotFoundException: Could not get current NSOpenGLContext.
+publish: syphon out hyperspace nodes 1: NSOpenGLContextNotFoundException: Could not get current NSOpenGLContext.
+2 client(s), active: frame {'p50': 2.492, 'p99': 3.804, 'mean': 2.593}, Shared.frame CPU {'p50': 0.018, 'p99': 0.414, 'mean': 0.097}, frames with an atlas publish {'p50': 2.552, 'p99': 3.413, 'mean': 2.64}; published {'onair': 360, 'nodes 1': 90}
+publish: syphon out hyperspace onair: NSOpenGLContextNotFoundException: Could not get current NSOpenGLContext.
+publish: syphon out hyperspace nodes 1: NSOpenGLContextNotFoundException: Could not get current NSOpenGLContext.
+publish: syphon out hyperspace effects 1: NSOpenGLContextNotFoundException: Could not get current NSOpenGLContext.
+publish: syphon out hyperspace thumbs 1: NSOpenGLContextNotFoundException: Could not get current NSOpenGLContext.
+publish: syphon out hyperspace swatches 1: NSOpenGLContextNotFoundException: Could not get current NSOpenGLContext.
+publish: syphon out hyperspace patches 1: NSOpenGLContextNotFoundException: Could not get current NSOpenGLContext.
+1 client(s), panel: frame {'p50': 3.242, 'p99': 5.044, 'mean': 3.373}, Shared.frame CPU {'p50': 0.055, 'p99': 1.61, 'mean': 0.387}, frames with an atlas publish {'p50': 4.065, 'p99': 5.331, 'mean': 4.103}; published {'onair': 360, 'nodes 1': 90, 'effects 1': 90, 'thumbs 1': 90, 'swatches 1': 90, 'patches 1': 90}

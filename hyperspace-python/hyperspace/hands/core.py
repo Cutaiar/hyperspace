@@ -18,9 +18,9 @@ when it returns. The output y ∈ [0, 1] goes two ways:
   * outside, as MIDI for a DAW: per axis 7-bit CC, 14-bit CC, pitch
     bend or channel pressure on any channel, rate-limited, plus a
     presence note per hand, and a note per pinch switch. This module
-    makes the messages and opens no port (plan 27 B3): each frame's go
+    makes the messages and opens no port: each frame's go
     to `outbox`, and whoever carries them out drains it (`carry`) — the
-    host's `hands-daw` sink, a `midi-out` port the `[hands] out` setting
+    host's `hands-daw` sink, a `midi-out` port the hands entry's `out`
     becomes (a virtual "Hyperspace Hands" port unless it names another),
     which also brings the DAW up to date when its port comes back
     (`resync`). A caller with a port of its own hands it in as `out`.
@@ -49,7 +49,7 @@ more signals, on top of the analog axes: a Schmitt trigger so they don't
 chatter where the fingers hover, then a debounce so one noisy frame
 can't flip them. The switches work whether or not the ratios were chosen
 as dofs, and go out as the last eight hand lanes and as note on/off
-(`[hands] pinch_note`). Thumb-index is by far the most reliable; ring
+(the hands entry's `pinch_note`). Thumb-index is by far the most reliable; ring
 and pinky are weaker — occlusion when the palm turns away, and the two
 fingers don't move independently, so a thumb-ring pinch tends to bring
 the pinky with it.
@@ -62,12 +62,14 @@ Where things live: every per-axis setting and the few global ones are
 registry params in the ``hands`` group (`register`), so the library's
 preset strip saves and loads a *setup*, a project carries it, and an
 APC40 knob can be learned onto, say, the smoothing. The calibrated
-ranges belong to the box, not to a setup: they live in
-``<home>/hands.json`` (the HANDS page's calibrate button, or
-tools/hands_probe.py --calibrate). Meta controller choices — tracking mode, which
-features, the MIDI port — are the ``[hands]`` section of config.toml.
+ranges belong to the box, not to a setup: they are this Mac's device
+settings, ``devices.leap.calibration`` in ``<home>/machine.json``
+(`devicesettings.Place`; the HANDS page's calibrate button, or
+tools/hands_probe.py --calibrate), kept as the document below. Meta controller choices — tracking mode, which
+features, the MIDI port — are this Mac's ``devices.leap``, laid over a hands device's
+entry (`devicesettings.over`); no detected unit builds one yet (DEBT `leap-not-listed`).
 
-The same file holds the interaction box (plan 18): bounds on the palm's
+The same document holds the interaction box: bounds on the palm's
 x, y and z in the Leap's millimetres, one box for both hands, any
 coordinate open. A hand the tracker sees but whose palm is outside it
 reads absent — its axes NaN, its switches dropped, presence off, no
@@ -82,13 +84,12 @@ ranges" opens it; no box, the default, bounds nothing.
    "units": {"mm": null, "origin": null, "tilt": 32.0}}
 
 ``box`` is absent or null (no bounds) or has x, y, z each ``[lo, hi]``
-or null (open). ``units`` (plan 26 A2, `Units`) is the calibration from
+or null (open). ``units`` (`Units`) is the calibration from
 the Leap's mm into the shape's units — millimetres per shape unit, the
 Leap point at the world's centre, the tilt toward the eye; null for
-"from the box". A ``/1`` file has no box, a ``/2`` file no units; each
-is read as it is and never rewritten at load; the first save over a file
-that is not ``/3`` first keeps it beside itself as ``hands.json.bak-v1``
-or ``.bak-v2`` (`_keep`).
+"from the box". A file of any other schema is refused (`refusal`): none of
+it is read, a save never writes over it, and the words name
+``tools/migrate_library.py``, which lifts an older one.
 
 The tracking service calls back on its own thread; `LeapSource` keeps
 the newest frame under a lock and the render loop reads it once per
@@ -101,7 +102,7 @@ the SDK thread. The ghost hands draw it (hyperspace/ghost.py) and it goes
 through none of the axes' shaping: no axis and no MIDI reads it. The
 dance sources do (below).
 
-The dance sources (plan 24 C4, H2) sit beside the twelve axes, routable
+The dance sources sit beside the twelve axes, routable
 like them and shaped more simply (signal.py: `Smooth`, `Flick`), with no
 setup params and no DAW output:
 
@@ -125,7 +126,7 @@ axis's; the curls and the spread need the skeleton and read NaN without
 one. The constants (ranges, time constants, the flick's thresholds) are
 under `DANCE`.
 
-The grab (plan 24 C5, H1) is a fifth switch per hand, beside the pinches:
+The grab is a fifth switch per hand, beside the pinches:
 
   hand:<side>.grab          a closed fist: 1 while the hand is closed, 0
                             open — the four fingers' curls (`fist`)
@@ -134,13 +135,13 @@ The grab (plan 24 C5, H1) is a fifth switch per hand, beside the pinches:
 
 It is a lane after the dance sources (so no older lane moves) and a gate
 the routing UI offers beside the pinches (`Layout.gates`), so a row can
-act only while that hand is closed: the owner's "close a hand near the
+act only while that hand is closed: "close a hand near the
 shape and it follows the hand; open it to let go" is `position` rows from
 the hand's roll / pitch / yaw, each `when` ``hand:right.grab``. Like the
 dance sources it has no setup params and no DAW note; it needs the
 skeleton, so with none it never closes.
 
-The room lanes (plan 51, room.py) sit after the grabs: the palm's
+The room lanes (room.py) sit after the grabs: the palm's
 orientation in the room's frame rather than the sensor's, the same reading
 on both hands, whatever the camera does:
 
@@ -151,7 +152,7 @@ on both hands, whatever the camera does:
 Each is the whole circle, 0.5 + degrees / 360, filtered unwrapped so ±180°
 is a seam and never a sweep; NaN while the hand is away or has no skeleton.
 The frame is the tracking mode's, optionally levelled from a flat hand
-(`HandsIO.start_level`), kept as ``"room": {"mode", "level"}`` in hands.json
+(`HandsIO.start_level`), kept as ``"room": {"mode", "level"}`` in the calibration
 only when set: a key a file may lack, so no schema move. It applies only in
 the mode it was made in, and never to a tape, which plays in its own frame. Like the dance sources they have no
 setup params, no DAW output and no Learn.
@@ -168,9 +169,11 @@ import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any, Protocol
 
 import mido
 
+from ..writes import Observed, cell, getter
 from .room import (
     MODES,
     ROOM,
@@ -200,26 +203,32 @@ from .signal import (
     unit,
     valid,
 )
+from .spec import (
+    BOX_MARGIN,
+    DIGITS,
+    FEATURES,
+    GRAB_CLOSE,
+    GRAB_OPEN,
+    GROUP,
+    LEVEL_DRAWN,
+    SIDES,
+)
 from .tape import STALE_S, TapeSource  # STALE_S: no frame for this long, no hands
 
-SIDES = ("left", "right")
 LEARN_MOVE = 0.25        # y an axis must travel to win a learn
-CAL_FILE = "hands.json"
-# /3 (plan 26 A2): the file gains "units", the calibration from the Leap's
-# mm into the shape's units; a /2 file reads as it is (units: from the box)
-# and is kept beside itself as hands.json.bak-v2 before the first save
 CAL_SCHEMA = "hyperspace.hands/3"
+# the schemas before it (a file with none is the first), which the tool lifts
+CAL_OLDER = ("hyperspace.hands/1", "hyperspace.hands/2", None)
 # the calibration's tilt when the file names none: the Leap's up turned
 # this far toward the eye, so the eye on the shape's axis sees the hands
 # from above as the ghost hands' own camera does (ghost.ELEVATION)
 UNITS_TILT = 32.0
 CAL_MIN_SAMPLES = 30
-# the interaction box: bounds on the palm, in the Leap's mm (plan 18 WP1)
+# the interaction box: bounds on the palm, in the Leap's mm
 BOX_AXES = ("x", "y", "z")
-BOX_MARGIN = 40.0     # mm: the sweep's box stands this far outside what the palms covered
 BOX_EDGE = 15.0       # mm: a hand that is in stays in until it is this far past a face
 BOX_MIN_SPAN = 120.0  # mm: a coordinate swept over less than this is left open
-# levelling the room from a flat hand (plan 51): held at least LEVEL_S, then
+# levelling the room from a flat hand: held at least LEVEL_S, then
 # on until CAL_MIN_SAMPLES frames arrived, for at most LEVEL_WAIT_S more (so a
 # slow frame rate can still pass). Refused when any frame's palm strayed past
 # LEVEL_STILL_DEG from the mean, or the palm's up is past LEVEL_TILT_DEG from
@@ -230,26 +239,7 @@ LEVEL_STILL_DEG = 10.0
 LEVEL_TILT_DEG = 60.0
 # "x" / "y" / "z" → (lo, hi) in mm, or None for an open coordinate
 Box = dict[str, tuple[float, float] | None]
-GROUP = "hands"
 
-# feature → (unit, default lo, default hi); x has a per-hand default below
-FEATURES: dict[str, tuple[str, float, float]] = {
-    "x": ("mm", -120.0, 120.0),
-    "y": ("mm", 100.0, 350.0),
-    "z": ("mm", -100.0, 100.0),
-    "roll": ("deg", -90.0, 90.0),
-    "pitch": ("deg", -60.0, 60.0),
-    "yaw": ("deg", -45.0, 45.0),
-    "grab": ("0-1", 0.0, 1.0),
-    "pinch": ("0-1", 0.0, 1.0),
-    "grab_angle": ("deg", 0.0, 180.0),
-    "pinch_mm": ("mm", 15.0, 100.0),
-    # thumb tip to each finger tip, over palm width: hand-size independent
-    "pinch_index": ("×palm", 0.15, 1.00),
-    "pinch_middle": ("×palm", 0.15, 1.05),
-    "pinch_ring": ("×palm", 0.20, 1.10),
-    "pinch_pinky": ("×palm", 0.25, 1.15),
-}
 # the four thumb-to-finger pinches, in the order they are reported
 PINCHES = ("index", "middle", "ring", "pinky")
 PALM_W = 85.0            # mm, the fallback when the SDK reports no palm width
@@ -261,9 +251,9 @@ BIPOLAR = {"x", "z", "roll", "pitch", "yaw"}
 DEFAULT_DOFS = ["x", "y", "z", "roll", "pitch", "yaw"]
 DEADZONE_CENTRED = 0.04  # a level hand reads exactly neutral; a height axis starts at 0
 
-# [hands] in config.toml — the meta controller, not the performance. The one table:
-# config.DEFAULTS["hands"] is this dict, HandSettings.from_config and
-# HandsIO fill from it, so a key exists exactly here.
+# a hands entry's keys — the meta controller, not the performance. The one table:
+# a hands entry is filled from this dict (`deviceentry.kind_defaults`), and
+# HandSettings.from_config and HandsIO fill from it, so a key exists exactly here.
 DEFAULTS: dict = {
     "enabled": False,
     "mode": "desktop",       # desktop | screentop | hmd — where the camera looks from
@@ -271,14 +261,14 @@ DEFAULTS: dict = {
     "out": "Hyperspace Hands",   # MIDI out for a DAW: an existing port by
                                  # substring, else a virtual port ("" = none).
                                  # The host's: config.py makes it the
-                                 # `hands-daw` midi-out sink (plan 27 B3);
+                                 # `hands-daw` midi-out sink;
                                  # HandsIO opens no port
     "channel": 16,           # 1-based: the default channel every axis starts on
     "cc": 102,               # left hand cc … cc+n−1, right hand cc+n … cc+2n−1
     "presence": True,        # note on/off to the DAW as each hand enters / leaves
     "note": 120,             # left hand's presence note; right is note+1
     "min_confidence": 0.1,
-    "calibration": CAL_FILE,
+    "calibration": "",       # a calibration file; "" = this Mac's store (devicesettings)
     "pinch_gates": True,     # the eight thumb-to-finger switches
     "pinch_notes": True,     # each one as a note on/off to the DAW
     "pinch_note": 100,       # left index…pinky = note…note+3, right = note+4…note+7
@@ -345,19 +335,17 @@ def features(hand) -> dict[str, float]:
 
 
 # the skeleton's digits and bones, in the bindings' attribute names and order
-DIGITS = ("thumb", "index", "middle", "ring", "pinky")
 BONES = ("metacarpal", "proximal", "intermediate", "distal")
 _NO_ROT = (0.0, 0.0, 0.0, 1.0)
 
-# ---- the dance sources (plan 24 C4, H2): beside the twelve axes, never
+# ---- the dance sources: beside the twelve axes, never
 # instead of them. Per hand, after the pinch switches in the `hand` vector:
 # five curls (DIGITS order), spread, energy, flick; and the two-hand
 # `hands` scheme: gap, twist. Each 0–1, NaN while its hand (or, for the
 # pair, either hand) is away. The curls and the spread read the skeleton
 # (`skeleton`), so a source that gives none (a palm-only fake) reads NaN
 # there; energy and flick fall back to the palm; gap and twist read the
-# features. The numbers below are the shaping (decision register draft
-# rows, plan 24 C4): ranges in the native unit, then time constants.
+# features. The numbers below are the shaping: ranges in the native unit, then time constants.
 DANCE = tuple(f"curl.{f}" for f in DIGITS) + ("spread", "energy", "flick")
 PAIR = ("gap", "twist")
 PAIR_RESTS = (0.0, 0.5)        # gap rests closed, twist level (it is centred)
@@ -392,15 +380,13 @@ SPEED_GAP_S = 0.1              # frames further apart than this measure no speed
 GAP_RANGE = (60.0, 600.0)
 TWIST_FULL = 90.0
 PAIR_S = 0.05                  # s, the pair's smoothing
-# the grab switch (plan 24 C5): a fist is the mean raw curl of the four
+# the grab switch: a fist is the mean raw curl of the four
 # fingers (the thumb tucks or not — a fist either way). Closes past
 # GRAB_CLOSE, lets go only under GRAB_OPEN (the Schmitt gap: a hand
 # hovering half-closed does not chatter), and an edge must hold
 # GRAB_HOLD_S before it counts. Low enough that a real fist, which may
 # not bend as far as the curl range's top, still closes it
 GRAB_FINGERS = ("index", "middle", "ring", "pinky")
-GRAB_CLOSE = 0.65
-GRAB_OPEN = 0.45
 GRAB_HOLD_S = 0.05
 
 
@@ -682,7 +668,7 @@ class Gate:
 
 
 @dataclass
-class AxisSettings:
+class AxisSettings(Observed):
     """What a setup says about one axis — every field is a registry param.
 
     The three shape fields that depend on the feature (`bipolar`,
@@ -726,7 +712,7 @@ class AxisSettings:
 
 
 @dataclass
-class HandSettings:
+class HandSettings(Observed):
     """A whole setup: the axes plus the global feel."""
 
     axes: list[AxisSettings] = field(default_factory=list)
@@ -739,6 +725,7 @@ class HandSettings:
     pinch_close: float = 0.34    # ×palm: tips closer than this close the switch
     pinch_open: float = 0.46     # ×palm: it only lets go past this — the wider gap
     pinch_hold: float = 0.04     # s an edge must hold before it counts
+    level_drawn: bool = False    # the drawn hands turned by the room's levelling too
 
     @classmethod
     def from_config(cls, cfg: dict | None = None) -> HandSettings:
@@ -766,9 +753,9 @@ class HandSettings:
 
 
 def filled_config(cfg: dict | None) -> dict:
-    """A ``[hands]`` section with every default filled in, as a copy that
+    """A hands entry's keys with every default filled in, as a copy that
     shares nothing with the table. Idempotent: config.load fills the
-    section from the same DEFAULTS, and `from_config` and `HandsIO` each
+    device entry from the same DEFAULTS, and `from_config` and `HandsIO` each
     accept a partial one (tests, the probe's overrides), so the fill runs
     wherever a section arrives and there is still one table."""
     return copy.deepcopy({**DEFAULTS, **(cfg or {})})
@@ -781,19 +768,17 @@ def register(reg, settings: HandSettings) -> None:
         return
 
     def cont(pid, label, obj, attr, lo, hi, *, tip, fmt=None, integer=False, log=False):
-        reg.continuous(pid, label, lambda: getattr(obj, attr),
-                       lambda v: setattr(obj, attr, int(v) if integer else float(v)),
+        reg.continuous(pid, label, *cell(obj, attr, int if integer else float),
                        lo=lo, hi=hi, integer=integer, log=log, fmt=fmt, group=GROUP,
                        tip=tip, modulatable=False)
 
     def choice(pid, label, obj, attr, names, tip):
-        reg.enum(pid, label, lambda: names.index(getattr(obj, attr)),
+        reg.enum(pid, label, getter(obj, attr, names.index),
                  lambda i: setattr(obj, attr, names[int(i)]), names, group=GROUP, tip=tip,
                  modulatable=False)
 
     def flag(pid, label, obj, attr, tip):
-        reg.toggle(pid, label, lambda: getattr(obj, attr),
-                   lambda v: setattr(obj, attr, bool(v)), group=GROUP, tip=tip,
+        reg.toggle(pid, label, *cell(obj, attr, bool), group=GROUP, tip=tip,
                    modulatable=False)
 
     secs = lambda v: f"{v * 1000:.0f} ms" if v < 1 else f"{v:.2f} s"
@@ -830,6 +815,11 @@ def register(reg, settings: HandSettings) -> None:
     cont(f"{GROUP}.pinch_hold", "Pinch debounce", g, "pinch_hold", 0.0, 0.5, fmt=secs,
          tip="How long a pinch must hold before it counts, so one noisy frame "
              "can't flip the switch.")
+    flag(LEVEL_DRAWN, "Level drawn hands", g, "level_drawn",
+         tip="Turn the hands drawn on screen by the room's levelling too, so a flat "
+             "hand over a tilted sensor is drawn flat. Off: only the room lanes are "
+             "levelled and the drawn hands are as the sensor sees them. Needs a "
+             "levelling (Level, below).")
     for a in g.axes:
         p = f"{GROUP}.{a.name}"
         flag(f"{p}.invert", "Invert", a, "invert", "Flip the axis end for end.")
@@ -889,16 +879,22 @@ SHAPE_KEYS = ("invert", "bipolar", "deadzone", "curve", "attack", "decay", "rest
               "rest_value", "return_s", "bounce")
 
 
-def mirror(settings: HandSettings, name: str) -> AxisSettings | None:
-    """Copy an axis's feel (shape, dynamics, rest — not its MIDI out) to
-    the same axis on the other hand, so both hands answer alike."""
+def twin(settings: HandSettings, name: str) -> AxisSettings | None:
+    """The same axis on the other hand: its side's other, its feature; None for none."""
     src = next((a for a in settings.axes if a.name == name), None)
     if src is None:
         return None
     other = "right" if src.side == "left" else "left"
-    dst = next((a for a in settings.axes if a.side == other and a.feature == src.feature),
-               None)
-    if dst is not None:
+    return next((a for a in settings.axes if a.side == other and a.feature == src.feature),
+                None)
+
+
+def mirror(settings: HandSettings, name: str) -> AxisSettings | None:
+    """Copy an axis's feel (shape, dynamics, rest — not its MIDI out) to
+    the same axis on the other hand (`twin`), so both hands answer alike."""
+    src = next((a for a in settings.axes if a.name == name), None)
+    dst = twin(settings, name)
+    if src is not None and dst is not None:
         for k in SHAPE_KEYS:
             setattr(dst, k, getattr(src, k))
     return dst
@@ -931,18 +927,65 @@ def conflicts(settings: HandSettings) -> dict[str, str]:
 
 # ----------------------------------------------------------- calibration
 
+class CalPlace(Protocol):
+    """Where a calibration is kept when it is no file of its own: read and
+    written as one (`devicesettings.Place`, this Mac's store)."""
+
+    name: str
+    parent: Any             # (`mkdir`, as a file's folder is made)
+
+    def exists(self) -> bool: ...
+    def read_text(self) -> str: ...
+    def write_text(self, text: str) -> int: ...
+
+
 def default_range(side: str, feature: str) -> tuple[float, float]:
     return X_RANGE[side] if feature == "x" else FEATURES[feature][1:]
 
 
-def load_calibration(path: Path | None) -> dict[str, dict]:
+def _doc(path: Path | CalPlace | None) -> dict | None:
+    """The calibration file's document when it is a `CAL_SCHEMA` one; None for no
+    file, one that does not read, or any other schema (`refusal` says which)."""
+    if path is None or not path.exists():
+        return None
+    try:
+        doc = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None
+    return doc if isinstance(doc, dict) and doc.get("schema") == CAL_SCHEMA else None
+
+
+def refusal(path: Path | CalPlace | None) -> str:
+    """Why the calibration file at `path` is not read, in words; "" when it is,
+    or when there is none."""
+    if path is None or not path.exists():
+        return ""
+    try:
+        doc = json.loads(path.read_text())
+    except (OSError, ValueError) as e:
+        return f"{path.name} does not read ({str(e)[:60]}): not written over"
+    if not isinstance(doc, dict):
+        return f"{path.name} is not a calibration object: not read and not written over"
+    schema = doc.get("schema")
+    if schema == CAL_SCHEMA:
+        return ""
+    if schema in CAL_OLDER:
+        return (f"{path.name} is {schema or 'a file with no schema'}, an older form: not read "
+                "and not written over — run tools/migrate_library.py --apply to lift it")
+    return f"{path.name} is {schema!r}, not {CAL_SCHEMA}: not read and not written over"
+
+
+def load_calibration(path: Path | CalPlace | None) -> dict[str, dict]:
     if path is None or not path.exists():
         return {}
     try:
-        return dict(json.loads(path.read_text()).get("axes", {}))
-    except (OSError, ValueError, AttributeError) as e:
+        json.loads(path.read_text())
+    except (OSError, ValueError) as e:
         print(f"hands: {path}: {e}", file=sys.stderr)
         return {}
+    doc = _doc(path)
+    axes = doc.get("axes") if doc is not None else None
+    return dict(axes) if isinstance(axes, dict) else {}
 
 
 def _pair(v) -> tuple[float, float] | None:
@@ -956,21 +999,17 @@ def _pair(v) -> tuple[float, float] | None:
     return (lo, hi) if math.isfinite(lo) and math.isfinite(hi) and lo < hi else None
 
 
-def load_box(path: Path | None) -> Box | None:
+def load_box(path: Path | CalPlace | None) -> Box | None:
     """The interaction box in the calibration file, or None when it has
-    none (no file, a ``/1`` file, ``"box": null``, every coordinate open).
+    none (no file, a refused one, ``"box": null``, every coordinate open).
 
     A bad box opens, it never hides the hands: a coordinate that is not
     ``[lo, hi]`` with two finite numbers, lo < hi, is open, and a `box`
     that is no object is no box — each said once on stderr. A file that
     does not read is `load_calibration`'s to report."""
-    if path is None or not path.exists():
-        return None
-    try:
-        raw = json.loads(path.read_text()).get("box")
-    except (OSError, ValueError, AttributeError):
-        return None
-    if raw is None:
+    doc = _doc(path)
+    raw = doc.get("box") if doc is not None else None
+    if raw is None or path is None:
         return None
     if not isinstance(raw, dict):
         print(f"hands: {path.name}: box: not an object ({str(raw)[:40]!r}); no box",
@@ -1002,20 +1041,20 @@ def inside(box: Box | None, feats: dict, grow: float = 0.0) -> bool:
 
 @dataclass
 class Units:
-    """The calibration from the Leap's millimetres into the shape's units
-    (plan 26 A2): where the hands sit in the one world the shape is drawn
-    in, so the eye (`eye.*`) sees both. A point p (Leap mm) lands at
+    """The calibration from the Leap's millimetres into the shape's units:
+    where the hands sit in the one world the shape is drawn in, so the eye
+    (`eye.*`) sees both. A point p (Leap mm) lands at
 
         world = R_x(tilt) · stage(p − origin) / mm
 
-    where stage is the tracking mode's basis (`ghost.basis`, `ghost.mirror`
+    where stage is the tracking mode's basis (`ghost.basis`, `hands.mirror`
     included) and R_x turns the stage's up `tilt` degrees toward the eye.
     `mm` is how many millimetres make one shape unit (the shape's unit
     circumradius) and `origin` the Leap point at the world's centre — each
     None for "from the box": the box's centre, and the scale that fits the
     padded box in the eye's frame as the ghost hands' camera fits it
     (`ghost.calibration`). Room settings, beside the ranges and the box in
-    hands.json; the defaults are all "from the box"."""
+    the calibration; the defaults are all "from the box"."""
 
     mm: float | None = None
     origin: tuple[float, float, float] | None = None
@@ -1027,18 +1066,14 @@ class Units:
                 "tilt": round(self.tilt, 3)}
 
 
-def load_units(path: Path | None) -> Units:
+def load_units(path: Path | CalPlace | None) -> Units:
     """The calibration in the file, or the defaults (all from the box) when
-    it has none: no file, a /1 or /2 file, ``"units": null``. A bad entry
+    it has none: no file, a refused one, ``"units": null``. A bad entry
     is left at its default and said once on stderr — a typo never moves
     the hands out of the frame."""
-    if path is None or not path.exists():
-        return Units()
-    try:
-        raw = json.loads(path.read_text()).get("units")
-    except (OSError, ValueError, AttributeError):
-        return Units()
-    if raw is None:
+    doc = _doc(path)
+    raw = doc.get("units") if doc is not None else None
+    if raw is None or path is None:
         return Units()
     if not isinstance(raw, dict):
         print(f"hands: {path.name}: units: not an object ({str(raw)[:40]!r}); from the box",
@@ -1076,18 +1111,14 @@ def load_units(path: Path | None) -> Units:
     return out
 
 
-def load_room(path: Path | None) -> dict | None:
-    """The room's levelling in the file (plan 51) as ``{"mode", "level"}``,
+def load_room(path: Path | CalPlace | None) -> dict | None:
+    """The room's levelling in the file as ``{"mode", "level"}``,
     the tracking mode it was made in and its stage → room rotation; None when
-    it has none: no file, no key, ``"room": null``. A bad entry is ignored and
-    said once on stderr."""
-    if path is None or not path.exists():
-        return None
-    try:
-        raw = json.loads(path.read_text()).get("room")
-    except (OSError, ValueError, AttributeError):
-        return None
-    if raw is None:
+    it has none: no file, a refused one, no key, ``"room": null``. A bad entry is
+    ignored and said once on stderr."""
+    doc = _doc(path)
+    raw = doc.get("room") if doc is not None else None
+    if raw is None or path is None:
         return None
     ok = (isinstance(raw, dict) and isinstance(raw.get("mode"), str)
           and raw["mode"] in MODES and is_rotation(raw.get("level")))
@@ -1098,7 +1129,7 @@ def load_room(path: Path | None) -> dict | None:
     return {"mode": raw["mode"], "level": tuple(tuple(float(n) for n in r) for r in raw["level"])}
 
 
-def save_calibration(path: Path, ranges: dict[str, tuple[float, float]],
+def save_calibration(path: Path | CalPlace, ranges: dict[str, tuple[float, float]],
                      box: Box | None = None, units: Units | None = None,
                      room: dict | None = None) -> None:
     data = {"schema": CAL_SCHEMA,
@@ -1115,58 +1146,6 @@ def save_calibration(path: Path, ranges: dict[str, tuple[float, float]],
     path.write_text(json.dumps(data, indent=1) + "\n")
 
 
-def _old_schema(path: Path) -> str | None:
-    """What a file about to be overwritten is, when it is not this
-    build's: its schema's number ("1"), "1" for a file with no schema or
-    one that does not parse — None when there is no file or it is
-    already `CAL_SCHEMA` (nothing to keep)."""
-    try:
-        raw = path.read_bytes()
-    except FileNotFoundError:
-        return None
-    except OSError:
-        return "1"              # there, unreadable: let `_keep` say why
-    try:
-        schema = json.loads(raw).get("schema")
-    except (ValueError, AttributeError):
-        return "1"
-    if schema == CAL_SCHEMA:
-        return None
-    n = schema.rsplit("/", 1)[-1] if isinstance(schema, str) else ""
-    return n if n.isdigit() else "1"
-
-
-def _keep(path: Path, schema: str = "1") -> Path:
-    """The file as it is, copied beside itself before the first save of
-    this build rewrites it: ``hands.json.bak-v1``, or
-    ``hands.json.bak-v1-<YYYYmmdd-HHMMSS>`` (then ``-2``, ``-3`` …) when
-    that name is taken. An exclusive create, so nothing already there —
-    an earlier backup, a copy the owner made — is ever overwritten.
-    routing.backup's naming and rule, spelled here because this module
-    imports nothing from the host (only its own package's signal and
-    tape). Raises OSError when no copy could be made; the caller saves
-    all the same."""
-    data = path.read_bytes()
-    base = f"{path.name}.bak-v{schema}"
-    stamp = time.strftime("%Y%m%d-%H%M%S")
-    names = itertools.chain([base, f"{base}-{stamp}"],
-                            (f"{base}-{stamp}-{n}" for n in range(2, 100)))
-    for name in names:
-        bak = path.with_name(name)
-        try:
-            f = bak.open("xb")
-        except FileExistsError:
-            continue
-        try:
-            with f:
-                f.write(data)
-        except OSError:
-            bak.unlink(missing_ok=True)     # ours, and incomplete
-            raise
-        return bak
-    raise FileExistsError(f"every name from {base} on is taken")
-
-
 # --------------------------------------------------------------- source
 
 class LeapSource:
@@ -1178,7 +1157,7 @@ class LeapSource:
     """
 
     def __init__(self, mode: str = "desktop", clock=time.monotonic):
-        import leap  # optional: only here, only when [hands] is enabled
+        import leap  # optional: only here, only when a hands entry is on
 
         self.clock = clock
         self.status = "connecting"
@@ -1322,7 +1301,7 @@ def grab_name(side: str) -> str:
 
 def addresses(axes: list[AxisSettings]) -> list[str]:
     """Every hand lane's address name, in lane order: the axes as
-    `[hands] dofs` spells them (`AxisSettings.name`, "left.roll"), then
+    the hands entry's `dofs` spells them (`AxisSettings.name`, "left.roll"), then
     "left.present" / "right.present", then the pinch switches
     ("left.pinch.index" … "right.pinch.pinky"), then each hand's dance
     sources ("left.curl.thumb" … "left.flick", then the right's: `DANCE`),
@@ -1358,16 +1337,16 @@ class Layout:
     """Where each lane sits in the ``hand`` vector — written here once.
 
     Axes first (in setup order), then one presence lane per hand, then
-    the eight pinch switches. A lane is addressed by **name** (decision
-    register row 20, audit N7): ``hand:left.roll``, ``hand:right.present``,
+    the eight pinch switches. A lane is addressed by **name**:
+    ``hand:left.roll``, ``hand:right.present``,
     ``hand:left.pinch.index`` (`addresses`); `index` maps each name to
     its lane and is what the adapter publishes as ``router.names["hand"]``,
     so a row keeps its axis whatever order or subset `dofs` lists, and a
-    name this rig lacks is dormant. ``hand:<i>`` — the lane at index i —
-    still reads, which is why every lane added since goes after the
-    switches (the dance sources, plan 24 C4; then the grab switches, C5;
-    then the room lanes, plan 51): no older lane moves. The labels and the gate list are published beside
-    it (`labels["hand"]`, `gates["hand"]`: the eight pinches, then the two
+    name `dofs` lacks is dormant. ``hand:<i>`` — the lane at index i —
+    still reads, which is why every lane added after the switches (the
+    dance sources, then the grab switches, then the room lanes) goes at
+    the end: no older lane moves. The labels and the gate list are
+    published beside it (`labels["hand"]`, `gates["hand"]`: the eight pinches, then the two
     grabs); `presence`, `gate`, `dance`, `grab` and `room` are the index maps
     `lanes()` and `rests()` fill by. Every count here is derived — a
     caller reads `n`, never a number of its own.
@@ -1418,19 +1397,24 @@ class HandsIO:
     test's fake, a tool's port) each frame's go straight to it, and one
     that fails is let go of, never reopened; without one they wait in
     `outbox` for the frame's carrier (`carry`: the host's `hands-daw`
-    sink, plan 27 B3), and nothing here opens a port.
+    sink), and nothing here opens a port.
     """
 
     def __init__(self, settings: HandSettings, cfg: dict | None = None, *, source=None,
-                 out=None, cal_path: Path | None = None, clock=time.monotonic):
+                 out=None, cal_path: Path | CalPlace | None = None, clock=time.monotonic):
         self.settings = settings
         self.cfg = filled_config(cfg)
         self.cal_path = cal_path
         self.clock = clock
+        # a calibration file this build does not read: none of it applies, and
+        # no save writes over it
+        self.cal_refused = refusal(cal_path)
+        if self.cal_refused:
+            print(f"hands: {self.cal_refused}", file=sys.stderr)
         cal = load_calibration(cal_path)
-        # the interaction box, None for no bounds (the default, an old file)
+        # the interaction box, None for no bounds (the default)
         self.box: Box | None = load_box(cal_path)
-        # the calibration into the shape's units (plan 26 A2), from the box
+        # the calibration into the shape's units, from the box
         # unless the file says otherwise
         self.units: Units = load_units(cal_path)
         self.state = []
@@ -1444,7 +1428,7 @@ class HandsIO:
             source = TapeSource(Path(self.cfg["tape"]), clock)
             self.cfg["mode"] = source.mode
         self.source = source if source is not None else LeapSource(self.cfg["mode"], clock)
-        # the room's levelling (plan 51): the file's entry, kept whole so a save
+        # the room's levelling: the file's entry, kept whole so a save
         # never loses one this run does not apply; `level` what applies now,
         # None for the tracking mode's frame
         self._room_doc: dict | None = load_room(cal_path)
@@ -1463,12 +1447,12 @@ class HandsIO:
         self.present = {s: False for s in SIDES}
         # the eight pinch switches, whether or not the ratios are axes
         self.gates = {s: {f: Gate() for f in PINCHES} for s in SIDES}
-        # the dance sources (plan 24 C4): each hand's, and the pair's
+        # the dance sources: each hand's, and the pair's
         self.dance = {s: Dance() for s in SIDES}
         self.pair = {k: Smooth() for k in PAIR}
-        # the grab switches (plan 24 C5): a closed fist, from the curls
+        # the grab switches: a closed fist, from the curls
         self.grab = {s: Gate() for s in SIDES}
-        # the room lanes (plan 51): each hand's palm in the room's frame
+        # the room lanes: each hand's palm in the room's frame
         self.room = {s: Palm() for s in SIDES}
         # a levelling in progress: (normal, direction) of each frame's one palm
         self._level_seen: list[tuple] | None = None
@@ -1491,9 +1475,8 @@ class HandsIO:
         self._palm: list[tuple] | None = None       # (x, y, z, side)
         # the box's Schmitt state per hand: was the palm in, last frame it was seen
         self._in_box = {s: False for s in SIDES}
-        self._kept = False      # this build's one backup of an old file was made
         self._cal_until = 0.0
-        self.cal_note = ""
+        self.cal_note = self.cal_refused
 
     @property
     def axes(self) -> list[AxisSettings]:
@@ -1553,7 +1536,7 @@ class HandsIO:
         the grab switches (1 a closed fist, 0 open or away) and the room
         lanes (the whole circle, 0.5 level, NaN while away or without a
         skeleton)."""
-        lay = self._layout()
+        lay = self.layout
         out = [math.nan] * lay.n
         out[:lay.n_axes] = [st.y if st.follow.live else math.nan for st in self.state]
         for s in SIDES:
@@ -1563,9 +1546,9 @@ class HandsIO:
             if self.present[s]:
                 for k, v in zip(DANCE, self.dance[s].values()):
                     out[lay.dance[(s, k)]] = v
-            out[lay.grab[s]] = 1.0 if self._grabs()[s].on else 0.0
+            out[lay.grab[s]] = 1.0 if self.grab[s].on else 0.0
             for k in ROOM:
-                out[lay.room[(s, k)]] = self._rooms()[s].value(k)
+                out[lay.room[(s, k)]] = self.room[s].value(k)
         return out
 
     def rests(self) -> list[float]:
@@ -1573,7 +1556,7 @@ class HandsIO:
         push row centred on it pushes nothing from an absent hand whatever
         the setup says `rest` is; presence, pinches, the dance sources and
         the grabs 0 (an open, still hand); the room lanes level."""
-        lay = self._layout()
+        lay = self.layout
         out = [0.0] * lay.n
         out[:lay.n_axes] = [float(a.rest_value) for a in self.axes]
         for i in lay.room.values():
@@ -1594,13 +1577,10 @@ class HandsIO:
     def _dances(self, dt: float, t: float, fresh: bool) -> None:
         """Step each hand's dance sources and the pair's from this frame's
         features (`frame`, present hands only) and skeletons."""
-        if getattr(self, "dance", None) is None:      # a HandsIO from before a hot reload
-            self.dance = {s: Dance() for s in SIDES}
-            self.pair = {k: Smooth() for k in PAIR}
         for s in SIDES:
             self.dance[s].step(dt, t, fresh, self.frame[s], self.skeleton.get(s))
             # the grab: from this hand's raw curls; a hand that left drops it
-            gate = self._grabs()[s]
+            gate = self.grab[s]
             if self.frame[s] is None:
                 gate.reset()
             else:
@@ -1610,25 +1590,10 @@ class HandsIO:
         for k, fn in (("gap", gap), ("twist", twist)):
             self.pair[k].step(dt, fn(left, right) if both else None, PAIR_S, PAIR_S)
 
-    def _grabs(self) -> dict[str, Gate]:
-        """The grab switches, made for a HandsIO from before a hot reload."""
-        if getattr(self, "grab", None) is None:
-            self.grab = {s: Gate() for s in SIDES}
-        return self.grab
-
-    def _rooms(self) -> dict[str, Palm]:
-        """The room lanes' state, made for a HandsIO from before a hot reload."""
-        if getattr(self, "room", None) is None:
-            self.room = {s: Palm() for s in SIDES}
-            self._room_doc = load_room(getattr(self, "cal_path", None))
-            self.level = self._level_from(self._room_doc)
-            self._room_m, self._level_seen, self._level_until = None, None, 0.0
-        return self.room
-
     @property
     def on_tape(self) -> bool:
         """Is a tape playing instead of the camera? It has its own mode and
-        no rig: no levelling applies to it, and none is made or cleared. By
+        is not the room before the camera: no levelling applies to it, and none is made or cleared. By
         what it holds, not `isinstance`: a tape from before a hot reload is
         an instance of the old class."""
         return isinstance(getattr(self.source, "tape", None), dict)
@@ -1655,7 +1620,7 @@ class HandsIO:
     def _step_rooms(self, t: float, fresh: bool) -> None:
         """Each hand's palm in the room, from this frame's skeleton; a hand
         away, or with no skeleton to read, forgets."""
-        rooms, g = self._rooms(), self.settings
+        rooms, g = self.room, self.settings
         for s in SIDES:
             sk = self.skeleton.get(s)
             n, d = (sk.get("normal"), sk.get("direction")) if sk else (None, None)
@@ -1681,21 +1646,12 @@ class HandsIO:
         if n and d:
             self._level_seen.append((n, d))
 
-    def _layout(self) -> Layout:
-        """The layout, rebuilt when it is one from before a hot reload
-        (no address map, no dance, pair, grab or room lanes)."""
-        if (getattr(self.layout, "pair_index", None) is None
-                or getattr(self.layout, "grab", None) is None
-                or getattr(self.layout, "room", None) is None):
-            self.layout = Layout(self.axes)
-        return self.layout
-
     def _publish(self, router) -> None:
         """The layout to the router: the address map, names and switches
         once per router (they only change with the setup, which builds a
         new adapter), the rests only when a rest value moved. `feed` is
         every frame."""
-        lay = self._layout()
+        lay = self.layout
         names = getattr(router, "names", None)      # None: a router that knows no names
         if router.labels.get("hand") is not lay.names or (
                 names is not None and names.get("hand") is not lay.index):
@@ -1703,7 +1659,7 @@ class HandsIO:
             # the switches, so the routing UI can offer them without
             # knowing anything about hands
             router.gates["hand"] = lay.gates
-            # name → lane: how the router finds `hand:right.roll` (row 20)
+            # name → lane: how the router finds `hand:right.roll`
             if names is not None:
                 names["hand"] = lay.index
         # the two hands together, `hands:gap` / `hands:twist`: a scheme of
@@ -1745,25 +1701,21 @@ class HandsIO:
             # the bounds — past a face by BOX_EDGE before a hand that is in
             # goes out, so one on a face does not flicker. No box bounds
             # nothing, and a sweep ignores it, or it could never be swept
-            # wider. (getattr: a HandsIO from before a hot reload has none.)
+            # wider.
             # The edge's state is the palm's own (`_in_box`), kept through a
             # frame the confidence floor drops, so a dip in confidence cannot
             # put a hand in the edge band out for good; it is forgotten when
             # the tracker has no hand at all.
             tracked = h is not None and h[1] >= self.min_conf
-            box = getattr(self, "box", None)
-            if getattr(self, "_in_box", None) is None:
-                self._in_box = {sd: False for sd in SIDES}
+            box = self.box
             if h is None:
                 self._in_box[side] = False
             elif box is not None:
                 self._in_box[side] = inside(box, h[0],
                                             BOX_EDGE if self._in_box[side] else 0.0)
             here = tracked and (box is None or self._cal is not None or self._in_box[side])
-            if getattr(self, "outside", None) is None:
-                self.outside = {sd: None for sd in SIDES}
             self.outside[side] = h[0] if tracked and not here else None
-            palm = getattr(self, "_palm", None)
+            palm = self._palm
             if tracked and fresh and self._cal is not None and palm is not None:
                 at = tuple(float(h[0].get(c, math.nan)) for c in BOX_AXES)
                 if all(math.isfinite(v) for v in at):     # a partial frame is no sample
@@ -1810,7 +1762,7 @@ class HandsIO:
                 msgs += encode(a.out, a.channel - 1, a.number, q)
         self._finish_calibration(now)
         self._finish_level(now)
-        if getattr(self, "out", None) is not None:
+        if self.out is not None:
             self._deliver(msgs, self._send)
         else:
             # the carrier's (the host's hands-daw sink): this frame's only —
@@ -1866,13 +1818,13 @@ class HandsIO:
         furthest (≥ LEARN_MOVE) since the learn began takes it — a hand
         moves all its axes at once, so first-to-move won't do. The route
         goes into the loaded patch through `learn.learn_source` (the
-        referee and the Replace / Keep prompt as ever); no file is written,
-        the loadable patch shows dirty until a save (plan 13 §3.3).
+        referee and the Replace / Keep prompt are unchanged); no file is
+        written, the loadable patch shows dirty until a save.
 
-        A learn says what it waits for (plan 17 WP2: `learn.accepts`,
+        A learn says what it waits for (`learn.accepts`,
         asked per axis address): under "Learn hand ▸ left" only the left
         hand's axes can win, under "Learn desk" none can; a learn object
-        without `accepts` takes any axis, as before."""
+        without `accepts` takes any axis."""
         ok = getattr(learn, "accepts", None)
         pid = getattr(learn, "learning", None)
         if pid is None or (ok is not None
@@ -1900,7 +1852,7 @@ class HandsIO:
             # pinched while learning: the pinch becomes the row's gate, so
             # the same movement means this only while the thumb agrees
             gate = self.held_gate(self.axes[best].side)
-            # what the row lands as is the learn's (plan 18 WP3): told whether
+            # what the row lands as is the learn's: told whether
             # this axis rests in the middle — its setup now, not the feature
             # table — and the meta controller's depth for a push
             centred = bool(self.axes[best].bipolar)
@@ -1914,7 +1866,7 @@ class HandsIO:
         callable taking one message, False when its port is gone (then the
         rest of the frame's are dropped, as a missing port's always were) —
         and the outbox emptied. The host's `hands-daw` sink calls it after
-        the frame's hands poll (plan 27 B3); `name` is its port's, for the
+        the frame's hands poll; `name` is its port's, for the
         HANDS page (`out_name`), `error` why it has none. Returns what went
         out."""
         msgs, self.outbox = self.outbox, []
@@ -1981,7 +1933,6 @@ class HandsIO:
         self._cal = {a.name: [] for a in self.axes}
         self._palm = []
         self._cal_until = self.clock() + seconds
-        self._rooms()
         self._level_seen = None         # moving palms are no levelling
         self.cal_note = "sweep every axis end to end"
 
@@ -2005,7 +1956,7 @@ class HandsIO:
                 done += 1
         missed = len(self.axes) - done
         self.cal_note = f"calibrated {done} axes" + (f", {missed} not reached" if missed else "")
-        palm, self._palm = getattr(self, "_palm", None), None
+        palm, self._palm = self._palm, None
         self.cal_note += " · " + self._sweep_box(palm or [])
         self.save_ranges()
 
@@ -2046,7 +1997,6 @@ class HandsIO:
     @property
     def levelling(self) -> float:
         """Seconds left in a levelling, 0 when none is running."""
-        self._rooms()
         if self._level_seen is None:
             return 0.0
         wait = 0.0 if len(self._level_seen) >= CAL_MIN_SAMPLES else LEVEL_WAIT_S
@@ -2055,9 +2005,8 @@ class HandsIO:
     def start_level(self, seconds: float = LEVEL_S) -> None:
         """Level the room from the palm held flat for `seconds`: its axes
         become the room's, so a tilted mount reads level and its fingers
-        point the way "forward" means (plan 51). Not during a sweep, whose
-        palms are moving, and not from a tape, which is not this rig."""
-        self._rooms()
+        point the way "forward" means. Not during a sweep, whose
+        palms are moving, and not from a tape, which is not the room before the camera."""
         if self.calibrating > 0:
             return
         if self.on_tape:
@@ -2070,7 +2019,6 @@ class HandsIO:
     def clear_level(self) -> None:
         """Back to the tracking mode's own frame. Not from a tape: the file
         is the meta controller's."""
-        self._rooms()
         if self.on_tape:
             return
         self.level, self._level_seen, self._room_doc, self._room_m = None, None, None, None
@@ -2118,25 +2066,17 @@ class HandsIO:
         self.save_ranges()
 
     def save_ranges(self) -> None:
-        """The ranges and the box to hands.json. The first time the file
-        there is not this build's (`_old_schema`), it is first kept beside
-        itself (`_keep`); a copy that cannot be made is said in `cal_note`
-        and never stops the save."""
+        """The ranges and the box to the calibration — never over one this build
+        refused (`refusal`): then `cal_note` says why, and the file stays."""
         if self.cal_path is None:
             return
-        try:
-            old = None if getattr(self, "_kept", False) else _old_schema(self.cal_path)
-            if old is not None:
-                bak = _keep(self.cal_path, old)
-                self._kept = True       # once: a save that fails must not copy again
-                self.cal_note += f" · the old file kept as {bak.name}"
-        except OSError as e:
-            self.cal_note += f" · no backup of the old file: {e}"[:120]
+        if self.cal_refused:
+            self.cal_note = f"not saved: {self.cal_refused}"
+            return
         try:
             save_calibration(self.cal_path,
                              {a.name: (st.lo, st.hi) for a, st in zip(self.axes, self.state)},
-                             getattr(self, "box", None), getattr(self, "units", None),
-                             getattr(self, "_room_doc", None))
+                             self.box, self.units, self._room_doc)
         except OSError as e:
             self.cal_note = f"save: {e}"[:120]
 
@@ -2150,7 +2090,7 @@ def _close_port(port) -> None:
     """Best effort: a dropped or finished port is closed, so a virtual one
     is unregistered rather than left for the next open to find."""
     # bridge._close_port's twin, kept for the caller's injected `out=`: this
-    # module may not import the host's bridge.py (tests/test_hands_boundary.py)
+    # module may not import the host's bridge.py (tests/devices/test_import_walls.py)
     if port is not None and hasattr(port, "close"):
         try:
             port.close()

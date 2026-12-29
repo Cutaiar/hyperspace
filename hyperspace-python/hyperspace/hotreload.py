@@ -26,19 +26,19 @@ Contract for hot classes:
     catches the resulting error and shows it instead of crashing)
   - a hot class adds nothing to the layout over another hot class: a live
     instance can't be re-classed once the base was reloaded ("object layout
-    differs", row 802). So it declares no slots over one, and it isn't slotless
+    differs"). So it declares no slots over one, and it isn't slotless
     over one that declares slots (it would gain a __dict__; `__slots__ = ()` is
     fine). A class that needs slots there takes them from a base in cold
     `hot_slots.py`, as the deck's views do; slots directly over `object` or a
     cold base re-class while the names stay the same.
-    tests/test_hot_reload_app.py holds this on every class in a hot module.
+    tests/contracts/test_kept_for_other_parts.py holds this on every class in a hot module.
   - a target that refuses (that error, or a hook that raises) never stands in
     the way of the others: all are re-classed that can be, `error` names every
     one that couldn't, and the next save tries them again.
   - an Enum defined in a reloaded module keeps its identity: the class the
     process first built is put back after the re-execution, so a live
     object's member still `is` the module's (params.Kind was the case that
-    bit — audit H2). A member added or removed in the edit needs a restart
+    bit). A member added or removed in the edit needs a restart
     and `error` says so.
 
 A watched module that was never imported (an optional adapter behind its
@@ -47,6 +47,9 @@ device entry — dream, bridge, midi) is skipped, not an error.
 Data is watched the same way: `watchers` are objects with a ``poll(now)``
 (the loadable patch library) that get polled on the same cadence, so a loadable patch
 JSON saved in an editor lands like a module save does.
+
+While `filewatch`'s process looks at the files, a poll stats none of them
+until it says some moved; with no process every poll looks for itself.
 """
 
 from __future__ import annotations
@@ -58,24 +61,28 @@ import time
 from enum import Enum
 from pathlib import Path
 
+from . import filewatch
+
 # dependency order, leaves first: a change reloads its module and every
 # module after it, so cross-module imports always rebind fresh. Every
 # module in the package but app (the cold core) and this one is here; a
 # module that `from .x import Name`s another comes after it, and a
-# subpackage's modules are named with a dot (tests/test_hotreload.py
+# subpackage's modules are named with a dot (tests/host/test_hot_reload.py
 # holds both rules against the package's own imports).
 MODULES = (
-    "media.frame", "media.ids", "media.source", "media.pool", "media.still", "media.proxy", "media.video", "media.adapters", "media.thumbs", "media.folder", "media",
-    "pointer", "players", "analysis", "tapers", "motion", "media.transport", "media.mixer", "media.channels", "modifiers", "palettecompat", "groupwords", "undo", "placement", "geometry", "fractal", "fractal_gl", "shapeframe", "world", "grip", "bands", "analyzer", "audio", "tempo", "modbank", "lfo", "envelope", "sequencer", "glsl", "masks", "patterns",
-    "lookback", "dream", "mandel", "fx", "previews", "handmesh", "ghost", "outputs", "pacing", "replay", "view", "field", "graph", "routing_sources", "graphmigrate", "media_tex", "poi_guide", "render", "params", "library", "playlist", "control", "config",
-    "overlay", "pads.models", "pads.gesture", "poi", "totem", "pads.sony", "pads.nintendo", "pads.hid", "pads", "gamepad", "apc40", "generic", "idle_effects", "idle_lights", "sharedfile", "devicelist", "displays", "hotplug", "modgraph", "seq_page", "routing", "nodemode", "patches", "loadable", "learn", "deck", "midiports", "midi", "bridge",
-    "hands.signal", "hands.tape", "hands.room", "hands.core", "hands", "devices", "media.live", "media.panel", "media.ndi", "media.syphon", "media.camera", "media.publish", "hands.device", "node_desk", "osc", "graphview", "ui_browse", "ui_loadable", "ui_lookback", "ui_bands", "ui_feel", "ui_routing", "ui_fx", "ui_patterns",
-    "ui_lfo", "ui_media", "ui_diagram", "ui_desk", "ui_pad_lab", "ui_pad_nvg", "ui_pad_views", "ui_pad", "hands.panel", "ui_players", "ui_displays", "ui_playlist", "dkit.tokens", "dkit.ease", "dkit.icons", "dkit.rect", "dkit.flex", "dkit.tree", "dkit.box", "dkit.draw", "dkit.uictx", "dkit.wheel", "dkit.comp_button", "dkit.interact", "dkit.menu", "dkit.combobox_tokens", "dkit.combobox_items", "dkit.combobox_select", "dkit.combobox_measure", "dkit.layer", "dkit.comp_combobox", "dkit.comp_command", "dkit.comp_context_menu", "dkit", "ui_kit", "ui_menu", "ui_fields", "ui_camera", "ui_view", "ui_pane", "ui_switcher", "ui_strip", "ui_effect_picker", "ui_graph", "ui_seq", "ui",
+    "gpu.fence", "gpu.late", "gpu.upload", "gpu.budget", "gpu.defer", "gpu", "writes", "filewatch", "glfwreads", "machinestore", "metastore", "frametimes", "paramspec", "nodespec", "modspec", "libraryspec", "learnspec", "undospec", "routespec", "graphmodel", "media.frame", "media.ids", "media.spec", "media.source", "media.pool", "media.still", "media.proxy", "media.video", "media.adapters", "media.thumbs", "media.folder", "media",
+    "pointer", "duty", "players", "analysis", "tapers", "motion", "media.transport", "media.mixer", "media.channels", "modifiers", "groupwords", "undo", "placement", "geometry", "catalog", "glyphs", "pickpics", "bodyspec", "bodynative", "skeleton", "people", "world", "flight", "fractal", "shapestore", "fractal_gl", "copystamps", "ladder", "morph", "shapeframe", "grip", "bandshape", "bands", "analyzer_pool", "analyzer", "audio", "tempo", "linkfollow", "modbank", "adsr", "lfo", "envelope", "sequencer", "glsl", "masks", "stack", "patterns", "field", "view",
+    "dreamhook", "dream", "mandelnative", "mandel", "flowhook", "accumhook", "fx", "previews", "handmesh", "ghost", "surfaces", "cropquads", "crops", "outputs", "pacing", "replay", "graph", "sandbox", "schema", "framewords", "routing_sources", "media_tex", "poi_guide", "render", "params", "library", "patchthumb", "playlist", "control", "config", "daemon", "panelwatch",
+    "overlay", "pads.models", "pads.gesture", "pads.lanes", "pads.layout", "routing_sources", "poi", "totem", "pads.sony", "pads.nintendo", "pads.hid", "pads", "gamepad", "apc40spec", "kinectspec", "devicecatalog", "devicesettings", "deviceentry", "groupmeta", "apc40", "generic", "idle_effects", "idle_lights", "filework", "desk_heard", "displays", "surfacelist", "hotplug", "modgraph", "seq_page", "routing", "nodemode", "patches", "bandrig", "interface_map", "interfaces", "loadable", "learn", "deck", "midiports", "detected", "midi", "bridge",
+    "hands.spec", "hands.signal", "hands.tape", "hands.room", "hands.core", "hands", "devices", "media.live", "media.panel", "media.ndi", "media.syphon", "media.camera", "media.publish", "media.shared", "media.remote", "kinectspec", "kinect", "kinect2spec", "jointfeed", "kinect2", "hands.device", "node_desk", "osc", "ingest", "graphview", "surface.refusal", "surface.commands", "surface.clients", "surface.glide", "surface.schema", "surface.tempo", "surface.streams", "surface.read", "surface.questions", "surface.desks", "surface.players", "surface.learns", "surface.hands", "surface.analyzers", "surface.kinects", "surface.library", "surface.blob", "surface.media", "surface.onair", "surface.nodemodes", "surface.patchpics", "surface.pictures", "surface.effects", "surface.displays", "surface.gamepads", "surface.projection", "surface.rows", "surface.patching", "surface.picks", "surface.seq", "surface.playlists", "surface.source", "surface.status", "surface.seen", "surface.outputs", "surface.graphread", "surface.nodes", "surface.cables", "surface.costs", "surface.engine", "surface.keys", "surface.device", "surface", "surface.wire.client", "surface.wire.server", "surface.wire", "surface.wire.remote", "ui_client", "ui_dialog", "navtable", "ui_nav", "ui_browse", "ui_loadable", "ui_analyzers", "ui_interface", "ui_spectrogram", "ui_feel", "ui_routing", "ui_palette", "ui_sections", "ui_clock", "ui_fx", "ui_pattern", "ui_camera",
+    "ui_lfo", "ui_block", "ui_tempo", "ui_record", "ui_decks", "ui_media", "ui_patch_browser", "ui_diagram", "ui_desk", "ui_pad_lab", "ui_pad_nvg", "ui_pad_views", "ui_pad", "hands.panel", "ui_players", "ui_surface", "ui_displays", "ui_playlist", "dkit.tokens", "dkit.ease", "dkit.icons", "dkit.rect", "dkit.flex", "dkit.tree", "dkit.box", "dkit.draw", "dkit.uictx", "dkit.wheel", "dkit.comp_button", "dkit.interact", "dkit.menu", "dkit.combobox_tokens", "dkit.combobox_items", "dkit.combobox_select", "dkit.combobox_measure", "dkit.layer", "dkit.comp_combobox", "dkit.comp_command", "dkit.comp_context_menu", "dkit", "ui_kit", "ui_menu", "ui_dial", "ui_fields", "ui_shape", "ui_instances", "ui_pane", "ui_switcher", "ui_strip", "ui_effect_picker", "ui_patch_picker", "ui_shape_map", "ui_kinect", "ui_kinect2", "ui_graph_layout", "ui_graph", "ui_env", "ui_seq", "ui_knobs", "ui_knob_lab", "ui_system", "ui_command", "ui", "ui_keys",
 )
-# (plan 39 T2: `masks` sits after `glsl`, whose QUAD_VS it binds, and before
-# `render`, which binds its MaskPasses. Plan 39 T4: `segment` is left out —
-# cold, as `app` is: a worker module whose threads outlive any reload, so a
-# re-executed copy would be a second module beside the live workers.)
+# (`masks` sits after `glsl`, whose QUAD_VS it binds, and before
+# `render`, which binds its MaskPasses. `segment`, `bodytrack`,
+# `peopletrack`, `hwload` and `media.record` are left out — cold, as `app` is: a worker module whose
+# threads outlive any reload, so a re-executed copy would be a second module
+# beside the live workers. `cli`, `probe` and `probe_sample` are the command line's, never the app's.
+# `glguard` is cold too: it wraps moderngl's classes, and a reload would wrap the wrappers.)
 
 
 def _enums(mod) -> dict[str, type[Enum]]:
@@ -134,6 +141,7 @@ class HotReloader:
         self.status = ""
         self.restart = ""
         self._next = 0.0
+        self._looked: filewatch.Serial | None = None     # where `filewatch` stood at the last look
         self._mtimes: dict[str, float] = {}
         for name, f in self._files():
             self._mtimes[name] = f.stat().st_mtime
@@ -153,6 +161,11 @@ class HotReloader:
             if mod is not None and getattr(mod, "__file__", None):
                 yield name, Path(mod.__file__)
 
+    def _watched(self) -> filewatch.Entries:
+        """The files `poll` stats, for `filewatch`: the modules imported by now."""
+        mods = (sys.modules.get(f"{self.package}.{name}") for name in self.modules)
+        return filewatch.files(f for m in mods if (f := getattr(m, "__file__", None)))
+
     def poll(self, now: float | None = None) -> bool:
         """Check for edits; returns True when a swap happened."""
         now = time.monotonic() if now is None else now
@@ -162,6 +175,10 @@ class HotReloader:
         for w in self.watchers:
             if w.poll(now) and getattr(w, "status", ""):
                 self.status = w.status
+        at = filewatch.serial("modules", self._watched)
+        if at is not None and at == self._looked:
+            return False
+        self._looked = at
         changed = []
         for name, f in self._files():
             try:
@@ -179,12 +196,19 @@ class HotReloader:
         # refuse to reload anything unless every changed file parses
         for name, f in changed:
             try:
-                compile(f.read_text(), str(f), "exec")
+                compile(f.read_bytes(), str(f), "exec")     # bytes: the file's own coding holds
             except SyntaxError as e:
                 self.error = f"{self._rel(f)}:{e.lineno}: {e.msg}"[:160]
                 return False
+            except (OSError, ValueError) as e:            # unreadable, or text its coding cannot read
+                self.error = f"{self._rel(f)}: {type(e).__name__}: {e}"[:160]
+                return False
 
         first = min(self.modules.index(name) for name, _ in changed)
+        # what a getter reads may be another class's after this: undo looks once
+        writes = sys.modules.get(f"{self.package}.writes")
+        if writes is not None:
+            writes.mark()
         notes = []
         try:
             for name in self.modules[first:]:

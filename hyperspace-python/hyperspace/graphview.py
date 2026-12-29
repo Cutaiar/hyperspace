@@ -1,4 +1,4 @@
-"""The GRAPH page's model (plan 28 N2): both graphs as one set of nodes,
+"""The GRAPH page's model: both graphs as one set of nodes,
 ports and cables, built from the live objects and drawn by ui_graph.py.
 
 Nothing here draws. `build` reads the binding
@@ -17,36 +17,35 @@ this one read the same rows, so an edit on either is on both next frame.
 
 - ``device`` — one per listed device, by role (``device:<role>``), grey
   while it is not connected (its cables dormant); a device with `layers`
-  one per layer (plan 28 N5: *apc40* and *apc40 (SHIFT)*,
-  ``device:<role>/global``, `device_nodes`); a role this rig lists no
+  one per layer (*apc40* and *apc40 (SHIFT)*,
+  ``device:<role>/global``, `device_nodes`); a role the registry has no
   device for, a grey placeholder of that id (its cables waiting);
   ``source`` — the
-  keys, which are no device; ``analyzer`` — one port per band lane;
+  keys, which are no device; ``analyzer`` — one port per band lane, drawn under
+  its interface's node (``audio-in``, `VCluster`) while that is unfolded;
 - ``lfo`` — each LFO (``lfo.<n>``), its knobs (`lfo.<n>.*`) as input
-  ports and its lane as the output; ``env`` (plan 31) — each envelope
+  ports and its lane as the output; ``env`` — each envelope
   (``env.<n>``), the same way; ``seq`` — the step sequencer (one node,
   ``seq``): its params as inputs and a trigger output per lane
   (``seq:<l>``), each bound lane's envelope drawn as a ``lane`` cable into
-  that envelope's ``fire``; ``modifier`` (``mod.<n>``, plan 28
-  N1) — its inputs, its params, its lane; ``macro`` (``macro.<n>``) — a
+  that envelope's ``fire``; ``modifier`` (``mod.<n>``) — its inputs, its params, its lane; ``macro`` (``macro.<n>``) — a
   bus: its knob in, one output, its subscribers as cables;
-- ``render`` / ``output`` — the wired frame's nodes (plan 35 G): one per
+- ``render`` / ``output`` — the wired frame's nodes: one per
   name the loadable patch's section says, by an entry or a wire's end, in the
-  owner's ids (``render:<id>``: ``render:scene``, ``render:hands.layer``,
-  ``render:lookback``, ``render:acid.2``, ``render:copy`` …), titled in the
+  owner's ids (``render:<id>``: ``render:scene``, ``render:hands.1.guide``,
+  ``render:lookback``, ``render:acid.2`` …; an effect's slots
+  are its own node's ports), titled in the
   owner's words (`label_of`, `LABELS`) and hovered by what each is
   (`hover_of`, `HOVERS`), their ports a wired frame's (`graph.WIRED_TAKES`,
   ``rin:lookback/capture``) and, as input ports, the params of the node
-  that owns them (`OWNERS`, the one table); ``render:output.all`` and each
-  window ``render:output.<n>`` always; ``render:camera`` — the shared
-  camera (`camera.*`, `eye.*`), the look's one orbit camera (plan 43 C2:
-  its params and its position are the loadable patch's), always there, which
-  draws through every scene and so has no picture port; a cloud, the meta controller's; a node the section
+  that owns them (read off the param's id for an id-rule node, an effect
+  and any keyed node's black is clear, `view.node_owner`; `OWNERS` for the
+  other kinds); ``render:output.all`` and each
+  window ``render:output.<n>`` always; a node the section
   declares or wires that reaches nothing (`unreached`) ``faint``
   ("reaches nothing");
-- ``channel`` — the eight media channels (``render:channel.<c>``, plan 32
-  T10), always, each with its picture out and its `media.<c>.*` params;
-  one with an empty bin and no cable sits on MEDIA's idle line;
+- ``channel`` — the eight media channels (``render:channel.<c>``), always, each with its picture out and its `channel.<c>.*` params;
+  one with no cable is idle (not drawn until picked);
 - ``group`` — a node per group of params no render node owns
   (``group:tempo``, ``group:master`` …).
 
@@ -57,79 +56,214 @@ rows, a macro's base subscriber — many, last touch wins) and a
 ``depth:<pid>`` stub while a route lands on it (a macro's depth
 subscriber scales that route); a modifier's inputs are ``in:<id>.<k>``,
 a macro's output ``bus:<id>``, a render node's ports ``rin:<node>/<port>``
-and ``rout:<node>``; every node's single in / out stub (plan 28 N7, where
+and ``rout:<node>``; every node's single in / out stub (where
 its bundles end while it is collapsed) ``nin:<node>`` / ``nout:<node>``.
 Pins are strings; the page maps them to the widget's integer ids.
 
-**Collapsed nodes and bundles** (plan 28 N7): `summary` is a collapsed
-node's lines (five at most); `wiring` folds every value / trigger cable
-with a collapsed end into one `VBundle` per (source node, target node)
-pair; `land_choices` is the picker a drag onto a stub opens.
+**Collapsed nodes and bundles**: `summary` is a collapsed
+node's lines (five at most); `wiring` folds the value / trigger cables
+between two collapsed nodes into one `VBundle`, and leaves an expanded
+node's cables on their own ports, merging where they reach a collapsed
+node's stub; `land_choices` is the picker a drag onto a stub opens.
 
 **Cables** (`VCable.kind`): ``route`` (one per performer row, `ref` the
 `Binding`, into ``mod``), ``setter`` (a desk / pad / key row, into
 ``base``), ``sub`` (a macro subscriber, into ``base`` or ``depth``,
 `ref` (macro id, `Sub`)), ``input`` (a modifier's input), ``render`` (a
-wire of the section, `ref` its `graph.Wire` — plan 36 T1: or a bus cable
+wire of the section, `ref` its `graph.Wire`, or a bus cable
 of the meta controller's, ``rout:output.all.<port>`` into a window's same port, `ref`
-its `graph.bus_wire`, drawn while the open show has not cut it and the
-section does not wire that port itself), ``lane`` (plan 31: a
+its `graph.bus_wire`, drawn while the loadable patch has not cut it and the
+section does not wire that port itself), ``lane`` (a
 sequencer lane's envelope binding, `ref` (lane, envelope id) — no row:
 dragging a lane's pin onto an envelope's ``base:env.<n>.fire`` rebinds it,
 and it cannot be deleted). A route's `scale`
 and its `when` gate are said on the cable (`label`), not drawn: a param
-has no output pin. Sink rows are not drawn in this plan.
+has no output pin. Sink rows are not drawn.
 
-**Layout** (`auto_layout`, `home`): positions live in two maps — the
+**Layout** (`home`): positions live in two maps — the
 loadable patch's (`loadable.LAYOUT_KEY`) for the nodes a loadable patch holds (modifiers,
 macros, the render nodes and their params, a patch group's node,
-the LFOs, the envelopes, the sequencer) and the show's for the meta controller's
-(devices, sources, the analyzer, the outputs, a shared meta group's node). An unplaced node is laid out in its
-**area** (plan 28 N9, the owner's decision of 2026-10-20: the canvas
-organised by concern), left to right: *controllers* (the devices, the
-keys, a placeholder) → *audio* (the analyzer, the band,
-tempo, master, audio and scene params; the small *other* area — the
-loadable patch, ui and desk params — stacked under it) → *modulation* (the LFOs,
-the modifiers, the macros) → (plan 35 G: by primitive) *media* (the
-eight channels, plan 32 T10; plan 33 the pattern, the switches, and any
-effect or composite made of the media alone, `media_made`; plan 34's
-delays) → *scene* (the shape, the hands, their layers and guides, a
-cloud, the camera, the scene that draws them, the backdrop) →
-*look-back* (the look-back, its echoes, the dream) → *effects* (the
-effects, the copies, the composites, a resize) → *outputs* (All outputs,
-then each window). Every wire runs right but the effects' wrapped rows,
-a scene picture taken back into a switch, and what is kept for the next
-frame — into `lookback.capture`, into a delay (`returns`). `AREA` is the one table (`area_of`);
-each area's title is drawn on the canvas over its first column
-(`layout`). A node with nothing in and nothing out (`VNode.idle`: an
-unused macro, an unpatched LFO, a group node no cable reaches, a lost
-device with no rows) is not drawn: its area shows one "n idle" line in
-its place that expands to show them.
+the LFOs, the envelopes, the sequencer) and the meta controller's (`meta.layout`)
+for its own nodes (devices, sources, the analyzer, the outputs, a shared meta group's node). An
+unplaced node is laid out by the page (`ui_graph_layout`). A node with nothing
+in and nothing out (`VNode.idle`: an unused macro, an unpatched LFO, a group
+node no cable reaches, a lost device with no rows) is not drawn until it is
+wired or picked onto the canvas.
+
+**The model as values**: the types (`VNode`, `VCable` …) and the words on
+pins are `graphmodel`'s, re-exported here. A client holds the view as values
+(`values`: each `ref` a `graphmodel` value), its readings moved each frame
+(`refresh_values`); `Surface.graph` hands it out.
 
 Imports `routing`, `params`, `graph`, `modgraph`, `modifiers` — the device
 registry is handed in and read through `devices.Device`'s protocol
 (`role`, `kind`, `status`, `sources`, `schemes`), so of
-`devices.py` only its `SCHEME_ROLE` table is imported — and never imgui (tests/test_graphview.py
+`devices.py` only its `SCHEME_ROLE` table is imported — and never imgui (tests/panel/test_import_walls.py
 holds it)."""
 
 from __future__ import annotations
 
 import copy
-import itertools
+import json
 import math
-from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass, field
+from collections.abc import Callable, Container, Iterable, Mapping
+from dataclasses import dataclass, field, replace
 from typing import Any
 
+from . import crops, fx, groupmeta, modbank, modgraph, patches, undo
 from . import envelope as envmod
 from . import graph as rgraph
-from . import graphmigrate, modbank, modgraph, patches
 from . import learn as learnmod
 from . import modifiers as modmod
 from . import sequencer as seqmod
-from .devices import SCHEME_ROLE  # plan 40 T4: the table lives in devices; read here
+from .devices import SCHEME_ROLE
+from .framewords import (
+    COVER_PIN,
+    DEPTH_PIN,
+    DREAM_GROUP,
+    DREAM_KEY,
+    DREAM_LEVEL,
+    DREAM_SIZE,
+    HANDS_ALPHA,
+    HANDS_GROUP,
+    LB_GROUP,
+    overlay_composites,
+)
+from .graphmodel import (  # noqa: F401 — the model's words, re-exported  # noqa: F401 — re-exported
+    BAND_AIR,
+    BANK_SCHEMES,
+    BANK_WORDS,
+    BASE,
+    CABLE_KINDS,
+    CABLE_STARTERS,
+    CARD_PIC,
+    COL_W,
+    DEPTH,
+    EXPAND_TO_EDIT,
+    FEEDBACK_FEEDS_NOTHING,
+    FIELD,
+    FRAME_VKINDS,
+    GAP,
+    GEOMETRY,
+    GROUND_ID,
+    GROUP_IN,
+    GROUP_OUT,
+    HEAD_H,
+    IMAGE,
+    IN,
+    INSERT_MENU,
+    KINDS,
+    LANE_NO_DELETE,
+    LEAVE_WORDS,
+    MASK,
+    MASK_PIC,
+    META_GROUP,
+    META_SECTION,
+    MOD,
+    NO_LIBRARY,
+    NO_REMOVE,
+    NODE_MODE,
+    NODE_MODE_RGB,
+    NOT_REMOVABLE,
+    NOTHING_TAKES,
+    OUT,
+    OUT_PINS,
+    PATCH_SECTION,
+    PICTURE,
+    PICTURE_NOUNS,
+    REACHES_NOTHING,
+    RENDER_TYPES,
+    ROW_H,
+    SAME_SIDE,
+    SCALE,
+    SCENE_DRAWS,
+    SCENE_DRAWS_NOTHING,
+    SCENE_GOES_NOWHERE,
+    SCENE_GOES_TO,
+    SCENE_NO_CAMERA,
+    SCENE_PIC,
+    SCENE_SEEN_THROUGH,
+    SEQ,
+    SPLICE_ONE,
+    SPLICE_TYPE,
+    STARTERS,
+    STUB_IN,
+    STUB_OUT,
+    SUMMARY_LINES,
+    THUMB_FAINT,
+    TIP_ROWS,
+    TRIGGER,
+    TYPES,
+    UNFED_WORDS,
+    UNWIRED_PIC,
+    UNWIRED_WORDS,
+    VALUE,
+    WINDOW_PIC,
+    ModRef,
+    NodeRef,
+    NodeWords,
+    RowRef,
+    SubRef,
+    VBundle,
+    VCable,
+    VCluster,
+    VGroup,
+    View,
+    VNode,
+    VPort,
+    WireRef,
+    _count,
+    _loudest,
+    _short,
+    by_section,
+    channel_names,
+    choices_words,
+    class_names,
+    folded,
+    folded_clusters,
+    group_of,
+    group_picture,
+    group_pin,
+    is_a,
+    is_group_pin,
+    is_output,
+    is_stub,
+    leaves,
+    mask_words,
+    meta_group_id,
+    meta_group_patch,
+    node_of,
+    onto_sides,
+    onto_words,
+    patch_pins,
+    pin_kind,
+    readings,
+    real_pin,
+    region,
+    row_key,
+    sections,
+    splice_refusal,
+    stub_in,
+    stub_node,
+    stub_out,
+    stub_pin,
+    summary,
+    switch_pick,
+    view_group_of_pin,
+    visible,
+    voice_of,
+    wiring,
+)
+from .graphmodel import (
+    FED_BY_NOTHING_LINE as FED_BY_NOTHING,  # noqa: F401 — read as graphview.FED_BY_NOTHING
+)
+from .graphmodel import scene_links as graphmodel_links
 from .groupwords import group_title
-from .params import PATCH_GROUPS, Kind, Param, Registry
+from .nodespec import (  # noqa: F401 — read as graphview.GRIP_KINDS
+    GRIP_KINDS,
+    POSE_KINDS,
+)
+from .params import NODE_PADS, PATCH_GROUPS, Kind, Param, Registry, rename_keys, switch_id
 from .routing import (
     MOD_OPS,
     PAIR_SCHEME,
@@ -150,44 +284,20 @@ from .routing import (
     meta_row_refusal,
     row_words,
 )
+from .schema import group_number
+from .view import (
+    CAMERA_KIND,
+    INSTANCES_KIND,
+    PATTERN_KIND,
+    SHAPE,
+    SHAPE_KIND,
+    node_owner,
+)
 
-# signal kinds a port and a cable carry (decision 10: values and triggers;
-# plan 26's image, geometry and mask)
-VALUE, TRIGGER = "value", "trigger"
-IMAGE, GEOMETRY, MASK = rgraph.IMAGE, rgraph.GEOMETRY, rgraph.MASK
-TYPES = (VALUE, TRIGGER, IMAGE, GEOMETRY, MASK)
-
-KINDS = ("device", "source", "analyzer", "lfo", "env", "seq", "modifier", "macro", "group",
-         "render", "output", "channel")
-# plan 35 G: the kinds a wired frame's node is drawn as (its render-side ones)
-FRAME_VKINDS = ("render", "output", "channel")
-# plan 31 G1: ``lane`` is a sequencer lane's envelope binding (``seq.<l>.env``,
-# a fixed link the sequencer fires directly — no row), drawn as a cable
-CABLE_KINDS = ("route", "setter", "sub", "input", "render", "lane")
-IN, OUT = "in", "out"
-BASE, MOD, DEPTH = "base", "mod", "depth"
-# which layout map a node's position is saved in
-PATCH_SECTION, META_SECTION = "preset", "meta"
-
-ANALYZER = "analyzer"
-CAMERA = "camera"            # the shared camera's node: `render:camera` (plan 35 V2: was `eye`)
 MISSING = "missing"          # a group node for the cables' targets no registry holds
-# plan 31 G1: the modulator banks the canvas draws a node per voice of
-# (``lfo.<n>``, ``env.<n>``: the scheme is the node's kind and the params'
-# group), in drawing order, and the sequencer's one node
-BANK_SCHEMES = ("lfo", "env")
-SEQ = "seq"
 LANE_ENVS = envmod.LANE_ENVS      # the lanes' own envelopes, never deleted
-# a bank's voice in words (one, many): the picker's entries, the refusals
-BANK_WORDS = {"lfo": ("LFO", "LFOs"), "env": ("envelope", "envelopes")}
 
 
-def voice_of(nid: str) -> tuple[str, int] | None:
-    """``lfo.3`` → ("lfo", 3), ``env.7`` → ("env", 7); None for any other id."""
-    scheme, dot, n = nid.partition(".")
-    if scheme in BANK_SCHEMES and dot and n.isdecimal() and int(n) >= 1:
-        return scheme, int(n)
-    return None
 # the LFO's knobs, in the order its node lists them (modgraph.py's ports)
 LFO_KNOBS = modgraph.LFO_KNOBS
 # setter ops that move a param in steps or fire it: a trigger cable
@@ -196,120 +306,11 @@ TRIGGER_OPS = ("fire", "toggle", "step", "set", "momentary", "hold")
 
 # ---------------------------------------------------------------- the model
 
-@dataclass
-class VPort:
-    """One port. `pins` are its connection points: one for a source, a
-    modifier input or a render port; a param port's `base` and `mod`
-    stubs (and `depth` while a route lands on it). `param` is the param
-    id for a param port; `addr` the source address a source port reads;
-    `live` the reading (a source's 0–1 lane, a param's effective norm),
-    None while it is not live."""
-
-    id: str
-    name: str
-    direction: str
-    type: str = VALUE
-    group: str = ""
-    patched: bool = False
-    live: float | None = None
-    pins: tuple[str, ...] = ()
-    param: str | None = None
-    addr: str | None = None
-    bipolar: bool = False        # a source centred on its rest (a hand's roll, a stick)
-    # plan 28 N5: the device layer a desk port sends on ("" every layer: an
-    # invariant control, any other device's port) and whether that layer is
-    # up this frame (`refresh`: the table's latch, `Bindings.layer_of`)
-    layer: str = ""
-    up: bool = True
-
-    def __post_init__(self):
-        if not self.pins:
-            self.pins = (self.id,)
-
-
-@dataclass
-class VNode:
-    """One node: `id` (its layout key), `kind` (KINDS), `label`, `ports`
-    in drawing order, `grey` (a device that is not connected, a source no
-    device publishes), `status` (the device's, said on hover), `ref` the
-    live object it stands for (the device, the render node, the
-    `Modifier`), `column` (auto_layout's)."""
-
-    id: str
-    kind: str
-    label: str
-    ports: list[VPort] = field(default_factory=list)
-    grey: bool = False
-    status: str = ""
-    ref: Any = None
-    column: int = 0
-    # plan 28 N5: a layered device's node is one layer's (`layer`, of the
-    # device of `role`), lit while that layer is up (`up`, `refresh`); a
-    # `placeholder` is a role this rig lists no device for (grey, its
-    # cables waiting)
-    layer: str = ""
-    role: str = ""
-    up: bool = True
-    placeholder: bool = False
-    # plan 28 N7: how many cables start or end on this node (`build`), for
-    # its collapsed lines
-    wires: int = 0
-    # plan 28 N9: the concern area the canvas lays this node out in
-    # (`area_of`, `AREA`), and whether it sits with nothing in and nothing
-    # out (`build`: not drawn until its area's idle line is opened)
-    area: str = ""
-    idle: bool = False
-    # plan 33 U: an effect, composite or switch the loadable patch's graph holds
-    # that no path leads from to a sink (`graph.reaches`): kept, never run,
-    # drawn faint with the line "reaches nothing" — never idle
-    faint: bool = False
-    # plan 37 C1 (P1): how this node's thumbnail is found (`THUMBS`' word:
-    # "picture", "scene", "layer", "window", "mask"), None for a node that stays
-    # text (the modulation side, a group, the camera); and the size of the
-    # picture its thumbnail was last copied from (the page sets it each
-    # frame from `outputs.PreviewTextures.size_of`: C2's hover says it),
-    # None before the first copy
-    thumb: str | None = None
-    picture: tuple[int, int] | None = None
-
-    def port(self, pid: str) -> VPort | None:
-        return next((p for p in self.ports if p.id == pid), None)
-
-
-@dataclass
-class VCable:
-    """One cable from an output pin to an input pin. `ref` is what it
-    stands for (the `Binding`, (macro id, `Sub`), (`Modifier`, input
-    index), (source node, node, port) for a render edge); `off` a cable
-    that cannot act whatever its source reads (a disabled row, a target no
-    registry holds or no performer may drive, a cable `Router.modgraph` keeps
-    off to break a loop, a depth subscriber on a route that is not there);
-    `dormant` that, or a source not live this frame. `depth` the route's
-    effective depth (`value × scale × Π depth subs`); `label` what the
-    hover says beside the reading."""
-
-    id: str
-    src_port: str
-    dst_port: str
-    type: str = VALUE
-    live: float | None = None
-    dormant: bool = False
-    ref: Any = None
-    kind: str = "route"
-    off: bool = False
-    depth: float | None = None
-    label: str = ""
-    addr: str | None = None
-    # plan 28 N5: the subgraph node (none since plan 44 D3 retired the templates)
-    # the cable is inside of: the page draws it only while that node is
-    # open (ui_graph.is_open); "" for every other cable
-    inside: str = ""
-
 
 def node_mode_cable(player: int, src: str, dst: str, control: str, param: str,
                     *, dormant: bool = False, live: float | None = None,
                     addr: str | None = None, ref: Any = None) -> VCable:
-    """One node mode cable (plan 57: a kind of its own, in `ui_graph.KIND_COLOURS`,
+    """One node mode cable (a kind of its own, in `ui_graph.KIND_COLOURS`,
     labelled): a row the loadable patch's node mode derives (`nodemode.fill`), from pin
     `src` to pin `dst`. `dormant`: the player is on the other `Deck`, so the cable
     is drawn and does nothing. `build` puts these in the view, `ref` (the desk's role,
@@ -320,183 +321,59 @@ def node_mode_cable(player: int, src: str, dst: str, control: str, param: str,
                   label=f"{said}, on the other Deck" if dormant else said)
 
 
-@dataclass
-class View:
-    nodes: list[VNode] = field(default_factory=list)
-    cables: list[VCable] = field(default_factory=list)
-    spec: Any = None                 # the loadable patch's graph spec (graph.GraphSpec | None)
-    pins: dict[str, tuple[str, str]] = field(default_factory=dict)   # pin → (node, port)
-    # plan 40 T2: the loadable patch's groups on the canvas (`attach_groups`)
-    groups: list = field(default_factory=list)
-
-    def group(self, gid: str):
-        """Group `gid` (a `VGroup`), or None."""
-        return next((g for g in self.groups if g.id == gid), None)
-
-    def node(self, nid: str) -> VNode | None:
-        # by an index kept while the node list is the same list of the same
-        # length (plan 28 N7: `refresh` asks it per cable every frame)
-        idx = self.__dict__.get("_index")
-        if idx is None or idx[0] is not self.nodes or idx[1] != len(self.nodes):
-            idx = self.__dict__["_index"] = (self.nodes, len(self.nodes),
-                                             {n.id: n for n in reversed(self.nodes)})
-        n = idx[2].get(nid)
-        if n is not None and n.id == nid:
-            return n
-        return next((n for n in self.nodes if n.id == nid), None)
-
-    def owner(self, pin: str) -> tuple[VNode, VPort] | None:
-        """The node and port a pin belongs to."""
-        hit = self.pins.get(pin)
-        if hit is None:
-            return None
-        n = self.node(hit[0])
-        return None if n is None else (n, n.port(hit[1]))
-
-    def cables_of(self, nid: str) -> list[VCable]:
-        """Every cable into or out of node `nid`."""
-        pins = {p for n in self.nodes if n.id == nid for port in n.ports for p in port.pins}
-        return [c for c in self.cables if c.src_port in pins or c.dst_port in pins]
-
-
 # ---------------------------------------------------------------- params → render nodes
-
-def _first_segment_number(pid: str, head: str) -> int:
-    """The instance number in `head.<n>.key` (ENGINEERING §2's naming
-    rule), 1 for `head.key`."""
-    rest = pid[len(head) + 1:]
-    seg = rest.partition(".")[0]
-    return int(seg) if seg.isdigit() and "." in rest else 1
-
-
-def _hands_owner(pid: str, ctx: _Ctx) -> str | None:
-    # plan 35 V2: `ghost[.n].*` is hands node `hands[.n]`'s (params keep their ids)
-    n = _first_segment_number(pid, "ghost")
-    return rgraph.wired_hands_name(n)
-
-
-def _effect_owner(pid: str, ctx: _Ctx) -> str | None:
-    # `fx.<effect>.<key>`: the effect's node in the scene's pipeline (named
-    # by the effect), else the first node of that effect; `fx.on`,
-    # `fx.mix` the scene pipeline's end; (plan 33 U)
-    # `fx.face_map` the shape's, whose faces it maps the picture onto
-    if pid == "fx.face_map":
-        return "shape"
-    for e in ctx.effects:
-        if pid.startswith(f"fx.{e}."):
-            return ctx.effect_node.get(e)
-    return None
 
 
 def _output_owner(pid: str, ctx: _Ctx) -> str | None:
     seg = pid.split(".")
+    if len(seg) >= 3 and seg[:2] == ["output", rgraph.CANVAS]:
+        return rgraph.CANVAS            # `output.canvas.*` on the Canvas node
     if len(seg) >= 3 and seg[0] == "output" and seg[1].isdigit():
         return f"output.{seg[1]}"
     return None
 
 
-def _cloud_owner(pid: str, ctx: _Ctx) -> str | None:
-    return ctx.first_cloud
-
-
-def _media_owner(pid: str, ctx: _Ctx) -> str | None:
-    # plan 32 T10: `media.<c>.<key>` on channel c's node, there whatever the
-    # render graph holds (`build` adds the eight); plan 35 V2: `channel.<c>`
-    seg = pid.split(".")
-    return rgraph.channel_name(seg[1]) if len(seg) >= 3 else None
-
-
-def _view_owner(pid: str, ctx: _Ctx) -> str | None:
-    # plan 33 U: the face pattern and its media layer (`view.pattern*`,
-    # `view.media_*`) are the pattern node's; the rest of `view.*` the shape's
-    return "pattern" if patches.is_pattern_view_key(pid.partition(".")[2]) else "shape"
-
-
-def _dream_owner(pid: str, ctx: _Ctx | None) -> str | None:
-    # wave 3 P2: `patches.dream_owner`. Params keep their ids: no saved value moves
-    return patches.dream_owner(pid)
-
-
-def _switch_owner(pid: str, ctx: _Ctx) -> str | None:
-    # plan 33 S: `switch[.<n>].select` on its switch's node
-    return pid.rpartition(".")[0] or None
-
-
-def _resize_owner(pid: str, ctx: _Ctx) -> str | None:
-    # plan 34 T5: `resize[.<n>].<key>` on its resize's node
-    return pid.rpartition(".")[0] or None
-
-
-# a param's group → the canvas node that owns it: a node id, or a rule
-# over the param id (an instance's number, an effect's name). Plan 35 V2:
-# the ids are the wired frame's, the params keep theirs (`graph.
-# param_prefix`: `dream.*` a look-back's and the dream's by key, `ghost.2.*`
-# hands 2's). A node
-# the section does not name (no look-back, no backdrop) leaves the param
-# to its group's node. `CAMERA` is the shared camera's node — the look's
-# one orbit camera since plan 43 C2, always there — which no section
-# names. A group not listed here has no render node: a node per group
-# (`group:<group>`)
+# a param's group → the canvas node that owns it, for the kinds whose
+# params are not `<node id>.<key>` (a node of an id-rule kind — the shape's
+# `shape.1.*`, the pattern's, a camera's, an instancing node's — an effect,
+# and a keyed node's black is clear, is read off its id: `view.node_owner`):
+# a rule over the param id (an output's number). A group not listed has no
+# render node: a node per group (`group:<group>`)
+# DEBT: canvas-and-output-ownership-tables
 OWNERS: dict[str, str | Callable[[str, _Ctx], str | None]] = {
-    "view": _view_owner,
-    "rot": "shape",
-    # the faces pattern's eight inputs (`pattern.mod.k`: scale, glow, warp,
-    # speed, colour, sharp …) on the pattern node, with its selector, its mix
-    # and its media (2026-10-27: they sat on the shape's pane, out of reach)
-    "pattern": "pattern",
-    # plan 33 U: the backdrop's params on its node, a switch's pick on its switch
-    "backdrop": "backdrop",
-    "switch": _switch_owner,
-    "resize": _resize_owner,
-    # plan 39 T2: `matte[.<n>].<key>` on its matte's node (the resize's rule)
-    "matte": _resize_owner,
-    # plan 39 T3: `cut[.<n>].<key>` on its cut's node (the resize's rule)
-    "cut": _resize_owner,
-    # plan 39 T4: `segment[.<n>].<key>` on its segment's node (the resize's rule)
-    "segment": _resize_owner,
-    "ghost": _hands_owner,
-    "cloud": _cloud_owner,
-    "dream": _dream_owner,
-    "fx": _effect_owner,
-    "camera": CAMERA,
-    "eye": CAMERA,
     "output": _output_owner,
-    "media": _media_owner,
 }
 
 
 @dataclass
 class _Ctx:
     names: set[str] = field(default_factory=set)          # the render graph's node names
-    effects: list[str] = field(default_factory=list)      # effect instances, longest first
-    effect_node: dict[str, str] = field(default_factory=dict)
-    first_cloud: str | None = None
 
 
-def render_owner(p: Param, ctx: _Ctx) -> str | None:
-    """The render node (`render:<name>`, or `render:camera`) that owns param
-    `p`, or None: no render node does (or not in this graph)."""
-    rule = OWNERS.get(p.group)
-    if rule is None:
-        return None
-    name = rule(p.id, ctx) if callable(rule) else rule
-    if name == CAMERA:
-        return f"render:{CAMERA}"
-    if name is None or name not in ctx.names:
-        return None
-    return f"render:{name}"
+def owner_id(p: Param, ctx: _Ctx) -> str | None:
+    """The render node (`render:<name>`) param `p` is of, read off its id and
+    group (`node_owner`, `OWNERS`), in this graph or not; None: none."""
+    name = node_owner(p.id)
+    if name is not None:
+        name = canvas_node(name)        # (a slot's black is clear is on its effect's node)
+    if name is None:
+        rule = OWNERS.get(p.group)
+        if rule is None:
+            return None
+        name = rule(p.id, ctx) if callable(rule) else rule
+    return None if name is None else f"render:{name}"
 
 
 # ---------------------------------------------------------------- reading
 
-def reading(router: Router | None, addr: str, lanes=None) -> float | None:
+def reading(router: Router | None, addr: str, feeds=None) -> float | None:
     """A source address's 0–1 reading this frame, None while not live —
-    the analyzer's lanes from `lanes` (already normalised), anything else
-    from the Router's fed vectors (`Router.feeds`)."""
+    from the Router's fed vectors (`feeds`: `Router.feeds`, which a caller
+    reading many addresses looks up once)."""
     if router is None or not addr:
         return None
     scheme, i = router.lane(addr)
-    vec = lanes if scheme == "lane" else router.feeds.get(scheme)
+    vec = (router.feeds if feeds is None else feeds).get(scheme)
     if vec is None or not 0 <= i < len(vec):
         return None
     try:
@@ -548,7 +425,7 @@ BANK_PROBE = {"lfo": "depth", "env": "fire"}
 def bank_ids(router: Router | None, reg: Registry, scheme: str) -> list[int]:
     """A bank's voice ids (1-based, ascending): the router's bank's, else
     every ``<scheme>.<n>.<probe>`` the registry holds. A list, not a count —
-    ids keep their gaps when a voice is removed (plan 31 B)."""
+    ids keep their gaps when a voice is removed."""
     ids = getattr(bank_of(router, scheme), "ids", None)
     if callable(ids):
         try:
@@ -566,7 +443,7 @@ def _lfo_ids(router: Router | None, reg: Registry) -> list[int]:
 
 def has_sequencer(router: Router | None, reg: Registry) -> bool:
     """Is there a step sequencer to draw: the router steps one, or the
-    registry holds its params (plan 31 S)."""
+    registry holds its params."""
     return (router is not None and getattr(router, "__dict__", {}).get("sequencer")
             is not None) or f"{seqmod.GROUP}.run" in reg
 
@@ -634,8 +511,8 @@ def _device_schemes(devices) -> tuple[dict[str, Any], str | None]:
 def device_node(d) -> tuple[VNode, list]:
     """One listed device as a node (``device:<role>``) and the source ports
     it draws (`Device.sources`, value and trigger lanes; a point cloud is
-    no lane, plan 27 B4), in their port groups. Grey while not connected.
-    The base of `device_nodes` (plan 28 N5), which makes a device with
+    no lane), in their port groups. Grey while not connected.
+    The base of `device_nodes`, which makes a device with
     `layers` one node per layer from it."""
     role = str(getattr(d, "role", "") or "")
     try:
@@ -651,7 +528,7 @@ def device_node(d) -> tuple[VNode, list]:
     return node, ports
 
 
-# ---------------------------------------------------------------- controllers (plan 28 N5)
+# ---------------------------------------------------------------- controllers
 #
 # A device with `layers` (the first MIDI role's APC40: "preset", "global")
 # is **one node per layer** (decision 12): *apc40* — the patch layer's
@@ -661,8 +538,7 @@ def device_node(d) -> tuple[VNode, list]:
 # layer's rows. Each port is lit while its layer is up — the table's latch,
 # the one `MidiIO` reads (`Bindings.layer_of(role)`) — and each row's cable
 # leaves the node of the layer it belongs to. Presentation only: no row,
-# no home, no layer changes here. (Plan 28 N5's desk-template node went
-# with the templates, plan 44 D3.) A row whose role this rig lists no
+# no home, no layer changes here. A row whose role the registry has no
 # device for draws from a grey placeholder ``device:<role>``.
 
 PATCH_DESK_LAYER, GLOBAL_LAYER = "preset", "global"
@@ -675,13 +551,13 @@ INVARIANT = "invariant"
 DESK_GROUPS = (INVARIANT, "track knobs", "device knobs", "knobs", "faders", "clip grid",
                "buttons")
 # a role-less row's role when no listed device publishes its scheme: the
-# meta controller's usual name for the kind behind it (config.py's example list); a
+# meta controller's usual name for the kind behind it; a
 # scheme not here is a role of its own (an OSC device's scheme is its role)
-# — `SCHEME_ROLE`, devices.py's since plan 40 T4 (imported above)
+# — `SCHEME_ROLE`, devices.py's (imported above)
 # schemes that are no device's: the keyboard, the built-in lanes, the modifiers
 NO_DEVICE = ("key", "lane", "lfo", "env", SEQ, modmod.SCHEME)
 PLACEHOLDER_STATUS = ("not set up on this Mac: its cables wait for it. "
-                      "[[devices]] in config.toml lists it")
+                      "it is listed once it is plugged in")
 
 
 def desk_group(group: str, label: str, invariant: bool = False) -> str:
@@ -724,6 +600,19 @@ def _desk_order(rows: list) -> list:
     return sorted(rows, key=lambda r: rank.get(r[1], len(rank)))     # stable: layout order
 
 
+KINECT_CLOUD = "Kinect point cloud"
+# the depth sensors' device kinds, and each one's node title
+SENSOR_TITLES = {"kinect": "Kinect", "kinect2": "Kinect v2"}
+
+
+def kinect_label(d, how_many: int = 1) -> str:
+    """A depth sensor's node title: "Kinect" (or "Kinect v2"), and with more than one
+    of its kind, "Kinect <role>" (its role is the entry's, `room` in the demo patch: it
+    is not what the sensor is)."""
+    title = SENSOR_TITLES.get(getattr(d, "kind", ""), "Kinect")
+    return title if how_many < 2 else f"{title} {getattr(d, 'role', '')}".rstrip()
+
+
 def device_nodes(d, table=None) -> list[tuple[VNode, list]]:
     """A listed device as its nodes, each with the ports it draws as
     ``(Port, group, layer)``. A device with fewer than two `layers` is one
@@ -761,57 +650,67 @@ def _port_type(kind: str) -> str:
     return TRIGGER if kind == TRIGGER else VALUE
 
 
-# ---------------------------------------------------------------- the wired frame (plan 35 G)
+# ---------------------------------------------------------------- the wired frame
 #
-# The loadable patch's graph is a wired frame (plan 35): every node of the picture,
+# The loadable patch's graph is a wired frame: every node of the picture,
 # the shape to the outputs, is a name of the section's entries or wires, in
-# the owner's ids (V2, row 373). The canvas draws the section itself: a
+# the owner's ids. The canvas draws the section itself: a
 # node per name (`frame_names`), a cable per wire, All outputs and each
-# window always, the eight channels (idle while empty and unwired, plan 28
-# N9's idle line), the look's camera and the meta controller's clouds. Each node's `ref` is the
+# window always, the eight
+# channels (idle while unwired) and the look's camera. Each node's `ref` is the
 # render node the renderer built for that name, else a stand-in of its
-# kind (`_stand_in`: never built into a graph, never run), so its area, its
+# kind (`_stand_in`: never built into a graph, never run), so its
 # side panel and its page are its kind's whatever was built. A node the
 # section declares or wires that reaches no sink (`unreached`) is drawn
 # faint, "reaches nothing", its wires in, so it can be wired on. Nothing
 # of the old frame's plumbing (`frame`, `fx`, `grounded`, `capture`, the
-# pipelines' composites and ends) is drawn: none of it is a node any more.
+# pipelines' composites and ends) is drawn: none of it is a node.
 
-REACHES_NOTHING = "reaches nothing"     # the spec's canvas word for an unreached node
-MAKER_KINDS = ("effect", "composite", "switch")    # (`unreached` before the wired frame)
-D1_AFTER = "sits after"     # a cable drawn from a D1 `after` effect (`build`, `returns`)
 
-# V (the owner, 2026-10-24, row 373): a node's title by its kind …
+def needs_input(n) -> str:
+    """What a node fed by nothing takes into its input, for its hover:
+    "a field" (Waveform, Combine …) or "a picture"."""
+    name = n.id.partition(":")[2]
+    takes = rgraph.effect_ports(rgraph.effect_of(name) or name)[1].get("image")
+    return "a field" if takes == rgraph.FIELD else "a picture"
+
+# a node's title by its kind …
 LABELS: dict[str, str] = {
-    "scene": "Scene", "shape": "Shape", "hands": "Hands", "layer": "Hands layer",
-    "guide": "Hands guide", "cloud": "Point cloud", "camera": "Camera",
-    "backdrop": "Backdrop", "lookback": "Look-back", "pattern": "Faces pattern",
+    "scene": "Scene", "shape": "Shape", "hands": "Hands",
+    "guide": "Hands guide", "cloud": "Point cloud",
+    "pattern": "Faces pattern",
     "channel": "Channel", "composite": "Composite", "switch": "Switch", "delay": "Delay",
-    "resize": "Resize", "echo": "Echo", "dream": "Dream", "copy": "copy of",
-    "matte": "Matte", "cut": "Cut", "segment": "Segment",
+    "resize": "Resize", "slot": "slot",
+    "matte": "Matte", "cut": "Cut", "segment": "Segment", "handmask": "Hand mask",
+    "bodymask": "Body mask", "camera": "Camera", INSTANCES_KIND: "Instances",
     "output": "Output", rgraph.ALL_OUTPUTS: "All outputs", rgraph.GROUND: "Ground",
+    rgraph.CANVAS: "Canvas",
 }
-# … and its hover, one line (V's hover column; an effect says its file's
-# own `@tip` when it has one)
+# … and its hover, one line (an effect says its file's own `@tip` when it
+# has one)
 HOVERS: dict[str, str] = {
     "shape": "The polytope. Its faces show the faces pattern, or the picture wired into faces.",
-    "scene": "Draws the shape and any hands wired into it, through the camera.",
-    "hands": ("The tracked hands as geometry: wire them into a scene, or draw them alone as "
-              "a hands layer."),
-    "layer": "The hands drawn alone, to lay over a picture or put through effects.",
-    "guide": "The hands' labels and tethers, laid over last and never bent.",
-    "cloud": "A listed cloud device, drawn in every scene.",
-    "camera": "The shared eye every scene draws through.",
-    "backdrop": "Lays the scene over a picture, at backdrop alpha.",
-    "lookback": "Echoes of past frames, its trail; records the picture wired into it.",
+    "scene": ("A picture of the world: draws what is wired into its geometry, through the "
+              "camera wired into its camera (none: the default camera)."),
+    "camera": ("A camera in the world: where it stands and how it looks, and how wide it "
+               "sees. Its orbit places it about a target. Wire it into a scene's camera."),
+    "hands": ("The tracked hands as geometry: wire them into a scene — the main scene, or a "
+              "scene of their own laid over a picture (starters ▸ hands over)."),
+    "guide": ("The hands' labels and tethers, drawn by its own controls, to lay over a "
+              "picture last."),
+    "cloud": ("Points from the cloud device you pick for it — a shape with only "
+              "vertices: wire it into a scene to see it."),
+    INSTANCES_KIND: ("Copies of the shape or point cloud wired into it, laid out in a grid, "
+                     "a ring or a 3D lattice and moving as one: wire it into a scene in "
+                     "the geometry's place."),
     "pattern": ("What the faces show unless a picture is wired into them, and its media "
                 "layer."),
     "channel": "A clip, still or live feed.",
     "effect": "An effect: its knobs, on the picture wired into its image.",
-    "copy": "The same effect, with its knobs, on another picture.",
+    "slot": "One more picture through the same effect, with its knobs.",
     "composite": "Lays one picture over another.",
     "switch": "Picks one of eight.",
-    "delay": "Last frame's picture.",
+    "delay": "Last frame's picture; and, at its Depth, the frames before it, a stack Read and Trail take.",
     "resize": "A crop at its own size.",
     "matte": ("Makes a mask of its picture — by brightness, coverage or a keyed hue. Wired "
               "where a picture goes, the mask shows white where it passes."),
@@ -819,30 +718,44 @@ HOVERS: dict[str, str] = {
             "elsewhere. Lay it over another picture to show that one through the hole."),
     "segment": ("Cuts its picture into a foreground and a background — a person, or what "
                 "moves — with the matte between them as a mask."),
+    "handmask": ("A mask of the shape your two thumbs and index fingers make on screen. "
+                 "Wire hands into it, and it into a cut's mask."),
+    "bodymask": ("A mask of the shape a person's hands and feet (or other joints) make on "
+                 "screen, from the body fitted to a point cloud. Wire a cloud into it, and it "
+                 "into a cut's mask."),
     "echo": "The k-th newest look-back frame.",
-    "dream": "Its picture, dreamed: laid over what it takes in, with knobs of its own.",
-    "output": "A window: shows its picture, the hands over it, the guide over all.",
+    "output": "A window: shows the one picture wired into it.",
     rgraph.ALL_OUTPUTS: ("The meta controller's bus: a window shows it by a cable from here, unless the "
                          "patch cuts that cable or wires that port itself."),
-    # R13: `ground`, a source with no render node, drawn so its wires can be seen and deleted
+    rgraph.CANVAS: ("The picture behind this page's nodes: output 1's, until a picture is "
+                    "wired into it. Its rows show it, fade it and fit it to the page."),
+    # `ground`, a source with no render node, drawn so its wires can be seen and deleted
     rgraph.GROUND: ("A window's background where nothing is drawn — the clear colour, or "
                     "see-through in overlay: wired into an output's port, that port shows it."),
 }
-# the words a delete or an add says (plan 35 G)
+# the words a delete or an add says
 OUTPUT_UNWIRED = "{label} is one of the meta controller's windows: its wires are gone, it shows its ground"
 ALL_UNWIRED = ("All outputs stays (every window reads it): its wires are gone, so the "
                "windows show their own wires, else their ground")
-# plan 36 T1 (W1, D1): the meta controller's bus cables from All outputs into each
-# window (`graph.BusCuts`) — which of them stand is the loadable patch's since
-# plan 44 D3 (`loadable.LoadedPatch.bus`, saved under `bus`), in words
-BUS_SAID = ("the bus cable: All outputs' {port} on {label} — cut it and {label} shows "
-            "nothing there with this patch (a patch saves its cuts)")
-BUS_IDLE = "nothing is wired into All outputs' {port}"
-BUS_SAME_PORT = "All outputs' {port} goes into a window's {port} (output.1.{port} …)"
+CANVAS_UNWIRED = "Canvas is the meta controller's: its wire is gone, it shows output 1 again"
+# the canvas's default cable from output 1 (`graph.CANVAS_FOLLOWS`), in words
+FOLLOWS_SAID = ("output 1 shows behind this page's nodes until a picture is wired into the "
+                "Canvas")
+FOLLOWS_STAYS = ("the Canvas shows output 1 until a picture is wired into it — to hide it, "
+                 "switch it off on the Canvas node")
+FOLLOWS_AGAIN = "the Canvas shows output 1 again"
+FOLLOWS_ALREADY = "the Canvas already shows output 1"
+# the meta controller's bus cables from All outputs into each
+# window (`graph.BusCuts`) — which of them stand is the loadable patch's
+# (`loadable.LoadedPatch.bus`, saved under `bus`), in words
+BUS_SAID = ("the bus cable: All outputs' picture on {label} — cut it and {label} shows "
+            "nothing with this patch (a patch saves its cuts)")
+BUS_IDLE = "nothing is wired into All outputs"
+BUS_SAME_PORT = "All outputs' picture goes into a window's (output.1.image …)"
 BUS_NO_SHOW = "no patch is loaded: a patch holds which cables from All outputs stand"
 BUS_NO_EFFECT = ("{wire} is a bus cable: put the node on All outputs' picture, or "
                  "wire the window a picture of its own")
-# plan 44 D3 (plan 43 §6 item 3): a window the loadable patch wires or cuts that this
+# a window the loadable patch wires or cuts that this
 # meta controller has not open — requested, said, never an error: the loadable patch is a
 # complete look, the meta controller is what is plugged in
 WINDOW_WANTED = ("this patch wires Output {n}, which is not open on this Mac — choose a "
@@ -850,7 +763,7 @@ WINDOW_WANTED = ("this patch wires Output {n}, which is not open on this Mac —
 
 
 def wanted_windows(spec, bus_cuts=None) -> list[int]:
-    """The windows the loadable patch asks for (plan 44 D3): every `output.<n>` its section
+    """The windows the loadable patch asks for: every `output.<n>` its section
     wires into, and every one its bus cuts (the loadable patch's `graph.BusCuts`) name, in
     order. `ui_graph.window_wants` says those nothing shows (`WINDOW_WANTED`), so the owner can
     give them a display. Pure; nothing is opened here."""
@@ -865,33 +778,29 @@ def wanted_windows(spec, bus_cuts=None) -> list[int]:
     return sorted(want)
 
 
-# plan 36 T2 (W2): a listed cloud's wire into the scene, the meta controller's too
-CLOUD_SAID = ("this cloud's wire into the scene — cut it and the scene "
-              "draws no cloud with this patch (a patch saves its cuts)")
-CLOUD_IDLE = "nothing reaches the scene: the cloud is not drawn"
-CLOUD_INTO_SCENE = "{cloud} is a cloud device: its one wire is into scene.geometry"
-# plan 36 T5 (W5): the picker's starters ▸ — each a pre-wired group, one
-# undo step, every node and cable ordinary after it. (key, the item's words)
-STARTERS = (("scene", "scene chain"), ("tracers", "tracers"),
-            ("tracers+dream", "tracers + dream"), ("dream", "dream on a picture"),
-            # wave 0 E1 (2026-11-02): a delay loop with a blend on a picture
-            # ("feedback", not "echo": `echo.k` is the look-back's frame)
-            ("feedback", "feedback"),
-            ("backdrop", "channel to backdrop"),
-            # plan 39 T5 (W6): channel a segmented, its foreground over the scene
-            ("cut-out", "cut-out"))
-# the starters a picture cable's menu offers, that cable their picture
-CABLE_STARTERS = ("tracers", "tracers+dream", "dream", "feedback")
-# wave 0 E1 (2026-11-02, the 2026-10-31 triage's "echo / reverb starter"):
+# a point cloud's device pick (its side pane and its node's menu, `set_cloud_device`)
+CLOUD_DEVICE_SAID = "{cloud}: {device}"
+CLOUD_NO_SUCH = "no {cloud} node in this patch"
+CLOUD_CROP_SAID = "{cloud}: {n} crop quads"
+# hands over: on picture cable `src → dst` a hands node in a scene of its
+# own (no camera: the reference eye, so the hands keep their size and place
+# on screen) laid over the picture by one composite, and its guide by a
+# second, which feeds `dst`: the guide is last, so nothing the starter
+# spawns bends it; both laid at `framewords.HANDS_ALPHA`
+HANDS_SAID = ("hands over: {hands} in {scene}; {src} → {a} under, {scene} over; "
+              "{a} → {b} under, {guide} over; {b} → {dst}")
+HANDS_UNWIRED = (" — left unwired: {a}.under (wire a picture into it) and {b}'s picture")
+HANDS_MANY_FEEDS = ("{src} feeds {n} picture ports: say which — starters ▸ hands over on "
+                    "that cable")
 # feedback is a delay loop with a blend — on picture cable `src → dst` a
 # new composite spliced in by the insert table (`_onto`, the cable's
 # picture into its `over`), its picture round through a new delay and a
 # new fade into its `under`. The fade is the decay: a delay has no params
-# of its own (DECISIONS, plan 34: "decay, mix and tint are an effect's
+# of its own (DECISIONS: "decay, mix and tint are an effect's
 # after it"), and `fade.glsl` multiplies the whole premultiplied picture,
 # colour and alpha alike, by `FEEDBACK_LEVEL` a frame — so the trail fades
 # towards clear (not to an opaque black ghost, as a palette's val slice,
-# which keeps alpha, would leave over a backdrop or the desktop), a
+# which keeps alpha, would leave over a picture under it or the desktop), a
 # half-covered fringe at the same rate as the face it edges, gone in about
 # ten frames, never piling up. Laid *over*, not add: the picture is never
 # brighter than it was, and the trail shows where the picture is
@@ -899,6 +808,12 @@ CABLE_STARTERS = ("tracers", "tracers+dream", "dream", "feedback")
 # "laid add" on the composite's menu brightens it instead. There may be
 # many: each is its own composite, delay and fade instance.
 FEEDBACK_FILE = "fade"
+# the tracers starters — Delay (8, 30 Hz) → Trail (add) →
+# Composite (add); a migrated look-back gets the whole chain, not a starter
+TRACERS_FILE = "trail"
+TRACERS_DEPTH = 8
+TRACERS_HZ = 30.0
+TRACERS_LAY = 1                       # trail.glsl's Lay: add
 FEEDBACK_LEVEL = 0.75                  # the fade's level: how much of last frame stays
 FEEDBACK_SAID = ("feedback: {src} → {comp} over → {dst}; {comp} → {delay} → {fx} → {comp} "
                  "under — {fx} level {level:g} is how much of last frame stays")
@@ -907,20 +822,23 @@ FEEDBACK_LOOP_SAID = ("feedback: {comp} → {delay} → {fx} → {comp} under �
 FEEDBACK_UNWIRED = (" — left unwired: {comp}.over (wire a picture into it) and the composite's "
                     "picture")
 # the picker's feedback on a scene whose picture is not one thing: refused
-# (never a dead `scene → composite.over` nothing pulls; review 2026-11-02)
+# (never a dead `scene → composite.<n>.over` nothing pulls)
 FEEDBACK_MANY_FEEDS = ("{src} feeds {n} picture ports: say which — starters ▸ feedback on that "
                        "cable, or add feedback after on {src}")
 FEEDBACK_NO_FEED = "{src} feeds no picture port: wire its picture somewhere first"
-FEEDBACK_FEEDS_NOTHING = "feeds nothing: wire its picture somewhere first"
 # the scene chain: a new loadable patch's whole section and the first starter —
-# shape → scene → All outputs, plain faces (no pattern wire)
-SCENE_CHAIN = (("shape", "scene.geometry"), ("scene", f"{rgraph.ALL_OUTPUTS}.image"))
-NEW_CHAIN = ("shape", "scene", rgraph.ALL_OUTPUTS)   # its nodes, left to right
-STARTER_SAID = "scene chain: shape → scene → All outputs"
-# plan 39 T5 (plan 36's follow-up): a starter that takes All outputs'
+# shape and camera → scene → All outputs, plain faces (no pattern wire). The
+# camera is a node of the section like any other (`SCENE_NODES`), never implied
+SCENE_NODES = ({"kind": rgraph.CAMERA_KIND},)
+SCENE_CHAIN = ((SHAPE, "scene.geometry"), (f"{rgraph.CAMERA_KIND}.1", "scene.camera"),
+               ("scene", f"{rgraph.ALL_OUTPUTS}.image"))
+NEW_CHAIN = (SHAPE, "scene", rgraph.ALL_OUTPUTS)   # its row of nodes, left to right
+NEW_CAMERA = f"{rgraph.CAMERA_KIND}.1"             # laid under the shape
+STARTER_SAID = "scene chain: shape + camera → scene → All outputs"
+# a starter that takes All outputs'
 # picture says what fed it before — its words' tail
 STARTER_REPLACED = " — in place of {was} into All outputs"
-# plan 39 T5 (W6): the cut-out starter's words, and the scene it lays the
+# the cut-out starter's words, and the scene it lays the
 # foreground over drawing nothing until a shape is wired in
 CUT_OUT_SAID = ("cut-out: {feed} → {seg}.image, {seg}.fg over the scene in {comp} "
                 "→ All outputs")
@@ -930,56 +848,36 @@ NO_CABLE_STARTER = "{label} starts from no cable: pick it from the canvas's star
 IN_ALREADY = "{label} is in the graph already"
 NOTHING_TO_DELETE = "nothing to delete: {what} has no wires"
 NO_SUCH_WIRE = "{wire}: no such wire"
-NO_SUCH_COPY = "copy of {of}: no such effect instance in the graph"
+NO_SUCH_EFFECT = "{of}: no such effect instance in the graph"
+SLOTS_FULL = "{of} has {most} slots already: the most one effect has"
+SLOT_ADDED = ("{label} slot {k} added: wire a picture into {name}.image, and {name} out — "
+              "the same knobs")
+SLOT_DROPPED = "{label} slot {k} removed"
 
 
-# plan 37 C1 (P1, the one table): how each canvas kind's thumbnail is
+CARD_KINDS = ("effect",)                # the kinds whose thumbnail has the chip
+# how each canvas kind's thumbnail is
 # found — "picture": the picture the node makes (`graph.picture`);
 # "scene": a geometry, which makes draw calls, not a picture — the scene
-# that draws it, faint (`THUMB_FAINT`); "layer": a hands node — its hands
-# layer, else the scene it is drawn in; "window": an output — what the
+# that draws it, faint (`THUMB_FAINT`); "window": an output — what the
 # window shows (output 1 the page's `outputs.Preview`, any other its
 # presenter's picture: `render.thumb_source`); "mask": a matte's or a
 # segment's mask, in grey, white where it passes. A kind missing here whose
-# node's output is a picture (a kind added later: plan 39's) is a
+# node's output is a picture (a kind added later) is a
 # "picture" too (`thumb_of`); the rest (All outputs, the camera, ground,
 # the modulation side) stay text.
-PICTURE, SCENE_PIC, LAYER_PIC, WINDOW_PIC = "picture", "scene", "layer", "window"
-MASK_PIC = "mask"
-# an effect's thumbnail switched to the test card (the node's "card" chip,
-# `ui_graph.card_shown`): not the picture it made but the test card put
-# through it (`render.card_through`). The page asks with this word; no kind
-# has it in `THUMBS`, and a node's own `thumb` stays "picture"
-CARD_PIC = "card"
-CARD_KINDS = ("effect", "copy")         # the kinds whose thumbnail has the chip
-# plan 65: an effect (or copy) that reaches nothing (`unreached`, faint) is
-# never built, so it made no picture: its thumbnail is its input — else the
-# test card — put through it at a thumbnail's size (`render.unwired_through`)
-UNWIRED_PIC = "unwired"
-UNWIRED_WORDS = "reaches nothing: its input, or the test card, through it here"
 THUMBS: dict[str, str] = {
-    "channel": PICTURE, "pattern": PICTURE, "scene": PICTURE, "backdrop": PICTURE,
+    "channel": PICTURE, "pattern": PICTURE, "scene": PICTURE,
     "composite": PICTURE, "switch": PICTURE, "delay": PICTURE, "resize": PICTURE,
-    "lookback": PICTURE, "echo": PICTURE, "dream": PICTURE, "effect": PICTURE,
-    "copy": PICTURE, "layer": PICTURE, "guide": PICTURE,
-    # plan 39 at the plan 37 merge: a cut is its picture. SM3 (row 777): a
+    "effect": PICTURE,
+    "guide": PICTURE,
+    # a cut is its picture; a
     # matte's is its mask, and a segment's its matte (fg, bg are its pins)
-    "cut": PICTURE, "matte": MASK_PIC, "segment": MASK_PIC,
-    "shape": SCENE_PIC, "cloud": SCENE_PIC, "hands": LAYER_PIC,
+    "cut": PICTURE, "matte": MASK_PIC, "segment": MASK_PIC, "handmask": MASK_PIC,
+    "bodymask": MASK_PIC,
+    "shape": SCENE_PIC, "cloud": SCENE_PIC, INSTANCES_KIND: SCENE_PIC, "hands": SCENE_PIC,
     "output": WINDOW_PIC,
 }
-THUMB_FAINT = frozenset({SCENE_PIC})     # drawn faint (`ui_graph.FAINT_PIC`)
-# the thumbnail's box on a node, canvas units: the node's inner width
-# (`ui_graph.NODE_W`, 190 × SCALE) at 16:9 — a picture of another aspect
-# is fitted inside it, so the layout never moves with a picture's size
-THUMB_H = float(round(190 * 1.25 * 9 / 16))
-
-
-def mask_words(n: VNode) -> str:
-    """Why mask node `n` makes no mask, in its own words: "subject is not in
-    this build", a worker's error, off, nothing wired. Empty when it has no
-    refusal: a mask nothing asked for is plainly black."""
-    return getattr(n.ref, "refused", "") if n.thumb == MASK_PIC else ""
 
 
 def thumb_of(name: str, ref=None) -> str | None:
@@ -988,40 +886,42 @@ def thumb_of(name: str, ref=None) -> str | None:
     kind = kind_of(name)
     if kind in THUMBS:
         return THUMBS[kind]
-    if kind in (None, CAMERA, rgraph.ALL_OUTPUTS, rgraph.GROUND):
+    if kind in (None, rgraph.ALL_OUTPUTS, rgraph.GROUND):
         return None
     return PICTURE if getattr(ref, "OUTPUT", None) == IMAGE else None
 
 
 def kind_of(name: str) -> str | None:
-    """A canvas name's kind (plan 35 G): a wired frame's (`graph.
-    wire_node_kind(…, wired=True)`), All outputs' own key, the look's camera
-    and clouds, and (R13) `ground` — no render node, but drawn so its wires
+    """A canvas name's kind: a wired frame's (`graph.
+    wire_node_kind(…)`), All outputs' own key, the clouds, and
+    `ground` — no render node, but drawn so its wires
     are seen; None for a name no wired frame has a node for (an old id,
     `frame`, `fx`)."""
     if not isinstance(name, str):
         return None
     if name == rgraph.ALL_OUTPUTS:
         return rgraph.ALL_OUTPUTS
-    if name == CAMERA:
-        return CAMERA
-    if name == rgraph.CLOUD_KIND or name.startswith(f"{rgraph.CLOUD_KIND}."):
-        return "cloud"
-    kind = rgraph.wire_node_kind(name, wired=True)
+    kind = rgraph.wire_node_kind(name)
     return None if kind in ("frame", "fx") else kind
 
 
-def _takes(kind: str | None) -> dict[str, str]:
-    """A canvas kind's input ports (`graph.WIRED_TAKES`; All outputs' are an output's)."""
+def _takes(kind: str | None, name: str | None = None) -> dict[str, str]:
+    """A canvas kind's input ports (`graph.WIRED_TAKES`; All outputs' are an
+    output's); with `name`, an effect node's or a slot's are its file's
+    (`graph.takes_of`: a knob's field port; a field port, or no picture
+    port on a field generator)."""
+    if kind in ("effect", "slot") and name:
+        return rgraph.takes_of(name, kind)
     if kind == rgraph.ALL_OUTPUTS:
         kind = "output"
     return rgraph.WIRED_TAKES.get(kind or "", {})
 
 
-def _makes(kind: str | None) -> str | None:
-    """What a canvas kind puts out (`graph.WIRED_MAKES`; a cloud geometry)."""
-    if kind == "cloud":
-        return GEOMETRY
+def _makes(kind: str | None, name: str | None = None) -> str | None:
+    """What a canvas kind puts out (`graph.WIRED_MAKES`); with `name`, a
+    slot's is its file's (a field maker's field)."""
+    if kind in ("effect", "slot") and name:
+        return rgraph.makes_of(name, kind)
     return rgraph.WIRED_MAKES.get(kind or "")
 
 
@@ -1034,10 +934,10 @@ def _slot_name(slots, n: int) -> str:
     return ""
 
 
-def label_of(name: str, slots=(), *, of: str = "") -> str:
-    """Node `name`'s title on the canvas (V, `LABELS`): `hands.2` "Hands 2",
-    `channel.a` "Channel A", `hands.2.layer` "Hands layer 2", `echo.3` "Echo
-    3", `copy.2` of `acid` "copy of acid (2)", an effect its instance name
+def label_of(name: str, slots=()) -> str:
+    """Node `name`'s title on the canvas (`LABELS`): `hands.2` "Hands 2",
+    `channel.a` "Channel A", `hands.2.guide` "Hands guide 2", `echo.3` "Echo
+    3", an effect's slot `acid.1.slot.2` "acid 1 slot 2" (slot 1 "acid 1"), an effect its id
     with the dot a space ("acid 2"), a window its config name (`slots`: the
     outputs, each with `n` and `name`, or {n: name}), else "Output N"."""
     kind = kind_of(name)
@@ -1048,81 +948,101 @@ def label_of(name: str, slots=(), *, of: str = "") -> str:
         return _slot_name(slots, n) or f"{LABELS['output']} {n}"
     if kind == "effect":
         return name.replace(".", " ")
-    if kind == "copy":
-        n = rgraph.split_instance(name)[1]
-        what = f"{LABELS['copy']} {of}" if of else "copy"
-        return what if n == 1 else f"{what} ({n})"
+    if kind == "slot":
+        # (slot 1 is the effect's own picture: it says the effect)
+        effect, k = rgraph.slot_parts(name)
+        words = effect.replace(".", " ")
+        return words if k == 1 else f"{words} {LABELS['slot']} {k}"
     if kind == "channel":
         return f"{LABELS['channel']} {name.partition('.')[2].upper()}"
-    if kind in ("layer", "guide"):
+    if kind == "guide":
         n = rgraph.split_instance(rgraph.hands_of(name))[1]
-        return LABELS[kind] if n == 1 else f"{LABELS[kind]} {n}"
+        return f"{LABELS[kind]} {n}"
     if kind in LABELS:
         rest = name.partition(".")[2]
         return f"{LABELS[kind]} {rest}" if rest else LABELS[kind]
     return name
 
 
-DREAM_SHARE = "(its own knobs)"
-
-
-def params_of(name: str, of: str = "") -> str:
-    """The prefix node `name`'s params are found by (V2: `graph.
-    param_prefix` — params keep their ids); a copy's knobs are its
-    original's (`fx.<of>`)."""
+def params_of(name: str) -> str:
+    """The prefix the params of node `name` of a kind not under the id rule
+    are found by (`graph.param_prefix`: the canvas's `output.canvas`); an
+    effect's slot's knobs are its effect's. An id-rule node's and an effect's params
+    are read off their ids (`param_ids`), and its prefix is its id."""
     kind = kind_of(name)
-    if kind == "copy" and of:
-        return f"fx.{of}"
-    if kind in (rgraph.ALL_OUTPUTS, "cloud", None):
+    if kind == "slot":
+        return rgraph.effect_of(name)
+    if kind in (rgraph.ALL_OUTPUTS, None):
         return name
     return rgraph.param_prefix(name)
 
 
-def param_ids(reg, nid: str, of: str = "") -> list[str]:
-    """The registry ids under canvas node `nid`: the ids with `params_of`'s prefix
-    (`of`: what a copy draws again; its knobs are its original's), the continuous
+def _under(pid: str, pre: str) -> bool:
+    """Is `pid` a param `<pre>.<key>` of the node whose prefix is `pre` — not of a
+    later instance's (`output.canvas.x` is never output 1's): `patches._owning_row`'s
+    rule, a number right after the prefix being the instance's."""
+    if not pid.startswith(pre + "."):
+        return False
+    return not pid[len(pre) + 1:].split(".", 1)[0].isdecimal()
+
+
+def param_ids(reg, nid: str) -> list[str]:
+    """The registry ids under canvas node `nid`: the ids with `params_of`'s prefix, the continuous
     ones first and then the rest, each run in registry order; an alias left out.
     [] for a node with no param (a device's, a lane's). A scan of the registry, so
     asked when something moves, never per frame. The panel's selection and node
     mode's rows both read this, so a node has one list of params."""
     name = nid.partition(":")[2] if nid.startswith("render:") else nid
-    pre = params_of(name, of)
-    head = pre + "."
-    # (wave 3 P2: `dream.*` is a look-back's and the dream's, by key; no other
-    # node's prefix starts so)
-    ids = [p.id for p in reg if not p.alias and (p.id == pre or p.id.startswith(head))
-           and (not p.id.startswith("dream.") or patches.dream_owner(p.id) == name)]
+    # a node's own params, read off their ids (`view.node_owner`: an
+    # id-rule node's, an effect's, a hands node's or a channel's
+    # `<id>.<key>`, a keyed node's `<id>.key.<knob>`; an effect's slot shows
+    # its effect's knobs)
+    kind = kind_of(name)
+    mine = rgraph.effect_of(name) if kind == "slot" else name
+    own = [p.id for p in reg if not p.alias
+           and (node_owner(p.id) in (name, mine) or canvas_node(node_owner(p.id)) == name)]
+    ids = []
+    if rgraph.node_number(name) is None and kind_of(name) not in ("effect", "slot"):
+        pre = params_of(name)
+        ids = [p.id for p in reg if not p.alias and (p.id == pre or _under(p.id, pre))
+               and node_owner(p.id) is None]
+    ids += own
     return sorted(ids, key=lambda pid: reg[pid].kind is not Kind.CONTINUOUS)
 
 
-def _params_said(name: str, of: str = "") -> str:
+
+
+def scene_links(spec, name: str) -> tuple[list[str], list[str], list[str]]:
+    """Scene `name`'s neighbours in the wired frame `spec`, as node names
+    (`graphmodel.scene_links` over its wires)."""
+    return graphmodel_links(spec.all_wires() if spec is not None else (), name)
+
+
+def _params_said(name: str) -> str:
     """A node's params' prefix for its hover and side head, where it differs
-    from its id; `dream.*`, split between the look-back and the dream (wave 3
-    P2), says each has only its share of it."""
-    pre = params_of(name, of)
-    if pre == "dream":
-        return f" · params dream.* {DREAM_SHARE}"
+    from its id."""
+    pre = params_of(name)
     return "" if pre == name else f" · params {pre}.*"
 
 
-def hover_of(name: str, slots=(), *, of: str = "", tip: str = "") -> str:
-    """Node `name`'s hover (V, `HOVERS`): what it is in one line (an
+def hover_of(name: str, slots=(), *, tip: str = "") -> str:
+    """Node `name`'s hover (`HOVERS`): what it is in one line (an
     effect's own `@tip`, when its file has one), then its id and its params'
-    prefix (`_params_said`) — "… · id lookback · params dream.* (its own
-    knobs)", so `dream.fade` under a node called Look-back reads why."""
+    prefix (`_params_said`) — "… · id canvas · params output.canvas.*", so
+    `output.canvas.x` under a node called Canvas reads why."""
     kind = kind_of(name)
     text = tip if kind == "effect" and tip else HOVERS.get(kind or "", "")
     out = f"{text} · id {name}" if text else f"id {name}"
-    return out + _params_said(name, of)
+    return out + _params_said(name)
 
 
 def side_head(n: VNode) -> str:
-    """A frame node's side-panel header (V2): its title, its id and, where it
-    differs, its params' prefix — "Look-back · lookback · params dream.* (its
-    own knobs)"."""
+    """A frame node's side-panel header: its title, its id where that says
+    more than the title does, and, where it differs, its params' prefix —
+    "Canvas · params output.canvas.*", and plain "Shape" for `shape`."""
     name = n.id.partition(":")[2]
-    of = getattr(n.ref, "effect", "") if kind_of(name) == "copy" else ""
-    return f"{n.label} · {name}" + _params_said(name, of)
+    said = "" if name.lower() == n.label.lower() else f" · {name}"
+    return n.label + said + _params_said(name)
 
 
 def _tip(reg, name: str) -> str:
@@ -1136,7 +1056,7 @@ def _tip(reg, name: str) -> str:
 
 
 def aux_shown(reg, effect: str, wired: bool = False) -> bool:
-    """Plan 65: does effect instance `effect`'s node draw an `aux` port? When
+    """Does effect instance `effect`'s node draw an `aux` port? When
     its file reads one (`fx.EffectSpec.aux`: Blend, Displace on this
     build), or a saved wire goes into it (kept and drawn, so it can be seen
     and deleted); also with no FxState to ask (a stand-in registry)."""
@@ -1150,24 +1070,57 @@ def aux_shown(reg, effect: str, wired: bool = False) -> bool:
     return spec is None or bool(getattr(spec, "aux", True))
 
 
-ECHO_PINS = 4      # plan 36 T4: the echo pins a look-back always draws (echo.1 … echo.4)
+def canvas_node(name: Any) -> Any:
+    """The canvas node a wire's end is drawn on: a pin's node (`scene.depth`
+    → `scene`), an effect's slot's effect (`acid.1.slot.2` →
+    `acid.1`: one node, one set of knobs), else the name itself."""
+    return rgraph.pin_node(name) or rgraph.effect_of(name)
 
 
-def echo_pins(name: str, spec) -> list[str]:
-    """Look-back `name`'s echo pins drawn on the canvas (plan 36 T4): the
-    newest few (`ECHO_PINS`) and every other one a wire of `spec` reads."""
-    wired = {k for w in (spec.all_wires() if spec is not None else ())
-             for got in [rgraph.echo_of(w.src)] if got is not None and got[0] == name
-             for k in [got[1]]}
-    return [f"{name}.echo.{k}" for k in sorted({*range(1, ECHO_PINS + 1), *wired})]
+def slot_names(spec, effect: str) -> list[str]:
+    """Effect instance `effect`'s slots that section `spec` declares, in
+    order (slot 1 alone for an effect only a wire names): the rows of
+    ports its node draws."""
+    at = next((e for e in (getattr(spec, "effects", None) or ()) if e.name == effect), None)
+    return ([x.name for x in at.slot_list()] if at is not None
+            else [rgraph.slot_name(effect, 1)])
+
+
+def mover_targets(spec, kinds: tuple[str, ...] = POSE_KINDS) -> list[str]:
+    """The nodes of section `spec` of `kinds` a mover may target, in section
+    order: `POSE_KINDS` (each shape and point cloud) for a mover that writes
+    pose params, `GRIP_KINDS` (the hands too) for the grip."""
+    return [n for n in frame_names(spec) if kind_of(n) in kinds] if spec else []
+
+
+def holds(spec, table, nid: str, outputs: Iterable[str] | None = None) -> bool:
+    """Does the loadable patch as it stands hold canvas node `nid`: a frame
+    node (`render:…`) its graph `spec` names, or one the canvas draws
+    whatever it names (All outputs, the Canvas, ground, a channel, an output
+    window: one of `outputs`, the windows there are; None: not known, so any
+    `output.N`); a modifier (`mod.N`) its `table` holds (None: not known, so
+    held); any other node — a device's, a lane's, a group's, a macro's — is
+    not the loadable patch's and is held."""
+    if nid.startswith("render:"):
+        name = nid.partition(":")[2]
+        if name in (rgraph.ALL_OUTPUTS, rgraph.CANVAS, rgraph.GROUND) or name in frame_names(spec):
+            return True
+        if kind_of(name) == "output":
+            n = name.partition(".")[2]
+            return name in outputs if outputs is not None else n.isdigit() and int(n) >= 1
+        letters = spec.channel_letters() if spec is not None else ()
+        return name in {rgraph.channel_name(c) for c in letters}
+    if nid.startswith("mod."):
+        return table is None or table.modifier(nid) is not None
+    return True
 
 
 def frame_names(spec) -> list[str]:
     """Every node wired frame `spec` names, once, in section order: its
     entries' (the hands, the effects, then the rest as read), then each
-    wire's ends (`ground` too, R13: drawn so its wires are seen) — with the hands node each
-    layer or guide is of just before it (the hands' params are on that
-    node). Plan 36 T2: a pin (`scene.cover`) is its node's."""
+    wire's ends (`ground` too: drawn so its wires are seen) — with the hands node each
+    guide is of just before it. A pin (`scene.cover`) is its node's; an
+    effect's slot its effect's."""
     if spec is None:
         return []
     raw: list[str] = [rgraph.wired_hands_name(h.n) for h in spec.hands]
@@ -1179,11 +1132,11 @@ def frame_names(spec) -> list[str]:
     for w in spec.all_wires():
         raw += [w.src, w.node]
     out: list[str] = []
-    for name in dict.fromkeys(rgraph.pin_node(x) or x for x in raw):
+    for name in dict.fromkeys(canvas_node(x) for x in raw):
         kind = kind_of(name)
         if kind is None:
             continue
-        if kind in ("layer", "guide") and rgraph.hands_of(name) not in out:
+        if kind == "guide" and rgraph.hands_of(name) not in out:
             out.append(rgraph.hands_of(name))
         if name not in out:
             out.append(name)
@@ -1192,34 +1145,27 @@ def frame_names(spec) -> list[str]:
 
 def unreached(spec) -> frozenset[str]:
     """The nodes of section `spec` that reach no sink (`graph.reaches`):
-    drawn faint, never run. Plan 35 G: in a wired frame every kind — a
-    node declared or wired with no path to an output's port, All outputs'
-    or the look-back's capture (plan 36 T2: a hands node by its wire into a
-    layer's or a guide's `hands`, no longer by name; the windows and All
-    outputs are the sinks, never faint). Before the wired frame (a section
-    a test reads as it stands): the effects, composites and switches, as
-    plan 33 drew them. A D1-placed effect sits where it is placed, so it
-    reaches."""
+    drawn faint, never run — every kind of node declared or wired with no
+    path to an output's port or All outputs' (a hands node by its wire
+    into a scene's `geometry` or a guide's `hands`, not by name; the windows and All
+    outputs are the sinks, never faint)."""
     if spec is None:
         return frozenset()
-    got = set(rgraph.reaches(spec)) | {e.name for e in spec.effects if e.placed}
-    if getattr(spec, "wired", False):
-        # (R15: an effect or a copy no wire feeds reads nothing — never built,
-        # faint, its outs kept)
-        fed = {w.node for w in spec.all_wires() if w.port == "image"}
-        got -= {n for n in got if kind_of(n) in ("effect", "copy") and n not in fed
-                and n not in {e.name for e in spec.effects if e.placed}}
-        return frozenset(n for n in frame_names(spec) if n not in got
-                         and kind_of(n) not in ("output", rgraph.ALL_OUTPUTS, rgraph.GROUND))
-    names = {e.name for e in spec.effects} | {s.name for s in spec.switches}
-    names |= {c.name for c in spec.composites()}
-    names |= {n for w in spec.wires for n in (w.src, w.node)
-              if rgraph.wire_node_kind(n) in MAKER_KINDS}
-    return frozenset(n for n in names if n not in got)
+    got = set(rgraph.reaches(spec))
+    # (an effect or its slot no wire feeds reads nothing — never
+    # built, faint, its outs kept; an effect's node is drawn
+    # reached while any of its slots is)
+    # (a file that takes no picture — a field generator,
+    # Point, Rings … — is fed by nothing by design, and reaches what it feeds)
+    got -= rgraph.unfed(spec)
+    got |= {rgraph.effect_of(n) for n in got if kind_of(n) == "slot"}
+    return frozenset(n for n in frame_names(spec) if n not in got
+                     and kind_of(n) not in ("output", rgraph.ALL_OUTPUTS, rgraph.GROUND,
+                                            rgraph.CANVAS))
 
 
 class GroundNode(rgraph.Node):
-    """`ground` on the canvas (R13): the source a wire into an output's port
+    """`ground` on the canvas: the source a wire into an output's port
     names to show the window's background there. No render node is ever
     built for it (the output clears to its ground); this stands in so the
     wire is drawn, and can be deleted, like any other."""
@@ -1228,36 +1174,45 @@ class GroundNode(rgraph.Node):
     OUTPUT = IMAGE
 
 
+class CameraNode(rgraph.Node):
+    """A camera (`camera.<n>`) on the canvas: a world object whose state the
+    scene it is wired into reads (`graph.Frame.camera_of`). No render node
+    is ever built for it; this stands in so it and its wire are drawn,
+    selected and deleted like any other."""
+
+    KIND = CAMERA_KIND
+    OUTPUT = rgraph.CAMERA
+
+
 # a frame kind → the render class its node is (a built one is taken only
-# when it is of this class: a guide split out of its layer is the layer's
-# node, the backdrop the composite that lays the scene on; each such stands in)
+# when it is of this class; each such stands in)
 FRAME_CLASS: dict[str, type] = {
     "scene": rgraph.Scene, "shape": rgraph.Shape, "hands": rgraph.Hands,
-    "layer": rgraph.HandsLayer, "guide": rgraph.Readout, "cloud": rgraph.PointCloud,
-    "backdrop": rgraph.BackdropNode, "lookback": rgraph.History,
+    "guide": rgraph.HandsGuide, "cloud": rgraph.PointCloud,
     "pattern": rgraph.PatternNode, "channel": rgraph.MediaNode, "effect": rgraph.Effect,
-    "copy": rgraph.Copy, "composite": rgraph.Composite, "switch": rgraph.SwitchNode,
-    "delay": rgraph.Delay, "resize": rgraph.ResizeNode, "echo": rgraph.EchoNode,
+    "composite": rgraph.Composite, "switch": rgraph.SwitchNode,
+    "delay": rgraph.Delay, "resize": rgraph.ResizeNode,
     "matte": rgraph.MatteNode, "cut": rgraph.CutNode, "segment": rgraph.SegmentNode,
-    "dream": rgraph.DreamNode, "output": rgraph.Output, rgraph.ALL_OUTPUTS: rgraph.Output,
-    rgraph.GROUND: GroundNode,
+    "handmask": rgraph.HandMaskNode,
+    "bodymask": rgraph.BodyMaskNode, CAMERA_KIND: CameraNode,
+    INSTANCES_KIND: rgraph.Instances,
+    "output": rgraph.Output, rgraph.ALL_OUTPUTS: rgraph.Output,
+    rgraph.GROUND: GroundNode, rgraph.CANVAS: rgraph.Canvas,
 }
 
 
 def _stand_in(name: str, spec=None) -> rgraph.Node | None:
     """A render node of kind `name`'s for the canvas to draw where the
     renderer built none (unreached, or not reached this frame): never built
-    into a graph, never run. Every kind of a wired frame has one; a copy's
-    `of` and a composite's blend are the section's (`spec`)."""
+    into a graph, never run. Every kind of a wired frame has one (an
+    effect's slot is no node: its effect's); a composite's blend is the
+    section's (`spec`)."""
     kind = kind_of(name)
     if kind is None:
         return None
     rest = name.partition(".")[2]
     if kind == "effect":
         return rgraph.Effect(name, node=name)
-    if kind == "copy":
-        of = next((c.of for c in (getattr(spec, "copies", ()) or ()) if c.name == name), "")
-        return rgraph.Copy(name, of)
     if kind == "composite":
         c = next((c for c in (spec.composites() if spec is not None else ()) if c.name == name),
                  None)
@@ -1265,16 +1220,14 @@ def _stand_in(name: str, spec=None) -> rgraph.Node | None:
     if kind == "channel":
         return rgraph.MediaNode(name, rest)
     if kind == "cloud":
-        return rgraph.PointCloud(name, "")
-    if kind == "echo":
-        got = rgraph.echo_of(name)                   # (plan 36 T4: a look-back's pin)
-        return rgraph.EchoNode(name, got[1], lookback=got[0]) if got is not None else None
+        c = next((c for c in (getattr(spec, "clouds", None) or ()) if c.name == name), None)
+        return rgraph.PointCloud(name, c.device if c is not None else "")
     if kind in ("output", rgraph.ALL_OUTPUTS):
         return rgraph.Output(name, int(rest) - 1 if rest.isdecimal() else -1)
-    if kind == CAMERA:
+    if kind == "slot":
         return None
     r = FRAME_CLASS[kind](name)
-    if kind in STAND_IN_SAID:                        # plan 39 T5: its body line, in words
+    if kind in STAND_IN_SAID:                        # its body line, in words
         into = {w.port: w.src for w in (spec.all_wires() if spec is not None else ())
                 if w.node == name}
         r.said = r.refused = STAND_IN_SAID[kind](name, into)
@@ -1293,12 +1246,27 @@ def _cut_said(name: str, into: dict[str, str]) -> str:
     return f"{into['image']} cut by {m}" if m else CUT_NO_MASK
 
 
+def _bodymask_said(name: str, into: dict[str, str]) -> str:
+    src = into.get("cloud")
+    return f"the polygon the body in {src} makes" if src else rgraph.BODYMASK_UNWIRED
+
+
+def _instances_said(name: str, into: dict[str, str]) -> str:
+    src = into.get("geometry")
+    return f"copies of {src}" if src else rgraph.INSTANCES_UNFED.format(name=name)
+
+
+def _handmask_said(name: str, into: dict[str, str]) -> str:
+    src = into.get("hands")
+    return f"the polygon {src}'s fingertips make" if src else rgraph.HANDMASK_UNWIRED
+
+
 def _segment_said(name: str, into: dict[str, str]) -> str:
     src = into.get("image")
     return f"{src} into it: no worker runs until it is reached" if src else SEGMENT_UNWIRED
 
 
-# plan 39 T5 (W6): what a matte, a cut or a segment the renderer built
+# what a matte, a cut or a segment the renderer built
 # none of says (`summary` reads `said`): unwired, or wired but reached by
 # nothing — a built one says its own (`graph.MatteNode.run` …)
 MATTE_UNWIRED = "nothing wired into its image: no mask"
@@ -1306,19 +1274,18 @@ CUT_NO_PICTURE = "nothing wired into its image: no picture"
 CUT_NO_MASK = "no mask wired: its picture through, whole"
 SEGMENT_UNWIRED = "nothing wired into its image: no worker runs"
 STAND_IN_SAID: dict[str, Callable[[str, dict[str, str]], str]] = {
-    "matte": _matte_said, "cut": _cut_said, "segment": _segment_said}
+    "matte": _matte_said, "cut": _cut_said, "segment": _segment_said,
+    "handmask": _handmask_said, "bodymask": _bodymask_said, INSTANCES_KIND: _instances_said}
 
 
 def _built(rnodes: Iterable[rgraph.Node]) -> dict[str, rgraph.Node]:
     """The render nodes the renderer built, by the canvas name each stands
     for: an effect by its instance, a channel by `channel.<c>` (its first
-    node: the backdrop's own and a wire's are one channel), the rest by
+    node: a composite's own fit and a wire's are one channel), the rest by
     name — each only when it is of its kind's class (`FRAME_CLASS`)."""
     out: dict[str, rgraph.Node] = {}
     for r in rnodes:
-        if isinstance(r, rgraph.Copy):
-            name = r.name
-        elif isinstance(r, rgraph.Effect):
+        if isinstance(r, rgraph.Effect):         # (a slot is drawn on its effect's node)
             name = r.effect
         elif isinstance(r, rgraph.MediaNode):
             name = rgraph.channel_name(r.channel)
@@ -1327,94 +1294,126 @@ def _built(rnodes: Iterable[rgraph.Node]) -> dict[str, rgraph.Node]:
         cls = FRAME_CLASS.get(kind_of(name) or "")
         if cls is None or not isinstance(r, cls) or name in out:
             continue
-        if cls is rgraph.Effect and isinstance(r, rgraph.Copy):
-            continue
         out[name] = r
     return out
 
 
 def frame_of(spec, render_graph=None):
-    """The wired frame the canvas draws (plan 35 G): the loadable patch's section
-    when it is one (every load's); with none, the frame the renderer drew
-    (its wiring), else `{"frame": "wired"}`'s nothing. Plan 36 T3 (W3):
-    nothing else — a section or a wiring from before the wired frame is
-    an old loadable patch's words, which only the one-way migration reads, so the
-    canvas draws the empty frame for it."""
-    if spec is not None and getattr(spec, "wired", False):
+    """The wired frame the canvas draws: the loadable patch's section
+    (every load's); with none, the frame the renderer drew (its wiring),
+    else `{"frame": "wired"}`'s nothing."""
+    if spec is not None:
         return spec
-    wiring = getattr(render_graph, "wiring", None) if spec is None else None
-    if wiring is not None and getattr(wiring, "wired", False):
+    wired = getattr(render_graph, "wiring", None)
+    if wired is not None:
+        most: dict[str, int] = {}
+        for x in wired.slots:                     # each effect's slots
+            most[x.effect] = max(most.get(x.effect, 1), x.k)
+        effects = tuple(rgraph.EffectAt(*rgraph.split_instance(e), slots=k)
+                        for e, k in sorted(most.items()))
         return rgraph.GraphSpec(
-            hands=tuple(wiring.nodes()), laid=wiring.blend, laid_on=wiring.laid_on,
-            others=(*(("composite", c) for c in wiring.composites),
-                                       *(("copy", c) for c in wiring.copies)),
-            wires=tuple(wiring.wires), wired=True)
+            hands=tuple(wired.nodes()),
+            effects=effects, others=tuple(("composite", c) for c in wired.composites),
+            wires=tuple(wired.wires))
     return rgraph.read_graph({rgraph.FRAME_KEY: rgraph.WIRED_FRAME})
 
 
-# (plan 34 T4: a resize of the media alone too — `channel.a → resize →
-# acid.2` runs on from the media, as a switch over the channels does)
-MEDIA_MADE = (rgraph.Effect, rgraph.Composite, rgraph.SwitchNode, rgraph.ResizeNode)
+class _PortSpec:
+    """A port as `build` makes it, before the view holds it: what a `VPort`
+    is made of (its arguments, but its readings), each node's in the order
+    its ports are drawn; `port(hit)` the `VPort`, `patched` where a cable of
+    the view (its pins `hit`) ends on one of its pins."""
+
+    __slots__ = ("addr", "bipolar", "direction", "group", "id", "layer", "name", "param", "pins",
+                 "type")
+
+    def __init__(self, id: str, name: str, direction: str, type: str = VALUE, group: str = "", *,
+                 pins: tuple[str, ...] = (), param: str | None = None, addr: str | None = None,
+                 bipolar: bool = False, layer: str = "") -> None:
+        self.id, self.name, self.direction, self.type, self.group = id, name, direction, type, group
+        self.pins = pins or (id,)
+        self.param, self.addr, self.bipolar, self.layer = param, addr, bipolar, layer
+
+    def port(self, hit: Container[str]) -> VPort:
+        return VPort(self.id, self.name, self.direction, self.type, self.group,
+                     patched=any(pin in hit for pin in self.pins), pins=self.pins,
+                     param=self.param, addr=self.addr, bipolar=self.bipolar, layer=self.layer)
 
 
-def media_made(r) -> bool:
-    """Is render node `r` an effect, composite or switch whose picture is
-    made of the media alone (plan 33 T6's layout rule): every path back
-    from it through its picture inputs starts at a channel or the pattern,
-    and there is one. Such a node is a branch of the media and sits in the
-    media area, so `channel.a → acid.2 → shape.faces` runs left to right."""
-    if not isinstance(r, MEDIA_MADE):
-        return False
-    seen: set[int] = set()
-    todo = [r]
-    heads = 0
-    while todo:
-        n = todo.pop()
-        if id(n) in seen:
-            continue
-        seen.add(id(n))
-        if isinstance(n, (rgraph.MediaNode, rgraph.PatternNode)):
-            heads += 1
-            continue
-        if isinstance(n, rgraph.Scene):
-            # a scene picture (plan 36 T2: its faces' pattern is a wire now,
-            # and a scene of patterned faces is still the scene)
-            return False
-        ins = [x for x in getattr(n, "inputs", {}).values() if x is not None]
-        if not ins:
-            if n is not r:
-                return False            # a scene picture (the look-back, the scene …)
-            continue
-        todo.extend(ins)
-    return heads > 0
+class Reuse:
+    """What one client's builds keep for the next (`build`'s `reuse`): each
+    param's render node (`owner_id`: whether this graph has it is asked of
+    the build's nodes) and its port's group (`_sub_group`), by its id and
+    group, both read off the id; good while the registry's params hold (its
+    add / remove serial: whether an id is an effect's is read off the effect
+    files) and the functions that read them are the same (a reload makes new
+    ones), let go when either moves. And whether a layered row is shadowed by
+    an invariant control (`shadowing`)."""
+
+    def __init__(self) -> None:
+        self.key: tuple | None = None
+        self.owner: dict[tuple[str, str], str | None] = {}
+        self.group: dict[tuple[str, str], str] = {}
+        self.shadow_key: tuple | None = None
+        self.shadow: dict[str, bool] = {}
+
+    def shadowing(self, key: tuple) -> dict[str, bool]:
+        """Whether a layered row's control is invariant (`Bindings.is_invariant`),
+        by its source: good while the invariant rows' sources, the MIDI roles,
+        the desk's profile and `is_invariant` itself hold (`key`)."""
+        if key != self.shadow_key:
+            self.shadow_key, self.shadow = key, {}
+        return self.shadow
+
+    def holding(self, key: tuple) -> Reuse:
+        if key != self.key:
+            self.key, self.owner, self.group = key, {}, {}
+        return self
 
 
 def build(table: Bindings, reg: Registry, router: Router | None = None, devices=None,
-          render_graph: rgraph.Graph | None = None, spec=None, *, lanes=None,
-          bands: Iterable[str] | None = None, slots=(), bus_cuts=None,
-          groups=None) -> View:
+          render_graph: rgraph.Graph | None = None, spec=None, *, slots=(), bus_cuts=None,
+          groups=None, open_clusters: Iterable[str] = (), meta_groups=None,
+          reuse: Reuse | None = None) -> View:
     """The view of `table`, `reg`, `router`, the device registry `devices`
     and the render graph `render_graph` (the renderer's last), with the
-    loadable patch's graph `spec` kept on the view. `lanes` are the analyzer's
-    lanes this frame, normalised (None: not live); `bands` their names
-    (else the Router's published ``lane`` labels); `slots` the meta controller's outputs (each with `n` and `name`: a
-    window's title is its config name, plan 35 G); `rig` the meta controller's own
-    wires (plan 36 T1, `graph.BusCuts`: the bus cables drawn), else the
-    render graph's — what it was built with; `groups` the loadable patch's groups
-    (plan 40 T2, `loadable.GROUPS_KEY` entries: `View.groups`)."""
+    loadable patch's graph `spec` kept on the view. `slots` the meta
+    controller's outputs (each with `n` and `name`: a window's title is its
+    config name); `bus_cuts` the meta controller's own wires
+    (`graph.BusCuts`: the bus cables drawn), else the render graph's — what
+    it was built with; `groups` the loadable patch's groups
+    (`loadable.GROUPS_KEY` entries: `View.groups`); `open_clusters` the
+    interface nodes (``device:<role>``) whose analyzers are drawn
+    (`attach_clusters`); `meta_groups` the meta controller's groups (patch →
+    ``{"members", "name"}``), a node each (`META_GROUP`), whatever patch is loaded.
+    `reuse`: what the client's last build kept (`Reuse`); the view is the
+    same with it or without."""
     view = View(spec=spec)
     if bus_cuts is None:
         bus_cuts = getattr(render_graph, "bus_cuts", None)
     nodes: dict[str, VNode] = {}
     src_pins: dict[tuple | str, str] = {}       # lane key → pin
+    lanes: dict[str, tuple | str] = {}          # address → its lane key, once a build
+
+    def lane_key(addr: str) -> tuple | str:
+        got = lanes.get(addr)
+        if got is None:
+            got = lanes[addr] = _lane_key(router, addr)
+        return got
     pin_type: dict[str, str] = {}
 
     def add_node(n: VNode) -> VNode:
         nodes[n.id] = n
         return n
 
-    def add_port(n: VNode, port: VPort) -> VPort:
-        n.ports.append(port)
+    def spec_of(nid: str, pid: str) -> _PortSpec | None:
+        """Node `nid`'s first port `pid`, as `VNode.port` finds it."""
+        return next((q for q in specs.get(nid, ()) if q.id == pid), None)
+
+    specs: dict[str, list[_PortSpec]] = {}      # each node's ports, made VPorts once all are in
+
+    def add_port(n: VNode, port: _PortSpec) -> _PortSpec:
+        specs.setdefault(n.id, []).append(port)
         for pin in port.pins:
             view.pins[pin] = (n.id, port.id)
             pin_type[pin] = port.type
@@ -1422,18 +1421,18 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
 
     def add_source(n: VNode, addr: str, name: str, kind: str = VALUE,
                    group: str = "", bipolar: bool = False) -> str:
-        key = _lane_key(router, addr)
+        key = lane_key(addr)
         if key in src_pins:
             return src_pins[key]
         pin = f"out:{addr}"
-        add_port(n, VPort(pin, name, OUT, _port_type(kind), group, addr=addr,
+        add_port(n, _PortSpec(pin, name, OUT, _port_type(kind), group, addr=addr,
                           bipolar=bipolar))
         src_pins[key] = pin
         return pin
 
     # ---- the sources: devices, the analyzer, LFOs, modifiers ----
     by_scheme, midi_first = _device_schemes(devices)
-    # plan 28 N5: a layered device's nodes by role and layer, and each
+    # a layered device's nodes by role and layer, and each
     # port's pin on them by (node id, address): the first layer's pins are
     # ``out:<address>`` (so a drag or a Learn reads them as before), every
     # other node's carry its tag (``out:<address>|global``)
@@ -1448,18 +1447,23 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
         first = n.kind == "device" and n.id == f"device:{n.role}"
         if first:
             pin = add_source(n, addr, name, kind, group, bipolar)
-            port = n.port(pin)
+            port = spec_of(n.id, pin)
             if port is not None:
                 port.layer = layer
         else:
             pin = f"out:{addr}|{n.layer}"
-            add_port(n, VPort(pin, name, OUT, _port_type(kind), group, addr=addr,
+            add_port(n, _PortSpec(pin, name, OUT, _port_type(kind), group, addr=addr,
                               bipolar=bipolar, layer=layer))
         lpins[k] = pin
         return pin
 
-    for d in (devices or ()):
+    listed = list(devices or ())
+    kinects = [d for d in listed if getattr(d, "kind", "") in SENSOR_TITLES]
+    for d in listed:
         for node, ports in device_nodes(d, table):
+            kind = getattr(d, "kind", "")
+            if kind in SENSOR_TITLES:                   # the sensor, not the role it is listed under
+                node.label = kinect_label(d, sum(getattr(k, "kind", "") == kind for k in kinects))
             n = add_node(node)
             if node.layer:
                 layered.setdefault(node.role, {})[node.layer] = n
@@ -1471,12 +1475,8 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
                     add_source(n, p.address, p.label, p.kind, group, bip)
 
     labels = getattr(router, "labels", {}) if router is not None else {}
-    band_names = list(bands) if bands is not None else list(labels.get("lane") or [])
-    analyzer = add_node(VNode(ANALYZER, "analyzer", "analyzer"))
-    for i, name in enumerate(band_names):
-        add_source(analyzer, f"lane:{i}", f"{i} {name}", group="bands")
 
-    # plan 31 G1: a node per bank voice (the LFOs, the envelopes), by id —
+    # a node per bank voice (the LFOs, the envelopes), by id —
     # ids keep their gaps — then the sequencer's one node, a trigger out
     # per lane
     for scheme in BANK_SCHEMES:
@@ -1497,7 +1497,7 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
     for m in _modifiers(table):
         n = add_node(VNode(m.id, "modifier", f"{m.id} {m.kind}", ref=m))
         for k in range(modmod.INPUTS.get(m.kind, len(m.inputs))):
-            add_port(n, VPort(f"in:{m.id}.{k}", f"in {k + 1}" if modmod.INPUTS.get(
+            add_port(n, _PortSpec(f"in:{m.id}.{k}", f"in {k + 1}" if modmod.INPUTS.get(
                 m.kind, 1) > 1 else "in", IN))
         add_source(n, m.address, "out", m.out)
 
@@ -1505,15 +1505,13 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
         """The pin a row's source address leaves from: a published port's,
         else a port added for it on the node its scheme belongs to (a lost
         device publishes no ports; the keys are no device)."""
-        key = _lane_key(router, addr)
+        key = lane_key(addr)
         if key in src_pins:
             return src_pins[key]
         scheme = addr.partition(":")[0]
         base, at, role = scheme.partition("@")
         owner = None
-        if base == "lane":
-            owner = analyzer
-        elif base in BANK_SCHEMES:
+        if base in BANK_SCHEMES:
             scheme_i = router.lane(addr)[1] if router is not None else -1
             owner = nodes.get(f"{base}.{scheme_i + 1}") if scheme_i >= 0 else None
         elif base == SEQ:
@@ -1521,7 +1519,7 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
         elif base == modmod.SCHEME:
             owner = nodes.get(modmod.id_of(addr) or "")
         if owner is None and at and role:
-            # whoever publishes the address (plan 55: a player's name, which a
+            # whoever publishes the address (a player's name, which a
             # role may be spelled as), else the role it names
             d = by_scheme.get(scheme)
             owner = nodes.get(f"device:{d.role if d is not None else role}")
@@ -1533,8 +1531,8 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
             elif d is not None:
                 owner = nodes.get(f"device:{d.role}")
         if owner is None and base not in NO_DEVICE:
-            # plan 28 N5, roles not serials (decision 11): a device this rig
-            # lists none for is a grey placeholder named by its role — the
+            # roles not serials: a role the registry
+            # has no device for is a grey placeholder named by its role — the
             # row's qualifier, else the desk's first role, else the kind's
             # usual role — its cables dormant until a device of that role
             # comes (the same id, so it takes the placeholder's place)
@@ -1553,10 +1551,10 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
 
     def row_pin(b: Binding, shadowed: bool = False) -> tuple[str, str]:
         """(the pin a desk row's cable leaves from, the subgraph it is
-        inside — none since the templates went): the node of the layer it
+        inside — always none): the node of the layer it
         belongs to on a layered desk — an invariant row (layer None) the
         first node's — else `source_pin`. A
-        layered row `shadowed` by an invariant control (D6: it never acts)
+        layered row `shadowed` by an invariant control (it never acts)
         leaves that control's port on the first node, so an invariant
         control is a port there only."""
         if not b.is_midi:
@@ -1577,27 +1575,32 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
                                  "" if b.layer is None or shadowed else b.layer)
         return pin, inside
 
-    # ---- the wired frame's nodes (plan 35 G): the section's, in the owner's ids ----
+    # ---- the wired frame's nodes: the section's, in the owner's ids ----
     ctx = _Ctx()
     rnodes = list(render_graph.order) if render_graph is not None else []
     frame = frame_of(spec, render_graph)
     built = _built(rnodes)
-    copies = {c.name: c.of for c in frame.copies}
-    # the canvas's names: the eight channels always (plan 32 T10: what a
-    # wire starts from), the meta controller's clouds, the section's names, All outputs
-    # and every window the renderer drew (and any a wire names)
-    names: list[str] = [rgraph.channel_name(c) for c in rgraph.MEDIA_CHANNELS]
-    # (plan 36 T2: every listed cloud, built or not — one whose wire the
-    # show has cut is drawn too, to join again)
-    roles = tuple(getattr(render_graph, "clouds", ()) or ())
-    names += [rgraph.cloud_name(i) for i in range(len(roles))]
-    names += [r.name for r in rnodes if isinstance(r, rgraph.PointCloud)]
+    # the canvas's names: the patch's channels (its section's, else the
+    # deck's held ones), the section's names (its clouds among them), All
+    # outputs, every window the renderer drew (and any a wire names) and the
+    # Canvas node
+    media = getattr(reg, "media", None)
+    letters = (spec.channel_letters() if spec is not None
+               else tuple(getattr(media, "channels", None) or ()))
+    names: list[str] = [rgraph.channel_name(c) for c in letters]
     names += frame_names(frame)
     outs = {r.name for r in rnodes if isinstance(r, rgraph.Output)}
     outs |= {n for n in names if kind_of(n) == "output"}
-    names = [n for n in dict.fromkeys(names) if kind_of(n) not in ("output", rgraph.ALL_OUTPUTS)]
-    names += [rgraph.ALL_OUTPUTS, *sorted(outs, key=lambda n: int(n.partition(".")[2]))]
+    names = [n for n in dict.fromkeys(names)
+             if kind_of(n) not in ("output", rgraph.ALL_OUTPUTS, rgraph.CANVAS)]
+    names += [rgraph.ALL_OUTPUTS, *sorted(outs, key=lambda n: int(n.partition(".")[2])),
+              rgraph.CANVAS]
+    if rgraph.GROUND not in names:          # on no wire: idle, the picker brings it on
+        names.append(rgraph.GROUND)
     gone = unreached(frame)
+    # among those wired onward, the ones that need an input (`graph.runs_unfed`
+    # the generators that do not); one wired to nothing still reaches nothing
+    hungry = rgraph.hungry(frame)
     refs: dict[str, rgraph.Node] = {}
     stood: set[str] = set()
     for name in names:
@@ -1608,48 +1611,60 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
                 continue
             stood.add(name)
         refs[name] = r
-    # a stand-in's inputs are the section's wires into it (what the layout
-    # reads its picture as made of: `media_made`)
+    # a stand-in's inputs are the section's wires into it
     for w in frame.all_wires():
         r, src = refs.get(w.node), refs.get(w.src)
         if w.node in stood and src is not None and w.port in r.INPUTS:
             r.inputs[w.port] = src
     aux_wired = {w.dst for w in frame.all_wires() if w.port == rgraph.AUX}
+    wired_to = {w.dst for w in frame.all_wires()}
     for name, r in refs.items():
         kind = kind_of(name)
         vkind = ("channel" if kind == "channel" else
-                 "output" if kind in ("output", rgraph.ALL_OUTPUTS) else "render")
-        of = copies.get(name, "")
-        n = add_node(VNode(f"render:{name}", vkind, label_of(name, slots, of=of), ref=r,
+                 "output" if kind in ("output", rgraph.ALL_OUTPUTS, rgraph.CANVAS)
+                 else "render")
+        n = add_node(VNode(f"render:{name}", vkind, label_of(name, slots), ref=r,
                            thumb=thumb_of(name, r),
-                           status=hover_of(name, slots, of=of,
+                           status=hover_of(name, slots,
                                            tip=_tip(reg, name) if kind == "effect" else "")))
-        for port, typ in _takes(kind).items():
-            if port == rgraph.AUX and kind in ("effect", "copy") and not aux_shown(
-                    reg, of or name, f"{name}.{port}" in aux_wired):
-                continue                        # plan 65: a file that reads no aux has no port
-            add_port(n, VPort(f"rin:{name}/{port}", port, IN, typ))
-        made = _makes(kind)
-        if made is not None:
-            add_port(n, VPort(f"rout:{name}", made, OUT, made))
-        if kind == rgraph.ALL_OUTPUTS:           # plan 36 T1: the bus's pins, one a port
+        # an effect draws one row of ports per slot — `acid.1.slot.1`'s
+        # (`image`, `aux` in, its picture out), then `acid.1.slot.2`'s
+        # (`image 2`, `aux 2`, `2`) — on its one node, and its knobs' field
+        # ports once wired (`knob_pin`); a slot's ports are its file's (a
+        # field port, a field out)
+        if kind == "effect":
+            for port, typ in _takes(kind, name).items():
+                if f"{name}.{port}" in wired_to:
+                    add_port(n, _PortSpec(f"rin:{name}/{port}", port, IN, typ))
+        for slot in slot_names(frame, name) if kind == "effect" else [name]:
+            k = rgraph.slot_parts(slot)[1] if kind == "effect" else 1
+            tail = f" {k}" if k > 1 else ""
+            skind = "slot" if kind == "effect" else kind
+            for port, typ in _takes(skind, slot).items():
+                if port == rgraph.AUX and kind == "effect" and not aux_shown(
+                        reg, name, f"{slot}.{port}" in aux_wired):
+                    continue                    # a file that reads no aux has no port
+                add_port(n, _PortSpec(f"rin:{slot}/{port}", port + tail, IN, typ))
+            made = _makes(skind, slot)
+            if made is not None:
+                add_port(n, _PortSpec(f"rout:{slot}", made + tail, OUT, made))
+        if kind == rgraph.ALL_OUTPUTS:           # the bus's pins, one a port
             for port in rgraph.BUS_PORTS:
-                add_port(n, VPort(f"rout:{name}.{port}", port, OUT, IMAGE))
-        if kind == "segment":                    # plan 39 T5: every instance's three pins
+                add_port(n, _PortSpec(f"rout:{name}.{port}", port, OUT, IMAGE))
+        if name == rgraph.CANVAS_FOLLOWS.src:    # output 1's picture, on to the canvas
+            add_port(n, _PortSpec(f"rout:{name}", "to canvas", OUT, IMAGE))
+        if kind == "segment":                    # every instance's three pins
             for p, typ in rgraph.SEGMENT_PINS.items():
-                add_port(n, VPort(f"rout:{name}.{p}", p, OUT, typ))
-        for pin, owner in rgraph.PINS.items():   # plan 36 T2: the scene's cover and depth
-            if owner == name and kind != "segment":
-                typ = rgraph.WIRED_MAKES[kind_of(pin)]
-                add_port(n, VPort(f"rout:{pin}", pin.rpartition(".")[2], OUT, typ))
-        if kind == "lookback":                   # plan 36 T4: its own frames, pins
-            for pin in echo_pins(name, frame):
-                add_port(n, VPort(f"rout:{pin}", pin[len(name) + 1:], OUT, IMAGE))
-        if isinstance(r, rgraph.PointCloud) and ctx.first_cloud is None:
-            ctx.first_cloud = name
+                add_port(n, _PortSpec(f"rout:{name}.{p}", p, OUT, typ))
+        if kind == "scene":                      # every scene's own cover, depth and relief
+            for p in ("cover", "depth", "relief"):
+                typ = rgraph.WIRED_MAKES[rgraph.DEPTH_PORT if p == "depth" else p]
+                add_port(n, _PortSpec(f"rout:{name}.{p}", p, OUT, typ))
+        if isinstance(r, rgraph.PointCloud):
+            # what its device is doing, in words (none picked, not
+            # listed here, waiting) — its body's first line
+            n.said = rgraph.cloud_said(r.role, devices)
     ctx.names = set(refs)
-    ctx.effect_node = {name: name for name in refs if kind_of(name) == "effect"}
-    ctx.effects = sorted(ctx.effect_node, key=len, reverse=True)   # `acid.2` before `acid`
 
     # ---- the params: every one a cable can reach ----
     rows = list(table.bindings)
@@ -1664,10 +1679,13 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
             seen_t.add(pid)
             targets.append(pid)
 
+    canvas = params_of(rgraph.CANVAS)
     for p in reg:
-        if p.modulatable and not p.alias:       # (no meta param is: register rows 743, 746, 775)
+        if p.modulatable and not p.alias:       # (no meta param is)
             want(p.id)
-    # N1b: what the loadable patch's node mode derives, drawn whether or not it acts here
+        elif _under(p.id, canvas):
+            want(p.id)      # the Canvas node's own: its rows are its side pane's controls
+    # what the loadable patch's node mode derives, drawn whether or not it acts here
     node_desk = getattr(table, "node_desk", None)
     held = node_desk.held() if node_desk is not None else ()
     for b in (*routes, *setters, *(r for h in held for r in h.rows)):
@@ -1680,14 +1698,18 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
     depth_of = {b.target for b in routes}
     depth_of |= {s.depth[1] for m in macros.values() for s in m.subs if s.depth is not None}
 
-    def param_port(pid: str, p: Param | None) -> VPort:
-        typ = TRIGGER if p is not None and p.kind is Kind.TRIGGER else VALUE
-        pins = [f"{BASE}:{pid}", f"{MOD}:{pid}"]
-        if pid in depth_of:
-            pins.append(f"{DEPTH}:{pid}")
-        name = p.label if p is not None and p.label else pid
-        return VPort(f"param:{pid}", name, IN, typ, group=_sub_group(pid, p),
-                     pins=tuple(pins), param=pid, live=_norm(p))
+    kept = (reuse if reuse is not None else Reuse()).holding(
+        (getattr(reg, "serial", len(reg)), owner_id, _sub_group))
+
+    def param_port(pid: str, p: Param) -> _PortSpec:
+        typ = TRIGGER if p.kind is Kind.TRIGGER else VALUE
+        pins = (f"{BASE}:{pid}", f"{MOD}:{pid}", f"{DEPTH}:{pid}") if pid in depth_of else (
+            f"{BASE}:{pid}", f"{MOD}:{pid}")
+        at = (pid, p.group)
+        group = kept.group.get(at)
+        if group is None:
+            group = kept.group[at] = _sub_group(pid, p)
+        return _PortSpec(f"param:{pid}", p.label or pid, IN, typ, group=group, pins=pins, param=pid)
 
     for pid in targets:
         p = reg.get(pid)
@@ -1695,6 +1717,10 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
             nid = f"group:{MISSING}"
             owner = nodes.get(nid) or add_node(VNode(nid, "group", "missing params", grey=True,
                                                      status="ids no param has"))
+            add_port(owner, _PortSpec(f"param:{pid}", pid, IN, VALUE, pins=(
+                f"{BASE}:{pid}", f"{MOD}:{pid}", *((f"{DEPTH}:{pid}",) if pid in depth_of else ())),
+                param=pid))
+            continue
         elif (p.group in BANK_SCHEMES and pid.startswith(f"{p.group}.")
               and pid.split(".")[1].isdigit()):
             owner = (nodes.get(f"{p.group}.{pid.split('.')[1]}")
@@ -1710,26 +1736,27 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
                 m = macros.get(pid)
                 owner = add_node(VNode(pid, "macro", (m.label if m and m.label else pid),
                                        ref=m))
-                add_port(owner, VPort(f"bus:{pid}", "out", OUT, VALUE, param=pid,
-                                      live=_norm(p)))
+                add_port(owner, _PortSpec(f"bus:{pid}", "out", OUT, VALUE, param=pid))
         else:
-            rid = render_owner(p, ctx)
-            if rid == f"render:{CAMERA}" and rid not in nodes:
-                add_node(VNode(rid, "render", label_of(CAMERA), status=hover_of(CAMERA)))
+            at = (pid, p.group)
+            if at in kept.owner:
+                rid = kept.owner[at]
+            else:
+                rid = kept.owner[at] = owner_id(p, ctx)
             owner = nodes.get(rid) if rid is not None else None
             if owner is None:
-                owner = _group_node(nodes, p.group or "misc", add_node)
+                owner = _group_node(nodes, ON_GROUP.get(pid, p.group or "misc"), add_node)
         add_port(owner, param_port(pid, p))
     # a macro's knob port sits above its bus output
     for n in nodes.values():
         if n.kind == "macro":
-            n.ports.sort(key=lambda q: q.direction == OUT)
+            specs.get(n.id, []).sort(key=lambda q: q.direction == OUT)
     # the faces pattern's params in one run: the selector, the mix and the
-    # eight inputs (`_sub_group`'s "pattern"), then its media (2026-10-27)
-    pat = nodes.get("render:pattern")
-    if pat is not None:
-        pat.ports.sort(key=lambda q: (q.param is not None,
-                                      q.param is not None and q.group != "pattern"))
+    # eight inputs (`_sub_group`'s "pattern"), then its media
+    for pat in nodes.values():
+        if pat.kind == "render" and kind_of(pat.id.partition(":")[2]) == PATTERN_KIND:
+            specs.get(pat.id, []).sort(key=lambda q: (q.param is not None,
+                                          q.param is not None and q.group == "media"))
 
     # ---- the cables ----
     cut = set(getattr(router, "modgraph_cut", ()) or ()) if router is not None else set()
@@ -1740,29 +1767,34 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
         ids[base] = k + 1
         return base if k == 0 else f"{base}#{k + 1}"
 
-    route_rest = routes_held(table, reg, router)
     for b in routes:
         src = source_pin(b.source)
         dst = f"{MOD}:{b.target}"
         p = reg.get(b.target)
         off = (not b.enabled or p is None or not p.modulatable
-               or (b.source, b.target) in cut or id(b) in route_rest)
-        depth, said = route_said(b, table, reg, (b.source, b.target) in cut,
-                                 route_rest.get(id(b), ""))
+               or (b.source, b.target) in cut)
+        depth, said = route_said(b, table, reg, (b.source, b.target) in cut)
         view.cables.append(VCable(cable_id(f"route:{b.source}>{b.target}"), src, dst,
                                   pin_type.get(src, VALUE), ref=b, kind="route", off=off,
                                   depth=depth, label=said, addr=b.source))
     inv_rows = table.invariant_rows() if hasattr(table, "invariant_rows") else []
+    shadows = kept.shadowing((tuple(x.source for x in inv_rows),
+                              tuple(getattr(table, "midi_roles", ()) or ()),
+                              getattr(table, "profile", None),
+                              getattr(type(table), "is_invariant", None)))
     for b in setters:
-        # a layered row on an invariant control never acts (D6)
-        shadowed = (b.is_midi and b.layer is not None and hasattr(table, "is_invariant")
-                    and table.is_invariant(b, inv_rows))
+        # a layered row on an invariant control never acts
+        shadowed = False
+        if b.is_midi and b.layer is not None and hasattr(table, "is_invariant"):
+            shadowed = shadows.get(b.source)
+            if shadowed is None:
+                shadowed = shadows[b.source] = table.is_invariant(b, inv_rows)
         src, inside = row_pin(b, shadowed)
         dst = f"{BASE}:{b.target}"
         p = reg.get(b.target)
         typ = TRIGGER if (b.op in TRIGGER_OPS or pin_type.get(src) == TRIGGER) else VALUE
         layer = f"  {b.layer} layer" if b.layer else ""
-        # a saved row under a control node mode fills does nothing until it leaves (N1b)
+        # a saved row under a control node mode fills does nothing until it leaves
         under = node_desk is not None and node_desk.under(b)
         view.cables.append(VCable(cable_id(f"set:{b.source}>{b.target}"), src, dst, typ,
                                   ref=b, kind="setter",
@@ -1776,18 +1808,19 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
         for b in h.rows:
             src = row_pin(b)[0]
             p = reg.get(b.target)
-            # onto the node pointed at: a copy's knobs live on its original, and the pane
-            # says the copy's name, so the copy gets a port of its own for this row
-            # (a pad's row is a route, so it lands where a route does)
+            # onto the node pointed at: where a param's port sits on another node
+            # (a frame node's knobs owned elsewhere), the node pointed at gets a port
+            # of its own for this row (a pad's row is a route, so it lands where a
+            # route does)
             dst = f"{MOD if b.op in MOD_OPS else BASE}:{b.target}"
             at = nodes.get(h.node or "")
             if at is not None and view.pins.get(dst, ("",))[0] != h.node:
                 dst = f"{NODE_PIN}:{h.node}|{b.target}"
                 if dst not in view.pins:
-                    add_port(at, VPort(f"node:{h.node}|{b.target}",
+                    add_port(at, _PortSpec(f"node:{h.node}|{b.target}",
                                        (p.label if p is not None else "") or b.target, IN, VALUE,
                                        group=_sub_group(b.target, p), pins=(dst,),
-                                       param=b.target, live=_norm(p)))
+                                       param=b.target))
             view.cables.append(node_mode_cable(
                 h.player, src, dst, word(h.role, b) if word is not None else b.source,
                 (p.label if p is not None else "") or b.target, dormant=not h.on_here,
@@ -1815,7 +1848,7 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
             view.cables.append(VCable(cable_id(f"in:{addr}>{m.id}.{k}"), src, dst,
                                       pin_type.get(src, VALUE), ref=(m, k), kind="input",
                                       off=(addr, m.address) in cut, addr=addr))
-    # plan 31 G1: each sequencer lane's envelope binding, a cable from its
+    # each sequencer lane's envelope binding, a cable from its
     # lane's pin to the envelope's `fire` — only for a lane that can fire
     # (a step on, or the sequencer running); dormant while it is stopped
     # or the lane muted
@@ -1824,44 +1857,41 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
         running = seq_running(reg)
         for li, env, on, mute in seq_lanes(reg):
             dst = f"{BASE}:{envmod.GROUP}.{env}.fire"
-            src = src_pins.get(_lane_key(router, f"{SEQ}:{li}"))
+            src = src_pins.get(lane_key(f"{SEQ}:{li}"))
             if src is None or dst not in view.pins or not (on or running):
                 continue
             why = "  (muted)" if mute else "" if running else "  (stopped)"
             view.cables.append(VCable(cable_id(f"lane:{li}>{env}"), src, dst, TRIGGER,
                                       ref=(li, env), kind="lane", off=mute or not running,
                                       label=f"lane {li + 1} fires env {env}{why}",
-                                      addr=seq_node.port(src).addr))
-    # plan 35 G: each wire of the section, as it stands, a render cable —
-    # `ground`'s from the Ground node (R13), a wire into a
-    # window this rig has not open dormant (plan 35 T4: it builds nothing)
+                                      addr=spec_of(SEQ, src).addr))
+    # each wire of the section, as it stands, a render cable —
+    # `ground`'s from the Ground node, a wire into a
+    # window this Mac has not open dormant (it builds nothing)
     windows = {r.name for r in rnodes if isinstance(r, rgraph.Output)}
-    # (plan 30 D1's `after X`, kept in an old loadable patch's frame: what reads X
-    # reads the effect — drawn from it, the cable still X's wire)
-    after = {e.where[1]: e.name for e in frame.effects
-             if e.where is not None and e.where[0] == "after"
-             and not e.where[1].startswith("output.")}
     for w in frame.all_wires():
-        lay = after.get(w.src) if w.node != after.get(w.src) else None
-        src, dst = f"rout:{lay or w.src}", f"rin:{w.node}/{w.port}"
+        src, dst = f"rout:{w.src}", f"rin:{w.node}/{w.port}"
         if src not in view.pins or dst not in view.pins:
             continue
         shut = (render_graph is not None and kind_of(w.node) == "output"
                 and w.node not in windows)
-        said = (f"no {w.node} this frame" if shut else
-                f"{lay} {D1_AFTER} {w.src}: what reads {w.src} reads it" if lay else "")
-        # plan 39 T5 (W6): a cable whose maker makes a mask is a mask cable
-        # (purple), whatever port takes it — promoted into a picture port too
-        typ = MASK if pin_type.get(src) == MASK else _takes(kind_of(w.node)).get(w.port, IMAGE)
+        said = f"no {w.node} this frame" if shut else ""
+        # a cable whose maker makes a mask is a mask cable (purple),
+        # whatever port takes it — promoted into a picture port too
+        # (and a field maker's a field cable, promoted or not)
+        typ = (pin_type[src] if pin_type.get(src) in (MASK, FIELD)
+               else _takes(kind_of(w.node), w.node).get(w.port, IMAGE))
+        # a field into a knob says its depth, as a route does
+        knob = rgraph.is_knob_port(w.node, rgraph.wire_node_kind(w.node), w.port)
         view.cables.append(VCable(cable_id(f"wire:{w.src}>{w.node}/{w.port}"), src, dst,
-                                  typ, ref=w,
+                                  typ, ref=w, depth=w.depth if knob else None,
                                   kind="render", dormant=shut, off=shut, label=said))
-    # plan 36 T1 (W1, D1): the meta controller's bus cables, `output.all.<port> →
-    # output.<n>.<port>` — each standing one the show has not cut, into
+    # the meta controller's bus cables, `output.all.<port> →
+    # output.<n>.<port>` — each standing one the loadable patch has not cut, into
     # every window on the canvas, but where the loadable patch wires that port
     # itself (its own wire takes it: one wire into a port, always drawn);
     # dormant into a window not open, or while nothing feeds that port of
-    # All outputs. A render cable like any: delete cuts it (the loadable patch's, plan 44 D3)
+    # All outputs. A render cable like any: delete cuts it (the loadable patch's)
     owned = {w.dst for w in frame.all_wires()}
     feeds = {w.port for w in frame.all_wires() if w.node == rgraph.ALL_OUTPUTS}
     standing = rgraph.BusCuts() if bus_cuts is None else bus_cuts
@@ -1879,88 +1909,62 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
             view.cables.append(VCable(cable_id(f"bus:{w.src}>{w.node}/{w.port}"), src, dst,
                                       IMAGE, ref=w, kind="render", dormant=shut or idle,
                                       off=shut, label=said))
-    # plan 36 T2 (W2): each listed cloud's wire into the scene — the meta controller's,
-    # standing until the show cuts it, cut and joined like a bus cable;
-    # dormant while nothing reaches the scene (the cloud is not built)
-    for i in range(len(roles)):
-        w = rgraph.cloud_wire(i)
-        src, dst = f"rout:{w.src}", f"rin:{w.node}/{w.port}"
-        if not standing.has(w) or src not in view.pins or dst not in view.pins:
-            continue
-        idle = "scene" in gone
-        view.cables.append(VCable(cable_id(f"cloud:{w.src}>{w.node}/{w.port}"), src, dst,
-                                  GEOMETRY, ref=w, kind="render", dormant=idle,
-                                  label=CLOUD_IDLE if idle else CLOUD_SAID))
-
+    # the canvas's default cable, output 1's picture into it, while the
+    # loadable patch wires nothing into it (`graph.CANVAS_FOLLOWS`)
+    w = rgraph.CANVAS_FOLLOWS
+    src, dst = f"rout:{w.src}", f"rin:{w.node}/{w.port}"
+    if w.dst not in owned and src in view.pins and dst in view.pins:
+        view.cables.append(VCable(cable_id(f"follows:{w.src}>{w.node}/{w.port}"), src, dst,
+                                  IMAGE, ref=w, kind="render", label=FOLLOWS_SAID))
     # ---- what is patched; the nodes in column order ----
     hit = {c.src_port for c in view.cables} | {c.dst_port for c in view.cables}
     for n in nodes.values():
-        for port in n.ports:
-            port.patched = any(pin in hit for pin in port.pins)
-    for c in view.cables:                       # plan 28 N7: each node's cable count
-        ends = {node_of(view, c.src_port), node_of(view, c.dst_port)}
-        for nid in ends:
-            if nid in nodes:
-                nodes[nid].wires += 1
-    # plan 28 N9: each node's area, and which sit with nothing in and out
-    named = {b.scale for b in routes if b.scale} | {b.when for b in routes if b.when}
-    # review round 1: an effect switched off whose nodes no value cable
-    # reaches is idle (its render cables do not count: the chain draws a
-    # through wire over it)
-    cabled: set[str] = set()
+        n.ports = [q.port(hit) for q in specs.get(n.id, ())]
+    wires: dict[str, int] = {}                  # each node's cable count
     for c in view.cables:
-        if c.kind == "render":
-            continue
-        for nid in (view.pins.get(c.src_port, ("",))[0], view.pins.get(c.dst_port, ("",))[0]):
-            ref = nodes[nid].ref if nid in nodes else None
-            if isinstance(ref, rgraph.Effect):
-                cabled.add(ref.effect)
+        for nid in {node_of(view, c.src_port), node_of(view, c.dst_port)}:
+            wires[nid] = wires.get(nid, 0) + 1
+    for nid, n in nodes.items():
+        n.wires = wires.get(nid, 0)
+    # a Kinect's point cloud is its own kind of cloud — made of the sensor's depth by
+    # the sensor's own calibration, so not one to take for any cloud's — and is titled so
+    # (by the device the cloud node names)
+    sensor_roles = {str(getattr(d, "role", "")) for d in kinects}
+    for name, r in refs.items():
+        cloud = nodes.get(f"render:{name}")
+        if (cloud is not None and isinstance(r, rgraph.PointCloud)
+                and r.role and r.role in sensor_roles):
+            cloud.label = cloud.label.replace(LABELS["cloud"], KINECT_CLOUD, 1)
+    # which nodes sit with nothing in and out
+    named = {b.scale for b in routes if b.scale} | {b.when for b in routes if b.when}
     for n in nodes.values():
-        n.area = area_of(n)
-        # plan 33 U, plan 35 G: a node of the section that reaches nothing
+        # a node of the section that reaches nothing
         # is drawn faint, and so never idle — it was just added, or it
-        # waits to be wired in; (plan 35 G) a channel with nothing in its
-        # bin and no cable sits on MEDIA's idle line, as an idle macro does
+        # waits to be wired in; a channel with no cable is idle, as an
+        # unused macro is, whatever its bin holds
         n.faint = n.kind in FRAME_VKINDS and n.id.partition(":")[2] in gone
-        n.idle = not n.faint and (
-            (n.kind == "channel" and is_idle(n, macros, named) and channel_empty(n, reg))
-            or (n.kind != "channel" and is_idle(n, macros, named))
-            or (n.kind == "render" and effect_off(n, reg) and n.ref.effect not in cabled))
+        n.unfed = n.faint and n.id.partition(":")[2] in hungry
+        n.idle = not n.faint and (is_idle(n, macros, named)
+                                  or (n.id == GROUND_ID and not n.wires))
+        n.off = effect_off(n, reg)
+    for slug, g in (meta_groups or {}).items():
+        if not isinstance(g, Mapping):
+            continue
+        members = [str(m) for m in g.get("members") or ()]
+        nid = meta_group_id(str(slug))
+        nodes[nid] = VNode(nid, META_GROUP, str(g.get("name") or slug),
+                           status=META_GROUP_STATUS.format(ids=", ".join(members) or "no analyzer"))
     view.nodes = list(nodes.values())
-    # plan 37 P3: an effect is laid where its consumers are (`laid_areas`)
-    for nid, area in laid_areas(view).items():
-        nodes[nid].area = area
-    _columns(view, render_graph)
-    attach_groups(view, groups, table)      # plan 40 T2: after the nodes and cables
-    refresh(view, reg, router, lanes)
+    attach_groups(view, groups, table)      # after the nodes and cables
+    attach_clusters(view, listed, open_clusters)
+    refresh(view, reg, router)
     return view
 
 
-def routes_held(table, reg: Registry, router: Router | None) -> dict[int, str]:
-    """The routes node mode holds off now, by `id`, each with what is true of it after a
-    leave: `NODE_MODE_HOLDS` of a route that comes back (the owner, row 711), `LOOP_OFF` of
-    one a loop will cut, and nothing of one that was off already (switched off, or on a param
-    no route can move). `Bindings.node_held` is asked once: this is per frame, not per route."""
-    held = table.node_held() if getattr(table, "node_desk", None) is not None else None
-    if not held:
-        return {}
-    stays = getattr(router, "modgraph_stays_cut", ()) if router is not None else ()
-    out: dict[int, str] = {}
-    for b in table.routes():
-        if table.node_holds(b, held):
-            p = reg.get(b.target)
-            if not b.enabled or p is None or not p.modulatable:
-                out[id(b)] = ""
-            else:
-                out[id(b)] = LOOP_OFF if (b.source, b.target) in stays else NODE_MODE_HOLDS
-    return out
-
-
-def route_said(b, table, reg: Registry, cut: bool = False, held: str = "") -> tuple[float, str]:
+def route_said(b, table, reg: Registry, cut: bool = False) -> tuple[float, str]:
     """A route's effective depth — `value × scale × Π depth subscribers`,
     the arithmetic `Router.modulate` runs — and the words its hover says:
-    the depth, the op, what scales it, its gate, a loop's cut, and `held`:
-    what `routes_held` says of it."""
+    the depth, the op, what scales it, its gate and a loop's cut."""
     subs = list(table.depth_subs(b)) if hasattr(table, "depth_subs") else []
     depth = float(b.value)
     said = [f"depth {b.value:+.2f}", b.op]
@@ -1975,8 +1979,6 @@ def route_said(b, table, reg: Registry, cut: bool = False, held: str = "") -> tu
         said.append(f"while {b.when}")
     if cut:
         said.append(LOOP_OFF)
-    if held:
-        said.append(held)
     return depth, "  ".join(said)
 
 
@@ -1994,20 +1996,29 @@ def _macro_n(mid: str) -> int:
 
 def _sub_group(pid: str, p: Param | None) -> str:
     """A param port's group on its node — what folds: its param group's
-    next segment (`fx.acid.*` all one; `view.*` by its group), so a big
-    node lists its params in runs."""
+    next segment (`output.2.*` all one; `view.*` by its group), a node's
+    by the id rule its node's (`acid.1`, `hands.2`), so a big node lists
+    its params in runs."""
     if p is None:
         return ""
-    if p.group in ("fx", "ghost", "output"):
+    node = rgraph.effect_owner(pid)
+    if node is not None:
+        return node
+    if p.group in ("hands.node", "guide"):
+        return node_owner(pid) or p.group
+    if p.group in ("fx", "output"):
         seg = pid.split(".")
         return ".".join(seg[:2]) if len(seg) > 2 else p.group
-    if p.group == "view":           # the pattern node's (`_view_owner`), 2026-10-27
-        key = pid.partition(".")[2]
-        if key.startswith("pattern"):
-            return "pattern"        # the selector and the mix, with the eight inputs
-        if key.startswith("media_"):
-            return "media"
+    if p.group == PATTERN_KIND:     # the pattern node's: the selector, the mix and
+        # the eight inputs in one run, then its media layer's
+        return "media" if pid.rpartition(".")[2].startswith("media_") else PATTERN_KIND
     return p.group
+
+
+# a param drawn on another group's node than its own: the global trigger sets
+# the clock's downbeat, so it is a port of the tempo node (``group:tempo``)
+# DEBT: lfo-trigger-id
+ON_GROUP = {"lfo.trigger": "tempo"}
 
 
 def _group_node(nodes: dict[str, VNode], group: str, add_node) -> VNode:
@@ -2016,7 +2027,7 @@ def _group_node(nodes: dict[str, VNode], group: str, add_node) -> VNode:
     return nodes.get(nid) or add_node(VNode(nid, "group", group_title(group)))
 
 
-def refresh(view: View, reg: Registry, router: Router | None, lanes=None,
+def refresh(view: View, reg: Registry, router: Router | None,
             collapsed: Callable[[str], bool] | None = None) -> None:
     """This frame's readings on an already built view: each source port's
     and each cable's reading, each param port's effective value, and which
@@ -2024,14 +2035,21 @@ def refresh(view: View, reg: Registry, router: Router | None, lanes=None,
     effective depth and words (a macro's depth subscriber turning, a
     depth dragged on ROUTING: `key` leaves the values out, so neither
     rebuilds the view). Cheap: no structure changes. A node `collapsed`
-    says true for (plan 28 N7) reads only what its lines show — its
+    says true for reads only what its lines show — its
     patched ports, its outputs and a macro's knob — not every port."""
     table = getattr(router, "table", None) if router is not None else None
     cut = set(getattr(router, "modgraph_cut", ()) or ()) if router is not None else set()
     layer_of = getattr(table, "layer_of", None)
-    route_rest = routes_held(table, reg, router) if table is not None else {}
+    feeds = router.feeds if router is not None else None      # one look a frame, not one a cable
+    seen: dict[str, float | None] = {}      # an address's reading is one for the frame
+
+    def read(addr: str) -> float | None:
+        if addr not in seen:
+            seen[addr] = reading(router, addr, feeds)
+        return seen[addr]
+    owners = view.source_owners()
     for n in view.nodes:
-        if n.layer and layer_of is not None:      # plan 28 N5: the latch, read each frame
+        if n.layer and layer_of is not None:      # the latch, read each frame
             up = layer_of(n.role or None)
             n.up = up == n.layer
             for port in n.ports:
@@ -2043,10 +2061,10 @@ def refresh(view: View, reg: Registry, router: Router | None, lanes=None,
                     pick and port.param is not None):
                 continue
             if port.addr is not None:
-                port.live = reading(router, port.addr, lanes)
+                port.live = read(port.addr)
             elif port.param is not None:
                 port.live = _norm(reg.get(port.param))
-    for c in view.cables:
+    for c, hit in zip(view.cables, owners, strict=True):
         if c.kind == "render":
             continue
         at = c.ref if c.kind == NODE_MODE else None     # (a name: testing `c.ref` narrows it)
@@ -2056,19 +2074,191 @@ def refresh(view: View, reg: Registry, router: Router | None, lanes=None,
         if knob:
             c.live = _norm(reg.get(at[1].target)) if at is not None else c.live
         elif c.addr is not None:
-            c.live = reading(router, c.addr, lanes)
+            c.live = read(c.addr)
         elif c.kind == "sub":
             c.live = _norm(reg.get(c.ref[0]))
             c.label = sub_said(c.ref[1])
         if c.kind == "route" and table is not None:
             b = c.ref
-            c.depth, c.label = route_said(b, table, reg, (b.source, b.target) in cut,
-                                          route_rest.get(id(b), ""))
+            c.depth, c.label = route_said(b, table, reg, (b.source, b.target) in cut)
         grey = False
-        hit = view.owner(c.src_port)
         if hit is not None and (hit[0].grey or (hit[1] is not None and not hit[1].up)):
             grey = True                  # a lost device, or a desk layer that is down
         c.dormant = c.off or grey or (c.kind != "sub" and not knob and c.live is None)
+
+
+# ---------------------------------------------------------------- the view as values
+
+def node_ref(r: Any, pad: Any = None) -> NodeRef | None:
+    """What live object `r` (a node's `ref`) is, as a `NodeRef`; None for
+    none. `pad`: the gamepad adapter the panel draws (`NodeRef.primary`)."""
+    if r is None:
+        return None
+
+    def word(name: str) -> str:
+        try:
+            got = getattr(r, name, "")
+        except Exception:  # noqa: BLE001 — a device's status may fail to read: no words
+            return ""
+        return got if isinstance(got, str) else ""
+    try:
+        channels = tuple(r.channel_names()) if callable(getattr(r, "channel_names", None)) else ()
+    except Exception:  # noqa: BLE001 — a line never takes the page down
+        channels = ()
+    entry = getattr(r, "entry", None)
+    io = getattr(r, "io", None)
+    return NodeRef(
+        types=class_names(r),
+        name=word("name"), effect=word("effect"), kind=word("kind"), role=word("role"),
+        id=word("id"), status=word("status"), said=word("said"), refused=word("refused"),
+        inputs=tuple(str(a) for a in getattr(r, "inputs", ()) or ()),
+        subs=tuple(_sub_ref(x) for x in getattr(r, "subs", ()) or () if isinstance(x, Sub)),
+        channels=tuple(str(c) for c in channels),
+        entry=copy.deepcopy(dict(entry)) if isinstance(entry, Mapping) else {},
+        primary=io is not None and io is pad)
+
+
+def row_ref(b: Binding) -> RowRef:
+    """Row `b` as a `RowRef`."""
+    return RowRef(b.source, b.target, b.op, float(b.value), bool(b.enabled), b.scale, b.when,
+                  str(b.layer or ""), is_meta_row(b))
+
+
+def _sub_ref(s: Sub) -> SubRef:
+    return SubRef(s.base, tuple(s.depth) if s.depth is not None else None, float(s.lo), float(s.hi))
+
+
+def cable_ref(r: Any) -> Any:
+    """What live object `r` (a cable's `ref`, or a part of one) is, as a
+    value: a row a `RowRef`, a subscriber a `SubRef`, a modifier a `ModRef`,
+    a wire a `WireRef`, a tuple of them a tuple; words and numbers as they are."""
+    if r is None or isinstance(r, (str, int, float, bool)):
+        return r
+    if isinstance(r, Binding):
+        return row_ref(r)
+    if isinstance(r, Sub):
+        return _sub_ref(r)
+    if isinstance(r, rgraph.Wire):
+        return WireRef(r.src, r.dst, float(r.depth))
+    if isinstance(r, modmod.Modifier):
+        return ModRef(r.id, r.kind, tuple(r.inputs), str(getattr(r, "address", "") or ""))
+    if isinstance(r, tuple):
+        return tuple(cable_ref(x) for x in r)
+    return None
+
+
+def node_words(n: VNode, spec: Any = None, clouds: Iterable[str] = ()) -> NodeWords:
+    """What the side pane says of node `n` (`NodeWords`), worked out here
+    from its id, its object and `spec` (the loaded patch's graph spec) and
+    `clouds` (the roles of the registry's cloud devices)."""
+    name = n.id.partition(":")[2] if n.id.startswith("render:") else ""
+    canvas = (kind_of(name) or "") if name else ""
+    pin_name = spec_name(n.id)[0]
+    pad_kind = (kind_of(pin_name) or "") if pin_name else ""
+    pads = tuple((tuple(f"{pin_name}.{key}" for key in pad.keys), pad.label, pad.flip)
+                 for pad in NODE_PADS.get(pad_kind, ()))
+    device, devices, listed = "", (), ()
+    if is_a(n.ref, "PointCloud") and pin_name:
+        listed = tuple(clouds)
+        device = next((str(c.device or "") for c in (getattr(spec, "clouds", None) or ())
+                       if c.name == pin_name), "")
+        devices = (*listed, *((device,) if device and device not in listed else ()), "")
+    ref_name = getattr(n.ref, "name", "")
+    frame = n.kind in FRAME_VKINDS and bool(name)
+    return NodeWords(
+        canvas=canvas, head=side_head(n) if n.kind in FRAME_VKINDS else "", pads=pads,
+        switch=switch_id(ref_name) if is_a(n.ref, "SwitchNode") and ref_name else "",
+        inputs=tuple(f"rin:{ref_name}/{p}" for p in rgraph.SWITCH_PORTS)
+        if is_a(n.ref, "SwitchNode") and ref_name else (),
+        letter=(rgraph.channel_letter(n.id.partition(":")[2]) or "") if n.kind == "channel" else "",
+        device=device, devices=devices, listed=listed,
+        needs=needs_input(n) if frame else "",
+        never=(drop_refusal(name, n.label) or "") if frame else "",
+        asks=inlet_choices(name) if frame else (), source=is_source(name) if frame else False)
+
+
+def _with(x: VNode | VCable, **changes: Any) -> Any:
+    """`dataclasses.replace` for a node or a cable, which have no
+    `__post_init__` and hold only their fields: a copy of its fields with
+    `changes`, without `replace`'s walk of the class's fields."""
+    out = object.__new__(type(x))
+    out.__dict__.update(x.__dict__, **changes)
+    return out
+
+
+def values(view: View, *, epoch: int = 0, pad: Any = None, clouds: Iterable[str] = ()) -> View:
+    """`view` as a client may hold it: the same nodes, cables, groups and
+    clusters, each `ref` a value (`node_ref`, `cable_ref`), each node's
+    `home` and whether it is `outside` the loadable patch said, each node
+    with what its side pane says of it (`node_words`, `clouds` the registry's
+    cloud devices) and each cable with its words (`cable_words`) and a field
+    wire's depths into a knob (`depth_choices`), no graph
+    spec (its wires as `WireRef`, the preset-only nodes `shown`). The ports
+    are `view`'s own: `refresh` moves their readings, and `refresh_values`
+    the nodes' and cables' onto this copy."""
+    clouds = tuple(clouds)
+
+    def valued(n: VNode) -> VNode:
+        ref = node_ref(n.ref, pad)
+        if ref is not None and is_a(n.ref, "PointCloud"):
+            ref = replace(ref, said=getattr(n, "said", ""))
+        return _with(n, ref=ref, home=home(n), outside=outside(n),
+                     words=node_words(n, view.spec, clouds))
+    nodes = {id(n): valued(n) for n in view.nodes}
+    cables = {id(c): _with(c, ref=cable_ref(c.ref), words=cable_words(view, c),
+                           depths=tuple(depth_choices(c.ref)) if (
+                               c.kind == "render" and c.depth is not None) else ())
+              for c in view.cables}
+
+    def node(n: VNode) -> VNode:
+        got = nodes.get(id(n))
+        return got if got is not None else valued(n)
+
+    def rows(held: Mapping[str, list[VCable]]) -> dict[str, list[VCable]]:
+        return {pin: [cables.get(id(c)) or replace(c, ref=cable_ref(c.ref),
+                                                   words=cable_words(view, c)) for c in cs]
+                for pin, cs in held.items()}
+    groups = [replace(g, members=[node(m) for m in g.members], rows=rows(g.rows),
+                      nodes=list(g.nodes), kept_by_host=copy.deepcopy(list(g.kept_by_host)))
+              for g in view.groups]
+    clusters = [replace(c, head=node(c.head), members=[node(m) for m in c.members],
+                        rows=rows(c.rows))
+                for c in view.clusters]
+    wires = view.spec.all_wires() if view.spec is not None else ()
+    return View(nodes=list(nodes.values()), cables=list(cables.values()), pins=dict(view.pins),
+                groups=groups, clusters=clusters,
+                wires=tuple(WireRef(w.src, w.dst, float(w.depth)) for w in wires),
+                shown=patch_only(view), loaded=view.spec is not None, epoch=epoch)
+
+
+def refresh_values(held: View, view: View) -> None:
+    """This frame's readings of `view` (`refresh`) onto `held`, the copy
+    `values` made of it: each node's layer being up, each cable's reading,
+    depth, words and whether it is dormant. The ports are shared."""
+    for a, b in zip(view.nodes, held.nodes, strict=True):
+        b.up = a.up
+    for c, d in zip(view.cables, held.cables, strict=True):
+        d.live, d.depth, d.label, d.dormant = c.live, c.depth, c.label, c.dormant
+
+
+def groups_key(groups: Any) -> tuple:
+    """What the loaded patch's `groups` entries are made of, cheaply compared
+    each read: a group made, opened, renamed or spawned is a new view."""
+    return tuple((g.get("id"), g.get("name"), tuple(g.get("nodes") or ()), bool(g.get("open")),
+                  g.get("patch"), len(g.get("kept_by_host") or ()))
+                 for g in groups or () if isinstance(g, dict))
+
+
+def interfaces(devices: Any, opened: Iterable[str]) -> frozenset[str]:
+    """Of the node ids `opened`, those of an interface (an ``audio-in``
+    device of `devices`), whose analyzers are drawn: expanding any other
+    node leaves the view as it is."""
+    asked = frozenset(opened)
+    if not asked:
+        return frozenset()
+    mine = {f"device:{getattr(d, 'role', '')}" for d in devices or ()
+            if getattr(d, "kind", "") == "audio-in"}
+    return frozenset(asked & mine)
 
 
 def key(table: Bindings, reg: Registry, router: Router | None, devices,
@@ -2077,7 +2267,7 @@ def key(table: Bindings, reg: Registry, router: Router | None, devices,
     identity and the fields that make cables), the macros' and the
     modifiers' serials, the registry's add / remove serial, each device's
     status and port count, the render graph and the spec, every effect's
-    on switch (an off effect is idle: review round 1). The page builds
+    on switch (an off effect is idle). The page builds
     a new view only when this moves."""
     rows = tuple((id(b), b.source, b.target, b.op, b.enabled, b.scale, b.when)
                  for b in table.bindings)          # not `value`: `refresh` follows a depth
@@ -2089,14 +2279,15 @@ def key(table: Bindings, reg: Registry, router: Router | None, devices,
         out = []
         for d in devices:
             try:
-                out.append((getattr(d, "role", ""), d.status, len(d.sources)))
+                out.append((getattr(d, "role", ""), d.status, len(d.sources),
+                            d.source if getattr(d, "kind", "") == "analyzer" else ""))
             except Exception:  # noqa: BLE001
-                out.append((getattr(d, "role", ""), "error", 0))
+                out.append((getattr(d, "role", ""), "error", 0, ""))
         devs = tuple(out)
     labels = getattr(router, "labels", {}) if router is not None else {}
     return (id(table), rows, getattr(table, "macros_serial", 0), subs,
             getattr(table, "modifiers_serial", 0), getattr(reg, "serial", len(reg)),
-            devs, id(render_graph), id(spec), len(labels.get("lane") or ()),
+            devs, id(render_graph), id(spec),
             tuple(labels.get("lfo") or ()), tuple(labels.get("env") or ()),
             frozenset(getattr(router, "modgraph_cut", ()) or ()) if router is not None else (),
             effect_switches(reg), seq_key(reg), channel_bins(reg),
@@ -2104,7 +2295,7 @@ def key(table: Bindings, reg: Registry, router: Router | None, devices,
 
 
 def seq_key(reg: Registry) -> tuple:
-    """What the sequencer's binding cables are made of (plan 31 G1), for
+    """What the sequencer's binding cables are made of, for
     `key`: each lane's envelope, whether a step is on and its mute, and the
     transport — a step toggled from the grid or the APC40 rebuilds the view
     only when it moves a lane between empty and not."""
@@ -2115,258 +2306,49 @@ def seq_key(reg: Registry) -> tuple:
 
 # ---------------------------------------------------------------- layout
 
-# plan 28 N9 — the canvas organised by concern (the owner's decision of
-# 2026-10-20: "all things audio need to live in one area; all things
-# geometry … another; all things shader … another"). Five areas, left to
-# right, so the wires read one way: the controllers, the audio (the
-# analyzer is a source: what the music says, read by the modulation and
-# the look), the modulation (the LFOs, the modifiers, the macros), then
-# the two the sources feed — the geometry and the shaders, the render
-# graph's own order (the shape is drawn by the scene, the scene feeds the
-# effects, the effects the outputs). A group no area claims goes to the
-# small `OTHER` area, stacked under the audio in its column.
-#
-# Plan 32 T10 adds a sixth, *media*, between the modulation and the
-# geometry: the eight channels are sources of pictures (what the folder
-# and the feeds say), read by the shaders (an output, an effect's aux, the
-# backdrop under the scene) and by the faces.
-#
-# Plan 35 G: the frame's areas by primitive, the way a picture is made —
-# media, the scene, the look-back, the effects, the outputs — where the
-# geometry and the shaders were: the frame is ordinary nodes now, so the
-# areas name what each is, not the pipelines it used to be part of.
-CONTROLLERS, AUDIO, MODULATION, MEDIA = "controllers", "audio", "modulation", "media"
-SCENE_AREA, LOOKBACK_AREA, EFFECTS_AREA, OUTPUTS_AREA = "scene", "lookback", "effects", "outputs"
-OTHER = "other"
-AREAS = (CONTROLLERS, AUDIO, MODULATION, MEDIA, SCENE_AREA, LOOKBACK_AREA, EFFECTS_AREA,
-         OUTPUTS_AREA)                                       # left to right
-SHARES = {OTHER: AUDIO}       # an area drawn under another's, in its column
-ORDER = (CONTROLLERS, AUDIO, OTHER, MODULATION, MEDIA, SCENE_AREA, LOOKBACK_AREA, EFFECTS_AREA,
-         OUTPUTS_AREA)
+# the canvas's units (`SCALE`, `COL_W`, `ROW_H`, `HEAD_H`, `BAND_AIR`, `GAP`) are `graphmodel`'s
 
-# the one table: a node's area by its kind, a group node by its id
-# (``group:<param group>``), a render node by its class (or a base class)
-AREA: dict[str, str] = {
-    # by kind
-    "device": CONTROLLERS, "source": CONTROLLERS,
-    "analyzer": AUDIO,
-    "lfo": MODULATION, "env": MODULATION, SEQ: MODULATION,
-    "modifier": MODULATION, "macro": MODULATION,
-    "output": OUTPUTS_AREA, "channel": MEDIA,
-    # a group node, by its param group
-    "group:band": AUDIO, "group:bands": AUDIO, "group:tempo": AUDIO,
-    "group:master": AUDIO, "group:audio": AUDIO, "group:scene": AUDIO,
-    "group:lfo": MODULATION, "group:mod": MODULATION, "group:macro": MODULATION,
-    "group:env": MODULATION, "group:seq": MODULATION,
-    "group:pad": CONTROLLERS,
-    "group:view": SCENE_AREA, "group:rot": SCENE_AREA, "group:pattern": SCENE_AREA,
-    "group:camera": SCENE_AREA, "group:eye": SCENE_AREA, "group:ghost": SCENE_AREA,
-    "group:hands": SCENE_AREA, "group:cloud": SCENE_AREA, "group:backdrop": SCENE_AREA,
-    "group:dream": LOOKBACK_AREA,
-    "group:fx": EFFECTS_AREA,
-    "group:output": OUTPUTS_AREA, "group:overlay": OUTPUTS_AREA,
-    "group:media": MEDIA, "group:switch": MEDIA,
-    # a render node, by its class. The scene: what it draws and what it is
-    # laid on — the shape, the hands, their layers and guides, a cloud, the
-    # camera it draws through, the backdrop
-    f"render:{CAMERA}": SCENE_AREA,
-    "Shape": SCENE_AREA, "Hands": SCENE_AREA, "HandsLayer": SCENE_AREA, "Readout": SCENE_AREA,
-    "PointCloud": SCENE_AREA, "Scene": SCENE_AREA, "BackdropNode": SCENE_AREA,
-    # the look-back: the ring's pictures
-    "History": LOOKBACK_AREA, "EchoNode": LOOKBACK_AREA, "DreamNode": LOOKBACK_AREA,
-    # the effects and what lays or crops a picture between them (a copy is
-    # an `Effect`: found by its base class)
-    "Effect": EFFECTS_AREA, "Composite": EFFECTS_AREA, "ResizeNode": EFFECTS_AREA,
-    # the windows and All outputs
-    "Output": OUTPUTS_AREA, "GroundNode": OUTPUTS_AREA,
-    # the media channels (plan 32 T10), and (plan 33 U) the pictures made
-    # beside them: the pattern the faces draw, a switch picking one of them,
-    # a delay's last frame — and any effect or composite made of the media
-    # alone (`media_made`, by `area_of`)
-    "MediaNode": MEDIA, "PatternNode": MEDIA, "SwitchNode": MEDIA, "Delay": MEDIA,
-}
-# An area's title over its column. Lower case with the rest of the
-# interface (2026-11-10, the owner: "remove all caps from the interface");
-# the words themselves are unchanged, and nothing stores one — an area is
-# keyed by its constant, never by its title.
-TITLES = {CONTROLLERS: "controllers", AUDIO: "audio", OTHER: "other",
-          MODULATION: "modulation", MEDIA: "media", SCENE_AREA: "scene",
-          LOOKBACK_AREA: "look-back", EFFECTS_AREA: "effects", OUTPUTS_AREA: "outputs"}
-# a title too long for its room at the floor size (review round 1)
-SHORT_TITLES = {CONTROLLERS: "ctrl", AUDIO: "aud", OTHER: "oth", MODULATION: "mod",
-                MEDIA: "med", SCENE_AREA: "scn", LOOKBACK_AREA: "lkb", EFFECTS_AREA: "fx",
-                OUTPUTS_AREA: "out"}
-# 2026-10-26 (the laptop's own screen): the canvas's text, boxes, pins and
-# spacing all a quarter bigger than the panel's — one factor, so the
-# layout's units still hold what the page draws in them; each unit whole
-# (the editor puts a node on a whole pixel: a half one reads as a drag)
-SCALE = 1.25
-COL_W = float(round(260 * SCALE))  # canvas units between two columns
-ROW_H = float(round(22 * SCALE))   # one port line
-HEAD_H = float(round(34 * SCALE))  # a node's title and padding
-GAP = float(round(28 * SCALE))     # between two nodes of a column
-TITLE_H = float(round(64 * SCALE))  # an area's title, above its first node
-IDLE_H = HEAD_H        # an area's idle line
+
+CAMERA_DROP = float(round(15 * ROW_H))   # the camera's row under the chain's: past a shape's thumbnail
 
 
 def chain_layout(names: Iterable[str], at: tuple[float, float]) -> dict[str, list[int]]:
     """Render nodes `names` laid left to right from `at` (layout units),
     one column (`COL_W`) apart on one row: their layout map entries by
-    canvas id (plan 36 T5: a new loadable patch's chain, a starter's group)."""
+    canvas id (a starter's group)."""
     x, y = at
     return {f"render:{n}": [round(x + i * COL_W), round(y)] for i, n in enumerate(names)}
 
 
-def area_of(n: VNode) -> str:
-    """The area node `n` is laid out in (`AREA`): a group node by its id, a
-    render node by its class or a base of it (a render class no row names
-    is an effect's: it is in the picture's chain), every other node by its
-    kind; a node the table does not name is `OTHER`. Plan 33 T6: an
-    effect, composite or switch made of the media alone (`media_made`) is
-    the media's."""
-    if n.kind == "group" or n.id == f"render:{CAMERA}":
-        return AREA.get(n.id, OTHER)
-    if n.kind in FRAME_VKINDS and n.ref is not None:
-        if media_made(n.ref):
-            return MEDIA
-        for cls in type(n.ref).__mro__:
-            if cls.__name__ in AREA:
-                return AREA[cls.__name__]
-        return EFFECTS_AREA
-    return AREA.get(n.kind, OTHER)
-
-
-def area_column(area: str) -> int | None:
-    """Area `area`'s place left to right (`AREAS`; an area drawn under
-    another's, `SHARES`, at that one's); None for an area of no column."""
-    area = SHARES.get(area, area)
-    return AREAS.index(area) if area in AREAS else None
-
-
-def laid_areas(view: View) -> dict[str, str]:
-    """Plan 37 P3, D5 (the rules): the nodes `area_of` lays in the effects
-    that are laid where their consumers are instead, so no cable runs back
-    across areas — by node id, the area each is laid in.
-
-    An effect, copy, composite or resize (a node of the frame `area_of`
-    gives the effects) whose consumers sit left of the effects is laid in
-    the leftmost of their areas that is not left of what feeds it: with
-    one consumer area that is D5's rule (`acid-scene`'s acid.2, between
-    the scene and the look-back, is the look-back's), with several the
-    leftmost (acid.2 also feeds a composite: it still sits in LOOK-BACK, so
-    that cable runs right). Tie-breaks: a consumer left of what feeds the
-    node (a picture of the scene taken back into a switch) is a return by
-    design and does not count; neither does a cable kept for the next
-    frame (`kept`: into a look-back's or a delay's `image`) — such a cable
-    is not counted as a consumer but still counts in `makers`, as a feed
-    bounding its taker from the left, so "not left of what feeds it"
-    holds across every drawn cable, kept ones included; a consumer of
-    no area is not counted; a chain whose only consumer is in another area
-    goes there whole (consumers first, to a fixed point); what feeds the
-    node bounds it from the left (a node of the chain at the earliest
-    area its own feeds allow). A node with no consumer left of the
-    effects keeps the effects.
-
-    Plan 36's rule holds: this names an *area*, the one `layout` lays an
-    unplaced node in — a node with a saved position keeps it (`layout`
-    skips what `placed` holds), nothing re-lays on a later frame, and a
-    tidy lays out by the same areas. To reverse: drop the call in `build`."""
-    by = {n.id: n for n in view.nodes}
-    col = {k: area_column(n.area) for k, n in by.items()}
-    free = [k for k, n in by.items() if n.kind in FRAME_VKINDS and n.area == EFFECTS_AREA]
-    if not free:
-        return {}
-    makers: dict[str, list[str]] = {}
-    takers: dict[str, list[str]] = {}
-    for c in view.cables:
-        a, b = node_of(view, c.src_port), node_of(view, c.dst_port)
-        if a == b or a not in by or b not in by:
-            continue
-        makers.setdefault(b, []).append(a)
-        if not kept(c, by[b]):
-            takers.setdefault(a, []).append(b)
-    movable = set(free)
-    # The caps (len(free) + 1 passes each): a pass carries a change one more
-    # node along a chain, so for any chain without a loop — all a built
-    # graph can hold (a loop closes only through a kept cable, which is no
-    # consumer here) — both passes settle before the cap. Should a cap be
-    # hit, the result is partial: some nodes not yet where the rule would
-    # lay them (never a saved position moved; only areas named).
-    # the earliest column each may sit at: past every fixed node feeding it
-    lo = dict.fromkeys(free, 0)
-    for _ in range(len(free) + 1):
-        moved = False
-        for k in free:
-            feeds = [lo[m] if m in movable else col[m] for m in makers.get(k, ())]
-            v = max((f for f in feeds if f is not None), default=0)
-            if v > lo[k]:
-                lo[k], moved = v, True
-        if not moved:
-            break
-    # where each is laid: the leftmost of its consumers' (as laid) not left of `lo`
-    home = {k: col[k] for k in free}
-    at = dict(home)
-    for _ in range(len(free) + 1):
-        moved = False
-        for k in free:
-            seen = [at[t] if t in movable else col[t] for t in takers.get(k, ())]
-            seen = [s for s in seen if s is not None and s >= lo[k]]
-            v = min(seen) if seen and min(seen) < home[k] else home[k]
-            if v != at[k]:
-                at[k], moved = v, True
-        if not moved:
-            break
-    return {k: AREAS[at[k]] for k in free if at[k] != home[k]}
+def new_layout(at: tuple[float, float]) -> dict[str, list[int]]:
+    """A new loadable patch's layout from `at`: the scene chain
+    (`NEW_CHAIN`), the picture flowing left to right, its camera under the shape."""
+    laid = chain_layout(NEW_CHAIN, at)
+    laid[f"render:{NEW_CAMERA}"] = [round(at[0]), round(at[1] + CAMERA_DROP)]
+    return laid
 
 
 # which kinds may sit idle (`is_idle`): a node of any other kind is always
-# drawn — the analyzer, a modifier just picked (it is dropped onto a cable
-# next), a render node, a connected device, a placeholder (it has rows);
-# plan 35 G: a channel, while its bin is empty too (`channel_empty`)
-IDLE_KINDS = ("macro", "lfo", "env", SEQ, "group", "device", "channel")
-IDLE_NOUNS = {"macro": ("idle macro", "idle macros"), "lfo": ("idle LFO", "idle LFOs"),
-              "env": ("idle envelope", "idle envelopes"),
-              SEQ: ("idle sequencer", "idle sequencers"),
-              "group": ("idle param group", "idle param groups"),
-              "effect": ("off effect", "off effects"),
-              "channel": ("empty channel", "empty channels"),
-              "off": ("off device", "off devices"), "lost": ("lost device", "lost devices")}
-# plan 32 T10 drew the backdrop's group node always; plan 35 G: the
-# backdrop is a node of the section, drawn when wired or declared, and its
-# group node idles like any group (none is always drawn)
+# drawn — a modifier just picked (it is dropped onto a cable next), a
+# render node, a connected device, an analyzer's device, a placeholder (it has rows)
+IDLE_KINDS = ("macro", "lfo", "env", SEQ, "group", "device")
+# No group node is always drawn: each idles like any group.
 ALWAYS_DRAWN: tuple[str, ...] = ()
-NOUN_ORDER = ("macro", "lfo", "env", SEQ, "effect", "channel", "group", "off", "lost")
 
 
 def effect_off(n: VNode, reg: Registry | None) -> bool:
-    """Is render node `n` an effect switched off (`fx.<effect>.on` false
+    """Is render node `n` an effect switched off (`<effect>.on` false
     when the view is built)? Not `Effect.on(frame)`: a mix at 0 or the
     stack bypassed would reshape the chain mid-show."""
     if not isinstance(n.ref, rgraph.Effect) or reg is None:
         return False
-    p = reg.get(f"fx.{n.ref.effect}.on")
+    p = reg.get(f"{n.ref.effect}.on")
     return p is not None and not bool(p.value)
 
 
-def channel_empty(n: VNode, reg: Registry | None) -> bool:
-    """Is node `n` a media channel with nothing to show and nothing to say
-    (plan 32 T10): no cable at either end, no param of it named by a
-    route, and every entry of its bin empty (`reg.media`, the channels the
-    ``media.*`` params write)? Such a channel sits on its area's idle line,
-    as an unused macro does; one with a source in its bin is drawn though
-    nothing reads it yet — it is what a wire would start from."""
-    if not isinstance(n.ref, rgraph.MediaNode) or n.wires:
-        return False
-    if any(p.patched for p in n.ports):
-        return False
-    media = getattr(reg, "media", None)
-    ch = getattr(media, "channels", {}).get(n.ref.channel) if media is not None else None
-    return ch is None or not any(ch.bin)
-
-
 def channel_bins(reg: Registry) -> tuple:
-    """Which channels hold anything, for `key`: a bin filled or emptied on
-    the MEDIA page rebuilds the view (an empty channel is idle)."""
+    """Which channels hold anything, for `key` and `picture_choices`: a bin
+    filled or emptied on the MEDIA page rebuilds the view."""
     media = getattr(reg, "media", None)
     chans = getattr(media, "channels", None) or {}
     return tuple(c for c, ch in chans.items() if any(getattr(ch, "bin", ())))
@@ -2374,7 +2356,7 @@ def channel_bins(reg: Registry) -> tuple:
 
 def effect_switches(reg: Registry) -> tuple:
     """Every effect's on switch, for `key`: turning one on or off from the
-    FX page rebuilds the view (an off effect with no cable is idle)."""
+    FX page rebuilds the view (an off effect's title is quiet)."""
     group = getattr(reg, "group", None)
     params = group("fx") if group is not None else ()
     return tuple((p.id, bool(p.value)) for p in params if p.id.endswith(".on"))
@@ -2383,16 +2365,16 @@ def effect_switches(reg: Registry) -> tuple:
 def is_idle(n: VNode, macros: Mapping[str, Macro] | None = None,
             named: Iterable[str] = ()) -> bool:
     """Does node `n` sit with nothing in and nothing out — not drawn by
-    default (plan 28 N9)? No cable starts or ends on it (`VNode.wires`), no
+    default? No cable starts or ends on it (`VNode.wires`), no
     route names one of its params as its `scale` or its sources as its
     `when` (`named`: neither is drawn as a cable), and: a macro has no
     label and no subscriber (an idle knob of the meta controller's eight — the picker
     names one to bring it on); an LFO and a group node are idle on that
     alone; a device only while it is lost or off (grey, not a placeholder:
-    a connected device is drawn even unmapped — it says the meta controller has it).
-    An effect switched off is idle by `build`'s own rule (`effect_off`,
-    review round 1): its render cables do not count, a value cable on any
-    node of that effect does."""
+    a connected device is drawn even unmapped — it says the meta controller has it),
+    never an analyzer's, resting or not (its node is the one way to open it),
+    nor an interface's (the one node its analyzers stand under).
+    A render node is never idle: an effect switched off stays drawn (`VNode.off`)."""
     if n.kind not in IDLE_KINDS or n.wires or n.id in ALWAYS_DRAWN:
         return False
     names = set(named)
@@ -2402,636 +2384,38 @@ def is_idle(n: VNode, macros: Mapping[str, Macro] | None = None,
         m = (macros or {}).get(n.id)
         return m is None or m.empty
     if n.kind == "device":
-        return n.grey and not n.placeholder
+        return (n.grey and not n.placeholder
+                and getattr(n.ref, "kind", "") not in ("analyzer", "audio-in"))
     return True
 
 
-def _idle_noun(n: VNode) -> str:
-    if isinstance(n.ref, rgraph.MediaNode):
-        return "channel"
-    if n.kind == "render":
-        return "effect"
-    if n.kind == "device":
-        return "off" if n.status.rpartition(" · ")[2].strip() == "off" else "lost"
-    return n.kind
-
-
-def idle_words(nodes: Iterable[VNode]) -> str:
-    """An idle line's words: how many of each kind ("8 idle macros · 3 idle
-    LFOs", "10 off effects", "1 off device")."""
-    counts: dict[str, int] = {}
-    for n in nodes:
-        k = _idle_noun(n)
-        counts[k] = counts.get(k, 0) + 1
-    words = []
-    for kind in NOUN_ORDER:
-        k = counts.get(kind, 0)
-        if k:
-            one, many = IDLE_NOUNS[kind]
-            words.append(f"{k} {one if k == 1 else many}")
-    return " · ".join(words)
-
-def idle_id(area: str) -> str:
-    """The page's id for an area's idle line (no node of the view has it)."""
-    return f"idle:{area}"
-
-
-THROUGH = "through"    # a display-only wire over a run of hidden (off) effects
-NODE_MODE = "node_mode"    # a controller's control on a node's param (plan 57, `nodemode`)
 NODE_PIN = "node"          # the pin such a cable lands on when its param's port is another node's
 UNDER_NODE_MODE = "  (under node mode)"
-NODE_MODE_HOLDS = "off: node mode holds this param, back on leave"
 LOOP_OFF = "off: a loop needs a delay"
-# its colour, read by the canvas and the on-screen desk (not in `ui`: `ui_graph` is made
-# while `ui` is being imported, and reads this at its top)
-NODE_MODE_RGB = (0.30, 0.90, 0.55)
-LEAVE_WORDS = "a node mode cable is no row: leave the node to end it (right-click, or the side pane)"
-
-
-def throughs(view: View, shown: Callable[[VNode], bool]) -> list[VCable]:
-    """The display-only wires over the runs of hidden render nodes (review
-    round 1: an off effect with no cable is idle): from a drawn node's
-    output, through every hidden node its render cables reach, to the
-    input of each drawn node at the end of the run — one wire per (start
-    pin, end pin), kind `THROUGH`, no `ref`. Not a render edge: nothing
-    deletes it, nothing is inserted into it."""
-    out_of: dict[str, list[VCable]] = {}
-    for c in view.cables:
-        if c.kind == "render":
-            out_of.setdefault(node_of(view, c.src_port), []).append(c)
-    made: dict[str, VCable] = {}
-    for c in view.cables:
-        if c.kind != "render":
-            continue
-        s, d = view.node(node_of(view, c.src_port)), view.node(node_of(view, c.dst_port))
-        if s is None or d is None or not shown(s) or shown(d):
-            continue
-        stack, seen = [(d, (d.label,))], set()
-        while stack:
-            m, path = stack.pop()
-            if m.id in seen:
-                continue
-            seen.add(m.id)
-            for c2 in out_of.get(m.id, ()):
-                e = view.node(node_of(view, c2.dst_port))
-                if e is None:
-                    continue
-                if not shown(e):
-                    stack.append((e, (*path, e.label)))
-                    continue
-                cid = f"{THROUGH}:{c.src_port}>{c2.dst_port}"
-                if cid not in made:
-                    k = len(path)
-                    made[cid] = VCable(cid, c.src_port, c2.dst_port, c.type, kind=THROUGH,
-                                       label=f"through {k} off effect{'' if k == 1 else 's'}: "
-                                             f"{', '.join(path)}")
-    return list(made.values())
-
-
-# ---------------------------------------------------------------- the flow layout
-#
-# The owner, 2026-11-19: "This graph is read from left to right, and that's
-# what I want tidy to do" — the things moving parameters on the left, the
-# geometry, the scene and the hands after them, the picture work (the
-# look-back, the effects) nearer the outputs; and "clear cables running
-# from node to node that are not occluded behind other nodes and that have
-# room to breathe". So the canvas is laid out as a layered drawing
-# (Sugiyama's method, kept small), in four steps, each one tunable below:
-#
-# 1. columns (`_ranks`): each node's *band* (`BANDS`, by its area) is a run
-#    of columns; the bands follow one another left to right, and inside a
-#    band a node sits one column past the deepest node of its band that
-#    feeds it — so every cable inside a band runs right, and so does every
-#    cable between bands (`laid_areas` keeps a cable from running back
-#    across areas). A node fed by nothing of its band sits just left of
-#    what it feeds there, not at the band's edge.
-# 2. lanes: a cable that passes columns gets a *lane* in each (a short
-#    stand-in item, `LANE_H` tall), so the column makes room for it rather
-#    than drawing a node across it.
-# 3. order (`_order`): down each column, nodes and lanes sorted by where
-#    what they connect to sits (the barycentre, `SWEEPS` sweeps both ways),
-#    the order with the fewest crossings kept.
-# 4. heights (`_heights`): each item pulled toward the height of what it
-#    connects to (`SETTLE` sweeps), the column's order and spacing held
-#    (`FLOW_GAP` between nodes) — a cable's lanes settle on the straight
-#    line between its ends, which is where the editor draws it, and a
-#    picture cable pulls `PICTURE_PULL` times as hard, so the signal chain
-#    reads as one straight run.
-
-# a node's band by its area: the bands run left to right in their numbers'
-# order; two areas of one band share its columns, laid by their cables
-BANDS: dict[str, int] = {
-    CONTROLLERS: 0, AUDIO: 0, OTHER: 0,          # what moves the params
-    MODULATION: 1,                               # LFOs, modifiers, macros
-    MEDIA: 2, SCENE_AREA: 2,                     # what makes a picture: the shape, the hands
-    LOOKBACK_AREA: 3, EFFECTS_AREA: 3,           # what works on a picture
-    OUTPUTS_AREA: 4,
-}
-FLOW_GAP = GAP * 1.5        # between two nodes of a column ("room to breathe")
-LANE_H = ROW_H * 0.6        # a passing cable's room in a column
-PICTURE_PULL = 4.0          # a picture cable's pull on its ends, a value cable's 1
-FLOW_NODE_W = float(round(190 * SCALE))    # a node's width (as `ui_graph.NODE_W`)
-LANE_MAX = HEAD_H * 1.5       # the most room a steep cable is given (more feeds back:
-                            # a taller lane pushes its own ends apart, steepening it)
-LANE_PULL = 4.0             # a passing cable's pull on its lanes: how hard it keeps straight
-SWEEPS = 8                  # ordering sweeps (each one down and one up)
-SETTLE = 12                 # height sweeps (each one down and one up)
-PIN_DY = HEAD_H / 2         # a collapsed node's pins: on its title line
-
-
-def _flow_links(view: View, ids: set[str], extra: Iterable[VCable]
-                ) -> dict[tuple[str, str], float]:
-    """The cables between the nodes `ids` as (maker, taker) → pull: a
-    picture cable `PICTURE_PULL`, any other 1, summed per pair (capped at
-    `PICTURE_PULL`); a cable kept for the next frame (`kept`) and a node's
-    cable to itself left out — a loop by design is no part of the flow."""
-    out: dict[tuple[str, str], float] = {}
-    for c in (*view.cables, *extra):
-        a, b = node_of(view, c.src_port), node_of(view, c.dst_port)
-        if a == b or a not in ids or b not in ids:
-            continue
-        bn = view.node(b)
-        if bn is not None and kept(c, bn):
-            continue
-        w = PICTURE_PULL if c.kind in ("render", THROUGH) or c.type in RENDER_TYPES else 1.0
-        out[(a, b)] = min(PICTURE_PULL, out.get((a, b), 0.0) + w)
-    return out
-
-
-def band_of(n: VNode) -> int:
-    """Node `n`'s band (`BANDS`); an area no row names (or none: a
-    hand-made view), after the last."""
-    return BANDS.get(n.area, max(BANDS.values()) + 1)
-
-
-def _ranks(nodes: list[VNode], links: Iterable[tuple[str, str]]) -> dict[str, int]:
-    """Each node's column (step 1 of the flow layout): the bands left to
-    right, a band as many columns as its longest chain of cables; inside
-    one, a node one past the deepest node of its band feeding it (a loop's
-    closing cable left out: a DFS in view order drops each cable back onto
-    its stack), then a node fed by nothing of its band moved right to just
-    left of the nearest node it feeds there."""
-    band = {n.id: band_of(n) for n in nodes}
-    succ: dict[str, list[str]] = {}
-    for a, b in links:
-        if a != b and a in band and b in band and band[a] == band[b]:
-            succ.setdefault(a, []).append(b)
-    dag: dict[str, list[str]] = {k: [] for k in band}
-    state: dict[str, int] = {}
-    post: list[str] = []
-    for root in band:
-        if root in state:
-            continue
-        state[root] = 1
-        stack = [(root, iter(succ.get(root, ())))]
-        while stack:
-            v, it = stack[-1]
-            for w in it:
-                if state.get(w) == 1:          # back onto the stack: a loop's cable
-                    continue
-                dag[v].append(w)
-                if w not in state:
-                    state[w] = 1
-                    stack.append((w, iter(succ.get(w, ()))))
-                    break
-            else:
-                state[v] = 2
-                post.append(v)
-                stack.pop()
-    topo = post[::-1]
-    fed = {w for v in dag for w in dag[v]}
-    depth = dict.fromkeys(band, 0)
-    for v in topo:
-        for w in dag[v]:
-            depth[w] = max(depth[w], depth[v] + 1)
-    for v in post:                             # (reverse topological: what it feeds is settled)
-        if v not in fed and dag[v]:
-            depth[v] = max(depth[v], min(depth[w] for w in dag[v]) - 1)
-    start, col = {}, 0
-    for b in sorted(set(band.values())):
-        start[b] = col
-        col += 1 + max(depth[k] for k in band if band[k] == b)
-    return {k: start[band[k]] + depth[k] for k in band}
-
-
-def _crossings(order: list[list[str]], edges: list[tuple[str, str, float]],
-               rank: dict[str, int]) -> int:
-    """How many pairs of segments cross between neighbouring columns."""
-    pos = {k: i for col in order for i, k in enumerate(col)}
-    per: dict[int, list[tuple[int, int]]] = {}
-    for a, b, _ in edges:
-        per.setdefault(rank[a], []).append((pos[a], pos[b]))
-    total = 0
-    for segs in per.values():
-        segs.sort()
-        seen: list[int] = []
-        for _, q in segs:                  # inversions: an earlier segment landing lower
-            lo, hi = 0, len(seen)
-            while lo < hi:
-                mid = (lo + hi) // 2
-                if seen[mid] <= q:
-                    lo = mid + 1
-                else:
-                    hi = mid
-            total += len(seen) - lo
-            seen.insert(lo, q)
-    return total
-
-
-def _mean_at(near: Iterable[tuple[str, float]], pos: Mapping[str, int], i: int) -> float:
-    """The weighted mean place in `pos` of what an item connects to
-    (`near`: item → pull); its own place `i` when none is there."""
-    got = [(pos[m], w) for m, w in near if m in pos]
-    if not got:
-        return float(i)
-    return sum(p * w for p, w in got) / sum(w for _, w in got)
-
-
-def _order(order: list[list[str]], edges: list[tuple[str, str, float]],
-           rank: dict[str, int]) -> list[list[str]]:
-    """Each column's items sorted by the weighted mean place of what they
-    connect to in the column before (a sweep down) or after (up), an item
-    connected to nothing there keeping its place — `SWEEPS` times, the
-    order with the fewest crossings kept (step 3)."""
-    preds: dict[str, list[tuple[str, float]]] = {}
-    succs: dict[str, list[tuple[str, float]]] = {}
-    for a, b, w in edges:
-        succs.setdefault(a, []).append((b, w))
-        preds.setdefault(b, []).append((a, w))
-    order = [list(c) for c in order]
-    best, fewest = [list(c) for c in order], _crossings(order, edges, rank)
-
-    def sweep(cols: Iterable[int], near: dict[str, list[tuple[str, float]]]) -> None:
-        for c in cols:
-            pos = {k: i for i, k in enumerate(order[c - 1 if near is preds else c + 1])}
-            here = order[c]
-
-            order[c] = [k for _, _, k in sorted((_mean_at(near.get(k, ()), pos, i), i, k)
-                                                for i, k in enumerate(here))]
-
-    for _ in range(SWEEPS):
-        sweep(range(1, len(order)), preds)
-        sweep(range(len(order) - 2, -1, -1), succs)
-        k = _crossings(order, edges, rank)
-        if k < fewest:
-            best, fewest = [list(c) for c in order], k
-    return best
-
-
-def _fit_in_order(want: list[float], weight: list[float], seps: list[float]) -> list[float]:
-    """The heights nearest `want` (weighted least squares) that keep the
-    items in order, item i+1 at least `seps[i]` under item i: the
-    pool-adjacent-violators answer on the heights less their spacing."""
-    off = [0.0]
-    for s in seps:
-        off.append(off[-1] + s)
-    blocks: list[list[float]] = []         # [weighted sum, weight, items]
-    for z, w in zip((v - o for v, o in zip(want, off, strict=True)), weight, strict=True):
-        blocks.append([z * w, w, 1])
-        while len(blocks) > 1 and blocks[-2][0] * blocks[-1][1] > blocks[-1][0] * blocks[-2][1]:
-            s, w2, k = blocks.pop()
-            blocks[-1][0] += s
-            blocks[-1][1] += w2
-            blocks[-1][2] += k
-    out: list[float] = []
-    for s, w, k in blocks:
-        out += [s / w] * int(k)
-    return [v + o for v, o in zip(out, off, strict=True)]
-
-
-def _heights(order: list[list[str]], edges: list[tuple[str, str, float]],
-             above: dict[str, float], below: dict[str, float],
-             chain: Mapping[str, tuple[str, str]]) -> dict[str, float]:
-    """Each item's pin height (step 4): stacked down its column at first,
-    then `SETTLE` sweeps each way pulling every item toward the weighted
-    mean height of what it connects to, each column kept in order and
-    spaced by `above` and `below` (an item's room over and under its pins).
-    A lane (`chain`: lane → the items before and after it on its cable) is
-    as tall as its cable's sweep across a node's width at its slope, so a
-    steep cable is given the room it crosses, not a sliver of it."""
-    near: dict[str, list[tuple[str, float]]] = {}
-    for a, b, w in edges:
-        near.setdefault(a, []).append((b, w))
-        near.setdefault(b, []).append((a, w))
-    y: dict[str, float] = {}
-    for col in order:
-        t = 0.0
-        for k in col:
-            t += above[k]
-            y[k] = t
-            t += below[k]
-
-    def settle(c: int) -> None:
-        col = order[c]
-        if not col:
-            return
-        for k in col:
-            if k in chain:
-                p, q = chain[k]
-                sweep = abs(y[q] - y[p]) / (2 * COL_W) * FLOW_NODE_W
-                half = (LANE_H + min(sweep, LANE_MAX)) / 2
-                above[k] = below[k] = half
-        want, weight = [], []
-        for k in col:
-            got = near.get(k, ())
-            w = sum(x for _, x in got)
-            want.append(sum(y[m] * x for m, x in got) / w if w else y[k])
-            weight.append(w if w else 1e-3)
-        seps = [below[a] + above[b] for a, b in itertools.pairwise(col)]
-        for k, v in zip(col, _fit_in_order(want, weight, seps), strict=True):
-            y[k] = v
-
-    for _ in range(SETTLE):
-        for c in range(len(order)):
-            settle(c)
-        for c in range(len(order) - 1, -1, -1):
-            settle(c)
-    return y
-
-
-def flow(nodes: list[VNode], links: Mapping[tuple[str, str], float],
-         size: Callable[[VNode], float]) -> tuple[dict[str, int], dict[str, float]]:
-    """The flow layout of `nodes` (the four steps above): each node's
-    column and the height of its top, from `links` ((maker, taker) → pull)
-    and each node's height on the canvas (`size`). A cable that does not
-    run right (a loop's, a return) takes no part in the order or the
-    heights: it is drawn back, by design."""
-    rank = _ranks(nodes, links)
-    by = {n.id: n for n in nodes}
-    above = {k: PIN_DY + FLOW_GAP / 2 for k in by}
-    below = {k: size(by[k]) - PIN_DY + FLOW_GAP / 2 for k in by}
-    edges: list[tuple[str, str, float]] = []
-    chain: dict[str, tuple[str, str]] = {}
-    for (a, b), w in links.items():
-        ra, rb = rank[a], rank[b]
-        if rb <= ra:
-            continue
-        prev = a
-        for r in range(ra + 1, rb):        # a lane in each column it passes
-            lane = f"lane:{a}>{b}@{r}"
-            rank[lane] = r
-            above[lane] = below[lane] = LANE_H / 2
-            edges.append((prev, lane, w * LANE_PULL))
-            chain[lane] = (prev, f"lane:{a}>{b}@{r + 1}" if r + 1 < rb else b)
-            prev = lane
-        edges.append((prev, b, w * (LANE_PULL if prev != a else 1.0)))
-    cols = 1 + max(rank.values(), default=-1)
-    order: list[list[str]] = [[] for _ in range(cols)]
-    first = {n.id: (band_of(n), ORDER.index(n.area) if n.area in ORDER else len(ORDER), i)
-             for i, n in enumerate(nodes)}
-    for k in sorted(by, key=first.__getitem__):
-        order[rank[k]].append(k)
-    for a, b, _ in edges:                  # each lane after its maker's, in the order made
-        if b.startswith("lane:"):
-            order[rank[b]].append(b)
-    order = _order(order, edges, rank)
-    y = _heights(order, edges, above, below, chain)
-    return {k: rank[k] for k in by}, {k: y[k] - PIN_DY for k in by}
-
-
-def _grid(view: View, opened: set, extra: Iterable[VCable]):
-    """The nodes the canvas lays out — every drawn node but an idle one,
-    and an idle render node or channel while its area's line is open (an
-    off effect in its place in the chain) — and their links (`_flow_links`)."""
-    def gridded(n: VNode) -> bool:
-        return not n.idle or (n.area in opened and n.kind in ("render", "channel"))
-
-    nodes = [n for n in view.nodes if gridded(n)]
-    return nodes, _flow_links(view, {n.id for n in nodes}, extra)
-
-
-def _columns(view: View, render_graph=None) -> None:
-    """Each node's column on the default canvas (every idle line shut):
-    the flow layout's (`_ranks`); an idle node its area's first column."""
-    for n in view.nodes:
-        if not n.area:
-            n.area = area_of(n)
-    nodes, links = _grid(view, set(), throughs(view, lambda n: not n.idle))
-    cols = _ranks(nodes, links)
-    first: dict[str, int] = {}
-    for n in nodes:
-        first[n.area] = min(first.get(n.area, cols[n.id]), cols[n.id])
-    for n in view.nodes:
-        n.column = cols.get(n.id, first.get(n.area, 0))
-
-
-@dataclass
-class Layout:
-    """`layout`'s answer: a position for each node (`nodes`), each area's
-    title (`titles`, over its first column), each area's idle line
-    (`lines`) and the idle nodes it stands for (`idle`); how many columns
-    each area spans (`spans`); each laid-out node's column (`cols`) and row
-    (`rows`: 0 for every node since the flow layout, which wraps nothing —
-    kept for `returns`); the through wires over the hidden effects
-    (`throughs`)."""
-
-    nodes: dict[str, tuple[float, float]] = field(default_factory=dict)
-    titles: dict[str, tuple[float, float]] = field(default_factory=dict)
-    lines: dict[str, tuple[float, float]] = field(default_factory=dict)
-    idle: dict[str, list[str]] = field(default_factory=dict)
-    spans: dict[str, int] = field(default_factory=dict)
-    cols: dict[str, int] = field(default_factory=dict)
-    rows: dict[str, int] = field(default_factory=dict)
-    throughs: list[VCable] = field(default_factory=list)
-
-
-# plan 33 T6: the sinks of the media and the geometry a picture is taken
-# back into — the faces, the pattern's layer, the backdrop, a switch
-TAKEN_BACK = (rgraph.Shape, rgraph.PatternNode, rgraph.BackdropNode, rgraph.SwitchNode)
-
-
-def returns(view: View, lay: Layout) -> set[str]:
-    """The ids of the wires that run back by design: a wire from one row
-    of a wrapped chain to a later one (none since the flow layout of
-    2026-11-19, which wraps nothing: every row is 0); (plan 33 T6) a picture the
-    scene made, taken back into a sink that sits left of where it was made
-    (`TAKEN_BACK`: `lookback → acid.2 → switch.in1`; into the faces, the
-    pattern or the backdrop such a picture is a loop — the scene draws
-    them — and is never built) — a picture made of the media alone sits
-    with the media (`media_made`), so its wire runs right; and (plan 35 G)
-    every wire into `lookback.capture` and into a delay's `image`: what is
-    kept for the frames after, read back where its ring or its delay sits.
-    Every other wire runs right."""
-    out = set()
-    order = {a: k for k, a in enumerate(AREAS)}
-    for c in (*view.cables, *lay.throughs):
-        a, b = view.node(node_of(view, c.src_port)), view.node(node_of(view, c.dst_port))
-        if a is None or b is None:
-            continue
-        wrapped = (a.area == b.area == EFFECTS_AREA
-                   and lay.rows.get(b.id, 0) > lay.rows.get(a.id, 0))
-        taken = (order.get(a.area, 0) > order.get(b.area, 0) and isinstance(b.ref, TAKEN_BACK)
-                 and c.type in (IMAGE, MASK))     # (plan 39 T5: a promoted mask too)
-        if kept(c, b) or wrapped or taken:
-            out.add(c.id)
-    return out
-
-
-def kept(c: VCable, b: VNode) -> bool:
-    """Is cable `c` (into node `b`) what is kept for the frames after — a
-    loop by design, drawn back where its ring or its delay sits (`returns`)?
-    Plan 36 T4: what a look-back records is its `image`, as a delay's; an
-    old loadable patch's D1 `after X` effect is drawn where X's readers read it."""
-    if isinstance(b.ref, (rgraph.Delay, rgraph.History)) and c.dst_port.endswith("/image"):
-        return True
-    return c.kind == "render" and f" {D1_AFTER} " in c.label
-
-def visible(n: VNode, full: bool, folds=frozenset()) -> list[VPort]:
-    """The ports node `n` draws: a patched port and a render port always;
-    the rest only while the node is expanded (`full`) and its group is not
-    folded (`(node id, group)` in `folds`) — so no cable ever ends on a
-    pin that is not drawn."""
-    return [p for p in n.ports
-            if p.patched or (p.param is None and p.addr is None)
-            or (full and (n.id, p.group) not in folds)]
-
-
-def grouped(n: VNode, full: bool) -> bool:
-    """Does node `n` draw a header line per port group (expanded, more than one)?"""
-    return full and len({p.group for p in n.ports}) > 1
-
-
-def height(n: VNode, full: bool = False, folds=frozenset(), collapsed: bool = False) -> float:
-    """A node's height as auto_layout stacks it: its title, the ports it
-    shows (`visible`) and, expanded, a line per port group — or, while it
-    is `collapsed` (plan 28 N7), its title and its lines (`summary`)."""
-    pic = THUMB_H if n.thumb is not None else 0.0    # plan 37 C1 (D2): always
-    if collapsed:
-        # (a picture node's lines are its hover's: plan 37 P1)
-        return HEAD_H + (pic if n.thumb is not None else ROW_H * len(summary(n)))
-    rows = len(visible(n, full, folds))
-    if grouped(n, full):
-        rows += len({p.group for p in n.ports})
-    return HEAD_H + pic + ROW_H * rows
-
-
-def layout(view: View, placed: Mapping[str, Any] | None = None,
-           expanded: Callable[[str], bool] | None = None,
-           folds=frozenset(),
-           collapsed: Callable[[str], bool] | None = None,
-           idle_open: Iterable[str] = (),
-           shown: Callable[[str], bool] | None = None) -> Layout:
-    """The canvas laid out left to right by the flow layout (`flow`, the
-    owner's of 2026-11-19): every node `placed` does not hold at its column
-    and height; each area's title in a row over the canvas, over its first
-    column (a title whose column another took moves right inside its own
-    columns, else up a row); and each area with idle nodes (`VNode.idle`)
-    its idle line under the canvas, at its title's column, the idle nodes
-    sitting at it — unless the area is in `idle_open`, when they are laid
-    out (an off effect in its place in the chain, any other under the
-    line). The nodes already placed keep their positions (a tidy passes
-    none). `shown(node id)` False leaves a node out altogether (the preset
-    only view's hidden nodes: no room for what is not drawn). `expanded(node
-    id)` says which nodes show every port (default none) and `folds` which
-    of their groups are folded, so an expanded node is as tall as it is
-    drawn. `collapsed(node id)` (plan 28 N7: the page's default, every
-    node) says which nodes draw only their title and lines; such a node
-    takes that much room whatever `expanded` says."""
-    placed = placed or {}
-    opened = set(idle_open)
-    keep = shown or (lambda nid: True)
-    thr = throughs(view, lambda n: (not n.idle or n.area in opened) and keep(n.id))
-    nodes, links = _grid(view, opened, thr)
-    nodes = [n for n in nodes if keep(n.id)]
-    ids = {n.id for n in nodes}
-    links = {ab: w for ab, w in links.items() if ab[0] in ids and ab[1] in ids}
-
-    def size(n: VNode) -> float:
-        full = bool(expanded(n.id)) if expanded is not None else False
-        shut = bool(collapsed(n.id)) if collapsed is not None else False
-        # an expanded node on the N7 page has its all ports / patched only line
-        chip = ROW_H if collapsed is not None and not shut else 0.0
-        return height(n, full, folds, shut) + chip
-
-    cols, tops = flow(nodes, links, size)
-    lift = TITLE_H - min(tops.values(), default=0.0)
-    out = Layout(cols=cols, rows=dict.fromkeys(cols, 0), throughs=thr)
-    for n in nodes:
-        if n.id not in placed:
-            out.nodes[n.id] = (cols[n.id] * COL_W, float(round(tops[n.id] + lift)))
-    bottom = max((tops[n.id] + lift + size(n) for n in nodes), default=TITLE_H)
-    # each area: its columns, or (none laid out) the first column of its band's place
-    span: dict[str, list[int]] = {}
-    for n in nodes:
-        span.setdefault(n.area, []).append(cols[n.id])
-    band_at: dict[int, int] = {}
-    for n in nodes:
-        b = band_of(n)
-        band_at[b] = min(band_at.get(b, cols[n.id]), cols[n.id])
-    taken: set[tuple[int, int]] = set()
-    lines_at: dict[int, float] = {}
-    for area in ORDER:
-        mine = [n for n in view.nodes if n.area == area and keep(n.id)]
-        if not mine:
-            continue
-        if area in span:
-            lo, hi = min(span[area]), max(span[area])
-        else:
-            b = BANDS.get(area, max(BANDS.values()) + 1)
-            lo = hi = min((c for k, c in band_at.items() if k >= b), default=0)
-        out.spans[area] = hi - lo + 1
-        row = 0
-        while True:
-            free = next((c for c in range(lo, hi + 1) if (row, c) not in taken), None)
-            if free is not None:
-                break
-            row += 1
-        taken.add((row, free))
-        out.titles[area] = (free * COL_W, -row * TITLE_H)
-        idle = [n for n in mine if n.idle and n.id not in cols]
-        if not idle:
-            continue
-        out.idle[area] = [n.id for n in idle]
-        y = lines_at.get(free, bottom + FLOW_GAP)
-        out.lines[area] = (free * COL_W, float(round(y)))
-        y += IDLE_H + GAP
-        for n in idle:
-            if area in opened:
-                if n.id not in placed:
-                    out.nodes[n.id] = (free * COL_W, float(round(y)))
-                y += size(n) + GAP
-            elif n.id not in placed:
-                out.nodes[n.id] = out.lines[area]
-        lines_at[free] = y
-    y = max(lines_at.values(), default=bottom + FLOW_GAP)
-    for n in view.nodes:                    # an idle node of no area (a hand-made view)
-        if n.id not in cols and n.id not in out.nodes and n.id not in placed and keep(n.id) \
-                and n.area not in ORDER:
-            out.nodes[n.id] = (0.0, float(round(y)))
-            y += size(n) + GAP
-    return out
-
-
-def auto_layout(view: View, placed: Mapping[str, Any] | None = None,
-                expanded: Callable[[str], bool] | None = None,
-                folds=frozenset(),
-                collapsed: Callable[[str], bool] | None = None,
-                idle_open: Iterable[str] = (),
-                shown: Callable[[str], bool] | None = None) -> dict[str, tuple[float, float]]:
-    """A position for every node `placed` does not hold: `layout`'s nodes
-    (its titles and idle lines left out)."""
-    return layout(view, placed, expanded, folds, collapsed, idle_open, shown).nodes
 
 
 def patch_only(view: View) -> frozenset[str]:
-    """The ids of the nodes the **preset only** view draws (plan 36 T6, D4):
+    """The ids of the nodes the **preset only** view draws:
     the loadable patch section's own nodes (`frame_names`, as ``render:<name>``),
     every node with a cable to one of them (whatever its kind: an LFO routed
     to an effect, a controller bound to a param are drawn, so a moving
     param shows its source; controllers, modulation and macros with no
     cable to the section are not) and whatever feeds those, to full depth
-    (2026-10-31: LFO → modifier → param draws the LFO; downstream stays one
+    (LFO → modifier → param draws the LFO; downstream stays one
     hop, so a controller's other bindings pull nothing else in), every
     output — All outputs and each window, wired or not: they are where a
     picture is wired to, so one the loadable patch no longer reaches must stay on
-    the canvas to be wired again (the owner, 2026-10-27: unwiring the
-    outputs made them vanish) — and, the same way, every media channel
-    (2026-10-31, the owner after the show of 2026-10-30: with no faces
-    media node wired "you can't actually spawn one, it just doesn't
-    exist"): a channel always exists, empty or not, and is where a file
+    the canvas to be wired again; a Kinect's node, an analyzer's and an
+    interface's (no cable needed: each is where its panel opens) — and, the same way, every media channel: a channel always exists, empty or not, and is where a file
     is dropped or a source picked and what a picture is wired from.
     Only a drawing choice: nothing in `view` is changed. A view with no
-    section (`view.spec` None) draws everything."""
+    section (`view.spec` None) draws everything. Worked out once a view."""
+    return view.memo("patch_only", lambda: _patch_only(view))
+
+
+def _patch_only(view: View) -> frozenset[str]:
+    if view.shown is not None:             # a client's view: worked out where it was built
+        return view.shown
     if view.spec is None:
         return frozenset(n.id for n in view.nodes)
     have = {n.id: n for n in view.nodes}
@@ -3052,18 +2436,33 @@ def patch_only(view: View) -> frozenset[str]:
                 shown.add(x)
                 todo.append(x)
     shown |= {nid for nid, n in have.items() if n.kind in ("output", "channel")}
-    # plan 40 T2: a group's members are the loadable patch's (a group holds nothing
+    # a Kinect's point cloud is no lane, so its node has no cable to the loadable patch, and
+    # its control panel is that node's side pane: it is drawn, as an output is; so is an
+    # analyzer's, whose node is the one way to open it, wired or not, and an interface's
+    shown |= {nid for nid, n in have.items()
+              if n.kind == "device"
+              and getattr(n.ref, "kind", "") in ("kinect", "kinect2", "analyzer", "audio-in")}
+    # a group's members are the loadable patch's (a group holds nothing
     # of the meta controller's: `patches.groupable`), so a group is drawn, open or folded
     shown |= {n.id for g in view.groups for n in g.members}
     return frozenset(shown)
 
 
+def outside(n: VNode) -> bool:
+    """Is node `n` outside the loadable patch: the meta controller's own (a
+    device, the analyzer, a source, a meta controller group's node — `home`)
+    or one of its render kinds (a window, All outputs, a media channel:
+    `FIXTURE_KINDS`)? A patch wires to such a node and never holds it; the
+    canvas marks its title (`ui_graph.OUTSIDE_ICON`)."""
+    return n.kind in patches.FIXTURE_KINDS or home(n) == META_SECTION
+
+
 def home(n: VNode) -> str:
     """Which layout map holds node `n`'s position: the loadable patch's for what
     a loadable patch holds (modifiers, macros, the render nodes, a performance
-    group's node, and since plan 31 the LFOs,
+    group's node, the LFOs,
     the envelopes and the sequencer: a bank's membership is loadable patch
-    content), the show's for the meta controller (devices — a layered desk's every
+    content), the meta controller's for its own nodes (devices — a layered desk's every
     node, a placeholder — sources, the analyzer, the outputs, a meta controller
     group's node)."""
     if n.kind in ("modifier", "macro", "render", "channel", *BANK_SCHEMES, SEQ):
@@ -3075,7 +2474,7 @@ def home(n: VNode) -> str:
 
 
 def split(view: View, positions: Mapping[str, Any]) -> tuple[dict, dict]:
-    """`positions` (node id → (x, y)) as the loadable patch's map and the show's,
+    """`positions` (node id → (x, y)) as the loadable patch's map and the meta controller's,
     by each node's `home`; ids no node of the view has are left out."""
     pre: dict[str, list[float]] = {}
     ses: dict[str, list[float]] = {}
@@ -3087,296 +2486,33 @@ def split(view: View, positions: Mapping[str, Any]) -> tuple[dict, dict]:
     return pre, ses
 
 
-# ---------------------------------------------------------------- a legible graph (plan 28 N7)
+# ---------------------------------------------------------------- a legible graph
 #
-# The owner's decisions of 2026-10-20: **every node starts collapsed** — its
+# **Every node starts collapsed** — its
 # title and at most five short lines (`summary`), no row per port — and
-# **one wire between two nodes while either end is collapsed**, however
-# many params are mapped between them (`VBundle`, `wiring`); the real
-# cables appear when both ends are expanded. A collapsed node has one pin
-# pair, an ``in`` and an ``out`` stub (`stub_in`, `stub_out`) on its title
-# line: the bundles end there, and so does a render cable (image /
-# geometry / mask: few, kept one wire each) whose end is collapsed. A drag
+# **one wire between two collapsed nodes**, however many params are mapped
+# between them (`VBundle`, `wiring`). **An expanded node's cables leave
+# its own ports**: a port wired to a collapsed node has a wire to that
+# node's stub, where the wires from the other ports meet it, so an
+# expanded node shows which of its ports are patched. A collapsed node has
+# one pin pair, an ``in`` and an ``out`` stub (`stub_in`, `stub_out`) on
+# its title line: the bundles end there, and so does a render cable (image
+# / geometry / mask: few, kept one wire each) whose end is collapsed. A drag
 # onto a stub lands on one of that node's ports, picked from a list
 # (`land_choices`), through `Edit.connect` unchanged. Presentation only:
 # nothing here changes a row.
 
-STUB_IN, STUB_OUT = "nin", "nout"
-SUMMARY_LINES = 5          # at most, under a collapsed node's title
-TIP_ROWS = 10              # a bundle's hover lists this many cables, then "+ k more"
-EXPAND_TO_EDIT = "expand a node to edit its cables"
-NOTHING_TAKES = "nothing on {label} takes it"
-
-
-def stub_in(nid: str) -> str:
-    """Node `nid`'s single input stub (its bundles and collapsed render cables)."""
-    return f"{STUB_IN}:{nid}"
-
-
-def stub_out(nid: str) -> str:
-    """Node `nid`'s single output stub."""
-    return f"{STUB_OUT}:{nid}"
-
-
-def is_stub(pin: str) -> bool:
-    return pin_kind(pin) in (STUB_IN, STUB_OUT)
-
-
-def stub_node(pin: str) -> str:
-    """The node a stub pin belongs to ("" for any other pin)."""
-    return pin.partition(":")[2] if is_stub(pin) else ""
-
-
-def _short(v: float | None) -> str:
-    return "not live" if v is None else f"{v:.2f}"
-
-
-def _loudest(ports: Iterable[VPort]) -> str:
-    """The line for the loudest live port of `ports` (by |reading|)."""
-    best = max((p for p in ports if p.live is not None), key=lambda p: abs(p.live),
-               default=None)
-    return "nothing live" if best is None else f"> {best.name} {best.live:.2f}"
-
-
-def _count(k: int, noun: str) -> str:
-    return f"{k} {noun}{'' if k == 1 else 's'}"
-
-
-def summary(n: VNode) -> list[str]:
-    """A collapsed node's lines under its title — at most `SUMMARY_LINES`,
-    the same number every frame (only the readings move): what it holds
-    and how much of it is patched, and its live reading (a device's or the
-    analyzer's loudest patched port, a modifier's or an LFO's output, a
-    macro's knob)."""
-    outs = [p for p in n.ports if p.direction == OUT]
-    params = [p for p in n.ports if p.param is not None and p.direction == IN]
-    pics = [p for p in n.ports if p.type in (IMAGE, GEOMETRY, MASK)]
-    patched = sum(p.patched for p in n.ports)
-    lines: list[str]
-    if n.kind in ("device", "source", "analyzer"):
-        # "band" here is the plain audio word for one of the analyzer's
-        # parts, not the fixture's name (register row 737)
-        noun = "band" if n.kind == "analyzer" else "port"
-        lines = [f"{_count(len(n.ports), noun)} · {patched} patched",
-                 _loudest(p for p in outs if p.patched)]
-        if n.layer:
-            lines.append(f"{n.layer} layer · {'up' if n.up else 'down'}")
-        if n.placeholder:
-            lines.append("not set up on this Mac")
-        elif n.grey:
-            lines.append(n.status.rpartition(" · ")[2] or "not connected")
-    elif n.kind in BANK_SCHEMES:
-        lines = [f"out {_short(outs[0].live if outs else None)}",
-                 f"{_count(len(params), 'knob')} · {sum(p.patched for p in params)} patched"]
-    elif n.kind == SEQ:
-        lines = [f"{_count(len(outs), 'lane')} · {sum(p.patched for p in outs)} patched",
-                 f"{_count(len(params), 'param')} · {sum(p.patched for p in params)} patched"]
-    elif n.kind == "modifier":
-        m = n.ref
-        ins = [a for a in getattr(m, "inputs", ()) if a]
-        out = _short(outs[0].live if outs else None)
-        lines = [f"{getattr(m, 'kind', 'modifier')} · out {out}",
-                 "in " + (", ".join(ins) if ins else "nothing yet"),
-                 f"{_count(len(params), 'param')} · {sum(p.patched for p in params)} patched"]
-    elif n.kind == "macro":
-        knob = next((p for p in n.ports if p.direction == IN), None)
-        subs = len(getattr(n.ref, "subs", ()) or ())
-        lines = [f"knob {_short(knob.live if knob is not None else None)}",
-                 _count(subs, "subscriber")]
-    else:                                   # render, output, group
-        lines = ([f"{_count(len(params), 'param')} · {sum(p.patched for p in params)} patched"]
-                 if params or not pics else [])
-        if pics:
-            lines.append(_count(len(pics), "picture port"))
-        if params:
-            lines.append(_loudest(p for p in params if p.patched))
-        said = getattr(n.ref, "said", "")   # plan 34 T5: the node's own words
-        if said:
-            lines.insert(0, said)
-        if isinstance(n.ref, rgraph.SwitchNode):
-            lines.insert(0, switch_pick(n))
-        if n.faint:                         # plan 33 U: unreached, said first
-            lines.insert(0, REACHES_NOTHING)
-    return lines[:SUMMARY_LINES]
-
-
-def picture_hover(n: VNode, gpu_ms: float | None = None) -> str:
-    """What hovering a picture node's thumbnail says (plan 37 C2, P1): its
-    title, then the lines a collapsed text node shows under its title
-    (`summary`: param counts, picture ports, the node's own words, a
-    switch's pick, "reaches nothing"), then the size of the picture its
-    thumbnail was copied from (`VNode.picture`, "1920×1080 picture"), then,
-    for a node the GPU timer times, its time (the SYSTEM page's rolling
-    median, "gpu 0.42 ms"). A line it has nothing for is left out."""
-    lines = [n.label, *summary(n)]
-    if n.picture is not None:
-        noun = "mask" if n.thumb == MASK_PIC else "picture"
-        lines.append(f"{n.picture[0]}×{n.picture[1]} {noun}")
-    if gpu_ms is not None:
-        lines.append(f"gpu {gpu_ms:.2f} ms")
-    return "\n".join(lines)
-
-
-def switch_pick(n: VNode) -> str:
-    """A switch node's pick in words, from its `select` port's reading
-    (the owner, 2026-10-24: the canvas says which input passes): "picks
-    in3", "off" — "off" too while it reads nothing."""
-    port = next((p for p in n.ports if p.param is not None), None)
-    live = port.live if port is not None else None
-    k = 0 if live is None else round(live * len(rgraph.SWITCH_PORTS))
-    return f"picks in{k}" if 1 <= k <= len(rgraph.SWITCH_PORTS) else "off"
-
-
-@dataclass
-class VBundle:
-    """The one wire between two nodes while either is collapsed: every
-    value and trigger cable from node `src` to node `dst`. `type` is
-    TRIGGER when every cable is a trigger, else VALUE; `live` the largest
-    |reading| of its live cables (None while none is live); `dormant`
-    while every cable is."""
-
-    id: str
-    src: str
-    dst: str
-    type: str = VALUE
-    cables: list[VCable] = field(default_factory=list)
-    live: float | None = None
-    dormant: bool = False
-    # plan 40 T2: a folded group's end is its boundary pin (a param's row,
-    # a lane's out), not a stub: "" for a node's stub
-    out_pin: str = ""
-    in_pin: str = ""
-
-    @property
-    def count(self) -> int:
-        return len(self.cables)
-
-    @property
-    def src_port(self) -> str:
-        return self.out_pin or stub_out(self.src)
-
-    @property
-    def dst_port(self) -> str:
-        return self.in_pin or stub_in(self.dst)
-
-
-def node_of(view: View, pin: str) -> str:
-    """The id of the node pin `pin` is on (a stub's own node), "" if none."""
-    return stub_node(pin) or view.pins.get(pin, ("",))[0]
-
-
-def wiring(view: View, collapsed: Callable[[str], bool],
-           drawn: Callable[[VCable], bool] | None = None,
-           shown: Callable[[str], bool] | None = None,
-           extra: Iterable[VCable] = (),
-           folded: Mapping[str, Any] | None = None
-           ) -> tuple[list[tuple[VCable, str, str]], list[VBundle]]:
-    """What the canvas draws this frame for `view`: the cables drawn one
-    wire each, as (cable, the pin it leaves, the pin it lands on), and the
-    bundles. A value or trigger cable with a `collapsed` end goes into the
-    bundle of its (source node, target node) pair; a render cable stays
-    itself, its collapsed ends moved to the node's stub; a cable between
-    two expanded nodes is drawn as it is. `drawn(cable)` (a desk template's
-    closed rows: False) leaves a cable out altogether, and so does
-    `shown(node id)` False for either end (plan 28 N9: an idle node is not
-    drawn); `extra` are the through wires over hidden effects, drawn as
-    render cables are. Bundles are in the order of their first cable;
-    their readings are this frame's.
-
-    Plan 40 T2 (D4): `folded` (`folded(view)`: a folded group's member id
-    → its `VGroup`) — a cable with both ends inside one folded group is not
-    drawn (the one place a cable is folded away, the owner's); a cable with
-    one end inside is re-ended at the group node, at the boundary pin its
-    `ends` say (else the group's stub), as an expanded end: a render cable
-    one wire to its typed pin, a value cable bundled per (node, pin) when
-    its other end is collapsed, so each row keeps its own wire."""
-    singles: list[tuple[VCable, str, str]] = []
-    pairs: dict[tuple[str, str, str, str, bool], VBundle] = {}
-    for c in (*view.cables, *extra):
-        if drawn is not None and not drawn(c):
-            continue
-        s, d = node_of(view, c.src_port), node_of(view, c.dst_port)
-        gs = folded.get(s) if folded else None
-        gd = folded.get(d) if folded else None
-        if gs is not None and gs is gd:
-            continue                        # D4: inside a folded group
-        a, z = "", ""                       # a folded group's pins, when an end is one
-        if gs is not None:
-            s, a = gs.id, gs.ends.get(c.id, (None, None))[0] or stub_out(gs.id)
-        if gd is not None:
-            d, z = gd.id, gd.ends.get(c.id, (None, None))[1] or stub_in(gd.id)
-        if shown is not None and not (shown(s) and shown(d)):
-            continue
-        shut_s = not a and collapsed(s)
-        shut_d = not z and collapsed(d)
-        src = a or (stub_out(s) if shut_s else c.src_port)
-        dst = z or (stub_in(d) if shut_d else c.dst_port)
-        if c.kind in ("render", THROUGH) or c.type in RENDER_TYPES:
-            singles.append((c, src, dst))
-        elif shut_s or shut_d:
-            # N1b: node mode's rows have a bundle of their own, or a mixed one on a
-            # collapsed node reads white (`ui_graph._bundle_colour`)
-            own = c.kind == NODE_MODE
-            k = (s, d, a, z, own)
-            b = pairs.get(k)
-            if b is None:
-                bid = f"bundle:{a or s}>{z or d}" + ("|node" if own else "")
-                b = pairs[k] = VBundle(bid, s, d, out_pin=a, in_pin=z)
-            b.cables.append(c)
-        else:
-            singles.append((c, a or c.src_port, z or c.dst_port))
-    for b in pairs.values():
-        b.type = TRIGGER if all(c.type == TRIGGER for c in b.cables) else VALUE
-    bundles = list(pairs.values())
-    readings(bundles)
-    return singles, bundles
-
-
-def readings(bundles: Iterable[VBundle]) -> None:
-    """Each bundle's reading this frame from its cables' (`refresh` moved
-    them): the largest live |reading|, dormant while every cable is — so a
-    page may keep `wiring`'s answer while the collapse state holds."""
-    for b in bundles:
-        lives = [abs(c.live) for c in b.cables if c.live is not None and not c.dormant]
-        b.live = max(lives) if lives else None
-        b.dormant = all(c.dormant for c in b.cables)
 
 
 def cable_words(view: View, c: VCable) -> str:
     """One cable as a bundle's hover lists it: "<source port> → <param>"."""
     src, dst = view.owner(c.src_port), view.owner(c.dst_port)
-    port = src[1] if src and src[1] else None     # plan 40 T4: the row's words, the port's first
+    port = src[1] if src and src[1] else None     # the row's words, the port's first
     a = row_words(c.addr or c.src_port, lambda _s: port.name if port is not None else None)
     b = (dst[1].param or dst[1].name) if dst and dst[1] else c.dst_port.partition(":")[2]
     return f"{a} → {b}"
 
 
-def bundle_tip(view: View, b: VBundle) -> str:
-    """What hovering a bundle says: "<n> cables: <source port> → <param>,
-    …" — the first `TIP_ROWS`, then "+ k more" — and its reading."""
-    s, d = view.node(b.src), view.node(b.dst)
-    head = f"{s.label if s else b.src}  →  {d.label if d else b.dst}"
-    noun = "cable" if b.count == 1 else "cables"
-    rows = [cable_words(view, c) for c in b.cables[:TIP_ROWS]]
-    more = b.count - len(rows)
-    body = f"{b.count} {noun}: " + ", ".join(rows) + (f", + {more} more" if more > 0 else "")
-    lines = [head, body, f"reading {_short(b.live)}"]
-    if b.dormant:
-        lines.append("dormant")
-    return "\n".join(lines)
-
-
-def stub_pin(view: View, pin: str) -> str:
-    """What a stub stands for in a drag: a node's ``out`` stub, when the
-    node has exactly one output pin (a modifier's lane, an LFO's, a macro's
-    bus), is that pin — so a collapsed modifier is patched from its stub
-    with no picker on its side; any other pin is itself."""
-    if pin_kind(pin) != STUB_OUT:
-        return pin
-    n = view.node(stub_node(pin))
-    outs = [q for port in (n.ports if n is not None else ()) if port.direction == OUT
-            for q in port.pins]
-    return outs[0] if len(outs) == 1 else pin
 
 
 def land_choices(view: View, edit, fixed: str, nid: str
@@ -3404,13 +2540,9 @@ def land_choices(view: View, edit, fixed: str, nid: str
     return out
 
 
-
-# ---------------------------------------------------------------- groups (plan 40 T2)
+# ---------------------------------------------------------------- groups
 #
-# P2, D4 (the owner's, 2026-10-27: "Saved, folded until `+` … an explicit
-# place where we want to say, okay, we want to encapsulate complexity" —
-# the one sanctioned exception to plan 36's no-hidden-edge rule). A group
-# is a region of the loaded patch — the loadable patch's `groups` entries — drawn
+# A group is a region of the loaded patch — the loadable patch's `groups` entries — drawn
 # on GRAPH as one node: folded, its members are not drawn and neither is
 # a cable with both ends inside; every cable with one end inside is drawn
 # re-ended at the group node — a picture cable at one typed pin each, a
@@ -3422,32 +2554,24 @@ def land_choices(view: View, edit, fixed: str, nid: str
 # folded group shows are the ports a patch saved from it would have.
 # Presentation only: the renderer never hears the word.
 
-GROUP_IN, GROUP_OUT = "gin", "gout"      # a group node's boundary pins
 NOTHING_TO_GROUP = "nothing to group"
 NO_GROUP = "no group {gid}"
+META_GROUP_DELETED = "{name} deleted: {ids} left the meta controller"
+META_GROUP_FILE_GONE = "patch {patch} is not in the library: nothing to update"
+META_GROUP_STATUS = "the meta controller's · {ids}"
 NO_LOADABLE_GROUPS = "no patch is loaded: nothing to group"
 GROUP_NEEDS_NAME = "a group needs a name"
 GROUP_MOVED = "{node} left {other} for this group"
 GROUPED = "grouped {n} node{s} as {name}"
 UNGROUPED = "{name} taken apart: its {n} node{s} stay where they are"
+GROUP_DELETED = "{name} deleted, with its {n} node{s}"
+GROUP_PART_KEPT = "{name}: {n} stayed ({why})"
 LEFT_GROUP = "{node} left {name}"
 LEFT_EMPTY = "{node} left {name}, the last of it: the group is gone"
-GROUP_NO_DELETE = ("{name} is a group: Ungroup it from its menu (its nodes stay), or open it "
-                   "and delete its nodes")
-# plan 40 T3: a patch spawned, spliced, wired as saved; a group saved as one
-PATCH_SIDE, LOADABLE_SIDE = "patch", "preset"     # a conflict's two answers (the sheet's, D3)
+# a patch spawned, spliced, wired as saved; a group saved as one
+PATCH_SIDE, LOADABLE_SIDE = "patch", "preset"     # a conflict's two answers (the sheet's)
 NO_LOADABLE_SPAWN = "no patch is loaded: nothing to spawn into"
 SPAWN_STALE = "the loadable patch changed while the sheet was up: spawn {name} again"
-# (wave 3 P2) what replacing the host's dream costs it, in words
-LOSES_WIRES = "its wires: {wires}"
-LOSES_VALUES = "{n} setting{s}: {names}"
-LOSES_GROUP = "its place in {name}"
-LOSES_MACRO = "{mid}'s hold on {names}: a macro sets its params' values, so it lets go"
-ROWS_STAY = "{n} row{s} on its params stay, and drive the patch's {node}"
-REPLACED_SAID = "replaced this loadable patch's {node}: {lost}"
-NOTHING_LOST = "nothing but its name"
-SPLICE_REPLACED = ("{name} not spliced: that cable is the {node} it would replace, which goes "
-                   "with its wires; spawn it, then wire it")
 SPAWNED = "spawned {name}: {n} node{s}, its pins open — nothing wired to the loadable patch"
 SPLICED = "spliced {name} into {s} → {d}"
 KEPT_SAID = "{n} row{s} kept by the loadable patch"
@@ -3456,8 +2580,8 @@ PORT_TAKEN = "{port} is taken"
 NO_HOST_NODE = "no node {name}"
 NO_WAS = "{port}: the patch says nothing it was wired to"
 NOTHING_OPEN = "no pin of {name} is open"
-# wave 3 P3 (row 524, the owner's yes): the explicit chip that takes a taken
-# port over, and the words a press says when the chip no longer holds
+# the explicit chip that takes a taken port over, and the words a press says
+# when the chip no longer holds
 TAKE_OVER_CHIP = "wire as saved, replacing"
 TAKE_OVER_COUNT = "{n} cables"
 TAKE_OVER_NAMED = 3        # a chip names this many cuts, a line each; past it, the count
@@ -3474,120 +2598,20 @@ SAVED_PATCH = "saved {name} as a patch"
 UPDATED_PATCH = "updated patch {name}"
 PATCH_NEEDS_NAME = "a patch needs a name"
 PATCH_EXISTS = "a patch named {name} exists — Update patch, or another name"
-# plan 50: a group holds any node the loadable patch saves; the save is where what a
-# patch cannot carry (the camera, a lane envelope, a copy without its
-# original; wave 3 P1: the frame's kinds it now can) is refused
+PATCH_NO_LIBRARY = "no library: the patch has nowhere to be saved"
+# a group holds any node the loadable patch saves; the save is where what a
+# patch cannot carry (a lane envelope) is refused
 SAVE_REFUSED = "{name} not saved as a patch: {why}"
-FIXTURE_KINDS = patches.FIXTURE_KINDS   # always there: the meta controller's own nodes (one list, plan 50)
-# …and the look's one camera (plan 43 C2: the camera is the loadable patch's, not
-# the meta controller's), always there too: what a patch's wire may name though no
-# section does
-# (wave 3 P3: and All outputs, whose kind is its own, so an outlet lands on it
-# with nothing yet wired in)
-ALWAYS_KINDS = (*FIXTURE_KINDS, "camera", rgraph.ALL_OUTPUTS)
-
-
-def group_pin(gid: str, direction: str, key: str) -> str:
-    """A group node's boundary pin: ``gin:group.1/<key>`` (into the group:
-    a member's port, a param row, a modifier input), ``gout:group.1/<key>``
-    (out of it: a member's picture, a member's lane)."""
-    return f"{GROUP_IN if direction == IN else GROUP_OUT}:{gid}/{key}"
-
-
-def is_group_pin(pin: str) -> bool:
-    return pin_kind(pin) in (GROUP_IN, GROUP_OUT)
-
-
-@dataclass
-class VGroup:
-    """One group of the loaded patch on the canvas (plan 40 T2): its `id`
-    (``group.<n>``), `name`, provenance `patch` (the slug it was spawned
-    from, or None), its entry's canvas ids (`nodes`) and the view's nodes of
-    the ones a group may hold and the view has (`members`), whether it is
-    `open`. Its boundary: `ports` — the group node's pins, in drawing order
-    (each picture cable into a member, typed; each out of one; each member
-    lane going out; each member param a control row or a crossing route lands
-    on, and each member modifier's input read from outside) — `ends`, each
-    crossing cable's id → the group pins it is re-ended at while folded
-    (source, target; None where that end is outside), `inside` the cables
-    with both ends inside (not drawn while folded), `real` each pin → the
-    member pin it stands for (a drag onto it lands there), `rows` each pin
-    → the cables at it, `thumb` the member whose picture is its last
-    picture outlet (plan 37's thumbnail on the folded node), and
-    `kept_by_host` (plan 40 T3: the rows a spawn's conflict sheet gave the
-    loadable patch — drawn when present)."""
-
-    id: str
-    name: str
-    nodes: list[str] = field(default_factory=list)
-    members: list[VNode] = field(default_factory=list)
-    open: bool = False
-    patch: str | None = None
-    ports: list[VPort] = field(default_factory=list)
-    ends: dict[str, tuple[str | None, str | None]] = field(default_factory=dict)
-    inside: frozenset[str] = frozenset()
-    real: dict[str, str] = field(default_factory=dict)
-    rows: dict[str, list[VCable]] = field(default_factory=dict)
-    thumb: str | None = None
-    thumb_pin: str | None = None        # `thumb`'s outlet, a segment's own pin (`pin_picture`)
-    kept_by_host: list = field(default_factory=list)
-
-    @property
-    def ids(self) -> frozenset[str]:
-        """The member node ids."""
-        return frozenset(n.id for n in self.members)
-
-    def port(self, pin: str) -> VPort | None:
-        return next((p for p in self.ports if p.id == pin), None)
-
-    def rect(self, positions: Mapping[str, Any], size: Callable[[str], tuple[float, float]]
-             ) -> tuple[float, float, float, float] | None:
-        """The members' bounding rect (x0, y0, x1, y1) from their
-        `positions` (node id → (x, y)) and `size(node id)` → (w, h); None
-        with no member placed. A group has no position of its own (D4: the
-        layout keeps its members')."""
-        boxes = []
-        for n in self.members:
-            xy = positions.get(n.id)
-            if xy is None:
-                continue
-            w, h = size(n.id)
-            boxes.append((float(xy[0]), float(xy[1]), float(xy[0]) + w, float(xy[1]) + h))
-        if not boxes:
-            return None
-        return (min(b[0] for b in boxes), min(b[1] for b in boxes),
-                max(b[2] for b in boxes), max(b[3] for b in boxes))
-
-
-def region(rect: tuple[float, float, float, float] | None, margin: float = GAP
-           ) -> tuple[float, float, float, float] | None:
-    """An open group's region round its members' `rect`: `margin` (`GAP`)
-    on every side."""
-    if rect is None:
-        return None
-    x0, y0, x1, y1 = rect
-    return (x0 - margin, y0 - margin, x1 + margin, y1 + margin)
-
-
-def leaves(area: tuple[float, float, float, float] | None,
-           box: tuple[float, float, float, float]) -> bool:
-    """Does node rect `box` lie wholly outside region `area` (plan 40 T2:
-    a member dragged so — **ungroup one**)? Touching or overlapping it is
-    still inside: the region grows to hold it."""
-    if area is None:
-        return False
-    return box[2] < area[0] or box[0] > area[2] or box[3] < area[1] or box[1] > area[3]
-
-
-def folded(view: View) -> dict[str, VGroup]:
-    """Each member node id of a folded group → its group (`wiring`'s
-    `folded`; the page leaves those nodes off the canvas)."""
-    return {n.id: g for g in view.groups if not g.open for n in g.members}
+DEVICES_GONE = "{roles} not among this Mac's devices, nor in the patch it came from"
+FIXTURE_KINDS = patches.FIXTURE_KINDS   # always there: the meta controller's own nodes
+# …and All outputs, whose kind is its own, so an outlet lands on it with
+# nothing yet wired in: what a patch's wire may name though no section does
+ALWAYS_KINDS = (*FIXTURE_KINDS, rgraph.ALL_OUTPUTS)
 
 
 def attach_groups(view: View, entries, table) -> None:
-    """`view.groups` from the loadable patch's `groups` entries (plan 40 T2): each
-    entry's members the view has and a group may hold (`patches.groupable`, plan 50; a
+    """`view.groups` from the loadable patch's `groups` entries: each
+    entry's members the view has and a group may hold (`patches.groupable`; a
     node already in an earlier group stays there), its boundary classified
     over the view's cables by `patches`' rule. A group with no member left
     (its nodes deleted since: the save leaves them out) is not drawn."""
@@ -3610,7 +2634,7 @@ def attach_groups(view: View, entries, table) -> None:
                    kept_by_host=list(e.get("kept_by_host") or ()))
         mem, _ = patches.groupable(view.spec, table, keep)
         _boundary(view, g, mem)
-        _open_pins(view, g, e)              # plan 40 T3: a spawn's host ports, still open
+        _open_pins(view, g, e)              # a spawn's host ports, still open
         view.groups.append(g)
 
 
@@ -3654,8 +2678,8 @@ def _boundary(view: View, g: VGroup, mem) -> None:
             continue
         side = None
         if c.kind == NODE_MODE:
-            # by where it lands, not whose param it is: a copy's knobs are its original's,
-            # and the cable lands on the copy (`NODE_PIN`)
+            # by where it lands, not whose param it is: the cable lands on the node
+            # pointed at (`NODE_PIN`)
             hit = view.owner(c.dst_port)
             if c.ref is not None and hit is not None and any(n is hit[0] for n in g.members):
                 side = patches.CONTROL
@@ -3684,7 +2708,7 @@ def _boundary(view: View, g: VGroup, mem) -> None:
         else:                       # a control row, or a host lane / macro onto a member
             hit = view.owner(c.dst_port)
             param = hit[1].param if hit is not None and hit[1] is not None else None
-            # (a `NODE_PIN` stands for itself: it is a copy's, the param's stub its original's)
+            # (a `NODE_PIN` stands for itself: the node pointed at's, the param's stub its owner's)
             own = c.dst_port.startswith(f"{NODE_PIN}:")
             key = f"param:{param}" if param and not own else c.dst_port
             name = (hit[1].name if hit is not None and hit[1] is not None else c.dst_port)
@@ -3702,31 +2726,168 @@ def _boundary(view: View, g: VGroup, mem) -> None:
         g.thumb_pin = pin_picture(view, src)
 
 
+def attach_clusters(view: View, devices, open_ids: Iterable[str] = ()) -> None:
+    """`view.clusters` from the listed `devices`: one for each `audio-in`
+    device that has a node and at least one analyzer device with a node
+    whose `source` is its role. An analyzer of an internal source (audio,
+    mic, file, mix) or of an interface the list lacks is in no cluster: it
+    stays a device node of its own. A cluster is folded unless its interface
+    node's id is in `open_ids`; folded, its interface node's ports are the
+    outlets (`VCluster`) and its analyzers' cables are re-ended at them."""
+    view.clusters = []
+    have = {n.id: n for n in view.nodes}
+    listed = list(devices or ())
+    opened = set(open_ids)
+    for d in listed:
+        if getattr(d, "kind", "") != "audio-in":
+            continue
+        head = have.get(f"device:{getattr(d, 'role', '')}")
+        if head is None:
+            continue
+        kids = [have[f"device:{a.role}"] for a in listed
+                if getattr(a, "kind", "") == "analyzer"
+                and getattr(a, "source", "") == d.role and f"device:{a.role}" in have]
+        if not kids:
+            continue
+        c = VCluster(head.id, head, kids, open=head.id in opened)
+        head.children = len(kids)
+        if not c.open:
+            _outlets(view, c)
+        view.clusters.append(c)
+
+
+@dataclass(frozen=True)
+class Removal:
+    """What deleting device nodes takes out of the meta controller: `roles`
+    (in the registry's order: an interface before its analyzers) and `dormant`, the rows
+    of the loaded patch that are live now and name a removed analyzer's lanes
+    (``lane@<role>:...``, as source or gate) and rest while it is gone."""
+
+    roles: tuple[str, ...]
+    dormant: int
+
+
+def device_removal(devices, nids: str | Iterable[str], rows=(),
+                   resting: Iterable[str] = ()) -> Removal | None:
+    """The removal that deleting node `nids` (``device:<role>``, one or several)
+    means over the listed `devices` and the patch's `rows` (anything with a
+    `source`, and perhaps a `when` and `enabled`): an `audio-in` device takes
+    its analyzers with it (entries whose `source` is its role), an analyzer goes
+    alone, and a role asked for twice goes once. A row that is switched off, or
+    reads an analyzer in `resting` (off), is not counted: it rests
+    already. None when no node is a device the registry holds or none can be removed;
+    one that cannot is left out. Nothing is changed."""
+    listed = list(devices or ())
+    ids = [nids] if isinstance(nids, str) else list(nids)
+    kinds = {str(getattr(d, "role", "")): getattr(d, "kind", "") for d in listed}
+    asked = [n[len("device:"):] for n in ids if n.startswith("device:")]
+    asked = [r for r in dict.fromkeys(asked) if kinds.get(r) in ("audio-in", "analyzer")]
+    if not asked:
+        return None
+    analyzers = [r for r in asked if kinds[r] == "analyzer"]
+    for d in listed:
+        if (getattr(d, "kind", "") == "analyzer" and getattr(d, "source", "") in asked
+                and kinds.get(getattr(d, "source", "")) == "audio-in"):
+            analyzers.append(str(d.role))
+    analyzers = list(dict.fromkeys(analyzers))
+    gone = {*analyzers, *(r for r in asked if kinds[r] == "audio-in")}
+    quiet = set(resting)
+    lanes = tuple(f"lane@{r}:" for r in analyzers if r not in quiet)
+    live = [b for b in rows if getattr(b, "enabled", True)]
+    dormant = sum(1 for b in live
+                  if str(getattr(b, "source", "")).startswith(lanes)
+                  or str(getattr(b, "when", None) or "").startswith(lanes)) if lanes else 0
+    return Removal(tuple(r for r in kinds if r in gone), dormant)
+
+
+REMOVED = "removed from the meta controller: {roles}"
+REMOVE_CANCELLED = "nothing removed"
+REMOVE_NAMES = {"audio-in": "{role} (interface)", "analyzer": "{role} (analyzer)"}
+REMOVE_LOSES = "Every patch loses:"
+
+
+def removal_names(devices, removal: Removal) -> dict[str, str]:
+    """Each role `removal` takes out, as the removal question names it:
+    "scarlett (interface)", "scar-1 (analyzer)"."""
+    kinds = {str(getattr(d, "role", "")): str(getattr(d, "kind", "")) for d in devices or ()}
+    return {r: REMOVE_NAMES[kinds[r]].format(role=r) for r in removal.roles}
+
+
+def resting_words(n: int) -> str:
+    """"3 routes in this patch will rest until a device of those roles is listed
+    again"; "" for none."""
+    if n <= 0:
+        return ""
+    return (f"{n} route{'' if n == 1 else 's'} in this patch will rest until a device of "
+            f"{'that role is' if n == 1 else 'those roles is'} listed again; "
+            "other patches' rows rest too")
+
+
+def unlist_devices(registry, roles: Iterable[str], control=None) -> list[str]:
+    """Take `roles` out of the meta controller in one edit
+    (`detected.DeviceSet.remove_many`: its analyzers, and an interface no analyzer
+    taps any more) and relist the registry once (`DeviceRegistry.relist`).
+    The roles are worked out again from the device set as it is now: an analyzer of
+    a removed interface that arrived since the question was asked goes with
+    it, and none is left listening to an interface that is gone. `control`'s
+    band patches (`control.Control.forget`) let go of each removed analyzer.
+    The routes that read their lanes stay in the patch, resting. Returns the
+    roles that went. No undo step: the analyzers are not the patch's."""
+    store = getattr(registry, "store", None)
+    if store is None:
+        return []
+    asked = list(roles)
+    boards = {r for r in asked
+              if any(e.get("role") == r and e.get("kind") == "audio-in" for e in store.raw)}
+    gone = store.remove_many([*asked, *(str(e["role"]) for e in store.raw
+                                        if e.get("kind") == "analyzer" and e.get("source") in boards)])
+    if gone:
+        registry.relist()
+        for r in gone:
+            if control is not None and hasattr(control, "forget"):
+                control.forget(r)
+    return list(gone)
+
+
+def _outlets(view: View, c: VCluster) -> None:
+    """Folded cluster `c`'s outlets: a port on the interface's node for each
+    analyzer lane a cable leaves, the cable re-ended there."""
+    where = {n.id: i for i, n in enumerate(c.members)}
+    lanes: dict[str, VPort] = {}
+    order: dict[str, tuple[int, int]] = {}
+    for cab in view.cables:
+        hit = view.owner(cab.src_port)
+        if hit is None or hit[0].id not in where or hit[1] is None:
+            continue
+        port = lanes.get(cab.src_port)
+        if port is None:
+            pin = group_pin(c.id, OUT, cab.src_port)
+            port = lanes[cab.src_port] = VPort(pin, f"{hit[0].label} {hit[1].name}", OUT,
+                                               cab.type, patched=True)
+            order[pin] = (where[hit[0].id], hit[0].ports.index(hit[1]))
+            c.real[pin] = cab.src_port
+        c.ends[cab.id] = (port.id, None)
+        c.rows.setdefault(port.id, []).append(cab)
+    c.ports = sorted(lanes.values(), key=lambda p: order[p.id])
+    c.head.ports = list(c.ports)
+
+
 def pin_picture(view: View, pin: str) -> str | None:
     """The render node that makes the picture on output pin `pin`, when it
     isn't the pin's canvas node: a segment's `fg` or `bg` (`rout:segment.fg`
-    is `segment.fg`, a node the build makes; the canvas node's own thumbnail
+    is `segment.<n>.fg`, a node the build makes; the canvas node's own thumbnail
     is its matte). None for any other pin."""
     name = pin.removeprefix("rout:")
     return name if name != pin and rgraph.segment_pin(name) is not None \
         and rgraph.WIRED_MAKES.get(kind_of(name)) == IMAGE else None
 
 
-def group_picture(view: View, g: VGroup) -> VNode | None:
-    """The node a folded group's thumbnail is of: its last picture outlet's
-    (`thumb`), or for a segment's `fg` or `bg` that pin's own picture, as a
-    node of its own name (`thumb_name` finds it by the id)."""
-    n = view.node(g.thumb) if g.thumb else None
-    if n is None or g.thumb_pin is None:
-        return n
-    return VNode(f"render:{g.thumb_pin}", n.kind, n.label, thumb=PICTURE)
-
-
 def group_words(view: View, g: VGroup) -> list[str]:
     """A group's boundary in words (the side pane, the hover): its picture
     pins by type ("in: picture · out: picture"), then each row's cables as
-    a bundle lists them ("cc:0:48 → fx.acid.2.speed")."""
-    noun = {IMAGE: "picture", GEOMETRY: "geometry", MASK: "mask"}
+    a bundle lists them ("cc:0:48 → acid.2.speed")."""
+    noun = {IMAGE: "picture", GEOMETRY: "geometry", MASK: "mask", FIELD: "field",
+            rgraph.CAMERA: "camera"}
     pics = [p for p in g.ports if p.type in RENDER_TYPES]
     lines = []
     if pics:
@@ -3739,16 +2900,11 @@ def group_words(view: View, g: VGroup) -> list[str]:
     return lines
 
 
-def group_of(view: View, nid: str) -> VGroup | None:
-    """The group node `nid` is a member of, or None."""
-    return next((g for g in view.groups if nid in g.ids), None)
-
-
 def group_params(g: VGroup) -> list[str]:
     """The ids group `g`'s members' params live under — a render node's
-    param prefix (``fx.acid.2``, ``ghost.2``), a modifier's, a voice's, a
-    macro's id — what `devices.wants_for` keeps a group's rows by (plan 40
-    P4: the group node's status line)."""
+    param prefix (``acid.2``, ``hands.2``), a modifier's, a voice's, a
+    macro's id — what `devices.wants_for` keeps a group's rows by (the group
+    node's status line)."""
     out = []
     for n in g.members:
         name = n.id.partition(":")[2] if n.id.startswith("render:") else ""
@@ -3757,7 +2913,7 @@ def group_params(g: VGroup) -> list[str]:
 
 
 def kept_words(row: Any) -> str:
-    """A row a spawn's conflict sheet kept for the loadable patch (plan 40 T3's
+    """A row a spawn's conflict sheet kept for the loadable patch (the
     `kept_by_host` entries), in words: "K1 kept by the preset" — the
     entry's own `words` (the control as the sheet said it: a desk knob by
     its glyph) where it has them."""
@@ -3770,9 +2926,8 @@ def kept_words(row: Any) -> str:
     return f"{row} kept by the loadable patch"
 
 
-# ---- plan 40 T3: a spawn's open pins, a patch's boundary in words ----
+# ---- a spawn's open pins, a patch's boundary in words ----
 
-PICTURE_NOUNS = {IMAGE: "picture", GEOMETRY: "geometry", MASK: "mask"}
 OPEN_PIN = "{id} · open (was {was})"
 
 
@@ -3783,11 +2938,11 @@ def _members_named(entry: Mapping) -> set[str]:
 
 
 def open_ports(spec, entry: Mapping) -> list[dict]:
-    """Plan 40 T3 (D2): the host ports a spawn left open on group `entry`
+    """The host ports a spawn left open on group `entry`
     (its session-only ``ports``, `patches.Landing.ports` as landed — never
     saved) that are open still: an inlet whose member port nothing is
     wired into, an outlet whose member does not yet feed the port it was
-    saved feeding (wave 3 P3: that one wire, so a member feeding another
+    saved feeding (that one wire, so a member feeding another
     port leaves this one reachable; an outlet that names no such port, none
     to match, while its member sends nothing out of the group).
     Picture, geometry and mask ports only (a value port is a row, landed
@@ -3800,9 +2955,9 @@ def open_ports(spec, entry: Mapping) -> list[dict]:
     for p in ports:
         if not isinstance(p, Mapping) or p.get("type") not in RENDER_TYPES:
             continue
-        if isinstance(p.get("to"), str) and p["to"] in rgraph.MANY_PORTS:
-            # (wave 3 P1: the scene's geometry takes several; its other wires
-            # leave this one open)
+        if isinstance(p.get("to"), str) and rgraph.is_many_port(p["to"]):
+            # the scene's geometry takes several; its other wires
+            # leave this one open
             free = not any(w.dst == p["to"] and w.src == p.get("was") for w in wires)
         elif isinstance(p.get("to"), str):
             free = not any(w.dst == p["to"] for w in wires)
@@ -3823,7 +2978,7 @@ def port_said(port: str, slots=()) -> str:
     outputs"), any other port the title and the port ("Composite over")."""
     head, _, name = port.rpartition(".")
     title = label_of(head, slots)
-    if name == "image" and kind_of(head) in ("output", rgraph.ALL_OUTPUTS):
+    if name == "image" and kind_of(head) in ("output", rgraph.ALL_OUTPUTS, rgraph.CANVAS):
         return title
     return f"{title} {name}"
 
@@ -3837,7 +2992,7 @@ def source_said(src: str, slots=()) -> str:
 
 @dataclass(frozen=True)
 class TakeOver:
-    """What one press of the take-over chip would do to a group (wave 3 P3):
+    """What one press of the take-over chip would do to a group:
     the very section it read (`spec`, a landing makes a new one), the cables
     it cuts (`words`: the same, as the canvas titles them), the wires it lands
     and what stays refused. The chip's lines come from here, and a press hands
@@ -3868,9 +3023,97 @@ class TakeOver:
                             if self.refused else [])))
 
 
+# ---- the group verbs, as the control API lands them ----
+
+# verb → the edit it is: the loaded patch's groups (membership, name, open),
+# and a spawn's open pins wired as saved (taking ports over or not)
+GROUP_EDITS = ("group", "ungroup", "delete_group", "rename_group", "open_group", "leave", "wire_saved",
+               "take_over")
+
+
+class _DryGroups:
+    """What the group verbs edit of a loaded patch, copied: a dry run edits
+    this and writes nothing (`dry_groups`). Its library is the loaded patch's,
+    read alone: the meta controller's groups a dry verb asks after."""
+
+    def __init__(self, lp: Any):
+        self.groups = copy.deepcopy(list(getattr(lp, "groups", None) or ()))
+        self.group_high = getattr(lp, "group_high", 0)
+        self.lib = getattr(lp, "lib", None)
+
+
+def dry_groups(e: Edit) -> Edit:
+    """`e` made to ask, not land: `Edit.dry`, and its loaded patch's groups a
+    copy, so a group verb run on it writes nothing."""
+    e.dry = True
+    if e.loaded_patch is not None:
+        e.loaded_patch = _DryGroups(e.loaded_patch)
+    return e
+
+
+def take_over_values(plan: TakeOver | None) -> dict[str, Any] | None:
+    """The take-over chip's plan as a client reads it: no live object. A
+    press hands back its ``cuts`` and ``wires`` (`group_verb`'s ``take_over``);
+    ``stale`` is what a press the chip no longer offers is refused with."""
+    if plan is None:
+        return None
+    return {"gid": plan.gid, "name": plan.name, "lines": list(plan.lines), "tip": plan.tip,
+            "cuts": [list(c) for c in plan.cuts], "wires": list(plan.wires),
+            "stale": TAKE_OVER_STALE.format(name=plan.name)}
+
+
+def group_verb(e: Edit, verb: str, gid: str, args: Mapping[str, Any]) -> str | dict[str, Any]:
+    """Group verb `verb` (`GROUP_EDITS`) on group `gid` through `e`: a refusal
+    in words, nothing written, or what landed besides `e.said`: ``group`` the
+    new group's id, ``refused`` the words for what was left out or stayed
+    refused while the rest landed. ``take_over`` lands only the plan the chip
+    showed (``cuts``, ``wires``): one that moved since is refused
+    (`TAKE_OVER_STALE`). Pushes the step only through `e.push`."""
+    if verb == "group":
+        entry, said = e.group(args.get("nodes") or (), args.get("name"))
+        if entry is None:
+            return "; ".join(said)
+        return {"group": entry["id"], "refused": "; ".join(said)}
+    if verb == "ungroup":
+        why = e.ungroup(gid)
+    elif verb == "delete_group":
+        why = e.delete_group(gid)
+    elif verb == "rename_group":
+        why = e.rename_group(gid, args["name"])
+    elif verb == "open_group":
+        why = e.set_open(gid, bool(args["on"]))
+    elif verb == "leave":
+        why = e.leave_groups((str(m[0]), str(m[1])) for m in args["moves"])
+    else:
+        steps: list[str] = []
+        push = e.push
+
+        def step(label: str) -> None:
+            steps.append(label)
+            if push is not None:
+                push(label)
+        e.push = step
+        try:
+            if verb == "wire_saved":
+                why = e.wire_as_saved(gid)
+            else:
+                plan = e.take_over_of(gid)
+                if (plan is None or [list(c) for c in plan.cuts] != list(args["cuts"])
+                        or list(plan.wires) != list(args["wires"])):
+                    g = e._group(gid)
+                    return TAKE_OVER_STALE.format(name=g["name"] if g is not None else gid)
+                why = e.wire_taking_over(plan)
+        finally:
+            e.push = push
+        if not steps or (not e.dry and not e.said):    # nothing to wire, or the landing refused
+            return why or NOTHING_OPEN.format(name=gid)
+        return {"refused": why or ""}
+    return why if why is not None else {}
+
+
 def _open_pins(view: View, g: VGroup, entry: Mapping) -> None:
-    """Group `g`'s open pins (plan 40 T3, D2: "every host port is an open
-    pin on the group node"): one per `open_ports` entry, typed, its drag
+    """Group `g`'s open pins (every host port is an open
+    pin on the group node): one per `open_ports` entry, typed, its drag
     landing on the member's own port (`real`) — appended to its pins."""
     for p in open_ports(view.spec, entry):
         if "to" in p:
@@ -3887,37 +3130,14 @@ def _open_pins(view: View, g: VGroup, entry: Mapping) -> None:
         g.real[pin] = real
 
 
-def patch_pins(ports: Iterable[Mapping]) -> tuple[list[dict], list[dict]]:
-    """A patch's picture / geometry / mask ports: (inlets, outlets)."""
-    ins = [dict(p) for p in ports if isinstance(p, Mapping) and p.get("type") in RENDER_TYPES
-           and isinstance(p.get("to"), str)]
-    outs = [dict(p) for p in ports if isinstance(p, Mapping) and p.get("type") in RENDER_TYPES
-            and isinstance(p.get("from"), str)]
-    return ins, outs
 
 
-SPLICE_ONE = ("{name} has {i} picture inlet{si} and {o} outlet{so}: a splice needs one of "
-              "each")
-SPLICE_TYPE = "{name}'s pins carry {have}: that cable carries {want}"
 
 
-def splice_refusal(name: str, ports: Iterable[Mapping], typ: str = IMAGE) -> str | None:
-    """Can a patch with `ports` be dropped on a cable of type `typ` (plan 40
-    T3, D2's splice)? Exactly one inlet and one outlet, both `typ`; else
-    the words why not."""
-    ins, outs = patch_pins(ports)
-    if len(ins) != 1 or len(outs) != 1:
-        return SPLICE_ONE.format(name=name, i=len(ins), si="" if len(ins) == 1 else "s",
-                                 o=len(outs), so="" if len(outs) == 1 else "s")
-    if ins[0]["type"] != typ or outs[0]["type"] != typ:
-        have = " and ".join(dict.fromkeys(PICTURE_NOUNS.get(p["type"], p["type"])
-                                          for p in (ins[0], outs[0])))
-        return SPLICE_TYPE.format(name=name, have=have, want=PICTURE_NOUNS.get(typ, typ))
-    return None
 
 
 def patch_words(doc: Mapping, names: Callable[[str], str | None] | None = None) -> str:
-    """A patch's boundary in words, for the browser (plan 40 T3): "in:
+    """A patch's boundary in words, for the browser: "in:
     picture · out: picture · wants: K1, right hand y, analyzer 1" — its picture
     ports by direction and type, then every control-side source its rows and
     modifiers read, once, in `routing.row_words`' words (`names`: the
@@ -3945,25 +3165,7 @@ def patch_words(doc: Mapping, names: Callable[[str], str | None] | None = None) 
     return " · ".join(parts)
 
 
-def view_group_of_pin(view: View, pin: str) -> VGroup | None:
-    """The group a boundary pin (``gin:group.1/…``) is on, or None."""
-    if not is_group_pin(pin):
-        return None
-    return view.group(pin.partition(":")[2].partition("/")[0])
-
-
-def real_pin(view: View, pin: str) -> str:
-    """What a folded group's boundary pin stands for in a drag (plan 40
-    T2): the member pin behind it (a member's picture port, a param's
-    ``mod`` stub, a modifier's input, a member's lane); any other pin is
-    itself."""
-    if not is_group_pin(pin):
-        return pin
-    g = view.group(pin.partition(":")[2].partition("/")[0])
-    return g.real.get(pin, pin) if g is not None else pin
-
-
-# ---------------------------------------------------------------- editing (plan 28 N3)
+# ---------------------------------------------------------------- editing
 #
 # `Edit` turns a gesture on the canvas — a cable dragged from one pin to
 # another, a cable deleted, a modifier dropped onto a cable, a node picked
@@ -3975,24 +3177,22 @@ def real_pin(view: View, pin: str) -> str:
 # table call returned, a `Refusal` (the words the page shows, nothing
 # changed) or an `Ask` (the target has a performer: the page puts up the
 # same Replace / Keep prompt ROUTING does, `ui_routing.ask`, and *Replace*
-# runs `commit`) or a `learn.PairAsk` (a pair whose poles have rows, row 754:
+# runs `commit`) or a `learn.PairAsk` (a pair whose poles have rows:
 # `ui_routing.ask_pair`).
 #
-# **The seam with plan 28 N4** (render-graph edits): a request is
+# **The seam with the render-graph edits**: a request is
 # dispatched by the type of the pins it joins. Value and trigger pins are
 # this section's (`connect_value`, `disconnect_value`, `remove_value_node`);
 # an image, geometry or mask pin, a render cable or a render node goes to
-# the method N4 adds beside them — `Edit.wire(src, dst)`,
+# the render method beside them — `Edit.wire(src, dst)`,
 # `Edit.unwire(cable)`, `Edit.remove_render_node(node id)`, and
 # optionally `Edit.wire_refusal(src, dst)` for the drag's feedback —
 # looked up by name (`_render`; a plain-words refusal from them becomes a
 # `Refusal`). `RENDER_NOT_YET` is said only by an Edit without them.
 
-RENDER_TYPES = (IMAGE, GEOMETRY, MASK)
 RENDER_NOT_YET = "render cables: not yet"
 # the words a refusal says
 NOT_A_PORT = "not a port"
-SAME_SIDE = "join an output to an input"
 HAND_NO_BASE = "a hand sets no base; aim at mod"
 NO_BASE = "{what} sets no base; aim at mod"
 DESK_NO_MOD = "{what} sets a base, not a performer; aim at base"
@@ -4009,14 +3209,11 @@ NO_LANE = "{what} is no lane: it cannot feed a modifier"
 KEY_ROWS = "keys are the meta controller's rows: map them on ROUTING"
 MOD_ONLY_ROUTE = "a modifier goes onto a route or a modifier's input"
 ROUTE_END = "a route's end moves to another param's mod"
-META_ROW = "{what} is the meta controller's (bindings.json): edit it on ROUTING"
-SHIFT_NODE = ("{addr} on the SHIFT node is the meta controller's (bindings.json): "
+META_ROW = "{what} is the meta controller's: edit it on ROUTING"
+SHIFT_NODE = ("{addr} on the SHIFT node is the meta controller's: "
               "map it on ROUTING")
-NOT_REMOVABLE = "{label}: the meta controller's, not the patch's (nothing to delete)"
-# plan 43 C2: the camera is the loadable patch's, and every look has exactly one
-CAMERA_KEPT = "{label}: the look's one camera, always there (nothing to delete)"
 NO_SUCH_MOD = "no modifier {kind}"
-# plan 31 G1: the banks' nodes and the sequencer's bindings
+# the banks' nodes and the sequencer's bindings
 LANE_ENV_KEPT = "{label} is a sequencer lane's envelope: it stays (an extra one can go)"
 BANK_FULL = "{k} {what}, the most there can be: delete one to add another"
 
@@ -4030,18 +3227,15 @@ def bank_refusal(bank, scheme: str) -> str | None:
         return BANK_FULL.format(k=len(bank), what=BANK_WORDS[scheme][1])
     return why
 NO_BANK = "no {what} bank on this deck"
-LANE_NO_DELETE = ("a lane always fires an envelope: drag its pin onto another "
-                  "envelope's fire to rebind it")
 LANE_BOUND = "lane {lane} fires env {env} already"
 
 # a continuous scheme's noun for the refusals ("a hand sets no base")
-NOUNS = {"hand": "a hand", "hands": "the hands", "lane": "the analyzer", "lfo": "an LFO",
+NOUNS = {"hand": "a hand", "hands": "the hands", "lane": "an analyzer", "lfo": "an LFO",
          "env": "an envelope", SEQ: "a sequencer lane",
          "mod": "a modifier", "axis": "a stick", "pair": "a pair of pad buttons",
          "ext": "an outside lane"}
 DESK_NOUNS = {"cc": "a desk knob", "note": "a desk button", "pitch": "a desk fader",
               "pad": "a pad button", "hat": "the D-pad", "key": "a key"}
-OUT_PINS = ("out", "bus", "rout")
 
 
 class Refusal(str):
@@ -4057,16 +3251,7 @@ class Ask:
     old: Binding
     new: Binding
     commit: Callable[[], Any]
-
-
-def pin_kind(pin: str) -> str:
-    """A pin's prefix: ``out`` / ``bus`` / ``rout`` (outputs), ``mod`` /
-    ``base`` / ``depth`` / ``in`` / ``rin`` (inputs)."""
-    return pin.partition(":")[0]
-
-
-def is_output(pin: str) -> bool:
-    return pin_kind(pin) in OUT_PINS
+    target: str | None = None       # a row in the table moving onto `target` (`Edit.move`)
 
 
 def _scheme(addr: str) -> str:
@@ -4094,26 +3279,33 @@ class Edit:
                  graph=None, render=None, push: Callable[[str], None] | None = None):
         self.table, self.reg, self.router, self.view = table, reg, router, view
         self.profile = profile
-        # plan 28 N4, the render edits: the loadable patch's `GraphSection` they land
+        # the render edits: the loadable patch's `GraphSection` they land
         # through, the renderer's last graph (canvas pins → names), the undo
         # step pushed before a landing (the page: `undo.push(label,
         # load=True)`; None: none), the last edit's words
         self.graph, self.render, self.push = graph, render, push
         self.said = ""
-        self.added = ""         # plan 33 U: the node the last add or insert made (its name)
-        # plan 36 T5: the nodes the last starter added, left to right (each
+        self.added = ""         # the node the last add or insert made (its name)
+        # the nodes the last starter added, left to right (each
         # placed by the page from where the menu opened)
         self.placed: tuple[str, ...] = ()
-        self.slots = ()         # plan 35 G: the meta controller's outputs (a window's name in the words)
-        # plan 36 T1: the open show, which holds the meta controller's own wires (its
-        # `rig`, `graph.BusCuts`): a bus cable cut or joined lands there
+        self.made: tuple[str, ...] = ()     # the canvas ids the last `add_picked` made
+        self.slots = ()         # the meta controller's outputs (a window's name in the words)
+        # the meta controller (`library.MetaState`); the bus cables cut are the loaded
+        # patch's (`loadable.LoadedPatch.bus`, a `graph.BusCuts`)
         self.show = None
-        # plan 40 T2: the loaded `loadable.LoadedPatch`, whose `groups` and
+        # the loaded `loadable.LoadedPatch`, whose `groups` and
         # `layout` the group verbs edit (None: no group verb lands)
         self.loaded_patch = None
-        self.spawned = None     # plan 40 T3: the group entry the last spawn landed
+        self.spawned = None     # the group entry the last spawn landed
+        # the device set's entries as they stand (`DeviceSet.raw`), for a
+        # group's device members at its save; none: only the patch's own
+        self.device_entries: Callable[[], Iterable[dict]] = tuple
+        # every landing only checked, nothing landed (`_land`): a verb with no `dry` of its own
+        # asked whether it would land, as the control API does before a batch
+        self.dry = False
 
-    # ---- the render graph (plan 28 N4): each returns None (done; its
+    # ---- the render graph: each returns None (done; its
     # words in `said`) or a refusal in words, nothing changed ----
 
     def wire(self, src_port: str, dst_port: str, dry: bool = False) -> str | None:
@@ -4126,24 +3318,28 @@ class Edit:
         """Why `wire` would refuse, changing nothing (the drag's words)."""
         return self.wire(src_port, dst_port, dry=True)
 
+    def set_depth(self, w: rgraph.Wire, depth: float) -> str | None:
+        """How deep field wire `w` into a knob goes (`set_wire_depth`)."""
+        return set_wire_depth(self, w, depth)
+
     def unwire(self, cable, dst: str | None = None) -> str | None:
         """Take a render cable (a `VCable`, or its two ends; one port's
         name alone: whatever is wired into it) out of the graph — any wire
-        of the section (plan 35 G)."""
+        of the section."""
         return render_unwire(self, cable, dst)
 
     def add_node(self, kind: str, file: str | None = None, **settings) -> str | None:
-        """The picker (plan 35 G, `picker`): a frame node (once each), a
-        hands node, an effect (R25: the file itself when nothing in the
-        section holds it, else the lowest free instance, switched on), a
-        copy of an instance (`file`), a composite, a switch, plan 34's
+        """The picker (`picker`): a frame node (once each), a
+        hands node, an effect (its lowest free node, `acid.1` when
+        nothing in the section holds the file, switched on), a
+        slot on an instance (`file`: `add_slot`), a composite, a switch, a
         delay, resize, echo (`file`: its index) and dream — each on no wire
         (unreached, faint, until one is wired). The new node's name is
         `added`."""
         return render_add(self, kind, file, **settings)
 
     def starter(self, which: str = "scene", cable=None) -> str | None:
-        """A starter (plan 36 T5, `STARTERS`): its pre-wired group in one
+        """A starter (`STARTERS`): its pre-wired group in one
         landing — `cable` (a picture cable: a `VCable` or its two ends) the
         picture a tracers or dream starter is laid on. The nodes it added,
         left to right, are `placed`."""
@@ -4151,9 +3347,9 @@ class Edit:
 
     def insert_node(self, cable, kind: str, file: str | None = None,
                     inlet: str | None = None) -> str | None:
-        """A cable's insert ▸ (2026-11-01): a new node of `kind` (an effect
+        """A cable's insert ▸: a new node of `kind` (an effect
         `file`; a composite, a switch, a delay, a resize, the dream, the
-        look-back, a cut, a segment, the backdrop, the pattern:
+        look-back, a cut, a segment, the pattern:
         `INSERT_PORTS`) made and spliced into picture cable `cable` (a
         `VCable`, or its two ends: pins or the section's names) in one
         landing (one undo step): `src → new.<inlet>`, `new → dst`. A kind
@@ -4162,22 +3358,21 @@ class Edit:
         return render_insert(self, cable, kind, file, inlet)
 
     def insert_effect(self, cable, file: str) -> Refusal | None:
-        """Plan 33 U: effect `file` onto picture cable `cable` — `insert_node`
-        for an effect: `src → new.image`, `new → dst`, one landing — R25:
-        the file itself when nothing in the section holds it, else the
-        lowest free instance, switched on in the same step."""
+        """Effect `file` onto picture cable `cable` — `insert_node`
+        for an effect: `src → new.image`, `new → dst`, one landing —
+        its lowest free node (`acid.1` when nothing in the section holds
+        the file), switched on in the same step."""
         why = render_insert(self, cable, "effect", file)
         return Refusal(why) if why is not None else None
 
     def switch_channels(self, port: str) -> str | None:
-        """R28: the picker's "switch over the channels ▸ faces media /
-        backdrop" — a new switch over `channel.a … h` into `port`
-        (`pattern.media`, `backdrop.image`) at the channel that fed it, one
+        """The picker's "switch over the channels ▸ faces media" — a new
+        switch over `channel.a … h` into `port` (`pattern.1.media`) at the channel that fed it, one
         undo step (`render_channel_switch`). The switch's name is `added`."""
         return render_channel_switch(self, port)
 
     def place_node(self, cable, name: str, inlet: str | None = None) -> str | None:
-        """Any picture node `name` (2026-11-01, `INSERT_PORTS`: a free node
+        """Any picture node `name` (`INSERT_PORTS`: a free node
         dropped on a cable, or one lifted out of its place with ⌘ —
         reordering the run is this) taken out of wherever its picture goes,
         the wires either side of it closed over it, and put onto `cable`
@@ -4188,22 +3383,37 @@ class Edit:
         return render_place(self, cable, name, inlet)
 
     def place_effect(self, cable, name: str) -> Refusal | None:
-        """Plan 33 U: effect instance `name` onto `cable` — `place_node` for
+        """Effect instance `name` onto `cable` — `place_node` for
         an effect."""
         why = render_place(self, cable, name)
         return Refusal(why) if why is not None else None
 
     def drop_node(self, node: str) -> str | None:
-        """Delete a render node — any node of the section (plan 35 G): its
+        """Delete a render node — any node of the section: its
         entry and every wire on it go, in one undo step; a window's wires
-        go (it is the meta controller's); the camera and a cloud are the meta controller's."""
+        go (it is the meta controller's); the camera is the look's one."""
         return render_drop(self, node)
 
     remove_render_node = drop_node          # N3's name for it (`remove_node`)
 
+    def slots_on(self, effect: str) -> list[str]:
+        """Effect instance `effect`'s slots past the first, as the landed
+        section declares them (an effect's menu lists them)."""
+        return slot_names(_spec(self), effect)[1:]
+
     def set_node(self, node: str, **settings) -> str | None:
-        """A node's setting: a hands node's `draw`, a composite's `blend`."""
+        """A node's setting kept on its entry: a composite's `blend`."""
         return render_set(self, node, **settings)
+
+    def set_key(self, node: str, on: bool) -> str | None:
+        """Black is clear on picture node `node`, or off — the
+        section's `keys` (`render_key`)."""
+        return render_key(self, node, on)
+
+    def set_cloud_device(self, node: str, device: str) -> str | None:
+        """Point-cloud node `node` names `device` ("" none), by hand
+        (`set_cloud_device`)."""
+        return set_cloud_device(self, node, device)
 
     # ---- what a pin is ----
 
@@ -4298,7 +3508,7 @@ class Edit:
             return self._bind_refusal(*bound)
         return self._value_refusal(*self.ordered(src_port, dst_port))
 
-    # ---- a sequencer lane's envelope (plan 31 G1) ----
+    # ---- a sequencer lane's envelope ----
 
     def _binding(self, src: str, dst: str) -> tuple[int, int] | None:
         """(0-based lane, envelope id) when `src` is a sequencer lane's pin
@@ -4381,7 +3591,7 @@ class Edit:
         if p.id == SAVE_PARAM:
             return learnmod.SAVE_REFUSAL
         if Binding(addr, p.id).is_midi:
-            # plan 28 N5 (D5): the global layer is never a Learn target, so a
+            # the global layer is never a Learn target, so a
             # drag from the SHIFT node is refused whatever the latch
             port = self._port(src)
             if port is not None and port.layer == GLOBAL_LAYER:
@@ -4389,7 +3599,7 @@ class Edit:
             why = learnmod.blocked(self.table, addr)
             if why is not None:
                 return learnmod.blocked_words(addr, why)
-            # register row 743: what is left would land in the patch layer
+            # what is left would land in the patch layer
             return meta_refusal(p.id)
         return None
 
@@ -4457,9 +3667,8 @@ class Edit:
         (`hands.learn_depth`) where the source or the param is centred,
         else the `position` fader at 1; from a band lane a push at
         `learn.LANE_DEPTH` and from an LFO a push at `learn.PUSH_DEPTH`
-        on any continuous param (the owner, after the show of 2026-10-30);
-        from an envelope into a continuous param, a push about the base
-        at its headroom (the owner, 2026-10-24). Route from ▸
+        on any continuous param; from an envelope or a pad's trigger into a
+        continuous param, a push about the base at its headroom. Route from ▸
         (`ui_graph.route_from`) lands the same."""
         addr = self.address(src)
         depth = None
@@ -4484,7 +3693,7 @@ class Edit:
 
     def _pair_step_row(self, addr: str, p: Param):
         """A pair's cable onto a stepped param: a route's lane, resting at 0.5,
-        would park it mid-throw, so the row Learn pair lands (plan 56), through
+        would park it mid-throw, so the row Learn pair lands, through
         a Learn of its own, as `_setter`'s."""
         lane = self.router.lane if self.router is not None else None
         lrn = learnmod.Learn(self.reg, self.table, lane=lane)
@@ -4500,7 +3709,7 @@ class Edit:
         """A desk control or a pad button into `p`'s base: the row the
         desk learn makes (`Learn.learn_control`: a patch-layer row through
         `bind(write=False)`) or the pad learn (`Learn.learn_pad_button`:
-        the meta controller's row, `bindings.json` written) — through a Learn of
+        the meta controller's row, `meta.desk` written) — through a Learn of
         its own, so the rules are theirs and nothing of the panel's learn
         (an armed param, a held question) is touched. One undo step (the
         learn's own)."""
@@ -4611,7 +3820,7 @@ class Edit:
                 learnmod.land_moved(row, row.source, self.reg.get(pid))
                 return gone
 
-            return Ask(cur, row, replaced)
+            return Ask(cur, row, replaced, pid)
         return learnmod.move_route(self.table, self.reg, row, target=pid)
 
     # ---- a cable deleted ----
@@ -4629,7 +3838,7 @@ class Edit:
         """A route → `remove` (its depth subscribers go with it); a desk
         row of the loaded patch → `remove`; a macro subscriber → out of
         its macro; a modifier's input → unset. The meta controller's rows (keys,
-        the pad, an invariant or global-layer desk row) are `bindings.json`'s
+        the pad, an invariant or global-layer desk row) are `meta.desk`'s
         and are refused: ROUTING edits them."""
         table = self.table
         if cable.kind == "route":
@@ -4653,6 +3862,68 @@ class Edit:
             m, k = cable.ref
             return self.set_input(m.id, k, "")
         return Refusal(NOT_A_PORT)
+
+    # ---- what an edit would do, nothing changed ----
+
+    def connect_asks(self, src_port: str, dst_port: str) -> bool:
+        """Would `connect` ask (a taken param's Replace / Keep, a pair's
+        overlap) rather than land? Asked once `refusal` is None; when it is
+        True, `connect` changes nothing and returns the question (an `Ask`
+        or a `PairAsk`)."""
+        if self.is_render(src_port, dst_port) or self.table is None:
+            return False
+        if self._binding(*self.ordered(src_port, dst_port)) is not None:
+            return False
+        if is_output(src_port) == is_output(dst_port):
+            picked, to = self._picked(src_port, dst_port)
+            if picked is None or picked.kind != "route":
+                return False
+            cur = self.table.owner(to.partition(":")[2])
+            return cur is not None and cur is not picked.ref
+        src, dst = self.ordered(src_port, dst_port)
+        if pin_kind(dst) != MOD or pin_kind(src) == "bus":
+            return False
+        p = self._param(dst.partition(":")[2])
+        addr = self.address(src)
+        if p is None or addr is None:
+            return False
+        if _scheme(addr) == PAIR_SCHEME and (p.kind is not Kind.CONTINUOUS or p.integer):
+            if p.kind in (Kind.TOGGLE, Kind.TRIGGER) or learnmod.file_refusal(self.table):
+                return False
+            return bool(learnmod.pole_rows(self.table, Binding(addr, p.id, "step", 1.0)))
+        b = self.route_for(src, p)
+        if self.table.refusal(b) is not None:
+            return False
+        if learnmod.pole_rows(self.table, b):
+            return True
+        cur = self.table.owner(p.id)
+        return b.is_performer and cur is not None
+
+    def disconnect_refusal(self, cable: VCable) -> str | None:
+        """Why `disconnect` would refuse value cable `cable`, changing
+        nothing; None when it would take it out. A render cable's is the
+        render edit's own (`unwire`, asked with `dry`)."""
+        if cable.kind == "lane":
+            return LANE_NO_DELETE
+        if cable.kind == "setter":
+            return META_ROW.format(what=cable.ref.source) if is_meta_row(cable.ref) else None
+        if cable.kind == "sub":
+            return None if self.table.macros.get(cable.ref[0]) is not None else NOT_A_PORT
+        return None if cable.kind in ("route", "input") else NOT_A_PORT
+
+    def insert_refusal(self, cable: VCable, kind: str) -> str | None:
+        """Why `insert_modifier` would refuse `kind` (a new modifier's kind,
+        or a modifier's id) into `cable`, changing nothing; else None."""
+        if cable.kind not in ("route", "input") or not cable.addr:
+            return MOD_ONLY_ROUTE
+        if kind in modmod.KINDS:
+            return None
+        m = self.table.modifier(kind)
+        if m is None:
+            return NO_SUCH_MOD.format(kind=kind)
+        if m.address == cable.addr or (cable.kind == "input" and cable.ref[0].id == m.id):
+            return SELF_LOOP
+        return None
 
     # ---- nodes ----
 
@@ -4723,7 +3994,7 @@ class Edit:
             return self.remove_voice(nid, node)
         return self.remove_value_node(nid, kind, node)
 
-    # ---- a bank's voices (plan 31 G1) ----
+    # ---- a bank's voices ----
 
     def remove_voice(self, nid: str, node: VNode | None = None):
         """Delete an LFO or an extra envelope (``lfo.3``, ``env.7``) through
@@ -4744,18 +4015,23 @@ class Edit:
             return Refusal(NOT_REMOVABLE.format(label=label))
         return None
 
+    def voice_refusal(self, scheme: str) -> str | None:
+        """Why `add_voice` would refuse a voice of `scheme` (no such bank,
+        the bank at its cap), changing nothing; else None."""
+        if scheme not in BANK_SCHEMES:
+            return NOT_A_PORT
+        bank = bank_of(self.router, scheme)
+        if bank is None:
+            return NO_BANK.format(what=BANK_WORDS[scheme][0])
+        return bank_refusal(bank, scheme)
+
     def add_voice(self, scheme: str):
         """A new LFO or envelope (`Bank.add`, one past the highest id, its
         params declared): its node id (``lfo.5``), or a Refusal at the cap."""
-        if scheme not in BANK_SCHEMES:
-            return Refusal(NOT_A_PORT)
-        bank = bank_of(self.router, scheme)
-        if bank is None:
-            return Refusal(NO_BANK.format(what=BANK_WORDS[scheme][0]))
-        why = bank_refusal(bank, scheme)
+        why = self.voice_refusal(scheme)
         if why is not None:
             return Refusal(why)
-        return f"{scheme}.{bank.add()}"
+        return f"{scheme}.{bank_of(self.router, scheme).add()}"
 
     def remove_value_node(self, nid: str, kind: str, node: VNode | None = None):
         if kind == "modifier" and self.table.modifier(nid) is not None:
@@ -4765,7 +4041,7 @@ class Edit:
                 {k: v for k, v in self.table.macros_doc().items() if k != nid}, self.reg)
         return Refusal(NOT_REMOVABLE.format(label=node.label if node is not None else nid))
 
-    # ---- plan 40 T2: groups (P2, D4) — a fold of the canvas and a list in
+    # ---- groups — a fold of the canvas and a list in
     # the loadable patch (`self.loaded_patch.groups`, its `layout`), each verb one undo
     # step: `push(label)` (the page's `undo.push(label, load=True)`: the
     # library's marks carry the groups and the layout) before the first
@@ -4790,26 +4066,28 @@ class Edit:
         """Add group `entry` (``{"name"?, "patch"?, "nodes", "open"?}`` — a
         `patches.Landing.group`, or Group's own) to the loadable patch as
         ``group.<n>``, n one past the loadable patch's `group_high` — the highest
-        number it has ever held (row 563: the file's highest at the load,
+        number it has ever held (the file's highest at the load,
         raised by every list assigned, carried by the marks), bumped here,
         so an ungrouped or undone group's number is never handed out again
         while the loadable patch is loaded. A bare `presets` with no floor yet (a
         test's) is seeded from the highest held. Named "group <n>" when it
         has no name; folded unless it says open. Pushes no undo step: the
-        caller's verb has (Group's below; plan 40 T3's spawn, whose landing
+        caller's verb has (Group's below; a spawn, whose landing
         is one step). Returns the entry as landed."""
         groups = self._groups()
         if groups is None:
             raise ValueError(NO_LOADABLE_GROUPS)
         high = getattr(self.loaded_patch, "group_high", None)
         if high is None:
-            high = max((graphmigrate.group_number(g.get("id")) for g in groups), default=0)
+            high = max((group_number(g.get("id")) for g in groups), default=0)
         n = int(high) + 1
         self.loaded_patch.group_high = n
         g = {"id": f"group.{n}", "name": str(entry.get("name") or f"group {n}")}
         if entry.get("patch"):
             g["patch"] = str(entry["patch"])
         g["nodes"] = list(dict.fromkeys(entry.get("nodes") or ()))
+        if entry.get("devices"):
+            g["devices"] = list(dict.fromkeys(entry["devices"]))
         g["open"] = bool(entry.get("open"))
         if entry.get("kept_by_host"):
             g["kept_by_host"] = list(entry["kept_by_host"])
@@ -4819,11 +4097,11 @@ class Edit:
     def group(self, ids: Iterable[str], name: str | None = None
               ) -> tuple[dict | None, list[str]]:
         """Group (right-click with nodes selected): of canvas ids `ids`, the
-        ones a group may hold (`patches.groupable`, plan 50: any node the
+        ones a group may hold (`patches.groupable`: any node the
         loadable patch saves — whether it saves as a patch is asked at the save) made
         one group, folded, named "group <n>" — one undo step. Returns (the
         entry, or None when nothing was grouped; the words for what was
-        left out: "output.all is the rig's window; left out", a node another group
+        left out: "output.all is the meta controller's window; left out", a node another group
         held moved here, said; "nothing to group"). A node is in one group
         at most: grouping a member of another moves it (an emptied group
         goes); a group holds nodes, never a group."""
@@ -4862,6 +4140,131 @@ class Edit:
         self.said = UNGROUPED.format(name=g["name"], n=k, s="" if k == 1 else "s")
         return None
 
+    def delete_group(self, gid: str) -> str | None:
+        """Delete a group: every member node deleted as `remove_node` deletes
+        one — a picture node's chain closed over it, a modifier's feed wired
+        on — and the entry with them, as **one** undo step. Members go in the
+        group's order, so a chain inside it closes over each in turn. A member
+        that may not go (a lane envelope, the camera) stays, in the group, said;
+        the group goes only when none stays. Devices a group holds are not the
+        patch's and stay."""
+        slug = meta_group_patch(gid)
+        if slug is not None:
+            return self._delete_meta_group(gid, slug)
+        g = self._group(gid)
+        if g is None:
+            return NO_GROUP.format(gid=gid)
+        total = len(g["nodes"])
+        kept: list[str] = []
+        why: list[str] = []
+        self._step(f"delete {g['name']}")
+        push, self.push = self.push, None       # (the one step above is the verb's)
+        try:
+            for cid in list(g["nodes"]):
+                refused = (removal_refusal(self, cid) if self.dry and value_node(cid)
+                           else self._remove_member(cid))
+                if refused:
+                    kept.append(cid)
+                    why.append(str(refused))
+        finally:
+            self.push = push
+        groups = self._groups() or []
+        # (a landing takes a deleted member off its group, and an emptied group
+        # off the list: `LoadedPatch.settle_groups`; a dry run's copy is left as it is)
+        held = any(x is g for x in groups)
+        if kept:
+            g["nodes"] = kept
+            self.said = GROUP_PART_KEPT.format(name=g["name"], n=len(kept), why="; ".join(why))
+            return None
+        if held:
+            groups.remove(g)
+        self.said = GROUP_DELETED.format(name=g["name"], n=total, s="" if total == 1 else "s")
+        gone = self._meta_members_leave(g)
+        if gone:
+            self.said += f"; {', '.join(gone)} left the meta controller"
+        return None
+
+    def _meta_members_leave(self, g: dict) -> list[str]:
+        """Group `g`'s meta members out of the meta controller (`groupmeta.remove`),
+        a step on the meta controller's stack that is one with the deck's
+        (`undo.link_newest`); the ids that left. A dry run takes none."""
+        lib = getattr(self.loaded_patch, "lib", None)
+        meta = getattr(lib, "meta_state", None)
+        patch = g.get("patch")
+        if self.dry or meta is None or patch not in getattr(meta, "meta_groups", {}):
+            return []
+        undo.push_meta(f"delete {g['name']}'s analyzers", load=True)
+        undo.link_newest(undo.watching(self.reg), undo.meta_stack())
+        return groupmeta.remove(lib, patch)
+
+    def _meta_held(self, slug: str) -> tuple[Any, dict | None]:
+        """(the library, the meta controller's group of patch `slug`, or None)."""
+        lib = getattr(self.loaded_patch, "lib", None)
+        groups = getattr(getattr(lib, "meta_state", None), "meta_groups", None) or {}
+        return lib, groups.get(slug)
+
+    def _look_of(self, slug: str) -> dict | None:
+        """The loaded patch's group spawned from, or saved as, patch `slug`."""
+        return next((g for g in self._groups() or () if g.get("patch") == slug), None)
+
+    def _delete_meta_group(self, gid: str, slug: str) -> str | None:
+        """Delete the meta controller's group of patch `slug`: with the loaded
+        patch's group of that patch, the two as one (`delete_group` on it); else
+        its members out of the meta controller, one step on its stack."""
+        lib, held = self._meta_held(slug)
+        if held is None:
+            return NO_GROUP.format(gid=gid)
+        look = self._look_of(slug)
+        if look is not None:
+            return self.delete_group(look["id"])
+        if self.dry:
+            return None
+        name = str(held.get("name") or slug)
+        undo.push_meta(f"delete {name}", load=True)
+        gone = groupmeta.remove(lib, slug)
+        self.said = META_GROUP_DELETED.format(name=name, ids=", ".join(gone) or "nothing")
+        return None
+
+    def _update_meta_group(self, gid: str, slug: str, note: str) -> str | None:
+        """**Update patch** on the meta controller's group of patch `slug`: with the
+        loaded patch's group of that patch, the two written as one (`save_patch` on
+        it); else the file's ``analyzers`` rewritten as the members run now, the rest
+        of it as it is. `note` "" keeps the file's note."""
+        lib, held = self._meta_held(slug)
+        if held is None:
+            return NO_GROUP.format(gid=gid)
+        path = lib.path_of("patches", slug) if lib is not None else None   # (library.PATCHES)
+        try:
+            doc = json.loads(path.read_text()) if path is not None else None
+        except (OSError, ValueError):
+            doc = None
+        if not isinstance(doc, dict):
+            return META_GROUP_FILE_GONE.format(patch=slug)
+        note = str(note or "").strip() or str(doc.get("note") or "")
+        look = self._look_of(slug)
+        if look is not None:
+            return self.save_patch(look["id"], str(doc.get("name") or slug), note)
+        doc[patches.ANALYZERS] = groupmeta.members_doc(lib, slug)
+        doc["note"] = note
+        if self.dry:
+            try:
+                lib.writable()
+            except Exception as e:  # noqa: BLE001 — LibraryError: said, nothing landed
+                return str(e)
+            return None
+        try:
+            lib.save_patch(doc)
+        except Exception as e:  # noqa: BLE001 — LibraryError, OSError: said, nothing landed
+            return str(e)
+        self.said = UPDATED_PATCH.format(name=doc.get("name") or slug)
+        return None
+
+    def _remove_member(self, cid: str) -> str | None:
+        """Group member `cid` deleted (`remove_node`, as its own verb): the
+        refusal in words, or None."""
+        got = self.remove_node(cid)
+        return str(got) if isinstance(got, Refusal) else None
+
     def rename_group(self, gid: str, name: str) -> str | None:
         """Rename… (the side pane's name, Enter): one undo step; an empty
         name is refused, the same name does nothing."""
@@ -4881,7 +4284,7 @@ class Edit:
     def set_open(self, gid: str, on: bool) -> str | None:
         """Open (`+`) or Fold (`-`): the entry's `open`, saved with the
         loadable patch (D4: "saved, folded until +"), so one undo step and the
-        loadable patch dirty, as a node moved is."""
+        loadable patch dirty."""
         g = self._group(gid)
         if g is None:
             return NO_GROUP.format(gid=gid)
@@ -4891,62 +4294,31 @@ class Edit:
         g["open"] = bool(on)
         return None
 
-    def move_group(self, gid: str, delta: tuple[float, float],
-                   positions: Mapping[str, Any]) -> str | None:
-        """The region's title (or the folded node) dragged by `delta`: every
-        member moved by it — each one's position (`positions`: member id →
-        where it sits now, layout units) written into the loadable patch's layout,
-        one undo step. A group has no position of its own."""
-        g = self._group(gid)
-        if g is None:
-            return NO_GROUP.format(gid=gid)
-        dx, dy = float(delta[0]), float(delta[1])
-        if not (dx or dy):
-            return None
-        lay = getattr(self.loaded_patch, "layout", None)
-        if lay is None:
-            lay = self.loaded_patch.layout = {}
-        self._step(f"move {g['name']}")
-        for cid in g["nodes"]:
-            xy = positions.get(cid)
-            if xy is not None:
-                lay[cid] = [round(float(xy[0]) + dx), round(float(xy[1]) + dy)]
-        return None
-
-    def leave_group(self, gid: str, nid: str, at: tuple[float, float] | None = None
-                    ) -> str | None:
+    def leave_group(self, gid: str, nid: str) -> str | None:
         """A member dragged out of its region (**ungroup one**): its id taken
-        from the list — and, with `at`, its new position written — one undo
-        step; the last member leaving takes the group with it, said."""
-        return self.leave_groups([(gid, nid, at)])
+        from the list, one undo step; the last member leaving takes the group
+        with it, said. Where it went is the panel's own layout."""
+        return self.leave_groups([(gid, nid)])
 
-    def leave_groups(self, moves: Iterable[tuple[str, str, tuple[float, float] | None]]
-                     ) -> str | None:
+    def leave_groups(self, moves: Iterable[tuple[str, str]]) -> str | None:
         """Several members dragged out of their regions at once — each
-        ``(group id, node id, at)`` — as **one** undo step (plan 40 review
-        fix: one gesture, one ⌘Z): each id taken from its list and its new
-        position written; a group its last member leaves goes, said."""
-        todo: list[tuple[dict, str, Any]] = []
-        for gid, nid, at in moves:
+        ``(group id, node id)`` — as **one** undo step (one gesture, one ⌘Z):
+        each id taken from its list; a group its last member leaves goes, said."""
+        todo: list[tuple[dict, str]] = []
+        for gid, nid in moves:
             g = self._group(gid)
             if g is None:
                 return NO_GROUP.format(gid=gid)
             if nid in g["nodes"] and not any(t[1] == nid for t in todo):
-                todo.append((g, nid, at))
+                todo.append((g, nid))
         if not todo:
             return None
-        hit = list({id(g): g for g, _, _ in todo}.values())
+        hit = list({id(g): g for g, _ in todo}.values())
         self._step(f"{todo[0][1]} leaves {hit[0]['name']}" if len(todo) == 1 else
                    f"{len(todo)} nodes leave {', '.join(g['name'] for g in hit)}")
-        lay = getattr(self.loaded_patch, "layout", None)
-        for _g, nid, at in todo:
-            if at is not None:
-                if lay is None:
-                    lay = self.loaded_patch.layout = {}
-                lay[nid] = [round(float(at[0])), round(float(at[1]))]
         said = []
         for g in hit:
-            nids = [nid for gg, nid, _ in todo if gg is g]
+            nids = [nid for gg, nid in todo if gg is g]
             node = ", ".join(nid.removeprefix("render:") for nid in nids)
             if _drop_members(self._groups(), g, set(nids)):
                 said.append(LEFT_EMPTY.format(node=node, name=g["name"]))
@@ -4955,39 +4327,26 @@ class Edit:
         self.said = "; ".join(said)
         return None
 
-    # ---- plan 40 T3: patches (P3, D2, D3, D9) — a spawn is a fragment of a
+    # ---- patches — a spawn is a fragment of a
     # loadable patch load through today's doors, in load order, one undo step:
     # `push(label)` once, before the first write, and nothing else pushes
     # (`_land` is run with the push held). Each returns a refusal in words,
     # nothing changed, or None (its words in `said`) ----
 
-    def _spawn_refusal(self, landing, choices: Mapping | None = None) -> str | None:
+    def _spawn_refusal(self, landing) -> str | None:
         """Whether `landing` (a `patches.Landing` read off the loadable patch as it
-        stood) still lands as it says: its render names free but for what the
-        sheet was asked to replace (`choices`), its modifier
+        stood) still lands as it says: its render names free, its modifier
         ids the next ones, its voices free in banks there are — else the
         words (the loadable patch moved under the sheet; nothing is written)."""
         if self.graph is None or self.loaded_patch is None or self.table is None:
             return NO_LOADABLE_SPAWN
-        # (wave 3 P1) a dream the host already has …; `getattr`: a sheet held
+        # a scene the host already has …; `getattr`: a sheet held
         # open across a hot reload holds a `Landing` of the class before it
         why = getattr(landing, "refusal", None)
         if why is not None:
             return why
-        asks = getattr(landing, "unanswered", None)      # (wave 3 P2; the same `getattr`)
-        why = asks(choices) if asks is not None else None
-        if why is not None:
-            return why
         name = landing.group.get("name") or "the patch"
-        replacing = _replacing(landing)
-        # the sheet said what goes off the host as it stood, and a pad or a bank
-        # press may load another under the modal: its words are no longer true
-        asked = getattr(landing, "asked", ())
-        if replacing and asked:
-            now = self._asked(replacing)
-            if asked[0] is not now[0] or asked[1:] != now[1:]:   # (the very section)
-                return SPAWN_STALE.format(name=name)
-        have = patches.spec_names(getattr(self.graph, "spec", None)) - set(replacing)
+        have = patches.spec_names(getattr(self.graph, "spec", None))
         if any(c.startswith("render:") and c[7:] in have for c in landing.group.get("nodes", ())):
             return SPAWN_STALE.format(name=name)
         held = {m.id for m in getattr(self.table, "modifiers", ())}
@@ -5003,110 +4362,6 @@ class Edit:
                 return SPAWN_STALE.format(name=name)
         return None
 
-    def _asked(self, replacing: tuple[str, ...]) -> tuple:
-        """What a sheet's question rests on: the section it was read off (a
-        `GraphSpec` is frozen and every landing makes a new one, a load's too)
-        and the rows and groups that touch the nodes it would replace. Not
-        their values: a knob turned under the sheet stays the same question."""
-        gone = patches.node_members(replacing)
-        table = self.table
-        cids = {f"render:{n}" for n in replacing}
-        return (getattr(self.graph, "spec", None),
-                tuple(sorted((b.source, b.target) for b in (*table.routes(), *table.desk())
-                             if gone.owns(b.target))),
-                tuple(sorted((mid, str(s.base)) for mid, m in table.macros.items()
-                             for s in m.subs if s.base is not None and gone.owns(s.base))),
-                tuple(g.get("id") for g in self._groups() or ()
-                      if cids & set(g.get("nodes", ()))))
-
-    def replace_said(self, landing, after: Mapping[str, Any] | None = None
-                     ) -> tuple[list[str], list[str]]:
-        """What the host's node loses to `landing` (wave 3 P2) and what it keeps,
-        in words, for the sheet and the head: (its wires, the settings that will
-        differ, a macro's hold, its place in a group; the rows on its params).
-        `after`: `_replaced_values`, when the caller has it. Reads only."""
-        replacing = _replacing(landing)
-        if not replacing:
-            return [], []
-        names = set(replacing)
-        loses = []
-        wires = [x for x in _doc(self).get("wires", []) if _touches(x, names)]
-        if wires:
-            loses.append(LOSES_WIRES.format(wires=", ".join(f"{x['from']} → {x['to']}"
-                                                            for x in wires)))
-        reg, gone = self.reg, patches.node_members(sorted(names))
-        if after is None:
-            after = self._replaced_values(landing.values, replacing)
-        moved = [p.label or p.id for p in reg if p.id in after and p.base != after[p.id]]
-        if moved:
-            shown = ", ".join(moved[:3]) + (f" and {len(moved) - 3} more" if len(moved) > 3 else "")
-            loses.append(LOSES_VALUES.format(n=len(moved), s="" if len(moved) == 1 else "s",
-                                             names=shown))
-        table = self.table
-        for mid, m in sorted(table.macros.items()):
-            held = [s.base for s in m.subs if s.base is not None and gone.owns(s.base)]
-            if held:
-                loses.append(LOSES_MACRO.format(mid=mid, names=", ".join(
-                    reg[b].label or b if b in reg else b for b in held)))
-        cids = {f"render:{n}" for n in names}
-        loses += [LOSES_GROUP.format(name=g.get("name")) for g in self._groups() or ()
-                  if cids & set(g.get("nodes", ()))]
-        asked = {(c.host_row.get("source"), c.host_row.get("target")) for c in landing.conflicts}
-        rows = sum(1 for b in (*table.routes(), *table.desk())
-                   if gone.owns(b.target) and (b.source, b.target) not in asked)
-        rows += sum(1 for m in table.macros.values() for s in m.subs
-                    if s.depth is not None and gone.owns(s.depth[1]))
-        keeps = [ROWS_STAY.format(n=rows, s="" if rows == 1 else "s",
-                                  node=" and ".join(sorted(names)))] if rows else []
-        return loses, keeps
-
-    def _replaced_values(self, values: Mapping[str, Any], replacing: tuple[str, ...]
-                         ) -> dict[str, Any]:
-        """The values the replaced nodes' params take: `values` (the patch's)
-        over fresh, as a patch of one group lands (`Library.resolved`), so the
-        node is the patch's whatever the file leaves out. By what the nodes own
-        (`param_rows`), whichever groups that falls in: the shape's are `rot.*`,
-        most of `view.*` and `fx.face_map`."""
-        lib = getattr(self.loaded_patch, "lib", None)
-        if not replacing or lib is None:
-            return {}
-        gone = patches.node_members(replacing)
-        out: dict[str, Any] = {}
-        for group in {pre.partition(".")[0] for pre, _who, _keys in gone.param_rows}:
-            out.update((k, v) for k, v in lib.resolved(group, {}).items() if gone.owns(k))
-        out.update((k, v) for k, v in values.items() if gone.owns(k))
-        return out
-
-    def _drop_replaced_macros(self, replacing: tuple[str, ...]) -> dict:
-        """The macros doc with no base subscriber on the replaced nodes' params:
-        a base subscriber sets its param's value at every re-landing
-        (`Router.follow_macros`, a `set_macros` the next frame), so it would
-        overwrite the values the patch just landed, in the same breath."""
-        gone = patches.node_members(replacing)
-        doc = self.table.macros_doc()
-        for m in doc.values():
-            m["subs"] = [s for s in m.get("subs") or ()
-                         if not (isinstance(s.get("base"), str) and gone.owns(s["base"]))]
-        return doc
-
-    def _replaced_leave_groups(self, replacing: tuple[str, ...]) -> None:
-        """The replaced nodes off the groups that held them, each group's open
-        pins on them with them: the node that lands under their name is its
-        spawn group's."""
-        names = set(replacing)
-        cids = {f"render:{n}" for n in names}
-        groups = self._groups() or []
-
-        def on_them(p: Mapping) -> bool:
-            at = p.get("to") or p.get("from") or ""
-            return (rgraph.pin_node(at) or at) in names or at.rpartition(".")[0] in names
-
-        for g in list(groups):
-            if cids & set(g.get("nodes", ())):
-                if "ports" in g:
-                    g["ports"] = [p for p in g["ports"] if not on_them(p)]
-                _drop_members(groups, g, cids)
-
     def _land_quiet(self, doc: dict, label: str, said: str) -> str | None:
         """`_land` with no undo step of its own (the verb pushed one)."""
         push, self.push = self.push, None
@@ -5117,7 +4372,7 @@ class Edit:
 
     def spawn(self, landing, choices: Mapping[int, str] | None = None,
               splice=None) -> str | None:
-        """Land `landing` (`patches.spawn`'s, plan 40 P3) as **one undo
+        """Land `landing` (`patches.spawn`'s) as **one undo
         step**, through the doors a loadable patch load uses, in its order:
 
         1. the section re-read with the patch's nodes and its own wires (and,
@@ -5136,36 +4391,26 @@ class Edit:
            the live entry for the meta controller — never saved) and its layout at
            the drop point; the desk redrawn.
 
-        `choices`: conflict index → ``"patch"`` or ``"preset"`` (D9: a row
-        not answered is the patch's). Nothing is attached by itself (D2):
+        `choices`: conflict index → ``"patch"`` or ``"preset"`` (a row
+        not answered is the patch's). Nothing is attached by itself:
         with no `splice` every host port is an open pin. No file is written.
-
-        Wave 3 P2: `landing.replacing`, answered by the sheet (`patches.
-        replace_key` in `choices`) — the host's node goes first, as a delete
-        takes it (its entry and every wire touching it), in this one step,
-        its values the patch's over fresh, a macro's base subscribers on them
-        let go and its other rows staying: the same id, now the patch's node.
-        `replace_said` said so before the press, and the head says it again."""
-        why = self._spawn_refusal(landing, choices)
+        Under `dry` (the edit's) it only says whether it would land."""
+        why = self._spawn_refusal(landing)
         if why is not None:
             return why
         name = landing.group.get("name") or "patch"
         doc = _doc(self)
-        replacing = _replacing(landing)
-        after = self._replaced_values(landing.values, replacing)
-        lost, stay = (landing.loses, landing.keeps) if getattr(landing, "asked", ()) else (
-            self.replace_said(landing, after))
-        gone = _take_out(doc, set(replacing))
         doc["nodes"] = [*doc.get("nodes", []), *copy.deepcopy(list(landing.nodes))]
         doc["wires"] = [*doc.get("wires", []), *copy.deepcopy(list(landing.wires))]
-        _keep_declared(doc, [n for x in gone for n in (x["from"], x["to"].rpartition(".")[0])
-                             if n not in replacing])
+        # the patch's keyed members join the host's
+        keyed = set(doc.get(rgraph.KEYS_KEY, ())) | set(getattr(landing, "keys", ()))
+        if keyed:
+            doc[rgraph.KEYS_KEY] = sorted(keyed)
+        else:
+            doc.pop(rgraph.KEYS_KEY, None)
         ends = None
         if splice is not None:
             s, d, why = _cable_ends(self, splice)
-            if why is not None:
-                return why
-            why = _splice_replaced(name, s, d, replacing)
             if why is not None:
                 return why
             why = splice_refusal(name, landing.ports, IMAGE)
@@ -5177,7 +4422,7 @@ class Edit:
         label = (f"spawn {name}" if ends is None
                  else f"splice {name} into {ends[0]} → {ends[1]}")
         why = _land(self, doc, label, "", dry=True)
-        if why is not None:
+        if why is not None or self.dry:
             return why
         self._step(label)
         why = self._land_quiet(doc, label, "")
@@ -5186,7 +4431,7 @@ class Edit:
             # normalised by it) over the same files and said it lands. Were it
             # reached, nothing has been written yet, so the step just pushed
             # closes with nothing to put back and `Undo._close` takes it off
-            # the stack (tests/test_graph_groups.py proves it)
+            # the stack (tests/graph/test_editor_groups.py proves it)
             return why
         table, reg = self.table, self.reg
         notes = list(landing.notes)
@@ -5200,21 +4445,26 @@ class Edit:
             if got is None or got.id != m.id:          # (the refusal above rules it out)
                 notes.append(f"{m.id} landed as {getattr(got, 'id', '?')}")
         lib = getattr(self.loaded_patch, "lib", None)
-        values = {**after, **landing.values}
+        values = {**fx.unsaid(landing.values), **landing.values}
         if values and lib is not None:
             missing = lib.restore(values)
             if missing:
                 notes.append(f"{len(missing)} value(s) for no param: " + ", ".join(missing[:4]))
+        media = getattr(reg, "media", None)
+        for c, sids in getattr(landing, "bins", {}).items():
+            if media is not None and c in media.channels:     # (each member channel's bin,
+                bin_ = media.channels[c].bin                  # as saved: no shared twin
+                for i, sid in enumerate(sids[:len(bin_)]):    # put for a local id)
+                    bin_[i] = sid
         kept = self._spawn_rows(landing, choices or {}, notes)
-        macros = self._drop_replaced_macros(replacing) if replacing else table.macros_doc()
-        if landing.macros or macros != table.macros_doc():
-            notes += table.set_macros({**macros, **copy.deepcopy(landing.macros)}, reg)
+        if landing.macros:
+            notes += table.set_macros({**table.macros_doc(), **copy.deepcopy(landing.macros)},
+                                      reg)
         lay = getattr(self.loaded_patch, "layout", None)
         if lay is None:
             lay = self.loaded_patch.layout = {}
         for cid, xy in landing.layout.items():
             lay[cid] = [round(float(xy[0])), round(float(xy[1]))]
-        self._replaced_leave_groups(replacing)
         entry = self.land_group({**landing.group, "kept_by_host": kept})
         if ends is None and landing.ports:
             entry["ports"] = copy.deepcopy([dict(p) for p in landing.ports])
@@ -5227,10 +4477,6 @@ class Edit:
                 else SPAWNED.format(name=entry["name"], n=k, s="" if k == 1 else "s"))
         if kept:
             said += " · " + KEPT_SAID.format(n=len(kept), s="" if len(kept) == 1 else "s")
-        if replacing:
-            said += " · " + REPLACED_SAID.format(node=" and ".join(replacing),
-                                                 lost="; ".join(lost) or NOTHING_LOST)
-            said += "".join(f" · {line}" for line in stay)
         self.said = "; ".join([said, *notes])
         return None
 
@@ -5292,13 +4538,13 @@ class Edit:
         return kept
 
     def splice(self, landing, cable, choices: Mapping[int, str] | None = None) -> str | None:
-        """A patch dropped on picture cable `cable` (plan 40 T3, D2): `spawn`
+        """A patch dropped on picture cable `cable`: `spawn`
         with the cable taken out and the patch's one inlet and one outlet
         wired either side of it, in the same undo step."""
         return self.spawn(landing, choices, splice=cable)
 
     def wire_as_saved(self, gid: str) -> str | None:
-        """**wire as saved** (plan 40 T3, D2): each open pin of group `gid`
+        """**wire as saved**: each open pin of group `gid`
         whose `was` names a node the loadable patch has, with that port free, wired
         as the patch was saved — an inlet `was → <member port>`, an outlet
         `<member> → was` — all in **one undo step**; every other pin
@@ -5329,7 +4575,7 @@ class Edit:
         return got[0] if got is not None else None
 
     def wire_taking_over(self, asked: TakeOver) -> str | None:
-        """The take-over chip (wave 3 P3, row 524, the owner's yes): what
+        """The take-over chip: what
         **wire as saved** does, and each outlet's taken port is cut for it,
         every cut named on the chip, all of it **one undo step**, the cut said
         after. The source of a cut cable stays on the canvas, unwired
@@ -5390,16 +4636,18 @@ class Edit:
                 continue
             taking = False
             if "to" in p:
-                node = rgraph.pin_node(was) or was
+                node = canvas_node(was)
                 w = {"from": was, "to": p["to"]}
             else:
-                node = was.rpartition(".")[0]
+                node = canvas_node(was.rpartition(".")[0])
                 w = {"from": p["from"], "to": was}
-                if was in into and was not in rgraph.MANY_PORTS:
+                if was in into and not rgraph.is_many_port(was):
                     if not take_over or was in landed:
                         refused.append(PORT_TAKEN.format(port=was))
                         continue
                     taking = True
+            if isinstance(p.get(rgraph.WIRE_DEPTH), (int, float)):   # an inlet's
+                w[rgraph.WIRE_DEPTH] = p[rgraph.WIRE_DEPTH]          # or an outlet's depth
             if node not in have and kind_of(node) not in ALWAYS_KINDS:
                 refused.append(NO_HOST_NODE.format(name=node))
                 continue
@@ -5420,8 +4668,28 @@ class Edit:
             wired.append(f"{w['from']} → {w['to']}")
         return doc, wired, cuts, refused
 
+    def _group_devices(self, g: dict, lib, skip=frozenset()) -> tuple[list[dict], list[str]]:
+        """Group `g`'s device members as full entries for its patch, and the
+        roles found nowhere: each from the device set's entries as they stand
+        (`device_entries`: an `enabled = false` there is kept, so the device lands
+        off where it is new), else from the patch the group came from."""
+        roles = [r for r in g.get("devices") or () if r not in skip]
+        if not roles:
+            return [], []
+        have = {str(e.get("role", "")): e for e in self.device_entries()}
+        if lib is not None and g.get("patch") and any(r not in have for r in roles):
+            try:
+                saved = lib.read_patch(g["patch"]).get(patches.DEVICES) or ()
+            except Exception:  # noqa: BLE001 — gone or unreadable: the device set's alone
+                saved = ()
+            for e in saved:
+                have.setdefault(str(e.get("role", "")), e)
+        out = [{k: v for k, v in have[r].items() if k != "enabled" or v is False}
+               for r in roles if r in have]
+        return out, [r for r in roles if r not in have]
+
     def save_patch(self, gid: str, name: str, note: str = "") -> str | None:
-        """**Save as patch…** / **Update patch** (plan 40 T3, P3): group
+        """**Save as patch…** / **Update patch**: group
         `gid` cut out of the loaded patch (`patches.lift` over
         `LoadedPatch.parts()`), named, and written as ``<library>/patches/<slug>.json``
         (`Library.save_patch`: an older text of it to the trash) — that
@@ -5429,7 +4697,11 @@ class Edit:
         hand-edited file can hold one) refuses the save, in its words,
         nothing written; a host macro's subscriber left behind is said.
         The group's `patch` then names the slug: a loadable patch edit, one undo
-        step, the dirty dot lit."""
+        step, the dirty dot lit. With `dry`, asked whether it would land:
+        nothing written."""
+        slug = meta_group_patch(gid)
+        if slug is not None:
+            return self._update_meta_group(gid, slug, note)
         g = self._group(gid)
         if g is None:
             return NO_GROUP.format(gid=gid)
@@ -5443,13 +4715,34 @@ class Edit:
             # (review fix) another patch has this file: Save as never replaces it
             return PATCH_EXISTS.format(name=name)
         spec, table, values, layout = self.loaded_patch.parts()
-        # plan 50: a group holds any node the loadable patch saves; what a patch
+        # a group holds any node the loadable patch saves; what a patch
         # cannot carry is asked here, at the save, and refused in words
         _, refused = patches.select(spec, table, g["nodes"])
         if refused:
             return SAVE_REFUSED.format(name=g["name"], why="; ".join(refused))
-        doc, said = patches.lift(spec, table, values, layout, g["nodes"])
+        media = getattr(self.loaded_patch, "media", None)
+        bins = media.to_json()["channels"] if media is not None else None
+        meta = getattr(lib, "meta_state", None)
+        members = (groupmeta.members_doc(lib, g["patch"])
+                   if meta is not None and g.get("patch") in getattr(meta, "meta_groups", {}) else {})
+        devices, missing = self._group_devices(g, lib, skip=set(members))
+        if missing:
+            return SAVE_REFUSED.format(name=g["name"], why=DEVICES_GONE.format(
+                roles=", ".join(missing)))
+        doc, said = patches.lift(spec, table, values, layout, g["nodes"], bins)
         doc["name"], doc["note"] = name, str(note or "").strip()
+        if devices:
+            doc[patches.DEVICES] = devices
+        if members:
+            doc[patches.ANALYZERS] = members
+        if self.dry:            # asked whether it would land: nothing written
+            if lib is None:
+                return PATCH_NO_LIBRARY
+            try:
+                lib.writable()
+            except Exception as e:  # noqa: BLE001 — LibraryError: said, nothing landed
+                return str(e)
+            return None
         try:
             path = self.loaded_patch.lib.save_patch(doc)
         except Exception as e:  # noqa: BLE001 — LibraryError, OSError: said, nothing landed
@@ -5458,6 +4751,10 @@ class Edit:
         update = g.get("patch") == stem
         if g.get("patch") != stem:
             self._step(f"save {g['name']} as patch {name}")
+            if members and meta is not None:     # its meta members are the new patch's now
+                undo.push_meta(f"save {g['name']} as patch {name}", load=True)
+                meta.meta_groups[stem] = {**meta.meta_groups.pop(g["patch"]), "patch": stem,
+                                          "name": name}
             g["patch"] = stem
         self.said = "; ".join([(UPDATED_PATCH if update else SAVED_PATCH).format(name=name),
                                *said])
@@ -5473,203 +4770,11 @@ def _wire_placed(wires: list[dict], w: dict, before: Any) -> list[dict]:
     return [*wires[:at], w, *wires[at:]]
 
 
-# ---- a node dropped onto a cable: the geometry ----
-
-LINK_STRENGTH = 100.0      # imgui_node_editor's default `Style.link_strength`
-NEAR = 14.0                # canvas units: how close a drop must come to a cable…
 
 
-def drop_reach(zoom: float = 1.0) -> float:
-    """…and never under `NEAR` screen px while the canvas is zoomed out
-    (2026-10-31; `zoom`: canvas units a screen pixel, 4 zoomed out four
-    times — the page passes the editor's, this module reads no imgui)."""
-    return NEAR * max(1.0, zoom)
 
 
-def bezier(p0, p3, strength: float = LINK_STRENGTH, steps: int = 16) -> list[tuple]:
-    """A cable's curve as the widget draws it: a cubic from an output pin
-    at `p0` to an input pin at `p3`, its handles `strength` out to the
-    right of the output and to the left of the input."""
-    return cubic(p0, (p0[0] + strength, p0[1]), (p3[0] - strength, p3[1]), p3, steps)
-
-
-# ---- a cable that runs back: the sling (the owner, 2026-11-19: "if a cable
-# runs backwards … it looks way worse than cables that run forwards") ----
-#
-# A cable whose end sits left of its start is not drawn as the widget's S
-# (out to the right, across every node between, in from the left): it
-# drops from the bottom of the node it leaves, runs under everything
-# between its two nodes, and rises into the bottom of the node it enters —
-# or over the top, whichever way round is shorter. The page draws it
-# between two pins of its own on each node (`back_pin`), their direction
-# down (or up) and their handles as long as the way round needs
-# (`sling`), so the widget's own curve is the sling and hovering,
-# selecting and deleting it work as for any cable.
-
-BACK_RUN = 24.0            # a cable whose end is not this far right of its start runs back
-BACK_CLEAR = GAP           # how far a sling passes clear of the nodes it goes round
-BACK_MIN = 60.0            # its shortest handles: a sling between two near nodes still bends
-DOWN, UP = "down", "up"
-SLING_DIR = (0.6, 0.8)     # a sling's handles: out and down (or up) — clear of a node
-                           # straight above or below the end it leaves or enters
-
-
-def back_pin(nid: str, side: str, kind: str) -> str:
-    """The canvas id of node `nid`'s sling pin: `side` DOWN (its bottom
-    edge) or UP (its top), `kind` "out" (the cable leaves there) or "in"."""
-    return f"back:{side}:{kind}:{nid}"
-
-
-def runs_back(a: tuple, b: tuple) -> bool:
-    """Does a cable from pin `a` to pin `b` (canvas positions) run back —
-    its end not `BACK_RUN` right of its start?"""
-    return b[0] < a[0] + BACK_RUN
-
-
-Box = tuple[float, float, float, float]     # x0, y0, x1, y1 in canvas units
-
-
-def sling(src: Box, dst: Box, boxes: Iterable[Box]) -> tuple[str, float]:
-    """Which way round a cable from node box `src` back to node box `dst`
-    goes, and its handles' length: DOWN under, or UP over, every box of
-    `boxes` (the drawn nodes, the two ends among them) across the run
-    between them, `BACK_CLEAR` clear — whichever needs the shorter
-    handles, DOWN on a tie, never under `BACK_MIN`. A cubic whose handles
-    are `s` long, `SLING_DIR` down from y0 and y3, reaches
-    (y0 + y3) / 2 + ¾ s·dy."""
-    dy = SLING_DIR[1]
-    lo, hi = min(src[0], dst[0]), max(src[2], dst[2])
-    span = [bx for bx in (*boxes, src, dst) if bx[0] < hi and bx[2] > lo]
-    floor = max(bx[3] for bx in span) + BACK_CLEAR
-    roof = min(bx[1] for bx in span) - BACK_CLEAR
-    down = (floor - (src[3] + dst[3]) / 2) / (0.75 * dy)
-    up = ((src[1] + dst[1]) / 2 - roof) / (0.75 * dy)
-    return (DOWN, max(BACK_MIN, down)) if down <= up else (UP, max(BACK_MIN, up))
-
-
-def sling_curve(p0, p3, side: str, strength: float, steps: int = 16) -> list[tuple]:
-    """A sling as the widget draws it: a cubic from pin `p0` to pin `p3`,
-    both handles `strength` long along `sling_way` (out right of `p0`,
-    out left of `p3`, down for `side` DOWN or up)."""
-    (ox, oy), (ix, iy) = sling_way(side, "out"), sling_way(side, "in")
-    return cubic(p0, (p0[0] + ox * strength, p0[1] + oy * strength),
-                 (p3[0] + ix * strength, p3[1] + iy * strength), p3, steps)
-
-
-def sling_way(side: str, kind: str) -> tuple[float, float]:
-    """A sling pin's direction (`SLING_DIR`): right from an out pin, left
-    into an in pin; down for `side` DOWN, up for UP."""
-    hx, vy = SLING_DIR
-    return (hx if kind == "out" else -hx, vy if side == DOWN else -vy)
-
-
-def cubic(p0, p1, p2, p3, steps: int = 16) -> list[tuple]:
-    """`steps` + 1 points along the cubic Bézier `p0`…`p3`."""
-    out = []
-    for i in range(steps + 1):
-        t = i / steps
-        u = 1.0 - t
-        a, b, c, d = u ** 3, 3 * u * u * t, 3 * u * t * t, t ** 3
-        out.append((a * p0[0] + b * p1[0] + c * p2[0] + d * p3[0],
-                    a * p0[1] + b * p1[1] + c * p2[1] + d * p3[1]))
-    return out
-
-
-def _seg_dist(p, a, b) -> float:
-    ax, ay = b[0] - a[0], b[1] - a[1]
-    n = ax * ax + ay * ay
-    t = 0.0 if n == 0 else max(0.0, min(1.0, ((p[0] - a[0]) * ax + (p[1] - a[1]) * ay) / n))
-    return math.hypot(p[0] - (a[0] + t * ax), p[1] - (a[1] + t * ay))
-
-
-def _seg_hits_box(a, b, lo, hi) -> bool:
-    """Does the segment `a`–`b` pass through the box `lo`–`hi` (Liang–Barsky)?"""
-    t0, t1 = 0.0, 1.0
-    dx, dy = b[0] - a[0], b[1] - a[1]
-    for p, q in ((-dx, a[0] - lo[0]), (dx, hi[0] - a[0]), (-dy, a[1] - lo[1]), (dy, hi[1] - a[1])):
-        if p == 0:
-            if q < 0:
-                return False
-            continue
-        r = q / p
-        if p < 0:
-            t0 = max(t0, r)
-        else:
-            t1 = min(t1, r)
-        if t0 > t1:
-            return False
-    return True
-
-
-def cables_near(view: View, pins: Mapping[str, tuple], point, within: float = NEAR,
-                kinds=("route", "input"), skip: Iterable[str] = (),
-                size: tuple[float, float] | None = None,
-                curves: Mapping[str, list] | None = None) -> list[tuple[float, VCable]]:
-    """Every cable of `kinds` under a dragged node centred on `point`
-    (canvas units), as (distance from the centre, cable), nearest first —
-    by the curve the widget draws between its pins' positions (`pins`: pin
-    → (x, y), as the page last drew them): within `within` of the centre,
-    or — given the node's `size` — through its box (grown by `within`). A
-    cable into or out of a node in `skip` (the node being dropped) is
-    passed over. A render cable with a collapsed end is drawn to that
-    node's stub (plan 28 N7), so the stub's position stands for the pin it
-    does not draw. A cable drawn as a sling (`curves`: cable id → its
-    points, as the page drew them) is measured along that."""
-    skip = set(skip)
-    curves = curves or {}
-    box = None
-    if size is not None:
-        hw, hh = size[0] / 2 + within, size[1] / 2 + within
-        box = ((point[0] - hw, point[1] - hh), (point[0] + hw, point[1] + hh))
-    hits = []
-    for c in view.cables:
-        if c.kind not in kinds:
-            continue
-        s, d = node_of(view, c.src_port), node_of(view, c.dst_port)
-        a, b = pins.get(c.src_port), pins.get(c.dst_port)
-        if c.type in RENDER_TYPES:           # (a value cable's collapsed end is a bundle)
-            a = a or pins.get(stub_out(s))
-            b = b or pins.get(stub_in(d))
-        if a is None or b is None or {s, d} & skip:
-            continue
-        segs = list(itertools.pairwise(curves.get(c.id) or bezier(a, b)))
-        dist = min(_seg_dist(point, p, q) for p, q in segs)
-        if dist < within or (box is not None and any(_seg_hits_box(p, q, *box) for p, q in segs)):
-            hits.append((dist, c))
-    return sorted(hits, key=lambda h: h[0])
-
-
-def cable_near(view: View, pins: Mapping[str, tuple], point, within: float = NEAR,
-               kinds=("route", "input"), skip: Iterable[str] = (),
-               curves: Mapping[str, list] | None = None) -> VCable | None:
-    """The cable of `kinds` nearest `point` (canvas units) within
-    `within` (`cables_near`'s first, a sling measured along `curves`); None."""
-    near = cables_near(view, pins, point, within, kinds, skip, curves=curves)
-    return near[0][1] if near else None
-
-
-def onto_sides(view: View, c: VCable) -> tuple[str, str]:
-    """A cable's two ends as a chooser names them: ("Look-back", "Acid"),
-    the input's port on the end when it is not the picture ("Wobble ·
-    aux") or the cable is a value's."""
-    def side(pin: str) -> tuple[str, str]:
-        hit = view.owner(pin)
-        if hit is not None:
-            return hit[0].label, hit[1].name if hit[1] is not None else ""
-        n = view.node(node_of(view, pin))
-        return (n.label if n is not None else pin), ""
-    src, _ = side(c.src_port)
-    dst, port = side(c.dst_port)
-    return src, dst + (f" · {port}" if port and port != "image" else "")
-
-
-def onto_words(view: View, c: VCable) -> str:
-    """A cable as a chooser names it: "Look-back → Acid" (`onto_sides`)."""
-    src, dst = onto_sides(view, c)
-    return f"{src} → {dst}"
-
-
-# ---------------------------------------------------------------- render edits (plan 28 N4)
+# ---------------------------------------------------------------- render edits
 #
 # The GRAPH page's edits of the render graph: a cable dragged between two
 # picture ports, or geometry into `scene.geometry`, is a wire in the
@@ -5681,41 +4786,88 @@ def onto_words(view: View, c: VCable) -> str:
 # and nothing changes — then landed through the loadable patch's `GraphSection`
 # (`land`: the instances' params declared or dropped, the renderer handed
 # the new wiring, which builds the graph again), one undo step before it
-# (`push`), the loadable patch dirty. The seam with plan 28 N3's modulation edits
+# (`push`), the loadable patch dirty. The seam with the modulation edits
 # is the port type: image / geometry / mask cables are these
-# (`RENDER_TYPES`), value / trigger cables N3's.
+# (`RENDER_TYPES`), value / trigger cables the modulation edits'.
 #
-# Plan 35 G: the section is a wired frame in the owner's ids, and the page
-# edits it as it stands — every node and wire of it deletes (the old
-# frame's own nodes, its run and its default edges were refused; there
-# are none now). What stays refused: a type error, a loop, the meta controller's own —
-# a window (delete takes its wires: `OUTPUT_UNWIRED`) and a cloud
-# (`NOT_REMOVABLE`) — and the look's one camera (`CAMERA_KEPT`, plan 43 C2).
+# The section is a wired frame in the owner's ids, and the page
+# edits it as it stands — every node and wire of it deletes. What stays
+# refused: a type error, a loop, the meta controller's own —
+# a window (delete takes its wires: `OUTPUT_UNWIRED`).
+
+
+KNOB_DEPTH_STEPS = (1.0, 0.5, 0.25, 0.125)     # shares of a knob's range
+SET_DEPTH_SAID = "{wire}: depth {depth:g}"
+
+
+def depth_choices(w: rgraph.Wire) -> list[tuple[float, str]]:
+    """The depths offered for field wire `w` into a knob — 1 (the
+    field as it is, in the knob's units), then ±⅛ … ±1 of the knob's range
+    (a field of 0 … 1 then sweeps that share of it) — each with its words;
+    none for a wire into no knob."""
+    if not rgraph.is_knob_port(w.node, rgraph.wire_node_kind(w.node), w.port):
+        return []
+    spec = rgraph.knob_spec(w.node)
+    p = next((p for p in spec.params if p.key == w.port), None) if spec is not None else None
+    if p is None:
+        return []
+    span = p.hi - p.lo
+    out: list[tuple[float, str]] = [(1.0, "1: the field as it is")]
+    for k in KNOB_DEPTH_STEPS:
+        for sign in (1.0, -1.0):
+            d = sign * span * k
+            share = {1.0: "its whole range", 0.5: "half its range",
+                     0.25: "a quarter of its range", 0.125: "an eighth of its range"}[k]
+            out.append((d, f"{d:+g}: {'' if sign > 0 else 'minus '}{share}"))
+    return out
+
+
+def set_wire_depth(edit: Edit, w: rgraph.Wire, depth: float) -> str | None:
+    """Field wire `w` into a knob at `depth` (`graph.WIRE_DEPTH`),
+    one undo step; refused in words for a wire the section does not have."""
+    doc = _doc(edit)
+    wires = doc.get("wires", [])
+    at = next((i for i, x in enumerate(wires) if (x.get("from"), x.get("to")) == (w.src, w.dst)),
+              None)
+    if at is None:
+        return NO_SUCH_WIRE.format(wire=str(w))
+    doc["wires"] = [*wires[:at], rgraph.Wire(w.src, w.dst, float(depth)).to_json(),
+                    *wires[at + 1:]]
+    said = SET_DEPTH_SAID.format(wire=w, depth=depth)
+    return _land(edit, doc, f"depth {w.dst}", said)
+
+
+def knob_pin(pin: str) -> str | None:
+    """A knob's row on GRAPH — its `param:`, `base:`, `mod:` or
+    `depth:` pin of an effect's `<effect>.<key>` — as the knob's field port,
+    `rin:<effect>/<key>`, so a field cable dropped on the knob wires it (or
+    is refused in words: a choice, a count, a rate); None for any other pin."""
+    head, _, pid = pin.partition(":")
+    name = rgraph.effect_owner(pid) if head in ("param", BASE, MOD, DEPTH) else None
+    if name is None:
+        return None
+    key = pid[len(name) + 1:]
+    takes = rgraph.effect_ports(name)[1]
+    if (key in rgraph.PORT_NAMES or takes.get(key) != FIELD) and rgraph.knob_refusal(name, key) is None:
+        return None
+    return f"rin:{name}/{key}"
 
 
 def spec_name(pin: str, render_graph=None) -> tuple[str | None, str | None]:
     """A canvas pin or node id (`rout:<node>`, `rin:<node>/<port>`,
     `render:<node>`), or a name as the loadable patch's graph says it → (that
-    name — `hands.2`, `acid.2`, `output.2.hands`, `scene.geometry` —,
-    None), or (None, why it is no name a wire may use). Plan 35 G: the
-    canvas's names are the section's (V2), so a pin is its name; the
-    camera (the look's one, plan 43 C2) and a cloud (the meta controller's) are no
-    name a section says.
-    (`render_graph` is no longer asked: kept for the callers' signature.)"""
+    name — `hands.2`, `acid.2`, `output.2.image`, `scene.geometry` —,
+    None), or (None, why it is no name a wire may use). The canvas's
+    names are the section's, so a pin is its name.
+    `render_graph` is unused: kept for the callers' signature."""
     head, _, rest = pin.partition(":")
     if head not in ("rout", "rin", "render") or not rest:
         node = pin if kind_of(pin) is not None else pin.rpartition(".")[0]
         return (pin, None) if kind_of(node) is not None else (None, f"no node {pin!r}")
     name, _, port = rest.partition("/")
     if head == "rout" and _bus_source(name):
-        return name, None                    # plan 36 T1: All outputs' bus pin
+        return name, None                    # All outputs' bus pin
     kind = kind_of(name)
-    if head == "rout" and kind == "cloud":
-        return name, None                    # plan 36 T2: a cloud's wire is the meta controller's
-    if kind == CAMERA:
-        return None, CAMERA_KEPT.format(label=label_of(name))
-    if kind == "cloud":
-        return None, NOT_REMOVABLE.format(label=label_of(name))
     if kind is None:
         return None, f"no node {name!r}"
     if head == "rin":
@@ -5723,108 +4875,97 @@ def spec_name(pin: str, render_graph=None) -> tuple[str | None, str | None]:
     return name, None
 
 
-# plan 35 G: the picker's groups, by an item's kind, drawn in this order
-# (ui_graph.render_picker; plan 36 T5: the starters first, in their own ▸)
+# the picker's groups, by an item's kind, drawn in this order
+# (ui_graph.render_picker; the starters first, in their own ▸)
 PICKER_GROUP: dict[str, str] = {
     "starter": "starters",
-    "scene": "scene", "shape": "scene", "hands": "scene", "layer": "scene", "guide": "scene",
-    "backdrop": "scene",
-    "lookback": "look-back", "echo": "look-back", "dream": "look-back",
+    "scene": "scene", "shape": "scene", "hands": "scene", "guide": "scene",
+    "cloud": "scene", "camera": "scene", INSTANCES_KIND: "scene",
     "pattern": "pictures", "composite": "pictures", "switch": "pictures",
     "channels": "pictures", "resize": "pictures", "delay": "pictures",
-    # 2026-10-31: the eight channels under media ▸ (they always exist: the
-    # item selects one, `ui_graph.pick_channel`); plan 39 T5 (W6): the
+    # a new channel under media ▸ (the next free letter); the
     # segment there too (what a channel's picture is cut into), the mask
     # nodes in their own group, masks ▸
     "channel": "media", "segment": "media",
-    "matte": "masks", "cut": "masks",
+    "matte": "masks", "cut": "masks", "handmask": "masks", "bodymask": "masks",
     "effect": "effects",
-    "copy": "copy of",
+    "slot": "slot on",
 }
 PICKER_GROUPS = tuple(dict.fromkeys(PICKER_GROUP.values()))
-# the frame kinds the picker adds once each (a second add says so): drawn
-# disabled while the section has one
-ONCE = ("scene", "shape", "backdrop", "pattern", "lookback")
-
-
-def _echo_label(k: int) -> str:
-    """Plan 34's look-back frame item: "echo.1 (newest)" … "echo.32 (oldest)"."""
-    if k == 1:
-        return "echo.1 (newest)"
-    return f"echo.{k} (oldest)" if k == rgraph.MAX_ECHOES else f"echo.{k}"
+# the frame kinds an add numbers by the id rule, one past the highest the
+# section names (by an entry or a wire)
+NUMBERED_ADDS = (SHAPE_KIND, PATTERN_KIND)
 
 
 def picker(edit: Edit) -> list[tuple[str, str | None, str]]:
-    """The right-click picker's list (plan 35 G): (kind, file, label), in
-    the owner's groups (`PICKER_GROUP`) — starters ▸ (plan 36 T5,
-    `STARTERS`: each item's file its key); scene ▸ (the
-    scene, the shape, hands, a hands layer, a hands guide, the backdrop);
-    look-back ▸ (the look-back, plan 34's look-back frames echo.1 … echo.32
-    and the dream); pictures ▸ (the faces pattern, a composite, a switch,
-    R28's switch over the channels, plan 34's resize and delay); media ▸
-    (2026-10-31: channel a … channel h, each the channel's letter as its
+    """The right-click picker's list: (kind, file, label), in
+    the owner's groups (`PICKER_GROUP`) — starters ▸ (`STARTERS`: each
+    item's file its key); scene ▸ (the
+    scene, the shape, hands, a hands guide, a point cloud, a
+    camera, an instancing node);
+    pictures ▸ (the faces pattern, a composite, a switch,
+    a switch over the channels, resize and delay); media ▸
+    (channel a … channel h, each the channel's letter as its
     file — picking one makes nothing, the channels always exist; then
-    plan 39's segment); masks ▸ (plan 39's matte and cut); every
-    effect file this build has; and a copy of each effect instance in the
-    section."""
+    the segment); masks ▸ (the matte and cut, the hand and body masks); every
+    effect file this build has; and one more slot on each effect
+    instance in the section."""
     gs = edit.graph
     files = gs.files() if gs is not None and hasattr(gs, "files") else None
     spec = _spec(edit)
     out: list[tuple[str, str | None, str]] = [("starter", k, w) for k, w in STARTERS]
     out += [("scene", None, "scene"), ("shape", None, "shape"), ("hands", None, "hands"),
-            ("layer", None, "hands layer"), ("guide", None, "hands guide"),
-            ("backdrop", None, "backdrop")]
-    out += [("lookback", None, "look-back"),
-            *(("echo", str(k), _echo_label(k)) for k in range(1, rgraph.MAX_ECHOES + 1)),
-            ("dream", None, "dream")]
+            ("guide", None, "hands guide"),
+            ("cloud", None, "point cloud"), ("camera", None, "camera"),
+            (INSTANCES_KIND, None, "instances")]
     out += [("pattern", None, "faces pattern"), ("composite", None, "composite"),
             ("switch", None, "switch"),
-            *(("channels", port, label) for port, label in CHANNEL_SWITCH_PORTS),
+            *(("channels", port, label) for port, label in channel_switch_ports(spec)),
             ("resize", None, "resize"), ("delay", None, "delay")]
-    # media ▸ the eight channels (2026-10-31) and plan 39 T5 (W6)'s segment;
+    # media ▸ a new channel and the segment;
     # masks ▸ the matte and the cut
-    out += [("channel", c, f"channel {c}") for c in rgraph.MEDIA_CHANNELS]
-    out += [("segment", None, "segment"), ("matte", None, "matte"), ("cut", None, "cut")]
+    out += [("channel", None, "channel")]
+    out += [("segment", None, "segment"), ("matte", None, "matte"), ("cut", None, "cut"),
+            ("handmask", None, "hand mask"), ("bodymask", None, "body mask")]
     out += [("effect", f, f) for f in sorted(files or ())]
-    out += [("copy", name, f"copy of {name}") for name in _instances(spec)]
+    out += [("slot", name, f"slot on {name}") for name in _instances(spec)]
     return out
-
-
-def picked(edit: Edit) -> set[str]:
-    """The picker's items already in the section (drawn disabled, plan 35
-    G): the frame kinds there are one of, each echo index, the dream — by
-    their (kind, file) keys' names."""
-    named = _named(_doc(edit))
-    return {n for n in named if kind_of(n) in (*ONCE, "echo", "dream")}
-
-
-def picked_name(kind: str, file: str | None) -> str:
-    """The node a picker item adds once (`picked`'s names): a frame kind
-    itself, `echo.<k>`, the dream; "" for an item there may be many of."""
-    if kind in (*ONCE, "dream"):
-        return kind
-    if kind == "echo":
-        return f"echo.{file}"
-    return ""
 
 
 def _instances(spec) -> list[str]:
     """The effect instances section `spec` holds (by an entry or a wire),
-    sorted: what a copy may draw again."""
+    sorted: what may take another slot."""
     return sorted(n for n in frame_names(spec) if kind_of(n) == "effect") if spec else []
 
 
-# R28: the ports "switch over the channels" feeds, and their picker words
-CHANNEL_SWITCH_PORTS = (("pattern.media", "faces media"), ("backdrop.image", "backdrop"))
-CHANNEL_SWITCH_REFUSAL = "a switch over the channels goes into pattern.media or backdrop.image"
+CHANNEL_SWITCH_REFUSAL = ("a switch over the channels goes into a pattern's media "
+                          "(pattern.1.media, pattern.2.media …)")
+
+
+def channel_switch_ports(spec) -> list[tuple[str, str]]:
+    """The ports "switch over the channels" feeds, and their picker words:
+    each pattern node's media the section names, by number; with none, the
+    media of the pattern an add would make."""
+    names = frame_names(spec) if spec is not None else set()
+    pats = sorted((n for n in names if kind_of(n) == PATTERN_KIND),
+                  key=lambda n: rgraph.split_instance(n)[1])
+    if not pats:
+        pats = [rgraph.node_name(PATTERN_KIND, 1)]
+    words = "faces media" if len(pats) == 1 else "{p} media"
+    return [(f"{p}.media", words.format(p=p)) for p in pats]
+
+
+def _channel_switch_port(port: str) -> bool:
+    """Is `port` a pattern node's media, what a switch over the channels feeds?"""
+    node, _, name = port.rpartition(".")
+    return name == "media" and kind_of(node) == PATTERN_KIND
 
 
 def _frame_doc(spec) -> dict:
-    """The section a GRAPH edit starts from (plan 35 G): the landed wired
-    frame. Plan 36 T3 (W3): with none landed (or one from before the wired
-    frame, which never lands), the empty frame the renderer draws for none
-    — an edit adds what it lands and nothing else."""
-    if spec is not None and getattr(spec, "wired", False):
+    """The section a GRAPH edit starts from: the landed wired frame. With
+    none landed, the empty frame the renderer draws for none — an edit
+    adds what it lands and nothing else."""
+    if spec is not None:
         return spec.to_json()
     return rgraph.read_graph({rgraph.FRAME_KEY: rgraph.WIRED_FRAME}).to_json()
 
@@ -5836,7 +4977,7 @@ def _doc(edit: Edit) -> dict:
 def _spec(edit: Edit):
     """The wired frame the page edits, read."""
     spec = getattr(edit.graph, "spec", None)
-    if spec is not None and getattr(spec, "wired", False):
+    if spec is not None:
         return spec
     gs = edit.graph
     files = gs.files() if gs is not None and hasattr(gs, "files") else None
@@ -5847,9 +4988,8 @@ def _spec(edit: Edit):
 
 
 def _with_frame(doc: dict) -> dict:
-    """`doc` given the wired frame's marker, first (plan 35 F: `"frame":
-    "wired"`), and its nodes list — what every edit lands (`_with_run`'s
-    successor: there is no run to give it)."""
+    """`doc` given the wired frame's marker, first (`"frame":
+    "wired"`), and its nodes list — what every edit lands."""
     if doc.get(rgraph.FRAME_KEY) != rgraph.WIRED_FRAME or next(iter(doc), None) != rgraph.FRAME_KEY:
         rest = {k: v for k, v in doc.items() if k != rgraph.FRAME_KEY}
         doc.clear()
@@ -5863,9 +5003,9 @@ def _frame_order(wires: list[dict]) -> list[dict]:
     """`wires` in the order a load writes a wired frame (the global
     constraints' canonical frame order, `graphmigrate.frame_wires`): the
     section's own wires first, as they stand, then the frame's — the
-    scene's geometry, `backdrop.scene`, the look-back laid on (plan 36 T4:
-    its occluder, the "add" composite and the dream feeding it), the run,
-    All outputs' picture, hands and guide, the recorded picture's composite
+    scene's geometry, the look-back laid on (its
+    occluder, the "add" composite and the dream feeding it), the run,
+    All outputs' picture, the recorded picture's composite
     and the look-back's record (`lookback.image`, where the capture was). A
     stable sort: only `scene.geometry` takes several wires, and theirs keep
     their order (it is the draw order). So an edit that brings a frame back
@@ -5873,20 +5013,27 @@ def _frame_order(wires: list[dict]) -> list[dict]:
     into = {x["to"]: x["from"] for x in wires}
     run: list[str] = []
     head = into.get(f"{rgraph.ALL_OUTPUTS}.image")
-    while kind_of(head) == "effect" and head not in run:
+    while kind_of(head) == "slot" and head not in run:
         run.insert(0, head)
         head = into.get(f"{head}.image")
     chain = (set(zip([head, *run], [f"{e}.image" for e in run]))
              if head is not None and run else set())
     held = into.get("lookback.image")
     comp = held if kind_of(held) == "composite" else None
-    # (the composite laying the trail on: its `over` the look-back or a dream of it)
+    # (the composite laying the trail on: its `over` the look-back or a dream of
+    # it — or a migrated look-back's last part, a Trail through its Cuts)
+    def trail_end(src: str) -> bool:
+        seen: set[str] = set()
+        while kind_of(src) == "cut" and src not in seen:
+            seen.add(src)
+            src = into.get(f"{src}.image", "")
+        return kind_of(src) == "slot" and src.partition(".")[0] == "trail"
     lays = {x["to"].rpartition(".")[0] for x in wires
-            if x["from"] in ("lookback", "dream") and x["to"].endswith(".over")
+            if (x["from"] in ("lookback", "dream") or trail_end(x["from"]))
+            and x["to"].endswith(".over")
             and kind_of(x["to"].rpartition(".")[0]) == "composite"}
-    groups = {"scene.geometry": 1, "backdrop.scene": 2, "lookback.occluder": 3,
+    groups = {"scene.geometry": 1, "lookback.occluder": 3,
               "dream.image": 3, f"{rgraph.ALL_OUTPUTS}.image": 6,
-              f"{rgraph.ALL_OUTPUTS}.hands": 7, f"{rgraph.ALL_OUTPUTS}.guide": 8,
               "lookback.image": 10}
 
     def group(x: dict) -> int:
@@ -5904,22 +5051,21 @@ def _frame_order(wires: list[dict]) -> list[dict]:
 
 
 def _drawn_edge(x: dict) -> bool:
-    """Whether wire `x` is one of the hidden edges' wires (plan 36 T2,
-    `graphmigrate.drawn_edges`, written last in that order): the faces'
-    pattern, the look-back's cover, a layer's or a guide's hands, a depth."""
+    """Whether wire `x` is one of the hidden edges' wires
+    (`graphmigrate.drawn_edges`, written last in that order): the faces'
+    pattern, the look-back's cover, a guide's hands, a depth."""
     src, dst = x["from"], x["to"]
     node, _, port = dst.rpartition(".")
-    return ((src, dst) == ("pattern", "shape.faces")
-            or (src, dst) == (graphmigrate.COVER_PIN, "lookback.cover")
-            or (src == graphmigrate.DEPTH_PIN and port == rgraph.DEPTH_PORT)
-            or (port == "hands" and kind_of(node) in ("layer", "guide")
-                and kind_of(src) == "hands"))
+    return ((kind_of(src) == PATTERN_KIND and port == "faces" and kind_of(node) == SHAPE_KIND)
+            or (src, dst) == (COVER_PIN, "lookback.cover")
+            or (src == DEPTH_PIN and port == rgraph.DEPTH_PORT)
+            or (port == "hands" and kind_of(node) == "guide" and kind_of(src) == "hands"))
 
 
 def _bus_cuts(edit: Edit) -> rgraph.BusCuts:
-    """The bus cuts the loaded patch holds (`edit.loaded_patch.bus`, plan 44
-    D3; plan 36 T1's were the show's); with no loadable patches, the meta controller as it
-    ships: every cable standing."""
+    """The bus cuts the loaded patch holds (`edit.loaded_patch.bus`); with
+    no loadable patches, the meta controller as it ships: every cable
+    standing."""
     return rgraph.bus_cuts_of(getattr(edit, "loaded_patch", None))
 
 
@@ -5932,8 +5078,8 @@ def _bus_source(name: str | None) -> bool:
 def _land(edit: Edit, doc: dict, label: str, said: str, dry: bool = False,
           bus_cuts: rgraph.BusCuts | None = None) -> str | None:
     """Read `doc` back as a loadable patch would (a note is the refusal, nothing
-    changed); else, unless `dry`, the undo step and the landing. `rig`
-    (plan 36 T1): the loadable patch's bus cuts after the edit (plan 44 D3), set
+    changed); else, unless `dry` (or the edit's own `Edit.dry`), the undo step and the landing. `bus_cuts`:
+    the loadable patch's bus cuts after the edit, set
     in the same undo step — refused with no loadable patches to hold them."""
     if bus_cuts is not None and bus_cuts != _bus_cuts(edit) and getattr(edit, "loaded_patch", None) is None:
         return BUS_NO_SHOW
@@ -5958,7 +5104,7 @@ def _land(edit: Edit, doc: dict, label: str, said: str, dry: bool = False,
         return str(e)
     if spec.notes:
         return spec.notes[0]
-    if dry:
+    if dry or getattr(edit, "dry", False):
         return None
     new = spec.to_json()
     same = new == _doc(edit) and getattr(edit.graph, "spec", None) is not None
@@ -5982,7 +5128,7 @@ def _entry_name(e: dict) -> str | None:
 
 
 def _node_name(e: dict) -> str | None:
-    """The node a section entry declares, by its name (plan 35 F's kinds too)."""
+    """The node a section entry declares, by its name."""
     kind, n = e.get("kind"), e.get("instance", 1)
     if not isinstance(n, int):
         return None
@@ -5990,13 +5136,18 @@ def _node_name(e: dict) -> str | None:
         return _entry_name(e)
     if kind == "hands":
         return rgraph.wired_hands_name(n)
-    if kind in ("layer", "guide"):
+    if kind == "guide":
         return f"{rgraph.wired_hands_name(n)}.{kind}"
     if kind == "echo":
         return f"echo.{e.get('index')}"
-    # (`lookback` and `dream` may be declared again: `lookback.2`)
-    if kind in ("composite", "switch", "delay", "resize", "copy", "matte", "cut", "segment",
-                "lookback", "dream"):
+    if kind == "channel":
+        c = e.get(rgraph.CHANNEL_KEY, media_first())
+        return rgraph.channel_name(c) if isinstance(c, str) else None
+    # (`lookback` may be declared again: `lookback.2` — an old frame's, which a
+    # load makes public parts)
+    if kind in rgraph.ID_RULE_KINDS:
+        return rgraph.node_name(kind, n) if n >= 1 else None
+    if kind in ("lookback", "scene"):
         return kind if n == 1 else f"{kind}.{n}"
     if kind in rgraph.FRAME_KINDS:
         return kind
@@ -6007,46 +5158,35 @@ def _named(doc: dict) -> set[str]:
     """Every name section `doc` says: its entries' and its wires' ends."""
     out = {x for x in map(_node_name, doc.get("nodes", [])) if x}
     for x in doc.get("wires", []):
-        out |= {rgraph.pin_node(x["from"]) or x["from"], x["to"].rpartition(".")[0]}
+        out |= {canvas_node(x["from"]), canvas_node(x["to"].rpartition(".")[0])}
     return out
 
 
 def _keep_declared(doc: dict, names: Iterable[str]) -> None:
     """Each frame node of `names` that the section no longer names (its last
     wire just went) kept by its entry — a node unwired stays on the canvas,
-    faint ("reaches nothing"), to wire on or delete (plan 35 G); an
-    instance-1 effect by R21's entry. A hands node, a channel, a declared
-    kind keep theirs or need none."""
+    faint ("reaches nothing"), to wire on or delete; an
+    effect by its entry, a channel by its entry. A hands node and
+    a declared kind keep theirs or need none."""
     named = _named(doc)
-    # (plan 36 T2: a pin is its node's name: `scene.cover` names the scene)
-    for name in dict.fromkeys(rgraph.pin_node(n) or n for n in names):
+    # (a pin is its node's name: `scene.cover` names the scene)
+    for name in dict.fromkeys(canvas_node(n) for n in names):
         if name in named:
             continue
         kind = kind_of(name)
-        if kind in ("layer", "guide"):
+        if kind == "guide":
             n = rgraph.split_instance(rgraph.hands_of(name))[1]
+            doc["nodes"].append({"kind": kind, **({"instance": n} if n != 1 else {})})
+        elif kind in NUMBERED_ADDS:
+            n = rgraph.split_instance(name)[1]
             doc["nodes"].append({"kind": kind, **({"instance": n} if n != 1 else {})})
         elif kind in rgraph.FRAME_KINDS:
             doc["nodes"].append({"kind": kind})
-        elif kind == "effect" and rgraph.split_instance(name)[1] == 1:
-            doc["nodes"].append({"kind": "effect", "file": name})
+        elif kind == "channel":
+            doc["nodes"].append(rgraph.ChannelAt(rgraph.channel_letter(name) or "a").to_json())
+        elif kind == "effect":
+            doc["nodes"].append(_effect_entry(*rgraph.split_instance(name)))
         named.add(name)
-
-
-def _unplace(doc: dict, which: Callable[[str, str, str], bool]) -> None:
-    """D1's placement off each effect entry `which(name, key, where)`
-    picks: an extra instance's entry kept with no place (on no wire: it
-    reaches nothing, plan 33), instance 1's entry gone."""
-    keep = []
-    for e in doc.get("nodes", []):
-        name = _entry_name(e)
-        key = next((k for k in rgraph.PLACE_KEYS if k in e), None)
-        if name is not None and key is not None and which(name, key, e[key]):
-            if e.get("instance", 1) < 2:
-                continue
-            e = {k: v for k, v in e.items() if k not in rgraph.PLACE_KEYS}
-        keep.append(e)
-    doc["nodes"] = keep
 
 
 def _hands_entry(doc: dict, n: int) -> dict | None:
@@ -6058,29 +5198,29 @@ def render_wire(edit: Edit, src: str, dst: str, dry: bool = False,
                 doc: dict | None = None) -> str | None:
     """A wire `src → dst` into the section (the one into `dst` replaced,
     but a `scene.geometry`'s, which takes several) — that one wire and
-    nothing else (plan 36 T1: no placement, switch or other wire moves
-    with it; a placement it would contradict is refused in words by the
-    read). From one of All outputs' bus pins it is the meta controller's cable into
+    nothing else (no switch or other wire moves with it). From one of All outputs' bus pins it is the meta controller's cable into
     the window's same port (`bus_wire`): the loadable patch's cut, joined, and the
     loadable patch's own wire into that port, if any, gives the port up to it.
-    `doc` (plan 35 T6): the section to wire on, else the landed one."""
+    `doc`: the section to wire on, else the landed one."""
     s, why = spec_name(src, edit.render)
     if s is None:
         return why
-    d, why = spec_name(dst, edit.render)
+    d, why = spec_name(knob_pin(dst) or dst, edit.render)
     if d is None:
         return why
     if kind_of(d) is not None:
         return f"{d} is a node, not a port: a wire goes into {rgraph.WIRED_TO_WORDS}"
     w = rgraph.Wire(s, d)
     doc = _doc(edit) if doc is None else doc
-    if kind_of(s) == "cloud":
-        # plan 36 T2: a cloud's one wire is the meta controller's, into the scene
-        if not rgraph.is_cloud_wire(w):
-            return CLOUD_INTO_SCENE.format(cloud=s)
-        if getattr(edit, "loaded_patch", None) is None:
-            return BUS_NO_SHOW
-        return _land(edit, doc, f"wire {w}", f"wired {w}", dry, bus_cuts=_bus_cuts(edit).joining(w))
+    if w == rgraph.CANVAS_FOLLOWS:
+        # output 1 back onto the canvas: its default, so the section's own
+        # wire into it goes
+        gone = [x for x in doc.get("wires", []) if x["to"] == d]
+        if not gone:
+            return FOLLOWS_ALREADY
+        doc["wires"] = [x for x in doc.get("wires", []) if x["to"] != d]
+        _keep_declared(doc, [x["from"] for x in gone])
+        return _land(edit, doc, f"unwire {d}", FOLLOWS_AGAIN, dry)
     if _bus_source(s):
         if not rgraph.is_bus(w):
             return BUS_SAME_PORT.format(port=s.rpartition(".")[2])
@@ -6091,29 +5231,32 @@ def render_wire(edit: Edit, src: str, dst: str, dry: bool = False,
         _keep_declared(doc, [x["from"] for x in gone])
         return _land(edit, doc, f"wire {w}", f"wired {w}", dry, bus_cuts=_bus_cuts(edit).joining(w))
     wires = doc.get("wires", [])
-    if d in rgraph.MANY_PORTS:
+    if rgraph.is_many_port(d):
         # several wires go in, drawn in section order — a hands node's
-        # before the shape's, the order the frame is written in (plan 35 F)
+        # before the shape's, the order the frame is written in
         keep = [x for x in wires if (x["from"], x["to"]) != (s, d)]
-        at = next((i for i, x in enumerate(keep) if x["to"] == d and x["from"] == "shape"),
+        at = next((i for i, x in enumerate(keep)
+                   if x["to"] == d and kind_of(x["from"]) == SHAPE_KIND),
                   len(keep)) if kind_of(s) == "hands" else len(keep)
         doc["wires"] = [*keep[:at], w.to_json(), *keep[at:]]
     else:
         doc["wires"] = [x for x in wires if x["to"] != d] + [w.to_json()]
-    # (plan 36 T1: D1's placements stay where they are — the drag lands one wire)
+    # (the drag lands one wire)
     gone = {x["from"] for x in wires if x["to"] == d and x not in doc["wires"]}
     _keep_declared(doc, gone)
     return _land(edit, doc, f"wire {w}", f"wired {w}", dry)
 
 
 def render_unwire(edit: Edit, cable, dst: str | None = None) -> str | None:
-    """Plan 35 G: any wire of the section goes — the run's, the look-back's,
+    """Any wire of the section goes — the run's, the look-back's,
     the scene's geometry, a window's — and a frame node it was the last
     mention of is kept by its entry (`_keep_declared`), drawn faint. The one
     refusal left is a wire the section does not have."""
     s: str | None
     if isinstance(cable, VCable) and isinstance(cable.ref, rgraph.Wire):
         s, d = cable.ref.src, cable.ref.dst
+        if cable.ref == rgraph.CANVAS_FOLLOWS:
+            return FOLLOWS_STAYS
         if rgraph.is_fixture_wire(cable.ref):
             return _cut_bus(edit, cable.ref)
     else:
@@ -6130,6 +5273,8 @@ def render_unwire(edit: Edit, cable, dst: str | None = None) -> str | None:
                 return why
         else:                                # a port's name alone: whatever is wired into it
             s, d = None, s
+        if s is not None and rgraph.Wire(s, d) == rgraph.CANVAS_FOLLOWS:
+            return FOLLOWS_STAYS
         if s is not None and rgraph.is_fixture_wire(rgraph.Wire(s, d)):
             return _cut_bus(edit, rgraph.Wire(s, d))
     doc = _doc(edit)
@@ -6138,17 +5283,9 @@ def render_unwire(edit: Edit, cable, dst: str | None = None) -> str | None:
     gone = [x for x in wires if x not in left]
     doc["wires"] = left
     if not gone and s is not None:
-        before = copy.deepcopy(doc["nodes"])
-
-        def placed_here(name: str, key: str, where: str) -> bool:
-            if key == "after" and not where.startswith("output."):
-                return where == s and d == f"{name}.image"
-            return name == s and d == f"{where}.image"
-        _unplace(doc, placed_here)
-        if doc["nodes"] == before:
-            return NO_SUCH_WIRE.format(wire=f"{s} → {d}")
-    elif not gone:
-        # (plan 36 T1: a window's port with no wire of the loadable patch's: its
+        return NO_SUCH_WIRE.format(wire=f"{s} → {d}")
+    if not gone:
+        # (a window's port with no wire of the loadable patch's: its
         # one cable is the meta controller's bus cable, if it stands)
         port = rgraph.Wire(f"{rgraph.ALL_OUTPUTS}.{d.rpartition('.')[2]}", d)
         if rgraph.is_bus(port) and _bus_cuts(edit).has(port):
@@ -6160,20 +5297,19 @@ def render_unwire(edit: Edit, cable, dst: str | None = None) -> str | None:
 
 
 def _cut_bus(edit: Edit, w: rgraph.Wire) -> str | None:
-    """Plan 36 T1: the meta controller's bus cable `w` cut in the open show — one undo
-    step, the loadable patch untouched; the window shows nothing on that port
-    until the cable is joined again or the loadable patch wires the port. Plan 36
-    T2: and a cloud's wire into the scene (`graph.is_fixture_wire`), the same way."""
+    """The meta controller's bus cable `w` cut in the loaded patch's `bus` — one
+    undo step; the window shows nothing on that port
+    until the cable is joined again or the loadable patch wires the port."""
     bus_cuts = _bus_cuts(edit)
     if not bus_cuts.has(w):
         return NO_SUCH_WIRE.format(wire=str(w))
-    what = "the cloud's wire" if rgraph.is_cloud_wire(w) else "the bus cable"
-    return _land(edit, _doc(edit), f"cut {w}", f"cut {what} {w}", bus_cuts=bus_cuts.cutting(w))
+    return _land(edit, _doc(edit), f"cut {w}", f"cut the bus cable {w}",
+                 bus_cuts=bus_cuts.cutting(w))
 
 
 def _new_instance(spec, file: str) -> int:
-    """The instance of effect `file` an add or an insert makes (R25): 1,
-    the file itself, when no wire, node entry or placement in section
+    """The instance of effect `file` an add or an insert makes: 1,
+    the file itself, when no wire or node entry in section
     `spec` holds it, else the lowest instance none holds."""
     held: set[int] = set()
     for e in (spec.effects if spec is not None else ()):
@@ -6181,67 +5317,100 @@ def _new_instance(spec, file: str) -> int:
             held.add(e.n)
     for w in (spec.all_wires() if spec is not None else ()):
         for end in (w.src, w.node):
-            if kind_of(end) == "effect":
-                f, n = rgraph.split_instance(end)
+            if kind_of(end) in ("effect", "slot"):
+                f, n = rgraph.split_instance(rgraph.effect_of(end))
                 if f == file:
                     held.add(n)
     return next(n for n in range(1, len(held) + 2) if n not in held)
 
 
 def _set_after_landing(edit: Edit, name: str, **values) -> None:
-    """Effect `name`'s params `values` (`fx.<name>.<key>`) set after the
+    """Node `name`'s params `values` (`<name>.<key>`) set after the
     landing that declared them, in the same undo step (the step `_land`
     pushed is still open this frame, so an undo puts each value back with
-    the graph): R25's switch-on (`_switch_on`), the feedback starter's fade
-    level. Nothing to do with no registry to hand (a stand-in section); a
+    the graph): an effect's switch-on (`_switch_on`), the feedback
+    starter's fade level, the hands-over starter's composites' over alpha.
+    Nothing to do with no registry to hand (a stand-in section); a
     key the registry has no param for is skipped."""
     reg = getattr(edit.graph, "reg", None) or edit.reg
-    if reg is None:
+    if reg is None or edit.dry:
         return
     for key, value in values.items():
-        pid = f"fx.{name}.{key}"
+        pid = f"{name}.{key}"
         if pid in reg:
             reg[pid].set(value)
 
 
 def _switch_on(edit: Edit, name: str) -> None:
-    """R25: effect `name`, just added or inserted, switched on
-    (`fx.<name>.on`) — `_set_after_landing`."""
+    """Effect `name`, just added or inserted, switched on
+    (`<name>.on`) — `_set_after_landing`."""
     _set_after_landing(edit, name, on=True)
 
 
 def _effect_entry(file: str, n: int) -> dict:
     """A section's entry for an unwired effect `file`'s instance `n`
-    (instance 1: no instance key, R21's form)."""
+    (instance 1: no instance key)."""
     return {"kind": "effect", "file": file, **({"instance": n} if n != 1 else {})}
 
 
-# what each frame node added from the picker says next (plan 35 G)
+# what each frame node added from the picker says next
 ADDED = {
     "scene": "wire geometry into scene.geometry, and the scene into a picture port",
     "shape": "wire it into scene.geometry",
-    "backdrop": "wire a picture into backdrop.image and the scene into backdrop.scene",
-    "pattern": ("wire it into shape.faces (unwired, the faces are plain) and a channel "
-                "into pattern.media"),
-    "lookback": ("wire what it records into lookback.image, and its trail into a "
-                 "composite's over (add) — its echo.1 … pins are its frames"),
-    "layer": "wire it into an output's hands or a composite's over",
-    "guide": "wire it into an output's guide",
+    "pattern": ("wire it into a shape's faces (shape.1.faces …; unwired, the faces are "
+                "plain) and a channel into {name}.media"),
+    "guide": "wire it into a composite's over, last (starters ▸ hands over does it on a cable)",
 }
 
 
-def _ordinal(k: int) -> str:
-    return f"{k}{'th' if 10 <= k % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(k % 10, 'th')}"
+# a scene past the first — a second picture of the one world
+SCENE_ADDED = ("{name} added: it sees what scene sees ({seen}) through the default camera — "
+               "wire a camera into {name}.camera, and it into a picture port")
+
+
+def next_scene(doc: Mapping) -> int:
+    """The scene an add makes: 1 while section `doc` names
+    none (by an entry or a wire), else one past the highest it names."""
+    held = [rgraph.split_instance(n)[1] for n in _named(doc) if kind_of(n) == "scene"]
+    return max(held, default=0) + 1
+
+
+def _seen_copied(doc: dict, name: str) -> list[str]:
+    """Scene `name` sees what the first scene sees: each wire into
+    `scene.geometry` copied into `<name>.geometry`, in its order; the sources
+    copied."""
+    seen = [x["from"] for x in doc.get("wires", []) if x.get("to") == "scene.geometry"]
+    doc["wires"] = [*doc.get("wires", []),
+                    *({"from": src, "to": f"{name}.geometry"} for src in seen)]
+    return seen
+
+
+NO_CHANNELS = "the patch has no channel: add one from media ▸ channel"
+CHANNEL_ADDED = ("{name} added: pick its sources in its side pane and wire it into a "
+                 "picture port")
+CHANNELS_FULL = f"{len(rgraph.MEDIA_CHANNELS)} channels is the most: delete one to add another"
+
+
+def media_first() -> str:
+    """The letter a channel entry without one names: the first."""
+    return rgraph.MEDIA_CHANNELS[0]
+
+
+def next_channel(doc: Mapping) -> str | None:
+    """The channel an add makes: the first letter section `doc` names no
+    channel by (an entry or a wire); None when every letter is taken."""
+    held = {rgraph.channel_letter(n) for n in _named(doc)}
+    return next((c for c in rgraph.MEDIA_CHANNELS if c not in held), None)
 
 
 def _next(spec, kind: str) -> int:
     """The next instance of a declared kind (`composite`, `switch`, `delay`,
-    `resize`, `copy`) in section `spec`: one past the highest."""
+    `resize`) in section `spec`: one past the highest."""
     return max([got.n for k, got in (spec.others if spec is not None else ()) if k == kind],
                default=0) + 1
 
 
-# plan 39 T5 (W6): what adding each of plan 39's nodes says
+# what adding a matte, a cut or a segment says
 ADD_SAID = {
     "matte": ("{name} added: wire a picture into {name}.image — it makes a mask of it "
               "({name}.from, {name}.key)"),
@@ -6249,6 +5418,17 @@ ADD_SAID = {
             "the picture where the mask passes, see-through elsewhere"),
     "segment": ("{name} added: wire a picture into {name}.image — its pins are {name}.fg, "
                 "{name}.bg and {name}.mask"),
+    # a point cloud, its device picked on its menu
+    "cloud": ("{name} added: pick its device on its menu (device ▸) and wire it into "
+              "scene.geometry"),
+    "camera": ("{name} added: wire it into a scene's camera — the scene is seen through it; "
+               "its orbit ({name}.distance, .yaw, .pitch, .target.*) places it"),
+    "handmask": ("{name} added: wire hands into {name}.hands — it makes a mask of the polygon "
+                 "their thumbs and index fingers make; wire it into a cut's mask"),
+    "bodymask": ("{name} added: wire a point cloud into {name}.cloud — it makes a mask of the "
+                 "polygon the body fitted to it makes; wire it into a cut's mask"),
+    INSTANCES_KIND: ("{name} added: wire a shape or a point cloud into {name}.geometry and "
+                     "{name} into a scene's geometry in its place — {name}.count copies of it"),
 }
 
 
@@ -6259,76 +5439,63 @@ def render_add(edit: Edit, kind: str, file: str | None = None, **settings) -> st
     spec = _spec(edit)
     doc = _with_frame(_doc(edit))
     named = _named(doc)
-    if kind in ONCE or kind == "dream":
+    if kind in NUMBERED_ADDS:
         got = _new_node(edit, spec, doc, kind)
         if isinstance(got, str):
             return got
-        edit.added = kind
-        return _land(edit, doc, f"add {kind}", got[1])
-    if kind in ("layer", "guide"):
-        held = sorted({1} | {h.n for h in (spec.hands if spec is not None else ())})
+        edit.added = got[0]
+        return _land(edit, doc, f"add {got[0]}", got[1])
+    if kind == "guide":
+        held = sorted(h.n for h in (spec.hands if spec is not None else ()))
         n = settings.get("instance") or next(
-            (k for k in held if f"{rgraph.wired_hands_name(k)}.{kind}" not in named), None)
+            (k for k in held if f"{rgraph.wired_hands_name(k)}.{kind}" not in named),
+            None if held else 1)
         if n is None or f"{rgraph.wired_hands_name(n)}.{kind}" in named:
             return IN_ALREADY.format(label=label_of(f"{rgraph.wired_hands_name(n or 1)}.{kind}"))
+        if _hands_entry(doc, n) is None:
+            # (a guide draws a hands node: the first is added with it)
+            doc["nodes"].append({"kind": "hands", **({"instance": n} if n != 1 else {})})
         name = edit.added = f"{rgraph.wired_hands_name(n)}.{kind}"
         doc["nodes"].append({"kind": kind, **({"instance": n} if n != 1 else {})})
         return _land(edit, doc, f"add {name}", f"{label_of(name)} added: {ADDED[kind]}")
     if kind == "hands":
-        draw = ({"draw": settings["draw"]} if settings.get("draw", "solid") != "solid" else {})
-        if not {"hands", "hands.layer", "hands.guide"} & named:
-            # hands 1, every frame's: drawn in the scene where there is one,
-            # else as its layer — a hands node with neither is drawn nowhere
-            edit.added = "hands"
+        held = {h.n for h in (spec.hands if spec is not None else ())}
+        held |= {e.get("instance", 1) for e in doc.get("nodes", []) if e.get("kind") == "hands"}
+        if not held:
+            # the first hands node: drawn in the scene where there is one,
+            # else drawn nowhere until a wire puts it into a scene
+            first = edit.added = rgraph.wired_hands_name(1)
+            doc["nodes"].insert(0, {"kind": "hands"})
             if "scene" in named:
-                doc["wires"] = [*doc.get("wires", []), {"from": "hands", "to": "scene.geometry"}]
+                doc["wires"] = [*doc.get("wires", []), {"from": first, "to": "scene.geometry"}]
                 said = "Hands added, drawn in the scene"
             else:
-                doc["nodes"].append({"kind": "layer"})
-                said = "Hands added, drawn alone as its layer: wire Hands layer into a picture port"
-            if draw:
-                doc["nodes"].insert(0, {"kind": "hands", **draw})
-            return _land(edit, doc, "add hands", said)
-        held = {h.n for h in (spec.hands if spec is not None else ())} | {1}
+                said = "Hands added: wire them into a scene's geometry"
+            return _land(edit, doc, f"add {first}", said)
         n = max(held) + 1
-        doc["nodes"].append({"kind": "hands", "instance": n, **draw})
+        doc["nodes"].append({"kind": "hands", "instance": n})
         name = edit.added = rgraph.wired_hands_name(n)
         return _land(edit, doc, f"add {name}", f"{label_of(name)} added: wire it into "
-                                               "scene.geometry, or add its layer")
-    if kind in ("effect", "copy", "switch", "composite", "delay", "resize", *ADD_SAID):
+                                               "a scene's geometry")
+    if kind == "slot":
+        return add_slot(edit, file or "")
+    if kind in ("effect", "switch", "composite", "delay", "resize", "scene",
+                "channel", *ADD_SAID):
         got = _new_node(edit, spec, doc, kind, file, **settings)
         if isinstance(got, str):
             return got
         name = edit.added = got[0]
-        # plan 33 U: on no wire — it reaches nothing until it is wired in;
-        # R25: an effect switched on, so wiring it in shows it
+        # on no wire — it reaches nothing until it is wired in;
+        # an effect is switched on, so wiring it in shows it
         why = _land(edit, doc, f"add {name}", got[1])
         if why is None and kind == "effect":
             _switch_on(edit, name)
         return why
-    if kind == "echo":
-        # plan 36 T4: an echo is the look-back's own output — its pin; the
-        # item adds the look-back when the section has none
-        try:
-            k = int(file or 1)
-        except ValueError:
-            return f"echo {file!r}: an index from 1 to {rgraph.MAX_ECHOES}"
-        pin = f"lookback.echo.{k}"
-        if "lookback" in named:
-            edit.added = "lookback"
-            edit.said = (f"{pin} is the look-back's {_ordinal(k)} newest frame — wire it from "
-                         "its pin into a picture port")
-            return None
-        doc["nodes"].append({"kind": "lookback"})
-        edit.added = "lookback"
-        return _land(edit, doc, "add lookback", f"lookback added: {pin} is its {_ordinal(k)} "
-                                                "newest frame — wire it from its pin")
     return f"no node kind {kind!r}: the picker adds what its groups list"
 
 
 def render_starter(edit: Edit, which: str = "scene", cable=None) -> str | None:
-    """A starter (plan 36 T5, W5; plan 35 G's "scene starter" the first):
-    its pre-wired group in one landing — one undo step — every node and
+    """A starter: its pre-wired group in one landing — one undo step — every node and
     cable ordinary after it. `edit.placed` is what it added, left to right
     (a node already in the section, a channel, All outputs stay where they
     sit: the page places only these).
@@ -6336,22 +5503,22 @@ def render_starter(edit: Edit, which: str = "scene", cable=None) -> str | None:
     - **scene**: `shape → scene.geometry`, `scene → output.all.image` (in
       place of whatever fed All outputs; the shape and the scene kept when
       the section has them) — plain faces, no pattern wire.
-    - **tracers**: the look-back recording the picture, laid on it by a
-      new composite (blend add, `graphmigrate.split_lookback`'s): `picture
-      → lookback.image`, `→ lookback.occluder`, `→ composite.under`,
-      `lookback → composite.over`, the composite where the picture went.
-    - **tracers+dream**: the same with `lookback → dream.image`, `dream →
+    - **tracers**: a new delay keeping 8 pictures at 30
+      Hz read by a new Trail laid add, added on the picture by a new
+      composite (blend add): `picture → delay.<n>.image`, `delay → trail.stack`,
+      `picture → composite.<n>.under`, `trail → composite.<n>.over`, the composite
+      where the picture went. Never refused for a second: each is its own.
+    - **tracers+dream**: the same with `trail → dream.image`, `dream →
       composite.over`.
-    - **dream**: `picture → dream.image`, `→ composite.under`, `dream →
+    - **dream**: `picture → dream.image`, `→ composite.<n>.under`, `dream →
       composite.over` (blend over: the dream is its picture, dreamed).
-    - **backdrop**: a backdrop, `channel.a → backdrop.image`.
-    - **cut-out** (plan 39 T5, W6): a new segment and a new composite,
-      `channel.a → segment.image`, `segment.fg → composite.over`, `scene →
+    - **cut-out**: a new segment and a new composite,
+      `channel.a → segment.<n>.image`, `segment.<n>.fg → composite.<n>.over`, `scene →
       composite.under`, `composite → output.all.image` — never refused.
-    - **feedback** (wave 0 E1, 2026-11-02): a delay loop with a blend — a
+    - **feedback**: a delay loop with a blend — a
       new composite spliced onto the cable by the insert table (`picture →
       composite.over`, `composite → dst`), `composite → delay.image`,
-      `delay → fade.image`, `fade → composite.under`, the fade's level
+      `delay → fade.image`, `fade → composite.<n>.under`, the fade's level
       `FEEDBACK_LEVEL` (`_feedback_starter`) — never refused for a second:
       there may be many, each its own three nodes. From the picker, a scene
       whose picture is not one thing is refused in words (no dead wire).
@@ -6363,9 +5530,8 @@ def render_starter(edit: Edit, which: str = "scene", cable=None) -> str | None:
     went; with no cable, the scene, the composite into the one picture
     port the scene feeds. Where that is not one thing (no scene; the scene
     feeding no picture port, or several) the starter wires what it can and
-    the words name what is left unwired — it never guesses. A look-back,
-    a dream or a backdrop already in the section is refused in words (one
-    of each: one live dream, D2)."""
+    the words name what is left unwired — it never guesses. A dream
+    already in the section is refused in words (one live dream)."""
     edit.placed = ()
     label = dict(STARTERS).get(which)
     if label is None:
@@ -6379,7 +5545,9 @@ def render_starter(edit: Edit, which: str = "scene", cable=None) -> str | None:
             return why
     doc = _with_frame(_doc(edit))
     before = _named(doc)
-    all_in = f"{rgraph.ALL_OUTPUTS}.image"
+    # (All outputs' picture, under the hands laid over it: a starter that
+    # takes it leaves them on)
+    all_in = picture_port(_spec(edit), f"{rgraph.ALL_OUTPUTS}.image", overlay_groups(edit))
     if which == "feedback":
         if cable is None:                   # the picker: the scene's one picture, as tracers
             src, dst, n = _scene_feed(doc)
@@ -6387,23 +5555,40 @@ def render_starter(edit: Edit, which: str = "scene", cable=None) -> str | None:
                 return (FEEDBACK_MANY_FEEDS.format(src=src, n=n) if n
                         else FEEDBACK_NO_FEED.format(src=src))
         return _feedback_starter(edit, doc, before, label, src, dst)
+    if which == "hands":
+        if cable is None:
+            src, dst, n = _scene_feed(doc)
+            if src is not None and dst is None and n:
+                return HANDS_MANY_FEEDS.format(src=src, n=n)
+            if dst is None:
+                src = None
+        return _hands_starter(edit, doc, before, label, src, dst)
     if which == "scene":
         was = _was_into(doc, all_in, "scene")
         wires = [x for x in doc.get("wires", []) if x["to"] != all_in]
+        nodes = doc.setdefault("nodes", [])
+        for entry in SCENE_NODES:
+            if entry not in nodes and not any(e.get("kind") == entry["kind"] for e in nodes):
+                nodes.append(dict(entry))
         for a, b in SCENE_CHAIN:
+            if b == f"{rgraph.ALL_OUTPUTS}.image":
+                b = all_in
             if {"from": a, "to": b} not in wires:
                 wires.append({"from": a, "to": b})
         doc["wires"] = wires
-        return _started(edit, doc, before, "shape", "scene", label=label,
+        return _started(edit, doc, before, SHAPE, NEW_CAMERA, "scene", label=label,
                         said=STARTER_SAID + was)
     if which == "cut-out":
-        # plan 39 T5 (W6): `channel.a → segment.image`, `segment.fg →
+        # `channel.<c> → segment.<n>.image`, `segment.fg →
         # composite.over`, `scene → composite.under`, `composite →
-        # output.all.image` — a new segment and a new composite (never
-        # refused: there may be many of each), in place of what fed All
+        # output.all.image` — a new channel, a new segment and a new
+        # composite (there may be many of each), in place of what fed All
         # outputs' picture, said
         spec = _spec(edit)
-        feed = rgraph.channel_name(rgraph.MEDIA_CHANNELS[0])
+        c = next_channel(doc)
+        if c is None:
+            return CHANNELS_FULL
+        feed = rgraph.channel_name(c)
         seg = rgraph.SegmentAt(_next(spec, "segment"))
         comp = rgraph.CompositeAt(_next(spec, "composite"), "over")
         was = _was_into(doc, all_in, comp.name)
@@ -6416,36 +5601,69 @@ def render_starter(edit: Edit, which: str = "scene", cable=None) -> str | None:
         shaped = any(x["to"] == "scene.geometry" for x in wires)
         said = (CUT_OUT_SAID.format(feed=feed, seg=seg.name, comp=comp.name) + was
                 + ("" if shaped else CUT_OUT_NO_SHAPE))
-        return _started(edit, doc, before, "scene", seg.name, comp.name, label=label,
+        return _started(edit, doc, before, feed, "scene", seg.name, comp.name, label=label,
                         said=said)
-    if which == "backdrop":
-        if "backdrop" in before:
-            return IN_ALREADY.format(label=label_of("backdrop"))
-        feed = rgraph.channel_name(rgraph.MEDIA_CHANNELS[0])
-        doc["nodes"].append({"kind": "backdrop"})
-        doc["wires"] = [*doc.get("wires", []), {"from": feed, "to": "backdrop.image"}]
-        return _started(edit, doc, before, "backdrop", label=label,
-                        said=f"{label}: {feed} → backdrop.image — left unwired: backdrop.scene "
-                             "and the backdrop's picture (wire it into a picture port)")
     looks = which in ("tracers", "tracers+dream")
     dreams = which in ("tracers+dream", "dream")
-    for kind, wanted in (("lookback", looks), ("dream", dreams)):
-        if wanted and kind in before:
-            return IN_ALREADY.format(label=label_of(kind))
     unwired: list[str] = []
     if cable is None:
         src, dst, n = _scene_feed(doc)
         if src is not None and dst is None:
             unwired.append("the composite's picture (the scene feeds "
                            + ("no picture port" if not n else f"{n} ports") + ")")
-    comp = rgraph.CompositeAt(_next(_spec(edit), "composite"), "add" if looks else "over")
+    spec = _spec(edit)
+    comp = rgraph.CompositeAt(_next(spec, "composite"), "add" if looks else "over")
     wires = list(doc.get("wires", []))
     if dst is not None:     # (what fed picture port `dst` — one wire: the composite does now)
         wires = [x for x in wires if x["to"] != dst]
-    head = "lookback" if looks else "dream"
-    new = [("lookback", "dream.image")] if which == "tracers+dream" else []
-    new.append(("dream" if dreams else "lookback", f"{comp.name}.over"))
-    ins = ([f"{head}.image"] + (["lookback.occluder"] if looks else []) + [f"{comp.name}.under"])
+    order: list[str] = []
+    new: list[tuple[str, str]] = []
+    ins = [f"{comp.name}.under"]
+    head = None
+    if looks:
+        # the look-back's tracers from public parts — a
+        # delay keeping `TRACERS_DEPTH` pictures at `TRACERS_HZ`, a Trail
+        # laying them added, a composite adding the trail on the picture
+        got = _new_node(edit, spec, doc, "effect", TRACERS_FILE)
+        if isinstance(got, str):
+            return got
+        trail = got[0]
+        delay = rgraph.DelayAt(_next(spec, "delay"))
+        doc["nodes"].append(delay.to_json())
+        order += [delay.name, trail]
+        new.append((delay.name, f"{rgraph.picture_of(trail)}.stack"))
+        head, ins = rgraph.picture_of(trail), [f"{delay.name}.image", *ins]
+    dream_parts: tuple[str, str, str | None] | None = None
+    if dreams:
+        # the dream's chain, as a saved dream opens — a
+        # Resize keyed (brightness is coverage), the dream, a Fade at its mix,
+        # laid over. On the tracers, added: the trail's own alpha is its
+        # coverage, so no key and no Fade — with no dream result the trail is
+        # added as it was
+        resize = rgraph.ResizeAt(_next(spec, "resize"))
+        doc["nodes"].append(resize.to_json())
+        got = _new_node(edit, spec, doc, "effect", "dream")
+        if isinstance(got, str):
+            return got
+        dream = got[0]
+        fade = None
+        if not looks:
+            got = _new_node(edit, spec, doc, "effect", "fade")
+            if isinstance(got, str):
+                return got
+            fade = got[0]
+            doc[rgraph.KEYS_KEY] = sorted({*doc.get(rgraph.KEYS_KEY, ()), resize.name})
+        order += [resize.name, dream, *([fade] if fade else [])]
+        d_pic = rgraph.picture_of(dream)
+        f_pic = rgraph.picture_of(fade) if fade else None
+        new += [(resize.name, f"{d_pic}.image"), *([(d_pic, f"{f_pic}.image")] if fade else [])]
+        if head is not None:
+            new.append((head, f"{resize.name}.image"))
+        else:
+            ins = [f"{resize.name}.image", *ins]
+        head = f_pic or d_pic
+        dream_parts = (resize.name, dream, fade)
+    new.append((head, f"{comp.name}.over"))
     if src is not None:
         new = [(src, p) for p in ins] + new
     else:
@@ -6455,22 +5673,62 @@ def render_starter(edit: Edit, which: str = "scene", cable=None) -> str | None:
     elif src is None:
         unwired.append("the composite's picture")
     doc["wires"] = wires + [{"from": a, "to": b} for a, b in new]
-    for kind, wanted in (("lookback", looks), ("dream", dreams)):
-        if wanted:
-            doc["nodes"].append({"kind": kind})
     doc["nodes"].append(comp.to_json())
-    chain = " → ".join([*(["lookback"] if looks else []), *(["dream"] if dreams else []),
-                        comp.name])
-    said = (f"{label}: {chain}" + (f" over {src}" if src else "")
+    order.append(comp.name)
+    said = (f"{label}: {' → '.join(order)}" + (f" over {src}" if src else "")
             + (f" → {dst}" if dst else "")
             + (" — left unwired: " + "; ".join(unwired) if unwired else ""))
-    order = (*(["lookback"] if looks else []), *(["dream"] if dreams else []), comp.name)
-    return _started(edit, doc, before, *order, label=label, said=said)
+    why = _started(edit, doc, before, *order, label=label, said=said)
+    if why is not None:
+        return why
+    if looks:
+        _set_after_landing(edit, order[1], on=True, lay=TRACERS_LAY)
+        _set_delay_after_landing(edit, order[0], depth=TRACERS_DEPTH, every=1, hz=TRACERS_HZ)
+    if dream_parts is not None:
+        resize, dream, fade = dream_parts
+        _set_after_landing(edit, dream, on=True, mix=1.0, blend=0)
+        _set_delay_after_landing(edit, resize, size=DREAM_SIZE,
+                                 aspect=0, fit=0, filter=0)
+        if fade is not None:
+            _set_after_landing(edit, fade, on=True, mix=1.0, level=DREAM_LEVEL)
+            _set_params_after_landing(edit, {f"{resize}.key.{k}": x
+                                             for k, x in DREAM_KEY.items()})
+    # (one primitive, picture in and picture out, folded
+    # as a migrated look-back or dream is — "trail", or "dream" with a dream)
+    if edit._groups() is not None and not edit.dry:
+        edit.land_group({"name": DREAM_GROUP if dreams else LB_GROUP,
+                         "nodes": [f"render:{m}" for m in order]})
+    return None
+
+
+def _set_params_after_landing(edit: Edit, values: dict) -> None:
+    """Params `values` (whole ids) set after the landing that declared them,
+    in the same undo step — as `_set_after_landing` does an effect's (a
+    dream starter's key on its Resize)."""
+    reg = getattr(edit.graph, "reg", None) or edit.reg
+    if reg is None or edit.dry:
+        return
+    for pid, value in values.items():
+        if pid in reg:
+            reg[pid].set(value)
+
+
+def _set_delay_after_landing(edit: Edit, name: str, **values) -> None:
+    """Delay `name`'s params `values` (`<name>.<key>`) set after the landing
+    that declared them, in the same undo step — as `_set_after_landing` does
+    an effect's (the tracers' delay, 8 pictures at 30 Hz)."""
+    reg = getattr(edit.graph, "reg", None) or edit.reg
+    if reg is None or edit.dry:
+        return
+    for key, value in values.items():
+        pid = f"{name}.{key}"
+        if pid in reg:
+            reg[pid].set(value)
 
 
 def _was_into(doc: dict, port: str, keep: str) -> str:
     """`STARTER_REPLACED`'s words for what fed `port` in section `doc`
-    before a starter takes it (plan 39 T5, plan 36's follow-up), but
+    before a starter takes it, but
     `keep` — the starter's own feed, when it was already there; "" when
     nothing else fed it."""
     was = [x["from"] for x in doc.get("wires", []) if x["to"] == port and x["from"] != keep]
@@ -6480,7 +5738,7 @@ def _was_into(doc: dict, port: str, keep: str) -> str:
 def _picture_port(port: str) -> bool:
     """Whether `port` (`node.port`) takes a picture (not a depth, not geometry)."""
     node, _, p = port.rpartition(".")
-    return _takes(kind_of(node)).get(p) == IMAGE and p != rgraph.DEPTH_PORT
+    return _takes(kind_of(node), node).get(p) == IMAGE and p != rgraph.DEPTH_PORT
 
 
 def _started(edit: Edit, doc: dict, before: set[str], *order: str, label: str,
@@ -6510,12 +5768,12 @@ def _scene_feed(doc: dict) -> tuple[str | None, str | None, int]:
 
 def _feedback_starter(edit: Edit, doc: dict, before: set[str], label: str,
                       src: str | None, dst: str | None) -> str | None:
-    """The feedback starter (wave 0 E1, 2026-11-02; `FEEDBACK_FILE`,
+    """The feedback starter (`FEEDBACK_FILE`,
     `FEEDBACK_LEVEL`): a new composite (laid over), a new delay and a new
     fade instance, in one landing. On picture cable `src → dst` the
     composite goes onto the cable through the insert table's splice
-    (`_onto`, as insert ▸ composite would: `src → composite.over`,
-    `composite → dst`); the loop is `composite → delay.image`, `delay →
+    (`_onto`, as insert ▸ composite would: `src → composite.<n>.over`,
+    `composite → dst`); the loop is `composite → delay.<n>.image`, `delay →
     fade.image`, `fade → composite.under`, legal because it passes through
     the delay. With no cable and no scene (the picker on a blank canvas)
     the loop is made and its two open ends said. After the landing, in the
@@ -6539,8 +5797,8 @@ def _feedback_starter(edit: Edit, doc: dict, before: set[str], label: str,
         said = FEEDBACK_LOOP_SAID.format(**words) + FEEDBACK_UNWIRED.format(comp=comp.name)
     doc["wires"] = [*doc.get("wires", []),
                     {"from": comp.name, "to": f"{delay.name}.image"},
-                    {"from": delay.name, "to": f"{fx}.image"},
-                    {"from": fx, "to": f"{comp.name}.under"}]
+                    {"from": delay.name, "to": f"{rgraph.picture_of(fx)}.image"},
+                    {"from": rgraph.picture_of(fx), "to": f"{comp.name}.under"}]
     why = _started(edit, doc, before, delay.name, fx, comp.name, label=label, said=said)
     if why is None:
         edit.added = comp.name
@@ -6548,17 +5806,87 @@ def _feedback_starter(edit: Edit, doc: dict, before: set[str], label: str,
     return why
 
 
+def _free_hands(doc: dict) -> int:
+    """The hands node a hands-over starter draws: the first the section
+    holds that has no guide and no wire out (drawn nowhere yet), else one
+    past the highest."""
+    named = _named(doc)
+    held = sorted({e.get("instance", 1) for e in doc.get("nodes", [])
+                   if e.get("kind") == "hands"}
+                  | {rgraph.split_instance(x)[1] for x in named if kind_of(x) == "hands"})
+    fed = {x["from"] for x in doc.get("wires", [])}
+    for n in held:
+        name = rgraph.wired_hands_name(n)
+        if name not in fed and f"{name}.guide" not in named:
+            return n
+    return max(held, default=0) + 1
+
+
+def _hands_starter(edit: Edit, doc: dict, before: set[str], label: str,
+                   src: str | None, dst: str | None) -> str | None:
+    """The hands-over starter on picture cable `src → dst` (None: from the
+    picker with no picture to lay them on — the two composites are left to
+    wire): a hands node (`_free_hands`) in a new scene of its own (no
+    camera wired: the default camera, the reference eye the hands are
+    calibrated to), that scene laid over `src` by a new composite, and the
+    hands' guide laid over that by a second, which takes the cable's place
+    into `dst`; both composites' over alpha `framewords.HANDS_ALPHA`. One
+    landing, one undo step; the five nodes one folded group
+    (`HANDS_GROUP`)."""
+    spec = _spec(edit)
+    n = _free_hands(doc)
+    hands = rgraph.wired_hands_name(n)
+    guide = f"{hands}.guide"
+    if _hands_entry(doc, n) is None:
+        doc["nodes"].append({"kind": "hands", **({"instance": n} if n != 1 else {})})
+    k = next_scene(doc)
+    scene = "scene" if k == 1 else f"scene.{k}"
+    if k != 1:
+        doc["nodes"].append({"kind": "scene", "instance": k})
+    c = _next(spec, "composite")
+    a = rgraph.CompositeAt(c, "over")
+    b = rgraph.CompositeAt(c + 1, "over")
+    doc["nodes"] += [a.to_json(), b.to_json()]
+    wires = list(doc.get("wires", []))
+    if dst is not None:
+        wires = [x for x in wires if x["to"] != dst]
+    new = [(hands, f"{scene}.geometry"), (hands, f"{guide}.hands"),
+           (scene, f"{a.name}.over"), (a.name, f"{b.name}.under"), (guide, f"{b.name}.over")]
+    words = {"a": a.name, "b": b.name, "hands": hands, "scene": scene, "guide": guide}
+    if src is not None and dst is not None:
+        new += [(src, f"{a.name}.under"), (b.name, dst)]
+        said = HANDS_SAID.format(src=src, dst=dst, **words)
+    else:
+        said = (HANDS_SAID.format(src="a picture", dst="where it went", **words)
+                + HANDS_UNWIRED.format(**words))
+    doc["wires"] = wires + [{"from": s, "to": d} for s, d in new]
+    order = (hands, scene, a.name, guide, b.name)
+    why = _started(edit, doc, before, *order, label=label, said=said)
+    if why is None:
+        edit.added = b.name
+        for comp in (a.name, b.name):
+            _set_after_landing(edit, comp, over_alpha=HANDS_ALPHA)
+        if edit._groups() is not None and not edit.dry:
+            grouped = {m for g in edit._groups() for m in g.get("nodes", ())}
+            edit.land_group({"name": HANDS_GROUP,
+                             "nodes": [f"render:{m}" for m in order
+                                       if f"render:{m}" not in grouped]})
+    return why
+
+
 def picture_feeds(edit: Edit, name: str) -> list[tuple[str, str]] | None:
     """The picture cables out of node `name` — (its name, the port each
-    feeds), the cables feedback can be added after (wave 0 E1: a node
+    feeds), the cables feedback can be added after (a node
     menu's "add feedback after"); [] for a picture node that feeds nothing,
     None for a node that makes no picture (a geometry, a window, a matte)
     or makes it on a pin (a segment's `fg`: a pin is no cable's source,
-    `_cable_ends`' rule). Read off the section's wires as they stand — no
+    `_cable_ends`' rule). An effect's node is its slot 1's picture
+    (`graph.picture_of`). Read off the section's wires as they stand — no
     copy of the section, since a menu asks every frame it is open."""
+    name = rgraph.picture_of(name)
     kind = kind_of(name)
     ports = insert_ports(name)
-    if (kind is None or _makes(kind) != IMAGE or _bus_source(name)
+    if (kind is None or _makes(kind, name) != IMAGE or _bus_source(name)
             or (ports is not None and ports[1] != name)):
         return None
     spec = _spec(edit)
@@ -6567,16 +5895,19 @@ def picture_feeds(edit: Edit, name: str) -> list[tuple[str, str]] | None:
 
 
 def render_channel_switch(edit: Edit, port: str) -> str | None:
-    """R28: a new switch over the eight channels into `port`
-    (`pattern.media` or `backdrop.image`) in one landing — `channel.a … h →
-    in1 … in8`, the switch into the port in place of whatever fed it — and
-    its `select` the channel that fed the port (through a switch already
-    there, at that switch's pick), else 1, in the same undo step: headline
-    use 3 (a knob picks the faces' channel) in one gesture, the same wires
-    a driven `view.media` migrates to (row 350)."""
-    if port not in dict(CHANNEL_SWITCH_PORTS):
+    """A new switch over the patch's channels (the first eight, by letter)
+    into `port` (a pattern's media, `pattern.1.media`) in one landing —
+    `channel.a … → in1 …`, the switch into the port in place of whatever fed
+    it — and its `select` the channel that fed the port (through a switch
+    already there, at that switch's pick), else 1, in the same undo step —
+    a knob picks the faces' channel in one gesture. A patch with no channel
+    is refused."""
+    if not _channel_switch_port(port):
         return CHANNEL_SWITCH_REFUSAL
     spec = _spec(edit)
+    letters = list(spec.channel_letters() if spec is not None else ())[:len(rgraph.SWITCH_PORTS)]
+    if not letters:
+        return NO_CHANNELS
     reg = getattr(edit.graph, "reg", None) or edit.reg
     selects: dict[str, int] = {}
     for sw in (spec.switches if spec is not None else ()):
@@ -6584,38 +5915,37 @@ def render_channel_switch(edit: Edit, port: str) -> str | None:
         if reg is not None and pid in reg:
             selects[sw.name] = reg[pid].value
     ch = rgraph.channel_into(spec.wires if spec is not None else (), port, selects)
-    k = rgraph.MEDIA_CHANNELS.index(ch) + 1 if ch and ch in rgraph.MEDIA_CHANNELS else 1
+    k = letters.index(ch) + 1 if ch in letters else 1
     sw = rgraph.SwitchAt(_next(spec, "switch"))
     doc = _with_frame(_doc(edit))
     doc["nodes"].append(sw.to_json())
     doc["wires"] = [x for x in doc.get("wires", []) if x["to"] != port] + [
         {"from": rgraph.channel_name(c), "to": f"{sw.name}.in{i}"}
-        for i, c in enumerate(rgraph.MEDIA_CHANNELS, 1)] + [{"from": sw.name, "to": port}]
+        for i, c in enumerate(letters, 1)] + [{"from": sw.name, "to": port}]
+    over = letters[0] if len(letters) == 1 else f"{letters[0]} … {letters[-1]}"
     why = _land(edit, doc, f"switch over the channels into {port}",
-                f"{sw.name} over channels a … h into {port}, at {rgraph.MEDIA_CHANNELS[k - 1]}")
+                f"{sw.name} over channels {over} into {port}, at {letters[k - 1]}")
     if why is None:
         edit.added = sw.name
         pid = f"{sw.name}.select"
-        if reg is not None and pid in reg:
+        if reg is not None and pid in reg and not getattr(edit, "dry", False):
             reg[pid].set(k)
     return why
 
 
 def _touches(x: dict, names: set[str]) -> bool:
-    # (plan 36 T2: a wire from a node's pin — `scene.cover` — touches the node)
-    return (x["from"] in names or rgraph.pin_node(x["from"]) in names
-            or x["to"].rpartition(".")[0] in names)
+    # (a wire from a node's pin — `scene.cover` — touches the node, and a
+    # wire of an effect's slot touches the effect)
+    node = x["to"].rpartition(".")[0]
+    return (x["from"] in names or canvas_node(x["from"]) in names
+            or node in names or canvas_node(node) in names)
 
 
-# ---- any picture node onto a picture cable, out of its place (2026-11-01) ----
+# ---- any picture node onto a picture cable, out of its place ----
 #
-# The owner (2026-11-01): "It's not just for effects. We want more or less
-# all nodes that we've been using to be able to be dragged and dropped onto
-# wires and have them intelligently remap. A composite has an over and an
-# under: when you drop that onto a cable, you should be asked where you want
-# this input to go, over or under. There's nothing special about effects.
-# They consume and produce bitmaps. Composites consume and produce bitmaps.
-# Patterns produce bitmaps. Channels produce bitmaps."
+# Effects, composites, patterns and channels all consume or produce
+# pictures, so any of them may be dropped onto a picture cable and the
+# wires remapped; a composite asks whether the cable goes over or under.
 
 # every picture node kind the drop and the cable menu splice: kind → (its
 # picture inlets — one is taken without asking, several are asked, none is a
@@ -6623,23 +5953,18 @@ def _touches(x: dict, names: set[str]) -> bool:
 # "" for the node itself, else `<node>.<pin>`). A kind not here never
 # splices (`drop_refusal` says why).
 INSERT_PORTS: dict[str, tuple[tuple[str, ...], str]] = {
-    "effect": (("image",), ""), "copy": (("image",), ""), "delay": (("image",), ""),
-    "resize": (("image",), ""), "dream": (("image",), ""), "lookback": (("image",), ""),
+    "effect": (("image",), ""), "slot": (("image",), ""), "delay": (("image",), ""),
+    "resize": (("image",), ""),
     "cut": (("image",), ""), "segment": (("image",), "fg"),
     "composite": (("under", "over"), ""), "switch": (rgraph.SWITCH_PORTS, ""),
-    "backdrop": (("scene",), ""), "pattern": (("media",), ""),
+    "pattern": (("media",), ""),
     "channel": ((), ""),
 }
-# the cable menu's insert ▸ after effects ▸, in this order: (kind, its item)
-INSERT_MENU = (("composite", "composite"), ("switch", "switch"), ("delay", "delay"),
-               ("resize", "resize"), ("dream", "dream"), ("lookback", "look-back"),
-               ("cut", "cut"), ("segment", "segment"), ("backdrop", "backdrop"),
-               ("pattern", "faces pattern"))
 GEOMETRY_NODE = ("{label} makes geometry, not a picture: it goes into scene.geometry, not "
                  "onto a cable")
 SCENE_NODE = "{label} takes geometry, not a picture: it does not go onto a cable"
-HANDS_NODE = ("{label} draws the hands over a picture: wire it into an output's hands or a "
-              "composite's over, it does not go onto a cable")
+HANDS_NODE = ("{label} draws the hands over a picture: wire it into a composite's over "
+              "(starters ▸ hands over does it on a cable), it does not go onto a cable")
 MASK_NODE = "{label} makes a mask, not a picture: wire it into a cut's mask, not onto a cable"
 OUTPUT_NODE = "{label} is a window: a picture is wired into it, it goes onto no cable"
 NOT_ON_CABLE = "{label} does not go onto a cable"
@@ -6660,14 +5985,27 @@ FEEDS_NOTHING = "; {name} feeds nothing now"
 LOST_FEED = "; {ports} fed by nothing now"
 
 
+def _inlets_of(name: str) -> tuple[tuple[str, ...], str] | None:
+    """`INSERT_PORTS`' entry for node `name`, an effect's (or its slot's) read
+    off its file: a generator with no input port (`@takes image none`:
+    Colour, Point …) has no inlet — it splices as a source, as a channel."""
+    kind = kind_of(name) or ""
+    got = INSERT_PORTS.get(kind)
+    if got is not None and kind in ("effect", "slot") and \
+            "image" not in rgraph.effect_ports(rgraph.effect_of(name))[1]:
+        return (), got[1]
+    return got
+
+
 def insert_ports(name: str) -> tuple[tuple[str, ...], str] | None:
-    """Node `name`'s splice ports (`INSERT_PORTS`): (its inlet ports, each
-    as `<name>.<port>`, and its outlet pin — the node, or `<name>.<pin>`),
-    or None for a kind that never splices."""
-    got = INSERT_PORTS.get(kind_of(name) or "")
+    """Node `name`'s splice ports (`INSERT_PORTS`, an effect's its file's):
+    (its inlet ports, each as `<name>.<port>`, and its outlet pin — the
+    node, or `<name>.<pin>`), or None for a kind that never splices."""
+    got = _inlets_of(name)
     if got is None:
         return None
     ins, out = got
+    name = rgraph.picture_of(name)              # (an effect's pictures are its slot's)
     return tuple(f"{name}.{p}" for p in ins), f"{name}.{out}" if out else name
 
 
@@ -6679,27 +6017,28 @@ def inlet_choices(name: str) -> tuple[str, ...]:
 
 
 def is_source(name: str) -> bool:
-    """Does node `name` make a picture from no picture (a channel)? Dropped
-    on a cable it takes the cable over: it feeds the port instead."""
-    got = INSERT_PORTS.get(kind_of(name) or "")
+    """Does node `name` make a picture from no picture (a channel; a
+    generator with no input port, Colour)? Dropped on a cable it takes the
+    cable over: it feeds the port instead."""
+    got = _inlets_of(name)
     return got is not None and not got[0]
 
 
 def drop_refusal(name: str, label: str | None = None) -> str | None:
     """Why node `name` never goes onto a cable (no kind of `INSERT_PORTS`:
-    a geometry, the hands' layer or guide, a matte, a window), in words;
+    a geometry, the hands' guide, a matte, a window), in words;
     None for a picture node."""
     kind = kind_of(name)
     if kind in INSERT_PORTS:
         return None
     label = label or label_of(name)
-    if kind in ("shape", "hands", "cloud"):
+    if kind in ("shape", "hands", "cloud", INSTANCES_KIND):
         return GEOMETRY_NODE.format(label=label)
     if kind == "scene":
         return SCENE_NODE.format(label=label)
-    if kind in ("layer", "guide"):
+    if kind == "guide":
         return HANDS_NODE.format(label=label)
-    if kind == "matte":
+    if kind in ("matte", "handmask", "bodymask"):
         return MASK_NODE.format(label=label)
     if kind in ("output", rgraph.ALL_OUTPUTS):
         return OUTPUT_NODE.format(label=label)
@@ -6714,28 +6053,24 @@ def ports_words(ports: Iterable[str]) -> str:
     return ", ".join(ports)
 
 
-def choices_words(ports: Iterable[str]) -> str:
-    """The inlets a drop asks between, in the pointer's words: "under or
-    over"; many, "in1 … in8"."""
-    ports = list(ports)
-    if len(ports) > 3:
-        return f"{ports[0]} … {ports[-1]}"
-    return " or ".join(ports)
 
 
 def insert_items(edit: Edit) -> list[tuple[str, str, str | None]]:
     """The cable menu's insert ▸ items after effects ▸ (`INSERT_MENU`):
-    (kind, label, why it is disabled — a single-instance node the section
-    has already, which is dragged onto the cable instead; None when it
-    may be inserted)."""
-    named = _named(_doc(edit))
-    out = []
-    for kind, label in INSERT_MENU:
-        why = None
-        if kind in (*ONCE, "dream") and kind in named:
-            why = f"{IN_ALREADY.format(label=label_of(kind))}: drag it onto the cable"
-        out.append((kind, label, why))
-    return out
+    (kind, label, why it is disabled; None when it may be inserted — every
+    kind may be: each insert makes a new node)."""
+    return [(kind, label, None) for kind, label in INSERT_MENU]
+
+
+def _bypass_takes(src: str, dst: str) -> bool:
+    """Whether port `dst` takes what node `src` makes, as a bypass would wire
+    it: a picture never goes into a field port (a knob's, an effect's
+    `field`); anything else is as the read of the section says."""
+    node = dst.rpartition(".")[0]
+    want = rgraph.takes_of(node, rgraph.wire_node_kind(node)).get(
+        dst.rpartition(".")[2])
+    makes = rgraph.makes_of(src, rgraph.wire_node_kind(src))
+    return not (want == FIELD and makes not in (FIELD, None))
 
 
 def _lift(doc: dict, name: str) -> list[str]:
@@ -6744,29 +6079,37 @@ def _lift(doc: dict, name: str) -> list[str]:
     `under`, a switch's `in1`: `INSERT_PORTS`' first) and every wire out
     of its outlet gone, and what fed it wired on into each port it fed —
     the chain closed over it. A wire into any other inlet (an effect's
-    `aux`, a composite's `over`) stays; a D1 placement of it goes; (R21)
-    an instance-1 effect left on no wire stays named, unreached. With
+    `aux`, a composite's `over`) stays; an instance-1 effect left on no wire stays named, unreached. With
     nothing wired in (a source, or a node fed by nothing), its wires out
     simply go: the ports they fed are returned, fed by nothing now."""
     ports = insert_ports(name)
-    ins, out = ports if ports is not None else ((f"{name}.image",), name)
+    pic = rgraph.picture_of(name)
+    ins, out = ports if ports is not None else ((f"{pic}.image",), pic)
     wires = doc.get("wires", [])
     into = next((x for x in wires if x["to"] == ins[0]), None) if ins else None
     outs = [x for x in wires if x["from"] == out]
     keep = [x for x in wires if x is not into and not any(x is o for o in outs)]
     lost: list[str] = []
     if into is not None:
-        keep += [{"from": into["from"], "to": o["to"]} for o in outs]
+        # (a bypass keeps what the cable out said —
+        # a knob's depth — and a port that cannot take what fed the node, a
+        # picture into a field or a knob, is left fed by nothing)
+        for o in outs:
+            if _bypass_takes(into["from"], o["to"]):
+                keep.append({**o, "from": into["from"]})
+            else:
+                lost.append(o["to"])
     else:
         lost = [o["to"] for o in outs]
     doc["wires"] = keep
-    _unplace(doc, lambda n, key, where: n == name)
-    # R21: an instance 1 left on no wire is kept, named (unreached, faint)
-    if kind_of(name) == "effect":
-        file, n = rgraph.split_instance(name)
-        if n == 1 and not any(_touches(x, {name}) for x in keep) \
-                and not any(_entry_name(e) == name for e in doc.get("nodes", [])):
-            doc.setdefault("nodes", []).append({"kind": "effect", "file": file})
+    # (a node a lost cable was the last mention of stays on the canvas by its
+    # entry, its knobs kept, as an unwire leaves it)
+    _keep_declared(doc, [t.rpartition(".")[0] for t in lost
+                         if canvas_node(t.rpartition(".")[0]) != canvas_node(name)])
+    # an effect left on no wire is kept, named (unreached, faint)
+    if kind_of(name) == "effect" and not any(_touches(x, {name}) for x in keep) \
+            and not any(_entry_name(e) == name for e in doc.get("nodes", [])):
+        doc.setdefault("nodes", []).append(_effect_entry(*rgraph.split_instance(name)))
     return lost
 
 
@@ -6774,23 +6117,19 @@ def _onto(doc: dict, s: str, d: str, name: str, inlet: str | None = None) -> Non
     """Node `name` onto the cable `s → d` in section `doc`: `s → name.<inlet>`
     (its one inlet, or the one chosen of several; none for a source, which
     only feeds), `name → d` (its outlet pin) — whatever went into `d`
-    before (the wire, or a D1 placement into its port) replaced, and
+    before (the wire into its port) replaced, and
     whatever went into the chosen inlet."""
     ports = insert_ports(name)
-    ins, out = ports if ports is not None else ((f"{name}.image",), name)
-    into = f"{name}.{inlet}" if inlet else (ins[0] if ins else None)
+    pic = rgraph.picture_of(name)
+    ins, out = ports if ports is not None else ((f"{pic}.image",), pic)
+    into = f"{pic}.{inlet}" if inlet else (ins[0] if ins else None)
 
-    def into_d(n: str, key: str, where: str) -> bool:
-        if key == "after" and not where.startswith("output."):
-            return f"{n}.image" == d
-        return f"{where}.image" == d
-    _unplace(doc, into_d)
-    # (R21: an instance 1 kept unwired is named by its wires again)
+    # (an instance 1 kept unwired is named by its wires again — but
+    # one that declares slots keeps its entry)
     doc["nodes"] = [e for e in doc.get("nodes", []) if not (
-        _entry_name(e) == name and e.get("instance", 1) == 1
-        and not any(k in e for k in rgraph.PLACE_KEYS))]
+        _entry_name(e) == name and e.get("instance", 1) == 1 and "slots" not in e)]
     wires = doc.get("wires", [])
-    if d in rgraph.MANY_PORTS:
+    if rgraph.is_many_port(d):
         kept = [x for x in wires if (x["from"], x["to"]) != (s, d)]
     else:
         kept = [x for x in wires if x["to"] != d]
@@ -6798,6 +6137,9 @@ def _onto(doc: dict, s: str, d: str, name: str, inlet: str | None = None) -> Non
         kept = [x for x in kept if x["to"] != into]
         kept.append({"from": s, "to": into})
     doc["wires"] = kept + [{"from": out, "to": d}]
+    # a source taken over (a channel's, a generator's landing) whose last wire
+    # that was stays on the canvas unwired, as `render_wire` keeps a node
+    _keep_declared(doc, [x["from"] for x in wires if x not in doc["wires"]])
 
 
 def _feeds(doc: dict, name: str) -> bool:
@@ -6840,27 +6182,222 @@ def _said_onto(doc: dict, name: str, s: str, d: str, inlet: str | None,
     return words
 
 
-def _splice_replaced(name: str, s: str, d: str, replacing: Iterable[str]) -> str | None:
-    """A splice onto a cable of the very node the spawn replaces (wave 3 P2)
-    would wire the patch to what it took out: refused, in words."""
-    ends = {rgraph.pin_node(s) or s, d.rpartition(".")[0]} & set(replacing)
-    return SPLICE_REPLACED.format(name=name, node=min(ends)) if ends else None
-
-
-def splice_target(edit: Edit, cable, name: str, ports, replacing: Iterable[str] = ()
-                  ) -> str | None:
-    """May a patch named `name` with `ports` be spliced into `cable` (plan 40
-    T3: a browser line dropped on it)? A picture cable of the section
-    (`_cable_ends`' rule: not the meta controller's bus), not one of what the spawn
-    replaces (`_splice_replaced`), and the patch's one inlet and
-    one outlet of that type (`splice_refusal`); else the words why not."""
-    s, d, why = _cable_ends(edit, cable)
-    if why is not None:
-        return why
-    why = _splice_replaced(name, s, d, replacing)
+def splice_target(edit: Edit, cable, name: str, ports) -> str | None:
+    """May a patch named `name` with `ports` be spliced into `cable` (a
+    browser line dropped on it)? A picture cable of the section
+    (`_cable_ends`' rule: not the meta controller's bus), and the patch's one
+    inlet and one outlet of that type (`splice_refusal`); else the words why not."""
+    why = _cable_ends(edit, cable)[2]
     if why is not None:
         return why
     return splice_refusal(name, ports, getattr(cable, "type", IMAGE) or IMAGE)
+
+
+NO_DEVICE_LIST = "no meta controller here: {roles} not added"
+WAITS_FOR = "waits for "    # a spawn's rows the meta controller lacks (`devices.want_words`')
+SHEET_UP = "{n} control{s} the loadable patch already uses: the sheet asks which keeps each"
+SHEET_DEVICES_UP = ("{n} device{s} set up differently on this Mac: the sheet asks "
+                    "which keeps each")
+SPAWN_CANCELLED = "spawn of {name} cancelled: nothing landed"
+
+
+@dataclass
+class SpawnPlan:
+    """A patch read for a spawn over the loadable patch as it stands: its
+    `landing` (`patches.spawn`), the picture cable it splices into (`splice`,
+    its two ends; None: none), its group's `name`, and the device members this
+    Mac has set up differently (`differ`, `device_differs`). It asks
+    (`asks`) when a control row collides or a device differs."""
+
+    landing: Any
+    splice: tuple[str, str] | None
+    name: str
+    differ: dict[str, tuple[dict, dict]]
+
+    @property
+    def asks(self) -> bool:
+        return bool(self.landing.conflicts or self.differ)
+
+    def sides(self) -> dict:
+        """The answers before a person gives any: every control row the
+        patch's, every device as this Mac has it."""
+        return {**dict.fromkeys(range(len(self.landing.conflicts)), PATCH_SIDE),
+                **dict.fromkeys(self.differ, LOADABLE_SIDE)}
+
+    def up_words(self) -> str:
+        """What the head says while the question is open."""
+        k, n = len(self.landing.conflicts), len(self.differ)
+        return (SHEET_UP.format(n=k, s="" if k == 1 else "s") if k
+                else SHEET_DEVICES_UP.format(n=n, s="" if n == 1 else "s"))
+
+
+def conflict_words(c, glyph=None) -> tuple[str, str, str]:
+    """A conflict as the spawn's question says it (`patches.Conflict`): (what
+    is contested, the patch's side, the loadable patch's side) — "K1", then
+    ``acid.2.speed`` and ``shape.1.bright``; a param a performer owns, then
+    each side's source in words. `glyph(source)`: a desk's name for a MIDI
+    source ("K1"), as the wants say it."""
+    def named(src: str) -> str | None:
+        return glyph(src) if glyph is not None and Binding(src, "").is_midi else None
+    if c.kind == "target":
+        return (c.control_or_source, row_words(c.patch_target, named),
+                row_words(c.host_target, named))
+    return row_words(c.control_or_source, named), c.patch_target, c.host_target
+
+
+def device_differs(store, landing) -> dict[str, tuple[dict, dict]]:
+    """The landing's device members the device set (`store`, a
+    `detected.DeviceSet`) holds set up differently in a field the group's setup can be
+    taken for (`patches.DevicePlan.offered`); {} with no device set."""
+    if store is None or not landing.devices:
+        return {}
+    return patches.device_plan(landing.devices, store.raw).offered
+
+
+def spawn_plan(edit: Edit, slug: str, at: tuple[float, float], splice=None,
+               store=None) -> SpawnPlan | str:
+    """Patch `slug` read from the loaded patch's library (`Library.read_patch`)
+    and laid over the loadable patch as `edit` sees it (`patches.spawn` over a
+    `patches.Host` of the live parts, its layout placed at `at`, layout
+    units), with `splice` (a picture cable, `splice_target`) checked and the
+    device members `store` lists set up differently found. Changes nothing.
+    The plan, or the words why not."""
+    pre = edit.loaded_patch
+    lib = getattr(pre, "lib", None)
+    if lib is None or pre is None or edit.graph is None or edit.table is None:
+        return NO_LIBRARY
+    from . import library as libmod
+    try:
+        doc = lib.read_patch(slug)
+    except libmod.LibraryError as err:
+        return str(err)
+    path = lib.path_of(libmod.PATCHES, slug)
+    stem = path.name[:-5] if path is not None else patches.slug(str(doc.get("name") or slug))
+    host = patches.Host.of(edit.graph.spec, edit.table, pre.banks())
+    landing = patches.spawn(doc, host, (float(at[0]), float(at[1])), patch=stem)
+    if landing.refusal is not None:
+        return landing.refusal
+    name = landing.group.get("name") or stem
+    ends = None
+    if splice is not None:
+        why = splice_target(edit, splice, name, landing.ports)
+        if why is not None:
+            return why
+        ends = (str(splice[0]), str(splice[1]))
+    return SpawnPlan(landing, ends, name, device_differs(store, landing))
+
+
+NO_META_FOR = "no meta controller here: {ids} not landed"
+
+
+# DEBT: spawn-device-fields-beyond-an-analyzers
+def land_spawn_devices(registry, landing, sides=None) -> str:
+    """A group's older `devices` key landed (`patches.device_plan` against the
+    device set's entries): each new role handed to `detected.DeviceSet.hold` (an
+    analyzer goes into the meta controller; any other kind is detection's, so only
+    its role is taken) and the registry relisted once (`DeviceRegistry.relist`);
+    a role listed already is used, not copied. One set up differently keeps
+    this Mac's, unless `sides` (role → ``"patch"`` / ``"preset"``, the
+    question's) answers the group's: its own fields then replace the analyzer's
+    (`detected.DeviceSet.update`). What to say ("" for a patch with none). The devices
+    land whatever the patch then does: removing a group leaves its devices
+    too."""
+    if not landing.devices:
+        return ""
+    store = getattr(registry, "store", None)
+    if registry is None or store is None:
+        return NO_DEVICE_LIST.format(roles=", ".join(e["role"] for e in landing.devices))
+    plan = patches.device_plan(landing.devices, store.raw)
+    for entry in plan.add:
+        store.hold(entry)
+    taken = []
+    for role in plan.offered:
+        if (sides or {}).get(role) != PATCH_SIDE:
+            continue
+        before = next(dict(e) for e in store.raw if e.get("role") == role)
+        store.update(role, **plan.fields(role))
+        if next(e for e in store.raw if e.get("role") == role) != before:
+            taken.append(role)
+    if plan.add or taken:
+        registry.relist()
+    return plan.words_for(taken)
+
+
+def land_spawn_meta(edit: Edit, landing) -> str:
+    """A landing's meta members into the meta controller (`groupmeta.land`), a
+    step of its own on the meta controller's stack: what to say ("" for a group
+    with none). An analyzer the meta controller had is replaced, and said."""
+    if not landing.analyzers:
+        return ""
+    lib = getattr(edit.loaded_patch, "lib", None)
+    if getattr(lib, "meta_state", None) is None:
+        return NO_META_FOR.format(ids=", ".join(landing.analyzers))
+    patch = str(landing.group.get("patch") or "")
+    undo.push_meta(f"spawn {landing.group.get('name') or patch}'s analyzers", load=True)
+    undo.link_newest(undo.watching(edit.reg), undo.meta_stack())
+    replaced = groupmeta.land(lib, patch, landing.analyzers, name=landing.group.get("name"))
+    ids = ", ".join(landing.analyzers)
+    return f"{ids} in the meta controller" + (f" ({', '.join(replaced)} replaced)" if replaced else "")
+
+
+def spawn_wants(table, registry, landing, choices=None) -> list[str]:
+    """The patch's wants the meta controller lacks, one line per device role
+    (the words over the landing's rows): "apc40 (lost): K1", "leap (not set up
+    on this Mac): right hand y". `table`: the loadable patch's (its profile
+    and its primary role). With `choices` (conflict index → ``"patch"`` /
+    ``"preset"``), a row the loadable patch kept is not the patch's and waits
+    for nothing."""
+    from types import SimpleNamespace
+
+    from . import devices
+    kept = [(c.kind == "desk", dict(c.row)) for k, c in enumerate(landing.conflicts)
+            if (choices or {}).get(k) == LOADABLE_SIDE]
+    rows = [Binding.from_json(dict(r)) for r in landing.routes
+            if (False, dict(r)) not in kept]
+    rows += [Binding.from_json({**dict(r), "layer": "preset"}) for r in landing.desk
+             if (True, dict(r)) not in kept]
+    mods = []
+    for d in landing.modifiers:
+        try:
+            mods.append(modmod.Modifier.from_json(dict(d)))
+        except (ValueError, TypeError):
+            continue
+    rows_only = SimpleNamespace(bindings=rows, modifiers=tuple(mods),
+                                profile=getattr(table, "profile", "apc40"),
+                                primary_role=getattr(table, "primary_role", lambda: ""))
+    return devices.want_lines(devices.wants(rows_only, registry))
+
+
+def land_spawn(edit: Edit, registry, plan: SpawnPlan, choices: Mapping) -> str | None:
+    """Land `plan` with the answers `choices` (conflict index or device role →
+    ``"patch"`` / ``"preset"``): its devices into the device set
+    first (`land_spawn_devices`), then `Edit.spawn` / `Edit.splice`, one undo
+    step through the doors. The refusal, or None; what landed is
+    `edit.said`, with what its devices did and what its rows wait for
+    ("…; waits for leap (not set up on this Mac): right hand y")."""
+    sides = {k: v for k, v in choices.items() if isinstance(k, str)}
+    rows = {k: v for k, v in choices.items() if isinstance(k, int)}
+    refused = groupmeta.refusals(plan.landing.analyzers) if plan.landing.analyzers else []
+    if refused:
+        return f"{plan.landing.group.get('name')}: " + "; ".join(refused)
+    devices = land_spawn_devices(registry, plan.landing, sides)
+    why = edit.spawn(plan.landing, rows, splice=plan.splice)
+    if why is None and not edit.dry:
+        meta = land_spawn_meta(edit, plan.landing)
+        devices = "; ".join(w for w in (devices, meta) if w)
+    if why is None and devices:
+        edit.said = f"{edit.said}; {devices}" if edit.said else devices
+    if why is None and edit.said and not edit.dry:
+        waits = spawn_wants(edit.table, registry, plan.landing, rows)
+        if waits:
+            edit.said = f"{edit.said}; {WAITS_FOR}" + " · ".join(waits)
+    return why
+
+
+def spawn_nodes(plan: SpawnPlan) -> list[str]:
+    """Every canvas node a landed spawn made, the ones its patch saved a
+    place for too."""
+    return list(dict.fromkeys([*plan.landing.group.get("nodes", ()), *plan.landing.layout]))
 
 
 def onto_refusal(edit: Edit, cable) -> str | None:
@@ -6870,17 +6407,12 @@ def onto_refusal(edit: Edit, cable) -> str | None:
 
 
 def _splice(doc: dict, s: str, d: str, into: str, out: str) -> None:
-    """Plan 40 T3 (D2): a patch onto the cable `s → d` in section `doc`, as
+    """A patch onto the cable `s → d` in section `doc`, as
     `_onto` puts one node there — `s → into` (the patch's inlet, a member
     port), `out → d` (its outlet, a member) — whatever went into `d` before
-    (the wire, or a D1 placement into its port) replaced."""
-    def into_d(n: str, key: str, where: str) -> bool:
-        if key == "after" and not where.startswith("output."):
-            return f"{n}.image" == d
-        return f"{where}.image" == d
-    _unplace(doc, into_d)
+    (the wire into its port) replaced."""
     wires = doc.get("wires", [])
-    if d in rgraph.MANY_PORTS:
+    if rgraph.is_many_port(d):
         kept = [x for x in wires if (x["from"], x["to"]) != (s, d)]
     else:
         kept = [x for x in wires if x["to"] != d]
@@ -6901,14 +6433,14 @@ def _cable_ends(edit: Edit, cable) -> tuple[str | None, str | None, str | None]:
         d, why = spec_name(b, edit.render)
         if d is None:
             return None, None, why
-    if _bus_source(s):                      # plan 36 T1: the meta controller's, not the loadable patch's
+    if _bus_source(s):                      # the meta controller's, not the loadable patch's
         return None, None, BUS_NO_EFFECT.format(wire=f"{s} → {d}")
     if kind_of(d) is not None:
         return None, None, f"{d} is a node, not a port: a wire goes into {rgraph.WIRED_TO_WORDS}"
     w = rgraph.Wire(s, d)
-    if (_takes(kind_of(w.node)).get(w.port) != IMAGE or _makes(kind_of(s)) != IMAGE
+    if (_takes(kind_of(w.node), w.node).get(w.port) != IMAGE or _makes(kind_of(s), s) != IMAGE
             or rgraph.pin_node(s) is not None or w.port == rgraph.DEPTH_PORT):
-        # (plan 36 T2: nor the scene's depth — a depth, not a picture)
+        # (nor the scene's depth — a depth, not a picture)
         return None, None, NO_PICTURE_CABLE.format(wire=w)
     return s, d, None
 
@@ -6916,16 +6448,27 @@ def _cable_ends(edit: Edit, cable) -> tuple[str | None, str | None, str | None]:
 def _new_node(edit: Edit, spec, doc: dict, kind: str, file: str | None = None,
               **settings) -> tuple[str, str] | str:
     """A new node of `kind` appended to `doc["nodes"]`, unwired: (its name,
-    what adding it says) — or why not, in words (a single-instance kind
-    the section has, no such effect file, no such instance to copy)."""
-    if kind in (*ONCE, "dream"):
-        if kind in _named(doc):
-            return IN_ALREADY.format(label=label_of(kind))
-        doc["nodes"].append({"kind": kind})
-        if kind == "dream":
-            return kind, ("dream added: wire a picture into dream.image, and the dream into "
-                          "a composite's over — dream.on turns it on")
-        return kind, f"{label_of(kind)} added: {ADDED[kind]}"
+    what adding it says) — or why not, in words (no such effect file)."""
+    if kind in NUMBERED_ADDS:
+        held = [rgraph.split_instance(n)[1] for n in _named(doc) if kind_of(n) == kind]
+        at = (rgraph.ShapeAt if kind == SHAPE_KIND else rgraph.PatternAt)(
+            max(held, default=0) + 1)
+        doc["nodes"].append(at.to_json())
+        return at.name, f"{label_of(at.name)} added: {ADDED[kind].format(name=at.name)}"
+    if kind == "channel":
+        c = next_channel(doc)
+        if c is None:
+            return CHANNELS_FULL
+        ch = rgraph.ChannelAt(c)
+        doc["nodes"].append(ch.to_json())
+        return ch.name, CHANNEL_ADDED.format(name=ch.name)
+    if kind == "scene":
+        sc = rgraph.SceneAt(next_scene(doc))
+        doc["nodes"].append(sc.to_json())
+        if sc.n == 1:
+            return sc.name, f"{label_of('scene')} added: {ADDED['scene']}"
+        seen = _seen_copied(doc, sc.name)
+        return sc.name, SCENE_ADDED.format(name=sc.name, seen=", ".join(seen) or "nothing yet")
     if kind == "effect":
         files = edit.graph.files() if hasattr(edit.graph, "files") else None
         if not file or (files is not None and file not in files):
@@ -6934,13 +6477,6 @@ def _new_node(edit: Edit, spec, doc: dict, kind: str, file: str | None = None,
         doc["nodes"].append(_effect_entry(file, n))
         name = rgraph.instance_name(file, n)
         return name, f"{name} added: its params are fx.{name}.*"
-    if kind == "copy":
-        if not file or file not in _instances(spec):
-            return NO_SUCH_COPY.format(of=file)
-        c = rgraph.CopyAt(_next(spec, "copy"), file)
-        doc["nodes"].append(c.to_json())
-        return c.name, (f"{label_of(c.name, of=file)} added: wire a picture into {c.name}.image "
-                        f"— it draws {file} again there, with its knobs")
     if kind == "switch":
         sw = rgraph.SwitchAt(_next(spec, "switch"))
         doc["nodes"].append(sw.to_json())
@@ -6956,18 +6492,84 @@ def _new_node(edit: Edit, spec, doc: dict, kind: str, file: str | None = None,
         how = ("its picture is that one, a frame late" if kind == "delay"
                else f"it makes it at {at.name}.size")
         return at.name, f"{at.name} added: wire a picture into {at.name}.image — {how}"
-    if kind in ADD_SAID:                         # plan 39 T5 (W6)
+    if kind in ADD_SAID:
         at = {"matte": rgraph.MatteAt, "cut": rgraph.CutAt,
-              "segment": rgraph.SegmentAt}[kind](_next(spec, kind))
+              "segment": rgraph.SegmentAt, "cloud": rgraph.CloudAt,
+              "handmask": rgraph.HandMaskAt, "camera": rgraph.CameraAt,
+              "bodymask": rgraph.BodyMaskAt,
+              INSTANCES_KIND: rgraph.InstancesAt}[kind](_next(spec, kind))
         doc["nodes"].append(at.to_json())
         return at.name, ADD_SAID[kind].format(name=at.name)
     return f"no node kind {kind!r}: the picker adds what its groups list"
 
 
+def cloud_devices(edit: Edit) -> list[str]:
+    """The roles a cloud node's device ▸ offers: the registry's cloud
+    devices (`graph.cloud_roles` of the renderer's `cloud_source`), listed,
+    open or not; none without a renderer. (The renderer is the graph
+    section's, `GraphSection.renderer`: `edit.render` is its last graph.)"""
+    r = getattr(edit.graph, "renderer", None)
+    return list(rgraph.cloud_roles(getattr(r, "cloud_source", None)))
+
+
+def cloud_device(edit: Edit, name: str) -> str:
+    """The role cloud node `name` names ("" none, or no such node)."""
+    spec = getattr(edit.graph, "spec", None)
+    return next((str(c.device or "") for c in (getattr(spec, "clouds", None) or ())
+                 if c.name == name), "")
+
+
+def cloud_device_choices(edit: Edit, name: str) -> tuple[list[str], int]:
+    """Cloud node `name`'s device as a pick: the roles to offer and the index
+    of the one it names. `cloud_devices`, then a role the node names that
+    the registry does not have (kept, so the pick shows what the patch says),
+    then "" (none), always last."""
+    now = cloud_device(edit, name)
+    roles = cloud_devices(edit)
+    if now and now not in roles:
+        roles.append(now)
+    roles.append("")
+    return roles, roles.index(now)
+
+
+def set_cloud_device(edit: Edit, name: str, device: str) -> str | None:
+    """Cloud node `name`'s entry names `device` (a role, "" none), by hand, as
+    a channel node names its channel; one undo step. Nothing is picked when a device connects; a role the
+    registry does not have is kept, and the node says so (`graph.cloud_said`)."""
+    doc = _doc(edit)
+    nodes = doc.get("nodes", [])
+    at = next((i for i, e in enumerate(nodes) if e.get("kind") == "cloud"
+               and _node_name(e) == name), None)
+    if at is None:
+        return CLOUD_NO_SUCH.format(cloud=name)
+    entry = {**nodes[at], rgraph.CLOUD_DEVICE_KEY: str(device or "")}
+    if not device:
+        entry.pop(rgraph.CLOUD_DEVICE_KEY)
+    doc["nodes"] = [*nodes[:at], entry, *nodes[at + 1:]]
+    said = CLOUD_DEVICE_SAID.format(cloud=name, device=device or "no device")
+    return _land(edit, doc, f"device {name}", said)
+
+
+def set_cloud_crop(edit: Edit, name: str, quads) -> str | None:
+    """Cloud node `name`'s crop quads are `quads` (`crops.CropQuad`s, none:
+    no crop), the patch's, one undo step: the device the node names applies
+    them while the patch is on air (`graph.cloud_crops`)."""
+    doc = _doc(edit)
+    nodes = doc.get("nodes", [])
+    at = next((i for i, e in enumerate(nodes) if e.get("kind") == "cloud"
+               and _node_name(e) == name), None)
+    if at is None:
+        return CLOUD_NO_SUCH.format(cloud=name)
+    entry = {k: v for k, v in nodes[at].items() if k != rgraph.CLOUD_CROP_KEY}
+    if quads:
+        entry[rgraph.CLOUD_CROP_KEY] = [crops.row_of(q) for q in quads]
+    doc["nodes"] = [*nodes[:at], entry, *nodes[at + 1:]]
+    return _land(edit, doc, f"crop {name}", CLOUD_CROP_SAID.format(cloud=name, n=len(quads)))
+
+
 def render_insert(edit: Edit, cable, kind: str, file: str | None = None,
                   inlet: str | None = None) -> str | None:
-    """A cable's insert ▸ (2026-11-01; plan 33 U's "insert effect" the
-    first): a new node of `kind` (an effect `file`) made and spliced into
+    """A cable's insert ▸: a new node of `kind` (an effect `file`) made and spliced into
     picture cable `cable` in one landing — the cable's picture into its
     inlet (`inlet`, the one chosen of several: a composite's `under` or
     `over`, a switch's `in1` …; asked, never guessed), its picture on into
@@ -6996,7 +6598,7 @@ def render_insert(edit: Edit, cable, kind: str, file: str | None = None,
     if why is None:
         edit.added = name
         if kind == "effect":
-            _switch_on(edit, name)                  # R25: shown on the first gesture
+            _switch_on(edit, name)                  # shown on the first gesture
     return why
 
 
@@ -7022,7 +6624,7 @@ def render_place(edit: Edit, cable, name: str, inlet: str | None = None) -> str 
         return PICK_INLET.format(name=nm, ports=choices_words(short), src=s)
     if inlet is not None and inlet not in short:
         return NOT_AN_INLET.format(name=nm, port=inlet, ports=ports_words(short))
-    if s == nm or rgraph.pin_node(s) == nm or rgraph.Wire(s, d).node == nm:
+    if canvas_node(s) == nm or canvas_node(rgraph.Wire(s, d).node) == nm:
         return ON_CABLE_ALREADY.format(name=nm)
     doc = _doc(edit)
     lost = _lift(doc, nm)
@@ -7031,17 +6633,11 @@ def render_place(edit: Edit, cable, name: str, inlet: str | None = None) -> str 
                  _said_onto(doc, nm, s, d, inlet, lost, moved=True))
 
 
-def _replacing(landing) -> tuple[str, ...]:
-    """`Landing.replacing`; () from a `Landing` of the class before a hot reload
-    (a sheet held open across one)."""
-    return tuple(getattr(landing, "replacing", ()))
-
-
 def _drop_members(groups: list[dict], g: dict, cids: set[str]) -> bool:
     """Canvas ids `cids` off group `g`; a group emptied goes. Returns whether it
-    went (`Edit.group`, `leave_groups`, a replace)."""
+    went (`Edit.group`, `leave_groups`)."""
     g["nodes"] = [cid for cid in g["nodes"] if cid not in cids]
-    if g["nodes"]:
+    if g["nodes"] or g.get("devices"):      # (a group of devices alone stands)
         return False
     groups.remove(g)
     return True
@@ -7049,45 +6645,174 @@ def _drop_members(groups: list[dict], g: dict, cids: set[str]) -> bool:
 
 def _take_out(doc: dict, names: set[str]) -> list[dict]:
     """Nodes `names` out of section `doc`: their entries, every wire touching
-    them and any placement after them. Returns the wires that went."""
+    them. Returns the wires that went."""
     doc["nodes"] = [e for e in doc.get("nodes", []) if _node_name(e) not in names]
     gone = [x for x in doc.get("wires", []) if _touches(x, names)]
     doc["wires"] = [x for x in doc.get("wires", []) if not _touches(x, names)]
-    _unplace(doc, lambda e, key, where: where in names)
     return gone
 
 
+# ---- an effect's slots ----
+
+def _slot_entry(doc: dict, effect: str) -> dict:
+    """Effect instance `effect`'s entry in section `doc`, added when only its wires named it — the entry its `slots` is said on."""
+    file, n = rgraph.split_instance(effect)
+    for e in doc.get("nodes", []):
+        if _entry_name(e) == effect:
+            return e
+    e = _effect_entry(file, n)
+    doc["nodes"].append(e)
+    return e
+
+
+def _slots_in(doc: dict, effect: str) -> int:
+    e = next((e for e in doc.get("nodes", []) if _entry_name(e) == effect), None)
+    k = e.get("slots", 1) if e is not None else 1
+    return k if isinstance(k, int) and not isinstance(k, bool) else 1
+
+
+def drop_slots(doc: dict, names: Iterable[str],
+               keyed: dict[str, str] | None = None) -> list[str]:
+    """Slots `names` (`acid.1.slot.2` …) out of section `doc`: each
+    lifted (`_lift`: what fed its picture goes on to what it fed), its other
+    wires gone, and each effect's later slots numbered down to close the gap
+    (`acid.1.slot.3` is `acid.1.slot.2` now, its wires and its key with it), its
+    entry's `slots` one down per slot gone. `keyed`, when given, gets each
+    keyed slot's old name → new (its knobs to move: `params.rename_keys`).
+    Returns the ports left fed by nothing."""
+    lost: list[str] = []
+    by_effect: dict[str, list[int]] = {}
+    for name in names:
+        got = rgraph.slot_of(name)
+        if got is not None:
+            by_effect.setdefault(got[0], []).append(got[1])
+    for effect, ks in by_effect.items():
+        have = _slots_in(doc, effect)
+        for k in sorted(set(ks), reverse=True):
+            if k > have:
+                continue
+            name = rgraph.slot_name(effect, k)
+            lost += _lift(doc, name)
+            doc["wires"] = [x for x in doc.get("wires", []) if not _touches(x, {name})]
+            # the later slots one down, their wires with them
+            ren = {rgraph.slot_name(effect, j): rgraph.slot_name(effect, j - 1)
+                   for j in range(k + 1, have + 1)}
+            for x in doc.get("wires", []):
+                if x["from"] in ren:
+                    x["from"] = ren[x["from"]]
+                node, _, port = x["to"].rpartition(".")
+                if node in ren:
+                    x["to"] = f"{ren[node]}.{port}"
+            if isinstance(doc.get(rgraph.KEYS_KEY), list):
+                if keyed is not None:
+                    keyed.update({o: n for o, n in ren.items() if o in doc[rgraph.KEYS_KEY]})
+                doc[rgraph.KEYS_KEY] = [ren.get(n, n) for n in doc[rgraph.KEYS_KEY]
+                                        if n != name]
+            have -= 1
+            e = _slot_entry(doc, effect)
+            if have > 1:
+                e["slots"] = have
+                continue
+            e.pop("slots", None)
+            if set(e) == {"kind", "file"} and any(
+                    effect in (canvas_node(x["from"]), canvas_node(x["to"].rpartition(".")[0]))
+                    for x in doc.get("wires", [])):
+                # (an instance 1 its wires name needs no entry: the one its
+                # slots were said on goes with the last of them, so a slot
+                # added and taken off leaves the section as it was)
+                doc["nodes"] = [x for x in doc["nodes"] if x is not e]
+    return lost
+
+
+def add_slot(edit: Edit, effect: str) -> str | None:
+    """One more slot on effect instance `effect` (the picker's
+    "slot on ▸" and an effect's menu; ⌘V of a copied effect): its entry's
+    `slots` one up, the new slot unwired — `acid.1.slot.2.image` in,
+    `acid.1.slot.2` out, the same knobs. One undo step. Refused in words: no
+    such instance in the section, or `graph.MAX_SLOTS` already."""
+    spec = _spec(edit)
+    if not effect or effect not in _instances(spec):
+        return NO_SUCH_EFFECT.format(of=effect)
+    doc = _with_frame(_doc(edit))
+    k = _slots_in(doc, effect) + 1
+    if k > rgraph.MAX_SLOTS:
+        return SLOTS_FULL.format(of=effect, most=rgraph.MAX_SLOTS)
+    _slot_entry(doc, effect)["slots"] = k
+    edit.placed = ()
+    edit.added = ""            # (no new node: the effect's own stays where it is)
+    name = rgraph.slot_name(effect, k)
+    return _land(edit, doc, f"add {name}",
+                 SLOT_ADDED.format(label=label_of(effect), k=k, name=name))
+
+
+def drop_slot(edit: Edit, slot: str) -> str | None:
+    """Slot `slot` (`acid.1.slot.2`) off its effect (an effect's menu):
+    `drop_slots`, one undo step. Slot 1 is the effect itself (deleting it
+    is the node's delete)."""
+    got = rgraph.slot_of(slot)
+    if got is None:
+        return f"{slot}: no slot of an effect (slot 1 is the effect: delete the node)"
+    doc = _doc(edit)
+    if got[1] > _slots_in(doc, got[0]):
+        return f"{slot}: {got[0]} has no slot {got[1]}"
+    ends = [n for x in doc.get("wires", []) for n in (x["from"], x["to"].rpartition(".")[0])]
+    keyed: dict[str, str] = {}
+    lost = drop_slots(doc, [slot], keyed)
+    _keep_declared(doc, [n for n in ends if rgraph.effect_of(n) != got[0]])
+    said = SLOT_DROPPED.format(label=label_of(got[0]), k=got[1])
+    if lost:
+        said += f"; {', '.join(lost)} fed by nothing now"
+    # (the registry the section declares its knobs in: the landed graph's)
+    reg = getattr(edit, "reg", None) or getattr(getattr(edit, "graph", None), "reg", None)
+    if keyed and reg is not None and not getattr(edit, "dry", False):
+        # (a keyed later slot keeps its black-is-clear values under its new
+        # name — moved only once the section is known to land: a refused
+        # removal, or one only asked, leaves every key as it was)
+        why = _land(edit, doc, f"remove {slot}", said, dry=True)
+        if why is not None:
+            return why
+        rename_keys(reg, keyed)
+    return _land(edit, doc, f"remove {slot}", said)
+
+
 def render_drop(edit: Edit, node: str) -> str | None:
-    """Plan 35 G: any node of the section goes — its entry and every wire
-    touching it, one undo step (an effect or a copy lifted first, so the
-    chain closes over it; a hands node with its layer and its guide, its
-    params kept in the registry; R16, an effect with its copies; R18, the
-    backdrop like an effect — what its `scene` port took goes on to what it
-    fed, and the note says so). A window
+    """Any node of the section goes — its entry and every wire
+    touching it, one undo step (an effect and its slots lifted first, so the
+    chain closes over it; a hands node with its guide, its
+    params kept in the registry; an effect with its slots). A window
     is the meta controller's: its wires go, and it shows its ground (`OUTPUT_UNWIRED`,
     said, no refusal; with none, `NOTHING_TO_DELETE`); All outputs the
-    same. The camera and a cloud are the meta controller's (`spec_name`)."""
+    same. The camera is the look's one (`spec_name`)."""
     name, why = spec_name(node, edit.render)
     if name is None:
         return why
     kind = kind_of(name)
     doc = _doc(edit)
     slots = getattr(edit, "slots", ())
+    if kind == rgraph.CANVAS:
+        wires = doc.get("wires", [])
+        left = [x for x in wires if x["to"].rpartition(".")[0] != name]
+        if len(left) == len(wires):
+            edit.said = NOTHING_TO_DELETE.format(what="the Canvas")
+            return None
+        doc["wires"] = left
+        _keep_declared(doc, [x["from"] for x in wires if x not in left])
+        return _land(edit, doc, f"unwire {name}", CANVAS_UNWIRED)
     if kind in ("output", rgraph.ALL_OUTPUTS):
         said = (ALL_UNWIRED if kind == rgraph.ALL_OUTPUTS
                 else OUTPUT_UNWIRED.format(label=label_of(name, slots)))
         wires = doc.get("wires", [])
         left = [x for x in wires if x["to"].rpartition(".")[0] != name]
-        # plan 36 T1: a window's bus cables are wires into it too — cut
+        # a window's bus cables are wires into it too — cut
         # with the rest, in the same step, so it shows its ground
         # (only the drawn ones: a bus cable into a port the loadable patch wires
-        # itself is not drawn, and stays as it is — M2)
+        # itself is not drawn, and stays as it is)
         bus_cuts = _bus_cuts(edit)
         owned = {x["to"] for x in wires}
         bus = [] if kind == rgraph.ALL_OUTPUTS or getattr(edit, "loaded_patch", None) is None else [
             w for w in bus_cuts.present(rgraph.bus_wire(int(name.partition(".")[2]), p)
                                    for p in rgraph.BUS_PORTS) if w.dst not in owned]
-        if len(left) == len(wires) and not bus:     # (T5 review: say nothing was done)
+        if len(left) == len(wires) and not bus:     # (say nothing was done)
             edit.said = NOTHING_TO_DELETE.format(
                 what="All outputs" if kind == rgraph.ALL_OUTPUTS
                 else f"output {name.partition('.')[2]}")
@@ -7097,44 +6822,49 @@ def render_drop(edit: Edit, node: str) -> str | None:
         for w in bus:
             bus_cuts = bus_cuts.cutting(w)
         return _land(edit, doc, f"unwire {name}", said, bus_cuts=bus_cuts if bus else None)
-    label = label_of(name, slots, of=next((c.of for c in getattr(_spec(edit), "copies", ())
-                                           if c.name == name), ""))
+    if kind == "slot":
+        return drop_slot(edit, name)          # a slot's pin is its effect's
+    label = label_of(name, slots)
     before = copy.deepcopy(doc)
     names = {name}
     if kind == "hands":
-        names |= {f"{name}.layer", f"{name}.guide"}
-    # R16: an effect's copies go with it (a copy of nothing is no node), in
-    # the same landing — each lifted, so its chain closes over it too
-    mine = ([_node_name(e) for e in doc.get("nodes", [])
-             if e.get("kind") == "copy" and e.get("of") == name] if kind == "effect" else [])
-    for x in ([name, *mine] if kind in ("effect", "copy") else ()):
-        _lift(doc, x)
+        names |= {f"{name}.guide"}
+    # an effect's slots go with it (they are its node), in the
+    # same landing — each lifted, so its chain closes over it too
+    mine = ([rgraph.slot_name(name, k) for k in range(2, _slots_in(doc, name) + 1)]
+            if kind == "effect" else [])
+    for x in ([name, *mine] if kind == "effect" else ()):
+        _lift(doc, x)                     # (the node lifts its slot 1, its primary picture)
+    if kind != "effect" and insert_ports(name) is not None and insert_ports(name)[0]:
+        _lift(doc, name)                  # any other picture node with an inlet: the chain closes over it
     names |= set(mine)
-    # R18 (final review): the backdrop lifted as an effect is — the picture
-    # into its `scene` port wired on into every port it fed, so deleting
-    # it shows the scene, not black
-    joined: list[dict] = []
-    if kind == "backdrop":
-        wires = doc.get("wires", [])
-        under = next((x["from"] for x in wires if x["to"] == f"{name}.scene"), None)
-        if under is not None:
-            joined = [{"from": under, "to": x["to"]} for x in wires
-                      if x["from"] == name and not _touches({"from": under, "to": x["to"]},
-                                                            names)]
+    if kind == "effect":
+        names.add(rgraph.slot_name(name, 1))
     gone = _take_out(doc, names)
-    doc["wires"] += [x for x in joined if x not in doc["wires"]]
+    # (a node keyed black is clear is dropped from the keys with the node)
+    keys = [k for k in doc.get(rgraph.KEYS_KEY, []) if k not in names]
+    if keys:
+        doc[rgraph.KEYS_KEY] = keys
+    else:
+        doc.pop(rgraph.KEYS_KEY, None)
     if doc == before:
         return f"{label} is not in the patch's graph"
     _keep_declared(doc, [n for x in gone for n in (x["from"], x["to"].rpartition(".")[0])
                          if n not in names])
-    also = ("" if not mine else ", and its copy" if len(mine) == 1
-            else f", and its {len(mine)} copies")
-    if joined:
-        what = "the scene" if joined[0]["from"] == "scene" else label_of(joined[0]["from"], slots)
-        to = ", ".join(dict.fromkeys(label_of(x["to"].rpartition(".")[0], slots)
-                                     for x in joined))
-        also += f"; {what} goes on to {to}"
+    also = ("" if not mine else ", and its slot 2" if len(mine) == 1
+            else f", and its slots 2 … {len(mine) + 1}")
+    if kind == "channel":
+        # its bin and values go with it (`Channels.hold`); undo brings both
+        fed = dict.fromkeys(label_of(x["to"].rpartition(".")[0], slots)
+                            for x in gone if x["from"] == name)
+        also += f" with its bin; {', '.join(fed)} lost its picture" if fed else " with its bin"
     return _land(edit, doc, f"delete {name}", f"{label} deleted{also}")
+
+
+# where the hands are drawn is a wire, never a setting of the hands node
+HANDS_INTO_IS_A_WIRE = ("{hands} into: the hands go into the scene by a wire — "
+                        "wire {hands} into scene.geometry")
+HANDS_DRAW_IS_A_PARAM = "{hands}: solid or lines is its own control, {hands}.draw"
 
 
 def render_set(edit: Edit, node: str, **settings) -> str | None:
@@ -7143,25 +6873,12 @@ def render_set(edit: Edit, node: str, **settings) -> str | None:
         return why
     kind = kind_of(name)
     doc = _doc(edit)
-    if kind in ("hands", "layer", "guide"):
+    if kind in ("hands", "guide"):
         hands = name if kind == "hands" else rgraph.hands_of(name)
-        _, n = rgraph.split_instance(hands)
         if "into" in settings:
-            return rgraph.INTO_IS_A_WIRE.format(hands=hands)
-        e = _hands_entry(doc, n)
-        if e is None:
-            if n > 1:
-                return f"no {hands} hands node in this graph"
-            e = {"kind": "hands"}
-            doc["nodes"].insert(0, e)
-        how = settings.get("draw", "solid")
-        if how == "solid":
-            e.pop("draw", None)
-        else:
-            e["draw"] = how
-        if len(e) == 1:
-            doc["nodes"].remove(e)
-        return _land(edit, doc, f"{hands} {how}", f"{label_of(hands)} drawn {how}")
+            return HANDS_INTO_IS_A_WIRE.format(hands=hands)
+        # (solid or lines is the node's param, `hands.<n>.draw`)
+        return HANDS_DRAW_IS_A_PARAM.format(hands=hands)
     if kind == "composite":
         _, n = rgraph.split_instance(name)
         blend = settings.get("blend", "over")
@@ -7175,43 +6892,73 @@ def render_set(edit: Edit, node: str, **settings) -> str | None:
     return f"{name} has no setting here"
 
 
-# ---- plan 35 T6 (U): the OUTPUT and LOOKBACK pages as views of the wires.
+KEY_ON_SAID = "{label}: black is clear"
+KEY_OFF_SAID = "{label}: opaque again"
+KEY_NO_PICTURE = "{name} makes no picture: nothing to make clear"
+
+
+def keyable(name: str | None) -> bool:
+    """Whether graph node `name` makes a picture a key can clear:
+    any node whose output is a picture but a window, All outputs, or a pin
+    (a segment's `fg`: its node is keyed through the pin's picture); an
+    effect node by its slot 1's picture (`graph.picture_of`)."""
+    if not name:
+        return False
+    kind = kind_of(rgraph.picture_of(name))
+    return (kind is not None and kind not in (rgraph.ALL_OUTPUTS, "output")
+            and _makes(kind) == IMAGE)
+
+
+def keyed(edit: Edit, name: str) -> bool:
+    """Whether the section keys node `name` (black is clear)."""
+    spec = _spec(edit)
+    return spec is not None and rgraph.picture_of(name) in getattr(spec, "keys", ())
+
+
+def render_key(edit: Edit, node: str, on: bool) -> str | None:
+    """Black is clear on canvas node `node` (`render:<name>` or the
+    name), or off — its name into or out of the section's `"keys"`, one undo
+    step (`_land`). A node that makes no picture is refused in words."""
+    name, why = spec_name(node, edit.render)
+    if name is None:
+        return why
+    if not keyable(name):
+        return KEY_NO_PICTURE.format(name=name)
+    name = rgraph.picture_of(name)              # (an effect keys its slot 1's picture)
+    doc = _doc(edit)
+    keys = set(doc.get(rgraph.KEYS_KEY, ()))
+    if on:
+        keys.add(name)
+    else:
+        keys.discard(name)
+    if keys:
+        doc[rgraph.KEYS_KEY] = sorted(keys)
+    else:
+        doc.pop(rgraph.KEYS_KEY, None)
+    said = (KEY_ON_SAID if on else KEY_OFF_SAID).format(label=label_of(name))
+    return _land(edit, doc, f"{name} {'clear' if on else 'opaque'}", said)
+
+
+# ---- the OUTPUT and LOOKBACK pages as views of the wires.
 # A page sets a picture port (a window's, All outputs', the look-back's
-# capture) and a window's "hands through the effects" — each a GRAPH edit
-# through `_land`: one undo step, GRAPH's refusals, and the frame in its
-# canonical wire order, so an edit put back leaves the frame as it was.
-# The mutes are the window's (row 374), never written here.
+# capture) — a GRAPH edit through `_land`: one undo step, GRAPH's
+# refusals, and the frame in its canonical wire order, so an edit put back
+# leaves the frame as it was. The mute is the window's, never written here.
 
-AS_ALL = "as All outputs"      # a window's picture port by the meta controller's bus cable (plan 36 T1)
+AS_ALL = "as All outputs"      # a window's picture port by the meta controller's bus cable
 NOTHING = "nothing"            # a window's: `ground` wired; All outputs', the capture: no wire
-# the areas a page lists the graph's pictures in (the canvas's, left to right)
-PICTURE_AREA: dict[str, str] = {
-    "channel": MEDIA, "pattern": MEDIA, "switch": MEDIA, "delay": MEDIA,
-    "scene": SCENE_AREA, "layer": SCENE_AREA, "guide": SCENE_AREA, "backdrop": SCENE_AREA,
-    "lookback": LOOKBACK_AREA, "echo": LOOKBACK_AREA, "dream": LOOKBACK_AREA,
-    "effect": EFFECTS_AREA, "copy": EFFECTS_AREA, "composite": EFFECTS_AREA,
-    "resize": EFFECTS_AREA,
+# the order a page lists the graph's pictures in, by kind: what brings a
+# picture in, then what draws one, then what works on one
+PICTURE_ORDER: dict[str, int] = {
+    "channel": 0, "pattern": 0, "switch": 0, "delay": 0,
+    "scene": 1, "guide": 1,
+    "effect": 2, "slot": 2, "composite": 2, "resize": 2,
 }
-PICTURE_AREAS = (MEDIA, SCENE_AREA, LOOKBACK_AREA, EFFECTS_AREA)
-THROUGH_NO_LAYER = ("hands through the effects: All outputs lays no hands layer over its "
-                    "picture — wire a hands layer into output.all.hands on GRAPH")
-THROUGH_OWN_PICTURE = ("{label} shows {src} by its own wire: the hands go through All "
-                       "outputs' effects — set its picture to \"as All outputs\" first")
-# plan 36 T1: a window whose picture cable from All outputs is cut shows no
-# picture to put the hands through; one whose hands port the loadable patch wires
-# keeps that wire (the toggle never drops a wire it did not write)
-THROUGH_NO_PICTURE = ("{label} shows no picture: its cable from All outputs is cut — "
-                      "set its picture to \"as All outputs\" first")
-THROUGH_OWN_HANDS = ("{label}'s hands port is wired ({src} → output.{n}.hands): through "
-                     "puts the hands in its picture instead — unwire that port first")
-
-
 def page_spec(spec):
-    """The wired frame a page reads (plan 35 U): `spec` itself when it is
-    one; else (no loadable patch landed, a section from before the wired frame) the
-    frame a GRAPH edit starts from (`_frame_doc`) read — None if it will
-    not read."""
-    if spec is not None and getattr(spec, "wired", False):
+    """The wired frame a page reads: `spec` itself; with no loadable
+    patch landed, the frame a GRAPH edit starts from (`_frame_doc`) read
+    — None if it will not read."""
+    if spec is not None:
         return spec
     try:
         return rgraph.read_graph(_with_frame(copy.deepcopy(_frame_doc(spec))))
@@ -7221,13 +6968,16 @@ def page_spec(spec):
 
 def picture_sources(spec) -> list[str]:
     """Every picture-making node section `spec` reaches or declares
-    (`frame_names`: its entries and its wires' ends), in area order —
-    MEDIA, SCENE, LOOK-BACK, EFFECTS — and section order within one: what
-    a page's picture combo may offer (plan 35 U). No geometry, no window,
-    no `ground` (the combo's "nothing" says that)."""
-    names = [n for n in frame_names(spec) if kind_of(n) in PICTURE_AREA
-             and _makes(kind_of(n)) == IMAGE]
-    return sorted(names, key=lambda n: PICTURE_AREAS.index(PICTURE_AREA[kind_of(n)]))
+    (`frame_names`: its entries and its wires' ends), in `PICTURE_ORDER`
+    and section order within one rank: what
+    a page's picture combo may offer. No geometry, no window,
+    no `ground` (the combo's "nothing" says that). An effect by its
+    slots, each its own picture, in order. No field maker (a field is no
+    picture to pick)."""
+    names = [x for n in frame_names(spec) if kind_of(n) in PICTURE_ORDER
+             for x in (slot_names(spec, n) if kind_of(n) == "effect" else (n,))
+             if _makes(kind_of(x), x) == IMAGE]
+    return sorted(names, key=lambda n: PICTURE_ORDER[kind_of(rgraph.effect_of(n))])
 
 
 def _window(port: str) -> int | None:
@@ -7241,7 +6991,7 @@ def _window(port: str) -> int | None:
 def picture_choices(spec, port: str, reg=None) -> list[str]:
     """A picture combo's items for `port`: a window's "as All outputs",
     "nothing" and `picture_sources`; All outputs' and the capture's
-    "nothing" and the sources. R17: on an output's port (a window's, All
+    "nothing" and the sources. On an output's port (a window's, All
     outputs') with `reg` to ask, every channel with a source in its bin
     (`channel_bins`) too, though nothing wires it yet — after the graph's
     own, by label — so "this channel on this window" is one pick."""
@@ -7257,165 +7007,274 @@ def _into(spec, dst: str) -> str | None:
     return next((w.src for w in (spec.wires if spec is not None else ()) if w.dst == dst), None)
 
 
-def picture_now(spec, port: str, bus_cuts=None) -> str:
+def overlay_groups(edit: Edit) -> frozenset[str]:
+    """The composites of the loaded patch's hands overlay groups
+    (`graph.overlay_composites`); none with no loadable patch."""
+    return overlay_composites(edit._groups())
+
+
+def picture_port(spec, port: str, groups: frozenset[str] = frozenset()) -> str:
+    """The port a pick for `port` lands in: `port` itself, or, where a hands
+    overlay group lays hands over its picture (`groups`, its composites:
+    `graph.overlays`), the `under` of the group's composite nearest the
+    picture — the group's `under` cable: a pick changes what the hands are
+    over. A window fed by its bus cable has no picture of its own to pick
+    under: a pick for it is its own wire, without All outputs' hands."""
+    passed = (rgraph.overlays(spec.all_wires(), _into(spec, port), groups)[1]
+              if spec is not None else ())
+    return f"{passed[-1]}.under" if passed else port
+
+
+def picture_now(spec, port: str, bus_cuts=None, groups: frozenset[str] = frozenset()) -> str:
     """The combo's pick for `port` as section `spec` wires it: the source's
-    name; `ground`, or no wire (All outputs', the capture), "nothing"; a
-    window with no wire of its own, "as All outputs" while the meta controller's bus
-    cable into its picture stands (`rig`, plan 36 T1; None: every one),
-    else "nothing"; one putting the hands through All outputs' picture
-    (`is_through`), "as All outputs" (a through over nothing — the scene
-    off — "nothing")."""
+    name, read behind the hands overlay groups laid over it (`groups`:
+    `picture_port`); `ground`, or
+    no wire (All outputs', the capture), "nothing"; a window with no wire of
+    its own, "as All outputs" while the meta controller's bus cable into its
+    picture stands (`bus_cuts`; None: every one), else "nothing"."""
     n = _window(port)
-    if n is not None and is_through(spec, n, bus_cuts):
-        under = rgraph.through_of(spec.wiring(), n, bus_cuts)[1]
-        return AS_ALL if under is not None else NOTHING
-    src = _into(spec, port)
-    if src is None:
+    if _into(spec, port) is None:
         standing = n is not None and (bus_cuts is None or bus_cuts.has(rgraph.bus_wire(n, "image")))
         return AS_ALL if standing else NOTHING
-    return NOTHING if src == rgraph.GROUND else src
+    src = _into(spec, picture_port(spec, port, groups))
+    return NOTHING if src in (None, rgraph.GROUND) else src
 
 
 def picture_label(spec, name: str, slots=()) -> str:
     """A combo item's words: "as All outputs" and "nothing" as they are,
-    a node by its title (`label_of`; a copy with what it copies)."""
+    a node by its title (`label_of`; an effect's slot "acid 1 slot 2")."""
     if name in (AS_ALL, NOTHING):
         return name
-    of = next((c.of for c in (getattr(spec, "copies", None) or ()) if c.name == name), "")
-    return label_of(name, slots, of=of)
-
-
-def is_through(spec, n: int, bus_cuts=None) -> bool:
-    """Whether window `n` puts the hands through the effects: its picture
-    a chain over a composite laying a hands layer (`graph.through_of`;
-    `rig`, the bus cables standing)."""
-    return spec is not None and rgraph.through_of(spec.wiring(), n, bus_cuts) is not None
-
-
-def _drop_through(doc: dict, n: int) -> bool:
-    """Window `n`'s "hands through the effects" taken out of section `doc`
-    (the inverse of `graphmigrate.through_wires`, plan 36 T1): the wire into its picture, the chain of copies back to the
-    composite and the composite — each that nothing else reads, with its
-    entry and its wires — and the `ground` the through put on its hands
-    port, so the layer is laid over again. A through over nothing (the
-    scene off) leaves `ground` on the picture port. False: not through."""
-    wires = doc.get("wires", [])
-    into = {x["to"]: x["from"] for x in wires}
-    port = f"output.{n}."
-    chain: list[str] = []
-    src = into.get(port + "image")
-    while kind_of(src) == "copy" and src not in chain:
-        chain.append(src)
-        src = into.get(f"{src}.image")
-    if kind_of(src) != "composite" or kind_of(into.get(f"{src}.over")) != "layer":
-        return False
-    chain.append(src)
-    under = into.get(f"{src}.under")
-    left = [x for x in wires if x["to"] != port + "image"
-            and not (x["to"] == port + "hands" and x["from"] == rgraph.GROUND)]
-    gone: set[str] = set()
-    for name in chain:                     # the window's end first, back to the composite
-        if any(x["from"] == name for x in left):
-            break                          # (read by something else: kept, and what feeds it)
-        gone.add(name)
-        left = [x for x in left if x["to"].rpartition(".")[0] != name]
-    dropped = [x for x in wires if x not in left]
-    doc["wires"] = left
-    doc["nodes"] = [e for e in doc.get("nodes", []) if _node_name(e) not in gone]
-    if under is None:
-        doc["wires"].append({"from": rgraph.GROUND, "to": port + "image"})
-    _keep_declared(doc, [x["from"] for x in dropped if x["from"] not in gone])
-    return True
+    return label_of(name, slots)
 
 
 def set_picture(edit: Edit, port: str, choice: str) -> str | None:
-    """A page's picture combo (plan 35 U): `choice` into `port` — a
+    """A page's picture combo: `choice` into `port` — a
     window's (`output.N.image`), All outputs' or the look-back's capture —
-    the one wire into that port and nothing else (plan 36 T1). A source is
-    `render_wire(…, port)`; "nothing" is `ground` into a window's port, no
-    wire into the others'; "as All outputs" is the meta controller's bus cable into the
-    window's picture: its own wire goes and the cable is joined if the show
-    had cut it. A through window's chain is not taken out with it (that is
-    the through tick's): what it leaves reaches nothing, drawn faint. One
-    undo step; a pick that is so already lands nothing ("already so")."""
+    the one wire into that port and nothing else; where hands are laid over
+    the port's picture the pick lands under them (`picture_port`). A source
+    is `render_wire(…, port)`; "nothing" is `ground` into a window's port,
+    no wire into the others'; "as All outputs" is the meta controller's bus
+    cable into the window's picture: its own wire goes and the cable is
+    joined if the loadable patch had cut it. One undo step; a pick that is so already
+    lands nothing ("already so")."""
     spec = _spec(edit)
     bus_cuts = _bus_cuts(edit)
-    if picture_now(spec, port, bus_cuts) == choice:
+    groups = overlay_groups(edit)
+    if picture_now(spec, port, bus_cuts, groups) == choice:
         edit.said = "already so"
         return None
     n = _window(port)
     doc = _doc(edit)
-    if choice == NOTHING and n is not None:
+    at = port if choice == AS_ALL else picture_port(spec, port, groups)
+    if choice == NOTHING and n is not None and at == port:
         choice = rgraph.GROUND
     if choice not in (AS_ALL, NOTHING):
-        return render_wire(edit, choice, port, doc=doc)
+        return render_wire(edit, choice, at, doc=doc)
     wires = doc.get("wires", [])
-    left = [x for x in wires if x["to"] != port]
+    left = [x for x in wires if x["to"] != at]
     gone = [x for x in wires if x not in left]
     doc["wires"] = left
     _keep_declared(doc, [x["from"] for x in gone])
     if choice == AS_ALL and n is not None:
         return _land(edit, doc, f"unwire {port}", f"{port}: {AS_ALL}",
                      bus_cuts=bus_cuts.joining(rgraph.bus_wire(n, "image")))
-    return _land(edit, doc, f"unwire {port}", f"unwired {port}")
+    return _land(edit, doc, f"unwire {at}", f"unwired {at}")
 
 
-def through_refusal(spec, n: int, slots=(), bus_cuts=None) -> str | None:
-    """Why window `n` cannot put the hands through the effects (the
-    checkbox drawn disabled, its hover these words), or None: All outputs
-    lays no hands layer over its picture (R11: no hands to put through),
-    the window shows a picture of its own by a wire, (plan 36 T1, `rig`)
-    its picture cable from All outputs is cut so it shows none, or the
-    loadable patch wires its hands port itself — the toggle would drop that wire,
-    and it never drops a wire it did not write (through off puts back
-    exactly what through on took)."""
-    if kind_of(_into(spec, f"{rgraph.ALL_OUTPUTS}.hands")) != "layer":
-        return THROUGH_NO_LAYER
-    label = label_of(f"output.{n}", slots)
-    own = _into(spec, f"output.{n}.image")
-    if own is not None and own != rgraph.GROUND and not is_through(spec, n, bus_cuts):
-        return THROUGH_OWN_PICTURE.format(label=label, src=picture_label(spec, own))
-    if own is None and bus_cuts is not None and not bus_cuts.has(rgraph.bus_wire(n, "image")):
-        return THROUGH_NO_PICTURE.format(label=label)
-    hands = _into(spec, f"output.{n}.hands")
-    if hands is not None:
-        return THROUGH_OWN_HANDS.format(label=label, src=hands, n=n)
+# ---------------------------------------------------------------- a node the picker adds
+
+# the picker's kinds that make no render node: a modifier (`of`: its kind),
+# a bank's voice, a macro brought on (`of`: its id)
+VALUE_ADDS = ("modifier", *BANK_SCHEMES, "macro")
+NO_SUCH_MACRO = "no macro {mid}"
+NO_TABLE = "no binding table to hold {what}"
+VALUE_NOT_SPLICED = "a {kind} goes onto no picture cable"
+# a render node's setting → the kinds that have it (`set_node_setting`)
+SETTING_KINDS = {"draw": ("hands", "guide"), "blend": ("composite",), "device": ("cloud",)}
+NO_SUCH_SETTING = "{name} has no {what}"
+
+
+def add_picked(edit: Edit, kind: str, of: str | None = None, into=None,
+               inlet: str | None = None) -> str | None:
+    """What the picker or a cable's insert ▸ adds, one landing: a render node
+    of `kind` (`render_add`: an effect `of` its file, a slot `of` its
+    effect, a starter `of` its key, ``channels`` a switch over the channels
+    into port `of`), spliced into picture cable `into` (its two ends) when
+    given (`render_insert`, `inlet` the one of several; a starter laid on
+    it, `render_starter`); a modifier of kind `of`; an LFO or an envelope;
+    or macro `of` brought on (`Edit.show_macro`). The canvas ids it made are
+    `edit.made`, a starter's left to right. Under `edit.dry` nothing is
+    written. Returns the refusal in words, or None."""
+    edit.made, edit.placed, edit.added = (), (), ""
+    if kind in VALUE_ADDS:
+        if into is not None or inlet is not None:
+            return VALUE_NOT_SPLICED.format(kind=kind)
+        return _add_value(edit, kind, of)
+    if kind == "starter":
+        why = render_starter(edit, of or "scene", into)
+    elif into is not None:
+        why = render_insert(edit, into, kind, of, inlet)
+    elif kind == "channels":
+        why = render_channel_switch(edit, of or "")
+    else:
+        why = render_add(edit, kind, of)
+    if why is None:
+        made = edit.placed or ((edit.added,) if edit.added else ())
+        edit.made = tuple(f"render:{n}" for n in made)
+    return why
+
+
+def _add_value(edit: Edit, kind: str, of: str | None) -> str | None:
+    """A modifier, a voice or a macro (`add_picked`)."""
+    if kind in ("modifier", "macro") and edit.table is None:
+        return NO_TABLE.format(what=f"a {kind}")
+    if kind == "modifier":
+        if of not in modmod.KINDS:
+            return NO_SUCH_MOD.format(kind=of)
+        if edit.dry:
+            return None
+        m = edit.add_modifier(of)
+        if isinstance(m, Refusal):
+            return str(m)
+        edit.made, edit.said = (m.id,), f"{m.id} added"
+        return None
+    if kind == "macro":
+        mid = of or ""
+        if not is_macro(mid) or edit.reg is None or mid not in edit.reg:
+            return NO_SUCH_MACRO.format(mid=mid)
+        if not edit.dry:
+            edit.show_macro(mid)
+        edit.made, edit.said = (mid,), f"{mid} on the canvas"
+        return None
+    bank = bank_of(edit.router, kind)
+    if bank is None:
+        return NO_BANK.format(what=BANK_WORDS[kind][0])
+    why = bank_refusal(bank, kind)
+    if why is not None:
+        return why
+    if edit.dry:
+        return None
+    nid = edit.add_voice(kind)
+    if isinstance(nid, Refusal):
+        return str(nid)
+    edit.made, edit.said = (nid,), f"{BANK_WORDS[kind][0]} {nid} added"
     return None
 
 
-def set_through(edit: Edit, n: int, on: bool) -> str | None:
-    """OUTPUT's "hands through the effects" on window `n` (plan 35 O, T4's
-    carried toggle), as wiring — the wires it names and nothing else (plan
-    36 T1: no `_Wiring._put` rule): on, `graphmigrate.through_wires` — a
-    composite laying All outputs' hands layer on its picture's head and a
-    copy of each effect of its run, into `output.n.image` (with the
-    window's picture `ground`, the hands alone through), and `ground` into
-    `output.n.hands` (the layer goes through, not over again); off, those
-    wires and the composite and copies only they use (`_drop_through`).
-    The guide port is never touched. One undo step each. Refused in words:
-    All outputs laying no hands layer (R11), a window with a picture of
-    its own."""
-    spec = _spec(edit)
-    if spec is None:
-        return "no patch is loaded"
-    label = label_of(f"output.{n}", getattr(edit, "slots", ()))
-    bus_cuts = _bus_cuts(edit)
-    if is_through(spec, n, bus_cuts) == on:
-        edit.said = "already so"
+def laid_out(made: tuple[str, ...], starter: bool, at: tuple[float, float]) -> dict[str, list[int]]:
+    """Where the nodes `add_picked` made start (layout units): a starter's
+    run left to right from `at` (`chain_layout`), any other node at `at`."""
+    if starter:
+        return chain_layout([m.partition(":")[2] for m in made], at)
+    return {nid: [round(at[0]), round(at[1])] for nid in made}
+
+
+def value_node(nid: str) -> bool:
+    """Is `nid` a node of the binding table or a bank (a modifier, a macro,
+    an LFO, an envelope), which `remove_node` deletes, not the render graph?"""
+    return bool(modmod.number(nid)) or is_macro(nid) or voice_of(nid) is not None
+
+
+def removal_refusal(edit: Edit, nid: str, label: str = "") -> str | None:
+    """Why value node `nid` may not be deleted (`Edit.remove_node`), changing
+    nothing: no such modifier or macro, a lane envelope, no bank, no such
+    voice. `label` names it in the words (its id when empty)."""
+    label = label or nid
+    if modmod.number(nid):
+        return None if edit.table.modifier(nid) is not None else NOT_REMOVABLE.format(label=label)
+    if is_macro(nid):
+        return None if nid in edit.table.macros else NOT_REMOVABLE.format(label=label)
+    hit = voice_of(nid)
+    if hit is None:
+        return NOT_REMOVABLE.format(label=label)
+    scheme, n = hit
+    if scheme == envmod.GROUP and n in LANE_ENVS:
+        return LANE_ENV_KEPT.format(label=label)
+    bank = bank_of(edit.router, scheme)
+    if bank is None:
+        return NO_BANK.format(what=BANK_WORDS[scheme][0])
+    return None if n in bank.ids() else NOT_REMOVABLE.format(label=label)
+
+
+def node_settings(edit: Edit, nid: str) -> dict[str, Any] | None:
+    """What a render node's menu offers, as values: its section `name` and
+    `kind`; the ways a composite is laid (`blends`); a point cloud's `devices` and the `device` it names; an
+    effect's `slots` past the first (``[slot, k]``); whether black may be
+    `keyable` and is `keyed`; the picture cables out of it (`feeds`,
+    `picture_feeds`; None for a node that makes no picture) and the picture
+    it leaves by (`picture`). None for no render node."""
+    name, _ = spec_name(nid, edit.render)
+    kind = kind_of(name) if name else None
+    if kind is None:
         return None
-    doc = _doc(edit)
-    if not on:
-        _drop_through(doc, n)
-        return _land(edit, doc, f"hands over on output {n}",
-                     f"{label}: the hands over the effects")
-    why = through_refusal(spec, n, getattr(edit, "slots", ()), bus_cuts)
-    if why is not None:
+    feeds = picture_feeds(edit, name)
+    return {
+        "name": name, "kind": kind,
+        "blends": list(rgraph.BLENDS) if kind == "composite" else [],
+        "devices": [*cloud_devices(edit), ""] if kind == "cloud" else [],
+        "device": cloud_device(edit, name) if kind == "cloud" else "",
+        "slots": ([[s, rgraph.slot_parts(s)[1]] for s in edit.slots_on(name)]
+                  if kind == "effect" else []),
+        "keyable": keyable(name), "keyed": keyed(edit, name) if keyable(name) else False,
+        "feeds": None if feeds is None else [list(f) for f in feeds],
+        "picture": rgraph.picture_of(name),
+    }
+
+
+def set_node_setting(edit: Edit, nid: str, what: str, value: Any) -> str | None:
+    """A render node's setting from its menu: a composite's ``blend``
+    (`render_set`; a hands node's ``draw`` is its param, and is said so), a
+    point cloud's ``device`` (`set_cloud_device`), black is clear ``key``
+    (`render_key`). One landing; the refusal in words, or None."""
+    name, why = spec_name(nid, edit.render)
+    if name is None:
         return why
-    got = graphmigrate.through_wires(spec, n, bus_cuts)
-    port = f"output.{n}."
-    doc["nodes"] += [x for x in got if "kind" in x]
-    doc["wires"] = [x for x in doc.get("wires", [])
-                    if x["to"] not in (port + "image", port + "hands")]
-    doc["wires"] += [x for x in got if "kind" not in x]
-    return _land(edit, doc, f"hands through on output {n}",
-                 f"{label}: the hands through the effects")
+    if what in SETTING_KINDS and kind_of(name) not in SETTING_KINDS[what]:
+        return NO_SUCH_SETTING.format(name=name, what=what)
+    if what == "device":
+        return set_cloud_device(edit, name, str(value or ""))
+    if what == "key":
+        return render_key(edit, name, bool(value))
+    return render_set(edit, name, **{what: value})
+
+
+def bank_reading(router: Router | None, reg: Registry, scheme: str,
+                 pid: str | None = None) -> dict[str, Any]:
+    """Bank `scheme`'s voices as a picker lists them: each its node ``id``,
+    its ``label`` as its node is titled (the router's published label, else
+    "LFO 3" / "env 3"), the ``pin`` it leaves from (`Router.address`) and
+    whether a route from it lands on param `pid` (``on``); and ``refusal``,
+    why a voice may not be added (no bank, the bank full), else None."""
+    bank = bank_of(router, scheme)
+    names = list((getattr(router, "labels", {}) or {}).get(scheme) or [])
+    on: set = set()
+    lane, address = getattr(router, "lane", None), getattr(router, "address", None)
+    if lane is not None and pid is not None:
+        on = {lane(b.source) for b in router.table.routes_to(pid)}
+    voices = []
+    for k in bank_ids(router, reg, scheme):
+        label = names[k - 1] if k - 1 < len(names) and names[k - 1] else (
+            f"{'LFO' if scheme == 'lfo' else scheme} {k}")
+        addr = address(scheme, k - 1) if address is not None else f"{scheme}:{k - 1}"
+        voices.append({"id": f"{scheme}.{k}", "label": label, "pin": f"out:{addr}",
+                       "on": (scheme, k - 1) in on})
+    why = (NO_BANK.format(what=BANK_WORDS[scheme][0]) if bank is None
+           else bank_refusal(bank, scheme))
+    return {"voices": voices, "refusal": why}
+
+
+def macro_reading(table: Bindings | None, reg: Registry, pid: str | None = None) -> list[dict[str, Any]]:
+    """The meta controller's macros: each its ``id``, its ``label`` (ROUTING's
+    and the canvas's: its own, else "macro 3"), whether it does nothing yet
+    (``empty``: no label, no subscriber) and whether it base-subscribes
+    param `pid` (``on``)."""
+    macros = getattr(table, "macros", None) or {}
+    out = []
+    for p in reg.group("macro"):
+        m = macros.get(p.id)
+        out.append({"id": p.id,
+                    "label": m.label if m is not None and m.label else f"macro {p.id.rpartition('.')[2]}",
+                    "empty": m is None or m.empty,
+                    "on": m is not None and pid is not None and any(s.base == pid for s in m.subs)})
+    return out

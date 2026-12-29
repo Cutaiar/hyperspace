@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Side-by-side comparison shots: HTML reference vs Python renderer (plan 02).
+"""Side-by-side comparison shots: HTML reference vs Python renderer.
 
 For each judge shape, renders the same view state through both pipelines at
 1200×800 and writes a labelled side-by-side PNG into docs/plans/assets/.
-The user judges these by eye — that is the plan-02 exit bar.
+The shots are judged by eye.
 
   uv run python tools/compare_render.py
 """
@@ -22,7 +22,7 @@ from PIL import Image, ImageDraw
 from playwright.sync_api import sync_playwright
 
 from hyperspace.render import render_offscreen
-from hyperspace.view import ViewState
+from hyperspace.view import SHAPE, ShapeState, ViewState
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB_ROOT = ROOT.parent / "hyperspace-web"
@@ -79,12 +79,10 @@ def main() -> None:
                 left = html_shot(page, ref["index"], view).convert("RGB").resize((W, H))
                 right = Image.fromarray(
                     render_offscreen(
-                        ViewState(
-                            shape=ref["index"],
-                            ang=list(view["ang"]),
-                            yaw=view["yaw"],
-                            pitch=view["pitch"],
-                        ),
+                        ViewState(nodes={SHAPE: ShapeState.at(form=ref["index"],
+                                                              ang=list(view["ang"]),
+                                                              yaw=view["yaw"],
+                                                              pitch=view["pitch"])}),
                         W,
                         H,
                     )
@@ -98,8 +96,9 @@ def main() -> None:
                 out = ASSETS / f"02-{slug}.png"
                 combo.save(out)
                 diff = np.asarray(left, dtype=np.int16) - render_offscreen(
-                    ViewState(shape=ref["index"], ang=list(view["ang"]),
-                              yaw=view["yaw"], pitch=view["pitch"]), W, H
+                    ViewState(nodes={SHAPE: ShapeState.at(form=ref["index"], ang=list(view["ang"]),
+                                                          yaw=view["yaw"],
+                                                          pitch=view["pitch"])}), W, H
                 ).astype(np.int16)
                 print(f"{slug}: wrote {out.name}  (mean abs pixel delta {np.abs(diff).mean():.2f})")
             browser.close()

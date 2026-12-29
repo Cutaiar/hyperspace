@@ -1,7 +1,7 @@
-"""Node mode on a controller (plan 53 N1, N2): the rows `nodemode` says, per player and per `Deck`.
+"""Node mode on a controller: the rows `nodemode` says, per player and per `Deck`.
 
-The owner, 2026-11-04: a controller points at one node, "its degrees of freedom filled
-by that node's params", saved in the loadable patch, with no latch and no paging. So this
+A controller points at one node, its degrees of freedom filled by that node's params,
+saved in the loadable patch, with no latch and no paging. So this
 holds nothing of its own to save: each `Deck`'s table has a `NodeDesk`
 (`Bindings.node_desk`), which reads what that deck's loadable patch points where
 (`LoadedPatch.node_mode`) and derives the rows (`nodemode.fill`), the same objects until
@@ -15,7 +15,7 @@ patch says where a player points, and the meta controller says where the player 
 
 **Choosing the `Deck`.** `enter` is the panel's verb: it is run on the deck the panel looks
 at, an edit of that patch, and it brings the controller there (one controller points at one
-patch at a time, and mapping it elsewhere moves it, plan 55). Its player's duty stays;
+patch at a time, and mapping it elsewhere moves it). Its player's duty stays;
 moving the player brings it back. Undoing the edit does not move the controller: the
 pointer is the meta controller's, the undo stack the patch's.
 
@@ -25,32 +25,28 @@ pointer is the meta controller's, the undo stack the patch's.
   back when they go; a control they do not fill keeps its row;
 - a meta param is none of them (`nodemode.fillable`, `routing.meta_refusal`);
 - they are in no `bindings`, so not in the file, the dirty dot or `routes()`; a learn takes
-  their control freely (`is_invariant` does not read them), and a pair's consent (row 754)
+  their control freely (`is_invariant` does not read them), and a pair's consent
   does not ask about them, since no one made them.
 
 A mapping stays, whoever's: a row from any controller on one of the node's params keeps it
 out of the fill.
 
-**A modulator gives way, and comes back** (the owner, 2026-11-06, row 711): "we need to have
-LFOs and audio routes be allowed to be overwritten for node mode, as long as they come back when
-you disengage node mode." So a route from an LFO, an envelope, an analyzer lane, the sequencer or
-a modifier does not keep its param from filling, and while a desk here holds that param
-(`holding`) the route does not run: the knob is the param. `Router` leaves it out of its plan;
-nothing edits the saved route, so a leave, an undo, a re-point or a load is the route back, and
-the file holds what it held. A desk that does not act here holds nothing, so the modulators run:
-one on the other `Deck`, or one that is not plugged in. SHIFT does not let go: a held key is no
-reason for the look to jump. A branch to keep them is future work ("not important enough yet").
+**A modulator rides on top.** A route from an LFO, an envelope, an analyzer lane, the
+sequencer or a modifier does not keep its param from filling, and goes on running while a
+controller has it: the knob sets the value, the modulator moves about it, as on any other row.
 
-**A pad (N2)** is the same road: one fill, one set of rests, one cable kind. Its entry says
+**A pad** is the same road: one fill, one set of rests, one cable kind. Its entry says
 "gamepad", and its rows are for the player's first pad. What differs is what a row is, since a
 stick has no ring to catch and a pad's rows are routes: each is a `push` about the base at
 `PAD_DEPTH`, with the pad's own feel, so a stick at rest moves nothing and the look comes back on
-release (NQ5). `Router` runs them while the pad is on this `Deck` (`routed`), and that is also how
-the camera job stands down (`Router.claimed`) and a Joy-Con's stick stays heard
-(`PadDevice.quiet_stick`). Its freedoms are its axes, then its natural pairs (plan 56); a lone
-button has no lane for a route to read, so it fills nothing. A control an enabled row reads, or
+release. `Router` runs them while the pad is on this `Deck` (`routed`), and that is also how
+the steering job stands down (`Router.claimed`) and a Joy-Con's stick stays heard
+(`PadDevice.quiet_stick`). Its freedoms are its axes, then its natural pairs, for its
+continuous params; a lone button has no lane for a route to read. **Its dropdowns** go on the buttons those left, bumpers first (`PAD_BUTTONS`), one a button,
+each a `toggle` row that `Router.pad` fires (`pressed`): a press the next choice, kept, as a desk's knob
+keeps its. A control an enabled row reads, or
 gates on, or a modifier reads, or one the model's own layout holds (`routing.layout_of`), is no
-freedom: node mode takes no button that does something (NQ6), and it needs no hold on any. Desks
+freedom: node mode takes no button that does something, and it needs no hold on any. Desks
 fill first and pads in list order, each leaving what an earlier one filled, so a pad pointed second
 never changes a desk's map. **Whose pad:** the player's first that is connected, else their first
 listed (`is_first`), as the pad window picks. **A nap changes no map:** a pad asleep is filled as
@@ -59,6 +55,7 @@ the last model it read (`DeviceRegistry.pad_model`).
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -70,14 +67,23 @@ KIND = "midi"                  # what a saved entry's `controller` says of a des
 PAD_KIND = "gamepad"           # ...and of a pad (`PadDevice.kind`)
 # a pad row's depth: a stick's whole throw is half the param's range either way, a trigger's
 # all of it. Not `learn.PUSH_DEPTH`, a route's start for a depth knob to take up: these have no
-# knob, so the stick must reach the param (row 820)
+# knob, so the stick must reach the param
 PAD_DEPTH = 1.0
 PAD_SCHEMES = ("axis", "pad", "hat", PAIR_SCHEME)   # what can hold a freedom of a pad's
+# a pad's dropdowns go on the buttons its sticks, triggers and pairs left, in this order,
+# one dropdown a button, each press the next choice, wrapping (`routing.act`: `toggle` on
+# an enum cycles). Not GUIDE, the system's button. A press is an edit, as a desk's knob is:
+# it stays
+PAD_BUTTONS = ("pad:LB", "pad:RB", "pad:LSTICK", "pad:RSTICK",
+               "pad:VIEW", "pad:MENU", "pad:SHARE", "pad:LP", "pad:RP", "pad:LFN", "pad:RFN",
+               "pad:TOUCH", "hat:N", "hat:E", "hat:S", "hat:W", "pad:N", "pad:E", "pad:S", "pad:W")
+CYCLE_OP = "toggle"
 
 NOT_FIRST = "{role} is player {player}'s second desk: a patch points at a player's first"
 NOT_FIRST_PAD = ("{role} is not player {player}'s pad in hand: a patch points at a player's "
                  "first connected")
-NO_SHAPE = "{role} has no known knobs or faders to fill"
+NO_SHAPE = ("{role} has no known knobs or faders to fill: move each one you want filled "
+            "through its range once, and it is known from then on")
 
 
 def _address(source: str, qualifier: str) -> str:
@@ -101,7 +107,8 @@ def profile_of(devices, role: str):
 
 
 def freedoms_of(profile) -> list[tuple[str, ...]]:
-    """What a MIDI profile's desk has to fill: none for a desk of unknown shape."""
+    """What a MIDI profile's desk has to fill: none for a profile that lists none (a generic
+    desk's come from what it has been heard to have, `NodeDesk.freedoms`)."""
     fn = getattr(profile, "degrees_of_freedom", None)
     return fn() if fn is not None else []
 
@@ -112,6 +119,16 @@ def pad_freedoms(model) -> list[tuple[str, ...]]:
     from . import gamepad
     return [f for f in gamepad.degrees_of_freedom(model)
             if len(f) == 2 or f[0].startswith("axis:")]
+
+
+def pad_buttons(model, taken: Collection[str] = ()) -> list[tuple[str, ...]]:
+    """The buttons a pad's dropdowns may fill, in `PAD_BUTTONS`' order, each one freedom:
+    those `model` has and its layout leaves (`gamepad.degrees_of_freedom`, a pair split
+    into its poles), less `taken` (unqualified sources: ``pad:LB``, ``hat:N``)."""
+    from . import gamepad
+    have = {src for f in gamepad.degrees_of_freedom(model) for src in f
+            if not src.startswith("axis:")}
+    return [(src,) for src in PAD_BUTTONS if src in have and src not in taken]
 
 
 def _reads(bare: str) -> tuple[str, ...]:
@@ -132,7 +149,7 @@ def _pad_source(sources: tuple[str, ...], qualifier: str) -> str:
     if len(sources) == 1:
         return _address(sources[0], qualifier)
     # (a hat pole is ``hat.N`` in a pair's name, so the D-pad's pair never reads as the
-    # face's ``pair:N/S``: plan 57 §7b)
+    # face's ``pair:N/S``)
     pos, neg = (s.partition(":")[2] if s.startswith("pad:") else s.replace(":", ".", 1)
                 for s in sources)
     return pair_address(pos, neg, qualifier)
@@ -237,6 +254,19 @@ class NodeDesk:
     def _profile(self, role: str):
         return profile_of(self.devices, role)
 
+    def _heard(self, role: str):
+        """The desk's heard knobs and faders (`desk_heard.HeardControls`), None for one with none."""
+        return getattr(getattr(self.devices.get(role), "io", None), "heard", None)
+
+    def freedoms(self, role: str) -> list[tuple[str, ...]]:
+        """What desk `role` has to fill: its profile's list, else what it has been heard
+        to have (`desk_heard`), in the order its controls were first moved."""
+        listed = freedoms_of(self._profile(role))
+        if listed:
+            return listed
+        heard = self._heard(role)
+        return heard.freedoms() if heard is not None else []
+
     # ---- the rows ----
 
     def _cached(self, what: str, make):
@@ -299,11 +329,16 @@ class NodeDesk:
                 and b.target in wanted]
 
     def _pad_free(self, pad, model) -> list[tuple[str, ...]]:
-        """The freedoms of `pad` nothing holds: not a control this pad's enabled row reads,
-        wherever it aims (`fill`'s rule: one stick never moves two things by accident), nor one
-        a row gates on or a modifier reads, which moving it would also drive, nor one the model's
-        own layout holds. This table's rows, not the file's: the meta controller's buttons are
-        in it too, so node mode never takes one."""
+        """The freedoms of `pad` nothing holds (`_pad_held`)."""
+        held = self._pad_held(pad, model)
+        return [f for f in pad_freedoms(model) if not held.intersection(f)]
+
+    def _pad_held(self, pad, model) -> set[str]:
+        """The controls of `pad` something holds, as unqualified sources: a control this
+        pad's enabled row reads, wherever it aims (`fill`'s rule: one stick never moves two
+        things by accident), one a row gates on or a modifier reads, which moving it would
+        also drive, and one the model's own layout holds. This table's rows, not the file's:
+        the meta controller's buttons are in it too, so node mode never takes one."""
         t, q = self.deck.table, pad.qualifier
         held = set(layout_of(model).sources)
         addresses: list[str] = []
@@ -318,7 +353,7 @@ class NodeDesk:
             probe = Binding(a, "")
             if probe.scheme in PAD_SCHEMES and t.pad_serves(q, probe):
                 held.update(_reads(probe.bare))
-        return [f for f in pad_freedoms(model) if not held.intersection(f)]
+        return held
 
     def _filled_before(self, role: str) -> tuple[str, ...]:
         """The params the controllers that fill ahead of `role` hold, wherever they are: a
@@ -342,6 +377,19 @@ class NodeDesk:
                                                    words=reg[slot.param].label or slot.param))
         return out
 
+    def _button_rows(self, pad, fit: nodemode.Fit, had: list[Binding]) -> list[Binding]:
+        """The rows of `fit` on a pad's buttons: each a `toggle`, a press the
+        dropdown's next choice. Kept while it says the same, as `_pad_rows`."""
+        reg = self.deck.reg
+        keep = {(b.source, b.target): b for b in had}
+        out: list[Binding] = []
+        for slot in fit.slots:
+            source = _address(slot.sources[0], pad.qualifier)
+            b = keep.get((source, slot.param))
+            out.append(b if b is not None else Row(source, slot.param, CYCLE_OP,
+                                                   words=reg[slot.param].label or slot.param))
+        return out
+
     def _follow(self, role: str) -> _Now:
         """`role`'s rows, derived again only when what they are made of moved."""
         now = self._now.setdefault(role, _Now())
@@ -350,34 +398,57 @@ class NodeDesk:
         kind = self.kind_of(role)
         node = deck.loaded_patch.node_mode.of(player, kind) if self.is_first(role) else None
         dev = self.devices.get(role)
-        shape: tuple = ()
+        pad_key: tuple = ()
         before: tuple[str, ...] = ()
         pad = kind == PAD_KIND
         model = self.devices.pad_model(dev) if pad else None
         if pad and node is not None:
             before = self._filled_before(role)
-            shape = (getattr(model, "id", ""), dev.qualifier,
+            pad_key = (getattr(model, "id", ""), dev.qualifier,
                      getattr(t, "primaries", {}).get("pad", ""), before,
                      tuple(b.when for b in t.bindings if b.when),
                      tuple(a for m in t.modifiers for a in m.inputs))
         key = (node, player, getattr(deck.reg, "serial", 0), id(t.bindings), len(t.bindings),
                t.rows_serial, t.desk_serial, getattr(t, "redraw_serial", 0),
-               getattr(dev, "profile", ""), t.is_primary(role), shape)
+               getattr(dev, "profile", ""), getattr(self._heard(role), "serial", 0),
+               t.is_primary(role), pad_key)
         if key == now.key:
             return now
         now.key, now.node, now.player = key, node, player
         fit, rows = nodemode.Fit(), []
         if node is not None and pad:
-            params = nodemode.fillable(deck.reg, self.params_of(node), routed=True)
-            wanted = set(params)
-            fit = nodemode.fill(params, self._pad_free(dev, model),
-                                [*self._kept(wanted), *(("", p) for p in before)])
-            rows = self._pad_rows(dev, fit, now.rows)
+            ids = self.params_of(node)
+            params = nodemode.fillable(deck.reg, ids, routed=True)
+            held = self._pad_held(dev, model)
+            ahead = [("", p) for p in before]
+            fit = nodemode.fill(params, [f for f in pad_freedoms(model) if not held.intersection(f)],
+                                [*self._kept(set(params)), *ahead])
+            # the dropdowns on the buttons the sticks, triggers and pairs left
+            drops = nodemode.dropdowns(deck.reg, ids)
+            used = {src for slot in fit.slots for src in slot.sources}
+            cycles = nodemode.fill(drops, pad_buttons(model, held | used),
+                                   [*self._kept(set(drops)), *ahead])
+            rows = [*self._pad_rows(dev, fit, now.rows),
+                    *self._button_rows(dev, cycles, now.rows)]
+            fit = nodemode.Fit(fit.slots + cycles.slots, fit.kept + cycles.kept,
+                               fit.over + cycles.over)
         elif node is not None:
-            freedoms = freedoms_of(self._profile(role))
-            params = nodemode.fillable(deck.reg, self.params_of(node))
+            freedoms = self.freedoms(role)
+            ids = self.params_of(node)
+            drops = nodemode.dropdowns(deck.reg, ids)
+            # the continuous params fill as they did before dropdowns did, so a saved map
+            # never moves: a patch-layer row on a dropdown reserves no knob from them
+            # The dropdowns then take what is left, where a
+            # knob that still holds a dropdown's own row stays that row's
+            params = [p for p in nodemode.fillable(deck.reg, ids) if p not in drops]
             wanted = set(params)
             fit = nodemode.fill(params, self._free(role, wanted, freedoms), self._kept(wanted))
+            used = {src for slot in fit.slots for src in slot.sources}
+            left = [f for f in self._free(role, wanted | set(drops), freedoms)
+                    if not used.intersection(f)]
+            cycles = nodemode.fill(drops, left, self._kept(set(drops)))
+            fit = nodemode.Fit(fit.slots + cycles.slots, fit.kept + cycles.kept,
+                               fit.over + cycles.over)
             rows = self._rows_of(role, fit, now.rows)
         if [(b.source, b.target) for b in rows] != [(b.source, b.target) for b in now.rows]:
             now.serial += 1
@@ -390,12 +461,14 @@ class NodeDesk:
         q = "" if t.is_primary(role) else role
         keep = {(b.source, b.target): b for b in had}
         profile = self._profile(role)
+        heard = self._heard(role)
         out = []
         for slot in fit.slots:
             source = _address(slot.sources[0], q)
             b = keep.get((source, slot.param))
             if b is None:
-                b = Row(source, slot.param, "abs", layer="preset",
+                op = heard.op_of(slot.sources[0]) if heard is not None else "abs"
+                b = Row(source, slot.param, op, layer="preset",
                         words=reg[slot.param].label or slot.param)
                 b.feedback_from(profile)
             out.append(b)
@@ -412,24 +485,24 @@ class NodeDesk:
         role = self._role(role)
         return self._follow(role).serial if role else 0
 
-    def holding(self) -> frozenset[str]:
-        """The params a controller acting on this `Deck` holds now: filled, its rows the ones
-        it reaches. Read each frame by `Router._modgraph_key`."""
-        if not self.deck.loaded_patch.node_mode:
-            return frozenset()
-        out: set[str] = set()
-        for d in self._controllers():
-            if self.is_first(d.role) and self.on_here(d.role) and getattr(d.io, "on", False):
-                out.update(b.target for b in self._follow(d.role).rows)
-        return frozenset(out)
-
     def routed(self) -> list[Binding]:
         """The rows `Router` runs, read each frame: those of each pad on this `Deck`. A pad on
-        the other runs nothing here, though its lanes are the shared half's and this deck
+        the other `Deck` runs nothing here, though its lanes are the shared half's and this deck
         could read them: no patch reaches another. One asleep stays, its lanes off, as a
         saved route on it does."""
         if not self.deck.loaded_patch.node_mode:
             return []
+        return [b for b in self._pad_now() if b.op != CYCLE_OP]
+
+    def pressed(self) -> list[Binding]:
+        """The button rows `Router.pad` fires, read each frame: each pad's on this `Deck`
+        that cycle a dropdown. A press acts (`routing.act`) as a table row's."""
+        if not self.deck.loaded_patch.node_mode:
+            return []
+        return [b for b in self._pad_now() if b.op == CYCLE_OP]
+
+    def _pad_now(self) -> list[Binding]:
+        """Every row of each pad on this `Deck`."""
         out: list[Binding] = []
         for d in self._pads():
             if self.is_first(d.role) and self.on_here(d.role):
@@ -478,7 +551,7 @@ class NodeDesk:
         pad = self.kind_of(role) == PAD_KIND
         if not self.is_first(role):
             return (NOT_FIRST_PAD if pad else NOT_FIRST).format(role=role, player=self.player_of(role))
-        if not pad and not freedoms_of(self._profile(role)):
+        if not pad and not self.freedoms(role):
             return NO_SHAPE.format(role=role)
         return nodemode.enter_refusal(self.deck.reg, node, self.params_of(node) if node else (),
                                       routed=pad)
@@ -501,21 +574,21 @@ class NodeDesk:
         """What a person calls row `b`'s control: "K3", "L2", "↑/↓"."""
         dev = self.devices.get(role)
         if dev is not None and is_pad(dev):
-            from . import gamepad
+            from .pads import layout, models
             scheme, _, rest = b.bare.partition(":")
             poles = pair_poles(rest) if scheme == PAIR_SCHEME else None
             sources = [p.source for p in poles] if poles else [b.bare]
             model = self.devices.pad_model(dev)
-            return "/".join(gamepad.models.glyph(model, gamepad.models.glyph_name(s),
-                                                 gamepad.glyph(s) or s) for s in sources)
+            return "/".join(models.glyph(model, models.glyph_name(s), layout.glyph(s) or s)
+                            for s in sources)
         glyph = getattr(self._profile(role), "glyph", None)
         return (glyph(b.bare) if glyph is not None else None) or b.describe()
 
     def key(self) -> tuple[Any, ...]:
         """What a drawing of these rows is made of, for `graphview.key`."""
-        return (self.holding(), *((h.role, h.player, h.node, h.on_here,
-                                   tuple((b.source, b.target) for b in h.rows))
-                                  for h in self.held()))
+        return tuple((h.role, h.player, h.node, h.on_here,
+                      tuple((b.source, b.target) for b in h.rows))
+                     for h in self.held())
 
 
 def install(meta, devices) -> None:

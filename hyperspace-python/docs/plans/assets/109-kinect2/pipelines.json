@@ -1,0 +1,309 @@
+{
+  "built": [
+    "cpu",
+    "opengl",
+    "opencl",
+    "opencl-kde"
+  ],
+  "seconds": 10.0,
+  "cases": [
+    {
+      "pipeline": "cpu",
+      "thread": "main",
+      "colour": false,
+      "opened": true,
+      "open_s": 0.733,
+      "used": "cpu",
+      "frames": 150,
+      "fps": 15.0,
+      "gaps_ms": {
+        "p50": 64.09,
+        "p95": 80.92,
+        "max": 82.29
+      },
+      "cpu_cores": 0.55,
+      "resample_ms": 1.03,
+      "read_share": 0.74,
+      "close_s": 4.151
+    },
+    {
+      "pipeline": "cpu",
+      "thread": "main",
+      "colour": true,
+      "opened": true,
+      "open_s": 0.747,
+      "used": "cpu",
+      "frames": 150,
+      "fps": 15.02,
+      "gaps_ms": {
+        "p50": 63.93,
+        "p95": 80.87,
+        "max": 84.57
+      },
+      "cpu_cores": 0.62,
+      "resample_ms": 1.023,
+      "read_share": 0.739,
+      "colour_frames": 142,
+      "colour_fps": 15.02,
+      "close_s": 4.262
+    },
+    {
+      "pipeline": "cpu",
+      "thread": "background",
+      "colour": false,
+      "opened": true,
+      "open_s": 0.745,
+      "used": "cpu",
+      "frames": 150,
+      "fps": 15.0,
+      "gaps_ms": {
+        "p50": 63.95,
+        "p95": 81.18,
+        "max": 81.89
+      },
+      "cpu_cores": 0.55,
+      "resample_ms": 1.021,
+      "read_share": 0.739,
+      "close_s": 4.155
+    },
+    {
+      "pipeline": "cpu",
+      "thread": "background",
+      "colour": true,
+      "opened": true,
+      "open_s": 0.745,
+      "used": "cpu",
+      "frames": 150,
+      "fps": 15.01,
+      "gaps_ms": {
+        "p50": 64.01,
+        "p95": 81.15,
+        "max": 85.21
+      },
+      "cpu_cores": 0.63,
+      "resample_ms": 1.01,
+      "read_share": 0.739,
+      "colour_frames": 141,
+      "colour_fps": 15.01,
+      "close_s": 4.258
+    },
+    {
+      "pipeline": "opengl",
+      "thread": "main",
+      "colour": false,
+      "opened": true,
+      "open_s": 0.896,
+      "used": "opengl",
+      "frames": 299,
+      "fps": 30.01,
+      "gaps_ms": {
+        "p50": 32.11,
+        "p95": 47.4,
+        "max": 50.23
+      },
+      "cpu_cores": 0.16,
+      "resample_ms": 1.389,
+      "read_share": 0.736,
+      "close_s": 4.173
+    },
+    {
+      "pipeline": "opengl",
+      "thread": "main",
+      "colour": true,
+      "opened": true,
+      "open_s": 0.903,
+      "used": "opengl",
+      "frames": 300,
+      "fps": 30.01,
+      "gaps_ms": {
+        "p50": 32.09,
+        "p95": 47.65,
+        "max": 50.01
+      },
+      "cpu_cores": 0.3,
+      "resample_ms": 1.234,
+      "read_share": 0.736,
+      "colour_frames": 143,
+      "colour_fps": 15.05,
+      "close_s": 4.266
+    },
+    {
+      "pipeline": "opengl",
+      "thread": "background",
+      "colour": false,
+      "opened": false,
+      "exit": -5,
+      "signal": "SIGTRAP",
+      "stderr": ""
+    },
+    {
+      "pipeline": "opengl",
+      "thread": "background",
+      "colour": true,
+      "opened": false,
+      "exit": -5,
+      "signal": "SIGTRAP",
+      "stderr": ""
+    },
+    {
+      "pipeline": "opencl",
+      "thread": "main",
+      "colour": false,
+      "opened": true,
+      "open_s": 0.778,
+      "used": "opencl",
+      "frames": 300,
+      "fps": 30.01,
+      "gaps_ms": {
+        "p50": 32.07,
+        "p95": 47.74,
+        "max": 49.36
+      },
+      "cpu_cores": 0.13,
+      "resample_ms": 1.616,
+      "read_share": 0.739,
+      "close_s": 4.138
+    },
+    {
+      "pipeline": "opencl",
+      "thread": "main",
+      "colour": true,
+      "opened": true,
+      "open_s": 0.776,
+      "used": "opencl",
+      "frames": 299,
+      "fps": 29.99,
+      "gaps_ms": {
+        "p50": 32.15,
+        "p95": 47.53,
+        "max": 49.53
+      },
+      "cpu_cores": 0.26,
+      "resample_ms": 1.239,
+      "read_share": 0.739,
+      "colour_frames": 142,
+      "colour_fps": 15.04,
+      "close_s": 4.256
+    },
+    {
+      "pipeline": "opencl",
+      "thread": "background",
+      "colour": false,
+      "opened": true,
+      "open_s": 0.779,
+      "used": "opencl",
+      "frames": 300,
+      "fps": 30.0,
+      "gaps_ms": {
+        "p50": 32.11,
+        "p95": 47.9,
+        "max": 49.71
+      },
+      "cpu_cores": 0.13,
+      "resample_ms": 1.677,
+      "read_share": 0.739,
+      "close_s": 4.164
+    },
+    {
+      "pipeline": "opencl",
+      "thread": "background",
+      "colour": true,
+      "opened": true,
+      "open_s": 0.78,
+      "used": "opencl",
+      "frames": 300,
+      "fps": 29.99,
+      "gaps_ms": {
+        "p50": 32.1,
+        "p95": 48.32,
+        "max": 50.32
+      },
+      "cpu_cores": 0.26,
+      "resample_ms": 1.253,
+      "read_share": 0.739,
+      "colour_frames": 143,
+      "colour_fps": 15.07,
+      "close_s": 4.271
+    },
+    {
+      "pipeline": "opencl-kde",
+      "thread": "main",
+      "colour": false,
+      "opened": true,
+      "open_s": 0.786,
+      "used": "opencl-kde",
+      "frames": 299,
+      "fps": 30.01,
+      "gaps_ms": {
+        "p50": 32.08,
+        "p95": 47.91,
+        "max": 51.23
+      },
+      "cpu_cores": 0.13,
+      "resample_ms": 1.68,
+      "read_share": 0.789,
+      "close_s": 4.171
+    },
+    {
+      "pipeline": "opencl-kde",
+      "thread": "main",
+      "colour": true,
+      "opened": true,
+      "open_s": 0.783,
+      "used": "opencl-kde",
+      "frames": 300,
+      "fps": 29.99,
+      "gaps_ms": {
+        "p50": 32.12,
+        "p95": 48.03,
+        "max": 49.55
+      },
+      "cpu_cores": 0.27,
+      "resample_ms": 1.267,
+      "read_share": 0.789,
+      "colour_frames": 143,
+      "colour_fps": 15.04,
+      "close_s": 4.261
+    },
+    {
+      "pipeline": "opencl-kde",
+      "thread": "background",
+      "colour": false,
+      "opened": true,
+      "open_s": 0.778,
+      "used": "opencl-kde",
+      "frames": 299,
+      "fps": 30.05,
+      "gaps_ms": {
+        "p50": 32.11,
+        "p95": 47.73,
+        "max": 49.75
+      },
+      "cpu_cores": 0.13,
+      "resample_ms": 1.667,
+      "read_share": 0.789,
+      "close_s": 4.167
+    },
+    {
+      "pipeline": "opencl-kde",
+      "thread": "background",
+      "colour": true,
+      "opened": true,
+      "open_s": 0.772,
+      "used": "opencl-kde",
+      "frames": 300,
+      "fps": 30.0,
+      "gaps_ms": {
+        "p50": 32.08,
+        "p95": 48.42,
+        "max": 78.45
+      },
+      "cpu_cores": 0.24,
+      "resample_ms": 1.196,
+      "read_share": 0.789,
+      "colour_frames": 142,
+      "colour_fps": 15.11,
+      "close_s": 4.25
+    }
+  ]
+}

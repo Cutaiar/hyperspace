@@ -7,7 +7,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from .still import STILL_EXT
+from .spec import STILL_EXT
 
 
 def _first_frame(path: Path):

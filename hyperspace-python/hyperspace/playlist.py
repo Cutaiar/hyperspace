@@ -1,11 +1,11 @@
-"""The playlist (plan 44 D6): for installations. Leave the cart running, a new look
+"""The playlist: for installations. Leave the cart running, a new look
 every five minutes.
 
 A playlist is the meta controller's and an operator's verb, not a look's: its file
 names loadable patches and holds none of their state, it sits in the library's
 ``playlists/`` folder (`library.PLAYLISTS`, schema ``hyperspace.playlist/1``), and no
 patch's row can press it (`routing.meta_refusal`). It is used with nobody editing, so it
-has no guards against the operator (the owner, 2026-11-04): it does not wait for
+has no guards against the operator: it does not wait for
 unsaved edits, an open undo step or the panel, and a look on the deck off air is
 written over. There is no pausing at all: it plays or it is stopped.
 
@@ -15,13 +15,13 @@ written over. There is no pausing at all: it plays or it is stopped.
    deck's own `LoadedPatch.load`, the road a bank pad's load takes. A patch that is
    missing or will not read is skipped, said in words, and the next is tried at once. If
    none will play (Drive offline), it says so once, what is on air stays, and it tries
-   again a dwell later: an install runs on.
+   again a dwell later: an installation runs on.
 2. The load asks `Fade.warm` for one small draw in the same frame, so its shaders compile
    there and not in the fade's first frame. A look that will not draw is skipped too.
 3. When the fade is due and the warm draw is done, `MetaController.crossfade` runs the
    fader across, over the entry's ``fade_s``, else `output.xfade_s`. That is the one fade
    in the app, the same as a press of the panel's fade; this module draws nothing, and
-   the dream worker is lent as for any fade (`Fade.lend`). No second one (DQ8).
+   the dream worker is lent as for any fade (`Fade.lend`). No second one.
 
 An advance waits while the crossfader is between its ends or a fade is running
 (`MetaController.mixing`), since then the deck off air is in the picture. That is a
@@ -40,12 +40,12 @@ so. A bad row is left out and said; the rest of the file plays, as with a missin
 decks (a shared meta group), never saved and not modulatable, so no patch's row can press
 one (`routing.meta_refusal`); a key or a pad button may, those being the meta controller's.
 
-**Undo** (row 709). Each load is a step on that deck's stack, the most that stack keeps
-is `undo.LIMIT`, and each load and each fade latches the panel's stack (row 753), so ⌘Z on
+**Undo**. Each load is a step on that deck's stack, the most that stack keeps
+is `undo.LIMIT`, and each load and each fade latches the panel's stack, so ⌘Z on
 a cart left running refuses and takes nothing back until someone changes something there.
 
 Imports only `library`; the meta controller, the decks and the fade arrive as arguments
-and are used duck-typed, so `tests/test_playlist.py` runs `tick` over stand-ins.
+and are used duck-typed, so `tests/library/test_playlist.py` runs `tick` over stand-ins.
 """
 
 from __future__ import annotations
@@ -54,12 +54,12 @@ import math
 from dataclasses import dataclass, field
 from typing import Any
 
-from .library import PLAYLIST_KIND, PLAYLIST_VERSION, PLAYLISTS, LibraryError
+from .library import PLAYLIST_KIND, PLAYLIST_VERSION, PLAYLISTS, LibraryError, slug
 
 SCHEMA = f"{PLAYLIST_KIND}/{PLAYLIST_VERSION}"
-DEFAULT_DWELL_S = 300.0   # the owner's "a new look every five minutes"
+DEFAULT_DWELL_S = 300.0   # a new look every five minutes
 MIN_DWELL_S = 1.0         # below this a look would not be seen, and a typo would strobe
-MAX_DWELL_S = 7 * 86400.0  # a week: past this a number is a typo, and an install looks hung
+MAX_DWELL_S = 7 * 86400.0  # a week: past this a number is a typo, and an installation looks hung
 FADE_MAX_S = 30.0         # `output.xfade_s`'s own top (`deck.register_xfade`, a test holds them)
 LEAD_S = 2.0              # how long before its fade the next look loads and warms
 SOON = -math.inf          # a time already past: due at the next tick
@@ -192,6 +192,21 @@ class Playing:
         if self.on:
             self.load_at = self.fade_at = SOON
         return True
+
+    def new(self, name: str) -> bool:
+        """A new, empty list called `name`, written and opened. A name that resolves to a
+        list there is (`Cart!` is `cart`) is refused and said: writing it would empty that
+        list. True when it was written and opened."""
+        name = name.strip()
+        if slug(name) in self.lib._taken(PLAYLISTS):
+            self.lib.say(warning=f"there is already a list called {name}: choose it, or another name")
+            return False
+        try:
+            save(self.lib, Playlist(name))
+        except LibraryError as e:
+            self.lib.say(warning=str(e))
+            return False
+        return self.select(name)
 
     def play(self) -> None:
         """Start: the next entry loads and fades at once, and on from there."""
@@ -366,12 +381,12 @@ class Playing:
 
     def _load(self, name: str) -> str | None:
         """`name` on the deck off air; why not, in words, or None. A raise of any kind
-        is one look lost: an install runs on."""
+        is one look lost: an installation runs on."""
         if self.fade is not None:
             self.fade.warm_error = ""   # (the last warm draw's words: this load's own next)
         try:
             self.meta.off_air.loaded_patch.load(name)
-        except Exception as e:  # noqa: BLE001 — one bad file must not end an install
+        except Exception as e:  # noqa: BLE001 — one bad file must not end an installation
             return str(e) if isinstance(e, LibraryError) else f"{type(e).__name__}: {e}"[:160]
         return None
 
@@ -414,14 +429,14 @@ class Playing:
 
 
 PLAY_TIP = ("Play the playlist: each look loads off air, then the crossfader runs across. For "
-            "an install: it does not wait for anyone's edits, and it writes over the deck off air.")
+            "an installation: it does not wait for anyone's edits, and it writes over the deck off air.")
 
 
-def at_launch(playing: Playing, install) -> bool:
-    """SM6 (the owner, 2026-11-06): a cart starts by itself after launch: the one key in the
-    install file names the list (`Install.plays`). A list that is gone or empty says so and
+def at_launch(playing: Playing, meta) -> bool:
+    """A cart starts by itself after launch: the one key in the
+    meta controller names the list (`MetaState.plays`). A list that is gone or empty says so and
     nothing plays. True when it started."""
-    name = getattr(install, "plays", None)
+    name = getattr(meta, "plays", None)
     if not name or not playing.select(name):
         return False
     playing.play()

@@ -1,11 +1,12 @@
 """Where the windows open at launch: the config's screen, else where they were.
 
-Two sources, in this order (plan 16 WP4, fork F4):
+Two sources, in this order:
 
-- ``[output] monitor`` / ``control_monitor`` in config.toml — a screen
-  index, or a screen's name (row 771: `match`). At 0 or above, or on a name
+- ``monitor`` / ``control_monitor`` in the store's ``output`` namespace — a screen
+  index, or a screen's name (`match`). At 0 or above, or on a name
   that is connected, the window opens on that screen.
-- ``<home>/windows.json`` — the windowed rects at the last quit (or ⌘R).
+- this Mac's memory — the windowed rects at the last quit (or ⌘R), the
+  ``windows`` namespace of the machine store (`machinestore`).
   It fills in what the config leaves at −1, and on a configured screen it
   still supplies the spot when the last position was on that screen.
 
@@ -17,30 +18,30 @@ screen to be grabbed (`usable`); anything else — an unplugged projector, a
 hand-edited file, a rect off every screen — falls back to the default spot
 and says so in a note. Nothing here can leave a window unreachable.
 
-The file::
+The namespace (`WHERE` names it in a note)::
 
-    {"schema": "hyperspace.windows/1",
-     "control": {"x": 2100, "y": 60, "w": 960, "h": 900, "screen": "Built-in Retina Display"},
+    {"control": {"x": 2100, "y": 60, "w": 960, "h": 900, "screen": "Built-in Retina Display"},
      "render": [{"x": 1744, "y": 41, "w": 1280, "h": 820, "screen": "DELL U2720Q"}]}
 
 ``x, y, w, h`` are GLFW screen coordinates of the content area, always the
 *windowed* rect (never a fullscreen or overlay cover: whether a launch is
-fullscreen is the config's say, fork F6). ``render`` is a list, one entry
-per render output in the config's order (plan 21: ``[[output.screens]]``;
-one entry with no list), and `place` is called once per window, so
+fullscreen is the config's say). ``render`` is a list, one entry
+per render output in the config's order (``output.screens``;
+one entry with none), and `place` is called once per window, so
 nothing here assumes how many render windows there are. A file with one
-entry still loads for an install with two: the second opens at its default spot. ``screen`` is the
+entry still loads for a launch with two outputs: the second opens at its default spot. ``screen`` is the
 name of the screen the rect was on, kept for the note; placement is decided
-by geometry alone. The file is written on quit and on restart only (fork
-F5); delete it to forget.
+by geometry alone. It is written on quit and on restart only; delete the
+``windows`` key from the store's file to forget.
 
-**Since each display's row says what it shows (`displays.py`, SC2),** an output can move
+**Since each display's row says what it shows (`displays.py`),** an output can move
 between displays, so a place in ``render`` says little: a window's spot goes under
 ``displays``, by the display's label, ``{"displays": {"TV #2": {"x": ...}}}``, and that's read
-first (`spot`). The file stays ``/1``: ``render`` is still written, an older build reads it,
-and it's where a display with no entry of its own looks once.
+first (`spot`). ``render`` is still written:
+it's where a display with no entry of its own looks once.
 
-No GL, no imgui, and nothing imported from the package: `glfw` is passed
+No GL, no imgui, and nothing imported from the package but the machine
+store, itself a leaf: `glfw` is passed
 in, and the home folder is the caller's (app.py takes it from
 `library.home()`, where `config.load` looks).
 """
@@ -48,16 +49,14 @@ in, and the home folder is the caller's (app.py takes it from
 from __future__ import annotations
 
 import ctypes
-import json
 import math
-import os
 import re
-import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-FILE = "windows.json"
-SCHEMA = "hyperspace.windows/1"
+from . import machinestore
+
+WHERE = f"{machinestore.FILE}'s {machinestore.WINDOWS}"   # where the places are kept, for a note
 MIN_VISIBLE = (120, 80)        # px of a window that must be on a screen
 MIN_SIZE = (320, 240)          # a remembered size never opens smaller
 MARGIN = 16                    # the default spot's inset
@@ -115,11 +114,11 @@ def screens(glfw) -> list[Screen]:
     return out
 
 
-# ---- GRAPH's start zoom (plan 58 SM2) ----
+# ---- GRAPH's start zoom ----
 #
 # Read off the display the control window opens on, by its usable height alone,
-# never its reported millimetres (a 48-inch panel on the owner's Mac says it is
-# 598 mm wide). The show's display is 1080p (the owner, 2026-11-07).
+# never its reported millimetres (a 48-inch panel on a Mac says it is
+# 598 mm wide). The target display is 1080p.
 
 ZOOM_READ = 1.3         # by eye at 1920x1080: words read from a distance, four columns on the canvas
 ZOOM_FULL = 960.0       # a display at least this tall gets ZOOM_READ: 1080p, less a menu bar and a dock
@@ -141,7 +140,7 @@ def start_zoom(height: float) -> float:
 
 def window_zoom(glfw, win) -> float:
     """`start_zoom` for the display `win` is on (`on_screen`). `ZOOM_READ` when
-    the window system won't say: the show's display is the likeliest, and a launch
+    the window system won't say: the render display is the likeliest, and a launch
     must not die for a zoom, nor run its whole length too small to read."""
     try:
         rect = (*glfw.get_window_pos(win), *glfw.get_window_size(win))
@@ -154,15 +153,10 @@ def window_zoom(glfw, win) -> float:
 # ---- the file ----
 
 def load(home: Path) -> dict:
-    """The remembered file; {} when missing, unreadable, or another schema.
+    """What is remembered; {} when the store holds none or ``render`` is no list.
     Each window's entry is checked where it is used (`place`), so one bad
     entry costs only that window's memory."""
-    try:
-        doc = json.loads((Path(home) / FILE).read_text())
-    except (OSError, ValueError):
-        return {}
-    if not isinstance(doc, dict) or doc.get("schema") != SCHEMA:
-        return {}
+    doc = machinestore.read(home, machinestore.WINDOWS)
     if not isinstance(doc.get("render", []), list):
         return {}
     return doc
@@ -173,9 +167,9 @@ def save(home: Path, control: Rect | None, render: list[Rect | None],
          away: dict[str, tuple] | None = None) -> None:
     """Write the windowed rects. A None (a minimised window) keeps that
     window's old entry. `spots`: each window's rect by the label of the display
-    it's on (`spot`). `away` (SC3b): where a window was on a display with no window now, by its
-    memory, kept though no display here can show it: `place` says if it's any use later. Atomic — a temp file, then a rename — and a failed
-    write costs only the memory: it is said on stderr and never raised."""
+    it's on (`spot`). `away`: where a window was on a display with no window now, by its
+    memory, kept though no display here can show it: `place` says if it's any use later. A failed
+    write costs only the memory: it is said on stderr and never raised (`machinestore.keep`)."""
     home = Path(home)
     old = load(home)
     olds = old.get("render", [])
@@ -183,8 +177,7 @@ def save(home: Path, control: Rect | None, render: list[Rect | None],
     for i in range(max(len(render), len(olds))):
         new = _entry(render[i], scr) if i < len(render) else None
         entries.append(new if new is not None else olds[i] if i < len(olds) else None)
-    doc = {"schema": SCHEMA,
-           "control": _entry(control, scr) or old.get("control"),
+    doc = {"control": _entry(control, scr) or old.get("control"),
            "render": entries}
     kept = old.get("displays")
     kept = dict(kept) if isinstance(kept, dict) else {}
@@ -198,17 +191,7 @@ def save(home: Path, control: Rect | None, render: list[Rect | None],
             kept[memory(tag)] = new
     if kept:
         doc["displays"] = kept
-    tmp = home / f"{FILE}.{os.getpid()}.tmp"     # its own: two instances may share a home
-    try:
-        tmp.write_text(json.dumps(doc, indent=1) + "\n")
-        os.replace(tmp, home / FILE)
-    except (OSError, TypeError, ValueError) as e:
-        print(f"placement: could not write {home / FILE} ({e}) — "
-              "the windows' positions are not remembered", file=sys.stderr)
-        try:
-            tmp.unlink(missing_ok=True)
-        except OSError:
-            pass
+    machinestore.keep(home, machinestore.WINDOWS, doc)
 
 
 def spot(seen: dict, tag: str, n: int) -> dict | None:
@@ -379,7 +362,7 @@ def _ordinal(want: str) -> tuple[str, int] | None:
 
 
 def match(asked: str, scr: list[Screen]) -> int:
-    """The index of the screen a name asks for, −1 for none (row 771).
+    """The index of the screen a name asks for, −1 for none.
 
     In this order:
     1. "TV #2": the second of the "TV" family across the desk (`_same`).
@@ -416,7 +399,7 @@ def labels(scr: list[Screen], held: dict[int, str] | None = None) -> list[str]:
     name when that is enough, and otherwise its family and ordinal. `match`
     finds each screen by its own label, always.
 
-    **`held` (SC3b), a running app's:** each display's `memory` by its `Screen.uid`, kept and
+    **`held`, a running app's:** each display's `memory` by its `Screen.uid`, kept and
     updated here. A display keeps its number for the run, wherever a twin plugs in or whichever
     goes: across the desk says nothing of which is which once one comes or goes, and the window
     stays on the display it's on. So the one that goes leaves its number free, and one that
@@ -501,7 +484,7 @@ def resolve(asked: str, scr: list[Screen]) -> tuple[int, str]:
 
 
 def settle(output: dict, scr: list[Screen]) -> list[str]:
-    """`[output] monitor` and `control_monitor` as indices, where they are
+    """`output.monitor` and `control_monitor` as indices, where they are
     names: once, at the launch, in place, with the notes to show."""
     notes = []
     for key in ("monitor", "control_monitor"):
@@ -510,7 +493,7 @@ def settle(output: dict, scr: list[Screen]) -> list[str]:
             output[key], said = resolve(name, scr)
             if said:
                 tail = " — using the last position" if output[key] < 0 else ""
-                notes.append(f"config: [output] {key} = {name!r} {said}{tail}")
+                notes.append(f"config: output.{key} = {name!r} {said}{tail}")
     return notes
 
 
@@ -526,14 +509,14 @@ def read(key: str, monitor) -> tuple[int, str]:
     """A config number as a screen index: (index, note or ""). The index
     is what `int()` reads of it, and −1 for anything under −1; a value
     `int()` will not read (None, a NaN, a name nobody resolved) is −1 with
-    the note. The one reading of ``[output] monitor`` / ``control_monitor``
-    (plan 16 WP7) — `config.load`, `place` below and `app._make_output` all
+    the note. The one reading of ``output.monitor`` / ``control_monitor``
+    — `config.load`, `place` below and `app._make_output` all
     go through it, so a window's screen and the one fullscreen covers agree.
     It never raises. Whether a screen has that index is `place`'s to say."""
     try:
         return max(int(monitor), -1), ""
     except (TypeError, ValueError, OverflowError):
-        return -1, (f"config: [output] {key} = {monitor!r} is not a screen index — "
+        return -1, (f"config: output.{key} = {monitor!r} is not a screen index — "
                     "using the last position")
 
 
@@ -551,7 +534,7 @@ def place(kind: str, size: tuple[int, int], scr: list[Screen],
     `kind` is "render" or "control"; `monitor` is that window's config
     index (−1: no say; `settle` has made any name one); `remembered` is its entry from the file, or None.
     `what` names the window in the notes in place of `kind` ("output 2",
-    plan 21: one call per render output); it changes nothing else.
+    one call per render output); it changes nothing else.
 
     1. `monitor` ≥ 0 and that screen exists: the remembered rect if it is
        usable and its centre is on that screen; else the default spot there.
@@ -572,7 +555,7 @@ def place(kind: str, size: tuple[int, int], scr: list[Screen],
     if monitor >= len(scr):
         n = len(scr)
         have = "0" if n == 1 else f"0–{n - 1}"
-        key = f"{what} monitor" if what else f"[output] {_key(kind)}"
+        key = f"{what} monitor" if what else f"output.{_key(kind)}"
         notes.append(f"config: {key} = {monitor}, but {n} "
                      f"screen{'s are' if n != 1 else ' is'} connected ({have}) — "
                      "using the last position")
@@ -580,7 +563,7 @@ def place(kind: str, size: tuple[int, int], scr: list[Screen],
         target = scr[monitor]
     rect = _rect(remembered)
     if remembered is not None and rect is None:
-        notes.append(f"placement: the {what or kind} window's entry in {FILE} is not a rect — "
+        notes.append(f"placement: the {what or kind} window's entry in {WHERE} is not a rect — "
                      "ignored")
     if rect is not None:
         fitted = _fit(rect, scr)
@@ -589,7 +572,7 @@ def place(kind: str, size: tuple[int, int], scr: list[Screen],
         elif target is None or _on(fitted, target):
             return fitted, "; ".join(notes)
         # else the config names another screen than the one it was on: the
-        # config wins (fork F4), and that is what was asked — no note
+        # config wins, and that is what was asked — no note
     return default_rect(kind, size, target or scr[0]), "; ".join(notes)
 
 

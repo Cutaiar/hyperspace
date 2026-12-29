@@ -1,0 +1,18 @@
+main 94402908 load { 2.64 8.97 17.16 }
+turn 1: status answers after 1.74 s
+the engine (pid 14745) has stopped
+turn 2: status answers after 4.6 s
+the engine (pid 14805) has stopped
+the engine (pid 14841) has stopped
+stop during startup took 7.64 s
+no engine runs
+origin/imports-off-the-gil 97cdee41 load { 3.85 8.59 16.69 }
+turn 1: status answers after 1.37 s
+first frame 1.1 s after launch
+the engine (pid 14885) has stopped
+turn 2: status answers after 1.37 s
+first frame 1.1 s after launch
+the engine (pid 14941) has stopped
+the engine (pid 14982) has stopped
+stop during startup took 0.61 s
+no engine runs

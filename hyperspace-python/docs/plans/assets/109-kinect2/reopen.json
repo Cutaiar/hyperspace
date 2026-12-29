@@ -1,0 +1,21 @@
+{
+  "pipeline": "auto",
+  "rounds": [
+    {
+      "open_s": 0.692,
+      "frames_of_30": 30,
+      "close_s": 4.136
+    },
+    {
+      "open_s": 1.886,
+      "frames_of_30": 30,
+      "close_s": 4.141
+    },
+    {
+      "open_s": 2.302,
+      "frames_of_30": 30,
+      "close_s": 4.132
+    }
+  ],
+  "ok": true
+}

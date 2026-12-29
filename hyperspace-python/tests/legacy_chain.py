@@ -1,9 +1,8 @@
-"""The six-band `Chain` exactly as it was before plan 07 WP4a (frozen in commit 590243b, the WP4a merge).
+"""The six-band reference chain, frozen: the analyzer's parity oracle.
 
-Frozen here as the parity reference: the analyzer with the "Legacy 6"
-layout must reproduce this frame for frame, bit for bit
-(test_analyzer.py::test_legacy_layout_is_bit_exact). Do not edit — if the
-chain math changes on purpose, change it in analyzer.py and re-freeze.
+The analyzer with the "Legacy 6" layout follows it frame for frame within
+`PARITY_ATOL` (tests/audio/test_reference_parity.py). Do not edit — if the
+chain math changes on purpose, change it in analyzer_pool.py and re-freeze.
 """
 
 from __future__ import annotations

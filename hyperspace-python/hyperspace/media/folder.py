@@ -29,9 +29,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import pool, thumbs
-from .adapters import VIDEO_EXT
 from .source import FETCHING, MISSING, READY, error
-from .still import STILL_EXT
+from .spec import STILL_EXT, VIDEO_EXT
 
 PROBE_BYTES = 64 * 1024
 SLOW_READ = 0.5          # a first-64-KiB read slower than this is a file still arriving
@@ -138,7 +137,7 @@ class MediaFolder:
         """The file for `sid`, or None: not seen, gone, or still
         downloading (`fetching`) — reading a cloud file mid-download blocks
         until it lands (or for good, offline), so nothing opens one; the
-        scan after it lands says `ready` (final review A-I1). A `local:` or
+        scan after it lands says `ready`. A `local:` or
         `file:` id the scan has not got reads through its shared twin
         (`shared_twin`), so a patch from the other Mac opens here."""
         e = self._resolve(sid)
@@ -149,7 +148,7 @@ class MediaFolder:
         return None
 
     def live(self, sid: str):
-        return None   # live feeds come from the app's resolver (plan 32 T8)
+        return None   # live feeds come from the app's resolver
 
     def entry(self, sid: str) -> Entry | None:
         """The last scan's entry for `sid` (its size and mtime say whether
@@ -394,7 +393,7 @@ class MediaFolder:
         renamed, so a scan never lists half a file. A name clash gets a
         ` (n)` suffix."""
         if self.shared is None:
-            raise ValueError("no shared folder: set [library] path")
+            raise ValueError("no shared folder: choose a library")
         src = self.path(sid)
         if src is None:
             raise FileNotFoundError(sid)

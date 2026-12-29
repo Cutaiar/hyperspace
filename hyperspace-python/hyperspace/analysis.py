@@ -21,6 +21,12 @@ def _blackman(n: int) -> np.ndarray:
     return 0.42 - 0.5 * np.cos(2 * np.pi * k / n) + 0.08 * np.cos(4 * np.pi * k / n)
 
 
+def to_db(mag: np.ndarray) -> np.ndarray:
+    """A magnitude spectrum in dB; silence is −inf."""
+    with np.errstate(divide="ignore"):
+        return 20.0 * np.log10(mag)
+
+
 class Analyser:
     """Feed it samples; read the smoothed dB spectrum like an AnalyserNode."""
 
@@ -39,12 +45,28 @@ class Analyser:
         else:
             self._buf = np.concatenate([self._buf[n:], samples.astype(np.float64)])
 
+    def transform(self) -> np.ndarray:
+        """The window's complex spectrum, normalised by 1/N, length fftSize/2.
+        Linear: a mix's transform is the same mix of its channels'."""
+        return np.fft.rfft(self._buf * self._window)[: self.bins] / FFT_SIZE
+
+    def smooth(self, mag: np.ndarray) -> np.ndarray:
+        """One smoothing step toward the magnitude `mag`; the smoothed
+        magnitude (this analyser's own array, replaced each call)."""
+        self._smooth = SMOOTHING * self._smooth + (1 - SMOOTHING) * mag
+        return self._smooth
+
+    def rest(self) -> None:
+        """Forget the smoothing: what a long silence leaves it at."""
+        self._smooth = np.zeros(self.bins)
+
+    def magnitude(self) -> np.ndarray:
+        """The smoothed linear magnitude spectrum, length fftSize/2."""
+        return self.smooth(np.abs(np.fft.rfft(self._buf * self._window))[: self.bins] / FFT_SIZE)
+
     def float_frequency_data(self) -> np.ndarray:
         """Smoothed spectrum in dB, length fftSize/2 (like getFloatFrequencyData)."""
-        spec = np.abs(np.fft.rfft(self._buf * self._window))[: self.bins] / FFT_SIZE
-        self._smooth = SMOOTHING * self._smooth + (1 - SMOOTHING) * spec
-        with np.errstate(divide="ignore"):
-            return 20.0 * np.log10(self._smooth)
+        return to_db(self.magnitude())
 
     def band_bins(self, lo_hz: float, hi_hz: float) -> tuple[int, int]:
         """Band edges → bin indices, with the reference's exact rounding."""

@@ -1,0 +1,28 @@
+{
+ "schema": "hyperspace.loadable/28",
+ "name": "nest-1-effect",
+ "note": "The Nest effect: a square in a square turned 45 degrees, falling in for ever. Try Shape, Other, Twist, Fit, Spins, Spin and Style on nest.1.",
+ "graph": {
+  "frame": "wired",
+  "nodes": [
+   {
+    "kind": "effect",
+    "file": "nest"
+   }
+  ],
+  "wires": [
+   {
+    "from": "nest.1.slot.1",
+    "to": "output.all.image"
+   }
+  ]
+ },
+ "values": {
+  "nest.1.on": true,
+  "nest.1.shape": 1,
+  "nest.1.twist": 45.0,
+  "nest.1.dive": 0.5,
+  "nest.1.style": 1
+ },
+ "routes": []
+}

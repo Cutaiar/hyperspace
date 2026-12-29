@@ -1,16 +1,16 @@
-"""The `generic` MIDI profile (plan 27 B2): any controller that sends
+"""The `generic` MIDI profile: any controller that sends
 plain CC, note and pitch-bend messages, with no feedback at all.
 
-A profile is a duck-typed module (apc40.py is the first): midi.MidiIO and
+A profile is a duck-typed module (apc40.py is one): midi.MidiIO and
 learn.Learn ask it for a port to match, the messages that wake the device
 and put it to sleep, which knobs are relative encoders, what feedback a
 learned control can show, and the controls' names. This one knows nothing
 about the device, so a second controller — a pad box, a fader bank, a
 keyboard's knobs — maps on the desk's Learn with no code:
 
-  * **No port of its own.** `PORT_MATCH` is None: the `[[devices]]` entry
-    names its port (``port = "nanoKONTROL"``, a substring of the name the
-    system gives it); an entry without one is an error line, never the
+  * **No port of its own.** `PORT_MATCH` is None: the device entry
+    names its port (detection gives it the name the system gives the port,
+    `detected.identity`); an entry without one is an error line, never the
     first port that happens to be there.
   * **No feedback.** `FEEDBACK` is False: MidiIO sends the device nothing —
     no power-up SysEx, no ring, no LED — so a controller that echoes what
@@ -26,8 +26,7 @@ keyboard's knobs — maps on the desk's Learn with no code:
     launch"); there is no layout to draw, so the desk page (ui_desk.py)
     stays the APC40's, and the device line counts no sources.
   * **One layer.** It has no SHIFT: its rows are the loaded patch's (a
-    learn) or the meta controller's invariant ones; plan 28 is where a device with
-    a mode switch becomes one node per mode.
+    learn) or the meta controller's invariant ones.
 
 Imports nothing from the package.
 """

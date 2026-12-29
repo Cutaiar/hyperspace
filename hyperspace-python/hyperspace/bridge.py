@@ -1,9 +1,10 @@
 """DAW bridge — the analyzer's lanes out as MIDI, external MIDI lanes in.
 
-Plan 05 task 1, plan 07 WP4c, BLUEPRINT §3.6: the pluggable edge that
+BLUEPRINT §3.6: the pluggable edge that
 keeps FL Studio (or another Hyperspace, a lighting rig) connectable
-without the core knowing. Off by default; ``[bridge] enabled = true`` in
-config.toml opens it. Nothing in the core imports this module — app.py
+without the core knowing. Off by default; the meta controller's
+``bridge`` (``meta.bridge`` in ``machine.json``, `MetaState.device_entries`),
+enabled, opens it. Nothing in the core imports this module — app.py
 attaches it the way it attaches midi.py — and absent it costs nothing.
 
 Out. Every frame the lanes go to a virtual MIDI port (IAC on macOS,
@@ -17,7 +18,7 @@ substring of its name — `out`). One encoding per bridge:
           on `channel` — the MIDI 1.0 14-bit pair, 32 − cc lanes at most.
           A receiver that reads the MSB alone gets 7-bit motion (FL's
           Link to controller does); the LSB is for one that fuses pairs
-          (another Hyperspace, plan 05's FL script).
+          (another Hyperspace, the FL script).
 
 Value mapping, exactly: an analyzer lane is normalized as routing.py
 does, ``u = lane / CEIL``, then clamped to [0, 1] and quantized
@@ -28,11 +29,12 @@ so the clamp never bites. A param lane sends the param's effective norm
 quantizer, one frame behind the registry (the bridge runs before
 `reg.apply()`). Pitch bend carries v − 8192.
 
-`send` says what goes out, in lane order: "lane:*" (every analyzer lane,
-band order), "lane:3", "param:view.bright". Slot k is the k-th entry
-once the stars expand, so the default ["lane:*"] puts the analyzer's
-lane i on the bridge's lane i. With no analyzer running (audio off) the
-lane slots send 0 once and fall silent. Slots past the encoding's room
+`send` says what goes out, in lane order: "lane@analyzer:*" (every lane of
+the analyzer `analyzer`, band order), "lane@kick:3", "param:shape.1.bright".
+Slot k is the k-th entry once the stars expand, so the default
+["lane@analyzer:*"] puts that analyzer's lane i on the bridge's lane i.
+While an analyzer rests (its source not there) its slots send 0 and fall
+silent; one no longer listed has no slots. Slots past the encoding's room
 (16 − channel, or 32 − cc) are dropped.
 
 Rate-limited and change-gated: a slot sends at most `rate` times a
@@ -59,14 +61,14 @@ and let go (``feed("ext", None)``) when the port vanishes.
 Don't open `in` on the bus `out` sends to: IAC echoes, and the lanes
 would come straight back as ext lanes. Use two buses.
 
-MIDI clock out (plan 05: 24 ppqn from the DJ Link BPM, start/stop with
-beat-grid lock) waits for a beat source; nothing here derives ticks yet.
+There is no MIDI clock out: nothing here derives 24 ppqn ticks from a beat
+source (the DJ Link BPM, start/stop with beat-grid lock).
 
-**Sinks (plan 27 B3).** On the device registry the bridge is one device
+**Sinks.** On the device registry the bridge is one device
 with two halves (devices.BridgeDevice): its `receive` stays a source (the
 ``ext`` vector, with its labels and rests published, `publish`) and its out
 half is a *sink*: what goes out is the meta controller's sink rows on the
-bridge's role (routing.py, ``param:view.bright → bridge:3``, `sink_values`),
+bridge's role (routing.py, ``param:shape.1.bright → bridge:3``, `sink_values`),
 read after ``reg.apply()`` — so a param lane carries this frame's effective
 value, no longer one frame behind — and sent through `send_values`. The
 `send` list above is what the rows are translated from, once
@@ -77,8 +79,8 @@ The outbound gate (`Sender`: quantise, change-gate, rate-limit, encode, per
 channel) and a named output port that is made virtual when absent and
 looked for again when it goes (`OutPort`) are this module's, shared with
 the `midi-out` sink (devices.MidiOutDevice) — the port the hands' DAW
-messages go out on (the `hands-daw` entry), which hands/core.py no longer
-opens itself.
+messages go out on (the `hands-daw` entry), which hands/core.py does not
+open itself.
 """
 
 from __future__ import annotations
@@ -89,8 +91,7 @@ import time
 import mido
 import numpy as np
 
-from .bands import CEIL
-from .config import DEFAULTS
+from .deviceentry import BRIDGE
 from .midi import RECONNECT_S, Ports, retry_after
 from .midiports import port_names
 from .params import Kind, Registry
@@ -146,9 +147,9 @@ class Sender:
 
     @classmethod
     def of(cls, cfg: dict | None, clock=time.monotonic, *, who: str = "bridge") -> Sender:
-        """One from a config table's encoding / channel / cc / rate (the
-        `[bridge]` defaults fill what it leaves out)."""
-        c = {**DEFAULTS["bridge"], **(cfg or {})}
+        """One from an entry's encoding / channel / cc / rate (the
+        bridge's defaults, `deviceentry.BRIDGE`, fill what it leaves out)."""
+        c = {**BRIDGE, **(cfg or {})}
         return cls(c["encoding"], c["channel"], c["cc"], c["rate"], clock, who=who)
 
     @property
@@ -180,10 +181,10 @@ def _open_out(name: str, *, virtual: bool = True) -> tuple:
     """(port, error, made_virtual): an existing output port whose name
     holds `name` (any case), else — when `virtual` — a new virtual one
     called `name`. (None, why, False) when there is no such port or the
-    backend refuses. (Moved here from hands/core.py, plan 27 B3.)"""
+    backend refuses."""
     if not name:
         return None, "", False
-    # (the one road; it can't abort on a refusal it sees: audit R15)
+    # the one road; it can't abort on a refusal it sees
     seen = port_names(fresh=True)
     if seen.out_why:
         return None, f"out {name!r}: {seen.out_why}"[:120], False
@@ -214,9 +215,8 @@ class OutPort:
     midi.Ports' schedule when it fails (`retry_after`: RECONNECT_S for
     RECONNECT_FAST looks, then RECONNECT_SLOW_S; back to the start once it
     opens). After a loss only a port that is back is joined — or, when the
-    first open had to make a virtual one, a new virtual one. What the hands'
-    DAW out did inside hands/core.py until plan 27 B3, now the `midi-out`
-    sink's (devices.MidiOutDevice). An open that fails is said once on
+    first open had to make a virtual one, a new virtual one. It is the `midi-out`
+    sink's port (devices.MidiOutDevice), the hands' DAW out. An open that fails is said once on
     stderr, prefixed with `who`. `out` may be injected (a test's fake): it
     is the caller's, never closed and never reopened."""
 
@@ -329,11 +329,11 @@ class Decoder:
 class Bridge:
     """Lanes out and ext lanes in over one pair of virtual ports.
 
-    `cfg` is the ``[bridge]`` section (config.py's defaults fill what it
-    leaves out). `inp`/`out` may be injected (tests: fakes with
+    `cfg` is the bridge's entry (the bridge's defaults in config.py fill
+    what it leaves out). `inp`/`out` may be injected (tests: fakes with
     iter_pending() and send()); otherwise the ports are found by name and
     reopened on their own (midi.Ports). `reg` reads through its pointer
-    once it has one (plan 44 D5a, `point`).
+    once it has one (`point`).
     """
 
     reg = Through("reg")
@@ -341,7 +341,7 @@ class Bridge:
     def __init__(self, registry: Registry, cfg: dict | None = None, *,
                  inp=None, out=None, clock=time.monotonic):
         self.reg = registry
-        c = {**DEFAULTS["bridge"], **(cfg or {})}
+        c = {**BRIDGE, **(cfg or {})}
         self.sender = Sender.of(c, clock)        # the outbound gate (raises on a bad encoding)
         self.encoding, self.channel, self.cc = (self.sender.encoding, self.sender.channel,
                                                 self.sender.cc)
@@ -350,7 +350,6 @@ class Bridge:
         self.clock = clock
         self.ports = Ports(c["in"] or None, c["out"] or None, inp=inp, out=out, clock=clock)
         self.decoder = Decoder(int(c["in_lanes"]), self.channel, self.cc)
-        self._n = 0                              # the analyzer's lane count, last seen
         self._fed = False                        # the router holds our vector
         self.sent = 0                            # messages out — counted; no panel shows it yet
         if not self.ports.injected and self.ports.connect():
@@ -392,17 +391,17 @@ class Bridge:
 
     # ---- per frame ----
 
-    def step(self, analyzer, router=None) -> None:
+    def step(self, audio, router=None) -> None:
         """Once a frame, a bridge on its own: drain the input into the
-        router's ext vector, send the `send` list's lanes. `analyzer` is
-        the live one or None while no audio source runs. (On the device
+        router's ext vector, send the `send` list's lanes. `audio` is the
+        audio engine. (On the device
         registry the halves run apart: `reconnect` in the scene-setter
         slot, `receive` + `publish` in the feed slot, `send_values` from
         the sink rows after ``reg.apply()`` — devices.BridgeDevice.)"""
         self.reconnect()
         if router is not None:
             self.receive(router)
-        self.transmit(analyzer)
+        self.transmit(audio)
 
     def point(self, pointer, panel=None) -> None:
         """Its messages land on the deck `pointer` is on from now on."""
@@ -417,8 +416,8 @@ class Bridge:
         return False
 
     def publish(self, router) -> None:
-        """The ext lanes' labels and rests, like every source (plan 27 B3:
-        the ROUTING page reads the count from here, not a constant). An
+        """The ext lanes' labels and rests, like every source (the
+        ROUTING page reads the count from here, not a constant). An
         ext lane rests at 0 — what a push row with no rest of its own has
         always been centred on."""
         if router.labels.get("ext") != self.labels:
@@ -439,29 +438,30 @@ class Bridge:
             router.feed("ext", self.decoder.values)
             self._fed = True
 
-    def lanes(self, analyzer) -> list[float]:
-        """This frame's outbound readings, one per slot, in [0, 1]."""
-        if analyzer is not None:
-            self._n = analyzer.n
+    def lanes(self, audio) -> list[float]:
+        """This frame's outbound readings, one per slot, in [0, 1]; `audio`
+        is the audio engine (`AudioEngine.lanes_of`), or None."""
+        from .routing import band_count
         out: list[float] = []
+        lanes_of = getattr(audio, "lanes_of", None)
         for spec in self.send_spec:
             scheme, _, addr = spec.partition(":")
-            if scheme == "lane":
-                idx = range(self._n) if addr == "*" else [int(addr)]
-                for i in idx:
-                    v = 0.0 if analyzer is None or not 0 <= i < analyzer.n else analyzer.lanes[i]
-                    out.append(float(v) / CEIL)
+            if scheme.partition("@")[0] == "lane" and "@" in scheme:
+                vec = lanes_of(scheme) if lanes_of is not None else None
+                n = len(vec) if vec is not None else band_count(audio, scheme)
+                for i in (range(n) if addr == "*" else [int(addr)]):
+                    out.append(float(vec[i]) if vec is not None and 0 <= i < len(vec) else 0.0)
             elif scheme == "param":
                 p = self.reg.get(addr)
                 out.append(0.0 if p is None or p.kind is Kind.TRIGGER else p.eff_norm)
         return out
 
-    def transmit(self, analyzer) -> None:
+    def transmit(self, audio) -> None:
         """The `send` list's lanes out: what changed, at most `rate` times
         a second per lane (a bridge on its own; `step`)."""
         if self.ports.out is None:
             return
-        self.send_values(self.lanes(analyzer)[: self.room])
+        self.send_values(self.lanes(audio)[: self.room])
 
     def send_values(self, values) -> None:
         """This frame's readings out — a list (lane k = index k) or a dict

@@ -1,38 +1,42 @@
-"""tools/app_driver.py's example script: the instanced field on the VIEW
-page, by mouse and keys — the count typed in, Fit, a lattice picked from
-the Layout menu, its depth dragged, then 4096 copies of cubic.
+"""tools/app_driver.py's example script: the instanced field on an instancing
+node's panel, by mouse and keys — the node put between the shape and the scene,
+the count typed in, Fit, a lattice picked from the Layout menu, its perspective
+dragged, then 4096 copies of cubic.
 
     uv run python tools/app_driver.py tools/drive_instances.py --out /tmp/instances
 """
 
 from hyperspace.field import NAMES
-from hyperspace.ui import PAGE_KEYS
 
 
-def script(d, panel):
-    reg = panel.reg
-    reg["camera.zoom"].set_value(1.0)          # a known camera, whatever the home opened on
-    reg["camera.yaw"].set_value(0.45)
-    reg["camera.pitch"].set_value(0.3)
-    reg["ui.page"].set(PAGE_KEYS.index("view"))     # the VIEW section, the pane's view
+def script(d, panel, h):
+    yield from h.set("shape.1.scale", 1.0)          # a known placement, whatever the home opened on
+    yield from h.set("shape.1.orientation.y", 0.45)
+    yield from h.set("shape.1.orientation.x", 0.3)
+    node = yield from h.add("instances")            # the node between the shape and its scene
+    print("add:", node)
+    yield from h.unwire("rout:shape.1", "rin:scene/geometry")
+    yield from h.wire("rout:shape.1", f"rin:{node}/geometry")
+    yield from h.wire(f"rout:{node}", "rin:scene/geometry")
+    panel.select_graph_node(f"render:{node}")       # its panel, the pane's view
     yield from d.wait(20)
-    yield from d.enter("view.instances", 12, frames=20)
+    yield from d.enter(f"{node}.count", 12, frames=20)
     yield from d.park()
     yield from d.wait(40)
-    yield from d.click("view.inst_fit", frames=20)
+    yield from d.click(f"{node}.fit", frames=20)
     yield from d.park()
     yield from d.wait(60)
-    yield from d.pick("view.inst_layout", NAMES.index("fcc"), frames=20)
+    yield from d.pick(f"{node}.layout", NAMES.index("fcc"), frames=20)
     yield from d.park()
     yield from d.wait(40)
-    yield from d.enter("view.instances", 153, frames=20)     # the count taper's detent: 299
+    yield from d.enter(f"{node}.count", 153, frames=20)     # the count taper's detent: 299
     yield from d.park()
     yield from d.wait(40)
-    yield from d.slide("view.inst_persp", 1.0, frames=30)
-    yield from d.slide("view.inst_persp", 0.15, frames=30)
+    yield from d.slide(f"{node}.perspective", 1.0, frames=30)
+    yield from d.slide(f"{node}.perspective", 0.15, frames=30)
     yield from d.park()
     yield from d.wait(40)
-    yield from d.pick("view.inst_layout", NAMES.index("cubic"), frames=20)
-    yield from d.enter("view.instances", 304, frames=20)     # the top: 4096
+    yield from d.pick(f"{node}.layout", NAMES.index("cubic"), frames=20)
+    yield from d.enter(f"{node}.count", 304, frames=20)     # the top: 4096
     yield from d.park()
     yield from d.wait(90)

@@ -1,4 +1,4 @@
-"""Slots for hot classes, in a module no reload re-executes (row 802).
+"""Slots for hot classes, in a module no reload re-executes.
 
 A hot class can't add to its object's layout over another hot class: once the base
 has reloaded, Python refuses the re-class (`hotreload.py`'s contract). A class that
@@ -10,8 +10,8 @@ restart.
 from __future__ import annotations
 
 
-class DeckInstallSlots:
-    """`library.DeckInstall`'s own fields. The view shares its show's `__dict__`, so
+class DeckMetaStateSlots:
+    """`library.DeckMetaState`'s own fields. The view shares its meta controller's `__dict__`, so
     nothing of its own can live there."""
 
     __slots__ = ("lib", "meta")

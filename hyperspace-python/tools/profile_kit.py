@@ -6,8 +6,8 @@ the vertices its draw lists hold.
     xvfb-run -a uv run python tools/profile_kit.py --frames 400
 
 Each run is its own process (``HYPERSPACE_KIT`` is read when the fonts
-load), on the headless rig the panel's tests use (`tests/test_ui_shell.
-build_rig`): the panel the whole window at 1600 × 900, the pane at its
+load), on the headless rig the panel's tests use (`tests/support/ui_shell.py`'s
+`build_rig`): the panel the whole window at 1600 × 900, the pane at its
 default width, every section focused in turn. A frame is `new_frame`,
 `Panel.draw`, `render` — `render` builds the draw data, which is where a
 draw list's vertex count turns into work — and nothing is drawn to a GPU:
@@ -36,7 +36,7 @@ def measure(frames: int, warm: int) -> dict:
     sys.path.insert(0, str(ROOT / "tests"))
     os.environ.setdefault("HYPERSPACE_HOME", tempfile.mkdtemp())
     from imgui_bundle import imgui
-    from test_ui_shell import build_rig
+    from support.ui_shell import build_rig
 
     from hyperspace import ui_graph, ui_kit, ui_pane
     from hyperspace.ui import PAGE_KEYS
@@ -58,7 +58,7 @@ def measure(frames: int, warm: int) -> dict:
         frame()
         ui_graph._state(r.panel)["side_w"] = ui_graph.SIDE_W
         for key, *_ in ui_pane.SECTIONS:
-            r.reg["ui.page"].set(PAGE_KEYS.index("graph" if key == ui_pane.SELECTION else key))
+            r.panel.go_page(PAGE_KEYS.index("graph" if key == ui_pane.SELECTION else key))
             for _ in range(warm):
                 frame()
             ms, vtx = [], []

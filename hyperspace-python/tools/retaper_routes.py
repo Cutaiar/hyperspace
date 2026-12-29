@@ -1,15 +1,13 @@
 #!/usr/bin/env python3
 """Measure a library's route depths along the new effect tapers, once
-(wave 0 T1: coarse and fine control through tapers).
+(coarse and fine control through tapers).
 
     uv run python tools/retaper_routes.py [--library PATH] [--rows] [--write]
 
-**The owner runs this on the library before the next show**, with both
-Macs on this build (a dry run first, then `--write`). Until then every
-old file is read as it was at each load (`params.retaper_depths` in
-`LoadedPatch.load_doc`, `patches.read`, the desk templates' expansion and
-`Bindings.from_json`), so nothing is lost; this rewrite makes it
-permanent, with a backup, so the whole library moves together.
+tools/migrate_library.py runs it first; run alone, a dry run first, then
+`--write`, with every Mac on this build. The app reads every depth as
+measured along the tapers; this rewrite (`migration.retaper`) converts an
+unmarked document, with a backup, so the whole library moves together.
 
 Why: each effect's `speed` (linear −8 … +8) and its amount-type params
 (linear 0 … hi) are on tapers now — `fx.T_SPEED`, a signed exponential
@@ -17,22 +15,21 @@ with the stop in the middle, and `fx.amount_taper`, a zero-safe log — so
 a knob reaches 0.05× or 5 % as easily as 0.5. A route's depth is in the
 target's normalised units, and the tapers sit between those units and the
 real ones, so the same depth number now means another real-unit change
-(triage addendum, tension 8). Bases are stored in real units and are
+Bases are stored in real units and are
 safe; depths are not. The documents visited, each without the marker
 ``units["fx.depth"] == "taper"`` (a marked one is left as it is, so a
 second run finds nothing to do):
 
-- the loadable patches, ``<library>/presets/*.json``;
+- the loadable patches, ``<library>/loadable/*.json``;
 - the patches, ``<library>/patches/*.json`` (a patch saved on this build
   carries the marker; `patches.read` converts an older one when it is
   spawned);
 - the desk templates, ``<library>/desk/*.json`` (expanded into a loadable patch's
   desk at load; a `set` row's value is a norm);
-- the meta table, ``<home>/bindings.json`` — the machine home's, not
-  the library's — whose `set` rows (and any hand-edited performer row) are
-  measured about the effect's default, there being no base of its own.
-  A show holds no rows (its `session` is a snapshot of shared meta params),
-  so there is nothing to visit there.
+- an older build's meta table, ``<home>/bindings.json`` — the machine
+  home's, not the library's — whose `set` rows (and any hand-edited
+  performer row) are measured about the effect's default, there being no
+  base of its own. The migration lifts it into ``meta.desk`` afterwards.
 
 In each (not ``trash/``, not a backup, not a dot-file):
 
@@ -76,10 +73,8 @@ out and printed before anything is written, one line per file. ``--write``
 then copies the whole library folder to ``~/Hyperspace/library-backup-
 <stamp>/`` (the machine's home, never inside the library;
 `migrate_library.backup`), keeps ``bindings.json`` beside itself as the
-app does before it rewrites it (`routing.backup`, ``bindings.json.bak-v3``),
-says where, and writes. The test corpus (``tests/corpus/loadable``) was
-rewritten with this tool in the PR that brought the tapers, so the goldens
-draw the migrated depths; it is never touched again by a run on a library.
+migration tool does before it rewrites it (`tools.migration.bindings.backup`,
+``bindings.json.bak-v3``), says where, and writes.
 """
 
 from __future__ import annotations
@@ -98,7 +93,9 @@ if str(ROOT) not in sys.path:
 from hyperspace import routing
 from hyperspace.fx import FxState, retaper_of
 from hyperspace.loadable import dumps as loadable_text
-from hyperspace.params import DEPTH_TAPER, DEPTH_UNIT, UNITS_KEY, retaper_depths
+from hyperspace.params import DEPTH_TAPER, DEPTH_UNIT, UNITS_KEY
+from tools.migration.bindings import backup as bindings_backup
+from tools.migration.retaper import retaper_depths
 
 PATCHES = "patches"
 DESK = "desk"
@@ -232,7 +229,7 @@ def json_files(folder: Path) -> list[Path]:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--library", type=Path, default=None,
-                    help="the library folder (default: config.toml's [library] path, else the home)")
+                    help="the library folder (default: machine.json's library.path, else the home)")
     ap.add_argument("--write", action="store_true",
                     help="write the files (after a backup); the default is a dry run")
     ap.add_argument("--rows", action="store_true", help="say every row that moves")
@@ -280,7 +277,7 @@ def main(argv: list[str] | None = None) -> int:
             continue
         if c.kind == "bindings":
             schema = str(json.loads(path.read_text()).get("schema", "")).rpartition("/")[2] or "0"
-            if routing.backup(path, schema) is None:
+            if bindings_backup(path, schema) is None:
                 print(f"{path.name}: not rewritten — no backup could be made")
                 continue
         ml.write(path, c.text.encode())

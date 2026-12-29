@@ -1,60 +1,58 @@
-"""The deck: one look's objects, built in one order (plan 44 D1).
+"""The deck: one look's objects, built in one order.
 
-A `Deck` bundles what plan 44 §2 marks "per deck", as the objects exist
-today: the registry (`reg`), the view state (`view`), the binding table
-(`table`), the router and the sources it reads (`sources`, plan 44
-D2), the three modulator banks (`lfos`, `envs`,
-`seq`), the loadable patches and their graph section (`presets`, `loaded_patch.graph`),
-the learn, the undo and the marks it restores through, and — in the app,
-never headless — the renderer, and the clock the banks step on. D1 changes no behaviour:
-there is one deck, `app.main` builds it, and `app.Host` and `ui.Panel`
-keep their flat handles, assigned from it.
+A `Deck` bundles what is "per deck": the registry (`reg`), the view state
+(`view`), the binding table (`table`), the router and the sources it reads
+(`sources`), the three modulator banks (`lfos`, `envs`, `seq`), the loadable
+patches and their graph section (`loaded_patch`, `loaded_patch.graph`), the
+learn, the undo and the marks it restores through, and — in the app, never
+headless — the renderer, and the clock the banks step on. `app.main` builds
+the first deck, and `app.Host` and `ui.Panel` keep their flat handles,
+assigned from it.
 
 `Deck.build` holds the lines of `app.main` from the view state to
 `undo.install` in their order, which is the registry's order (what
 `library.attach` calls "default") and the attach order. Where `main`
 builds a meta controller object between two deck lines — the hands' setup, the
-outputs' params, the panel, the devices — `build` calls the caller's hook
+outputs' params, the experiments' objects, the devices — `build` calls the caller's hook
 at that very place (the meta controller's own wiring that declares no param, such as
-the library's band hooks, stays with the caller, before `build`), so the headless rig (`tests/test_undo.boot`) and the
+the library's band hooks, stays with the caller, before `build`), so the headless rig (`tests/support/undo.boot`) and the
 app run the same lines and cannot drift apart. A hook the caller leaves
 out is a step that meta controller does not have.
 
-`Deck.targets()` is the deck itself and then the hot-reload tuples `main`
-listed for these objects, in the order it listed them; `main` hands the
-reloader the deck's and then the meta controller's. A save of this file re-classes
+`Deck.targets()` is the deck itself and then the hot-reload tuples for
+these objects; `main` hands the reloader the deck's and then the meta
+controller's. A save of this file re-classes
 the live deck, and a field added to `Deck` with a default is back-filled
 on it (`hotreload._backfill_dataclass`); but `build` does not re-run, so
 what a new field should hold on a running deck arrives only with a
-restart, and a PR that adds one says "restart" (plan 44 §8).
+restart, and a change that adds one says "restart".
 
-Plan 44 D4 adds the second deck and the fade. `Deck.beside` builds a deck
-beside the first over the same meta controller, sources and clock, with a renderer on
-the same context; nothing points at it — no controller, no page, no undo —
-and it writes no file. `Mix` holds `output.xfade` (`register_xfade`) and
-`Fade` runs it: at 0 nothing of deck 2 is drawn; above 0 deck 2's renderer
-draws every output into a frame texture at that output's size, which the
-on-air deck's pass mixes in before the dim (`Renderer.mix_pass`), and the one
-dream worker is lent to it. A raise in deck 2's draw leaves the on-air deck's
-picture alone and is said on `Fade.error`.
+`Deck.beside` builds a second deck beside the first over the same meta
+controller, sources and clock, with a renderer on the same context; nothing
+points at it — no controller, no page, no undo — and it writes no file.
+`Mix` holds `output.xfade` (`register_xfade`) and `Fade` runs it: at 0
+nothing of deck 2 is drawn; above 0 deck 2's renderer draws every output
+into a frame texture at that output's size, which the on-air deck's pass
+mixes in before the dim (`Renderer.mix_pass`), and the one dream worker is
+lent to it. A raise in deck 2's draw leaves the on-air deck's picture alone
+and is said on `Fade.error`.
 
-Plan 44 D5a adds `MetaController`, what owns the two decks and every holder's
-pointer (`pointer.Pointer`). Every pointer starts on deck 1 and nothing in the
-app moves one yet. D5b splits undo: a stack per deck, scoped to its loadable patch
-(`in_patch`), and one for the meta controller (`meta_stack`), so three.
-Plan 55 adds the players (`players.Players`): a controller's pointer goes where
-its player's duty says.
+`MetaController` owns the two decks and every holder's pointer
+(`pointer.Pointer`). Undo is split: a stack per deck, scoped to its loadable
+patch (`in_patch`), and one for the meta controller (`meta_stack`), so
+three. The players (`players.Players`) say where a controller's pointer goes:
+a controller's pointer goes where its player's duty says.
 
-D5c makes it a DJ mixer's crossfader, with no swap: `output.xfade` 0 is deck 1
+The crossfader is a DJ mixer's, with no swap: `output.xfade` 0 is deck 1
 alone, 1 deck 2 alone, and on air is whichever the fader is closer to
 (`MetaController.follow_fader`, `MIDDLE`). `Fade` mixes the other deck over the
-one on air by `Fade.k`, the other's share. Two verbs, and no others (the owner,
-2026-11-04): the crossfade, by hand or timed (`crossfade`, `tick`), and
-`copy_on_air`. D5d wires them: `app.frame` ticks the meta controller first, the
-desk's crossfader is `output.xfade`, and GRAPH's head has both verbs and which
-deck the panel is on. A bank verb from a row never changes what is on air: it
-loads off air (`row_load`, the owner, 2026-11-06). Every change of stack latches the
-stack you come to (`undo`'s latch, row 753).
+one on air by `Fade.k`, the other's share. Two verbs, and no others: the
+crossfade, by hand or timed (`crossfade`, `tick`), and `copy_on_air`.
+`app.frame` ticks the meta controller first, the desk's crossfader is
+`output.xfade`, and GRAPH's head has both verbs and which deck the panel is
+on. A bank verb from a row never changes what is on air: it loads off air
+(`row_load`). Every change of stack latches the stack you come to (`undo`'s
+latch).
 """
 
 from __future__ import annotations
@@ -64,25 +62,127 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, fields, replace
 from typing import Any
 
-from . import envelope, geometry, grip, lfo, poi, sequencer, tempo, totem
+import numpy as np
+
+from . import envelope, fractal, grip, lfo, poi, sequencer, shapestore, tempo, totem
 from . import undo as undos
 from .fx import FxState
-from .ghost import GhostState
+from .graph import effect_of, wire_node_kind
 from .learn import Learn
-from .library import DeckInstall, Marks, MetaMarks
+from .library import DeckMetaState, Marks, MetaMarks
 from .loadable import LoadedPatch
-from .lookback import DreamState
-from .outputs import Offscreen, View, preview_size
-from .params import MetaRegistry, Registry, build_registry, part_of
+from .media import channels as media_channels
+from .outputs import Offscreen, OutputDraw, preview_size
+from .params import MetaRegistry, Registry, build_registry, part_of, store_kind
 from .players import THERE, UNPLUGGED, Duty, Players
 from .pointer import Pointer, deck_number
 from .routing import Bindings, Router, Sources
-from .view import ViewState
+from .view import SHAPE_KIND, InstancesState, PatternState, ShapeState, ViewState
+
+
+def _unseen(shape) -> None:
+    """After an undo or redo restores the shape's placement: its dive
+    takes it as it is on the next step, not as a zoom about the middle of the
+    screen since the view it last saw."""
+    d = getattr(shape, "dive", None)
+    if d is not None:
+        d.seen = None
+
+
+class DiveFrame:
+    """What an undo step holds beside the shapes' placements (`undo.Undo`'s
+    `beside`), for each shape node by its id: its dive framing
+    (`fractal.Dive.frame`), the pans made inside a fractal, which no param
+    holds, and which life of the dive it was (`Dive.lives`). Put back only
+    when a restore writes a placement, so an undone pan takes its framing
+    with it and an unrelated edit leaves the framing alone."""
+
+    def __init__(self, view):
+        self.view = view            # the deck's `view.ViewState`: its shapes, read each time
+
+    def _shapes(self) -> dict:
+        nodes = getattr(self.view, "nodes", {})
+        return {sid: st for sid, st in sorted(nodes.items())
+                if store_kind(sid) == SHAPE_KIND and getattr(st, "dive", None) is not None}
+
+    @property
+    def ids(self) -> tuple[str, ...]:
+        """Every shape's placement params a dive moves (`fractal.place_ids`)."""
+        return tuple(pid for sid in self._shapes() for pid in fractal.place_ids(sid))
+
+    @staticmethod
+    def _take(shape):
+        d = getattr(shape, "dive", None)
+        fr = getattr(d, "frame", None)
+        if fr is None:
+            return None
+        path = getattr(d, "path", [])
+        turn = getattr(shape, "dive_turn", None)
+        return {"frame": tuple(float(x) for x in fr), "lives": getattr(d, "lives", 0),
+                # the space's own turn (`ShapeState.dive_turn`), which no param holds
+                "dive_turn": None if turn is None else tuple(float(x) for x in
+                                                             np.asarray(turn).ravel()),
+                # (the rooted cell, cheaply: how deep and its last few levels)
+                "cell": (len(path), tuple(path[-8:])),
+                "diving": bool(getattr(shape, "frac_dive", 0.0))}
+
+    def take(self):
+        got = {sid: self._take(st) for sid, st in self._shapes().items()}
+        got = {sid: v for sid, v in got.items() if v is not None}
+        return got or None
+
+    @staticmethod
+    def _continues(then, now) -> bool:
+        if not (isinstance(then, dict) and isinstance(now, dict)
+                and then.get("lives") == now.get("lives")):
+            return False
+        return bool(now.get("diving")) or then.get("cell") != now.get("cell")
+
+    @classmethod
+    def continues(cls, then, now) -> bool:
+        """Are the follows made between `then` and `now` a dive's own motion,
+        to keep on a restore? Only within one dive (`lives`): across a load,
+        another shape or the top a restore puts the camera back as it was. And
+        not while the dive stands still in the same cell: there the follows
+        were the edit's own (the zoom about the middle and its settle), the
+        camera then and now are in one frame, and it goes back exactly. Any
+        shape's dive that continues keeps the follows: only a dive moves a
+        base by a follow, so another shape's bases have none to keep."""
+        if not (isinstance(then, dict) and isinstance(now, dict)):
+            return False
+        return any(cls._continues(then[sid], now[sid]) for sid in then if sid in now)
+
+    def put(self, doc, kept: bool = False, load: bool = False) -> None:
+        """Each shape's framing back, and its dive told how to read the camera
+        the restore wrote: `kept` (the same dive, the follows since kept), a
+        restored zoom or turn is taken about the middle of the screen, as the
+        edit it undoes was — so the cell lands back where it was — and a
+        restored pan as it is; otherwise the whole camera as it is (`_unseen`).
+        `load` (the restore undoes or redoes a load): each shape's space turn
+        back too (`ShapeState.dive_turn`). Any other restore leaves it, so
+        undoing an edit mid-dive never turns the space back."""
+        doc = doc if isinstance(doc, dict) else {}
+        for sid, shape in self._shapes().items():
+            d = shape.dive
+            own = doc.get(sid)
+            fr = own.get("frame") if isinstance(own, dict) else None
+            if fr is not None and len(fr) == 4:
+                d.frame = np.array(fr, dtype=np.float64)
+            turn = own.get("dive_turn") if isinstance(own, dict) else None
+            if load and turn is not None and len(turn) == 9 and hasattr(shape, "dive_turn"):
+                shape.dive_turn = np.array(turn, dtype=np.float64).reshape(3, 3)
+            seen = getattr(d, "seen", None)
+            if not kept or seen is None:
+                _unseen(shape)
+                continue
+            # (the pan as it lands: a route on it writes the object at the next
+            # `apply`, so the dive takes it then — `fractal.centre`, p None)
+            d.seen = (seen[0], None, seen[2])
 
 
 def in_patch(p) -> bool:
-    """Is `p` a param of the loadable patch, what a `Deck`'s undo stack watches (plan 44
-    D5b)? A meta param is on the meta controller's stack (`meta_stack`)."""
+    """Is `p` a param of the loadable patch, what a `Deck`'s undo stack watches?
+    A meta param is on the meta controller's stack (`meta_stack`)."""
     return part_of(p) == "patch"
 
 
@@ -90,19 +190,18 @@ def in_patch(p) -> bool:
 class DeckHooksMade:
     """What the caller's hooks returned, as `Deck.build` called them: the
     meta controller's objects built between the deck's lines (the hands' setup, the
-    outputs, the panel, the devices). `build` threads each to the hooks
+    outputs, the devices). `build` threads each to the hooks
     after it that take it, and fills this record when the caller hands
     one in (`made=`), so the caller keeps them without shared state."""
 
     hands: Any = None
     outputs: Any = None
-    panel: Any = None
     devices: Any = None
 
 
 @dataclass
 class Deck:
-    """One look and its controls (plan 44 §1), today's singletons bundled.
+    """One look and its controls.
     `renderer` is None on a headless deck (no GL)."""
 
     reg: Registry
@@ -112,23 +211,19 @@ class Deck:
     lfos: lfo.LFOs
     envs: envelope.Envelopes
     seq: sequencer.Sequencer
-    # the tap-tempo clock the banks step on. Built here today, in main's
-    # order; plan 44 §2 calls it shared — D3+ passes the meta controller's one in
-    # (`build(clock=…)`) rather than building one per deck
+    # the tap-tempo clock the banks step on; the meta controller's one is
+    # passed in (`build(clock=…)`) rather than one built per deck
     clock: tempo.Clock
     loaded_patch: LoadedPatch
     learn: Learn
     undo: undos.Undo
     marks: Marks
     renderer: Any = None
-    # what the sources said this frame (routing_sources.Sources, plan 44
-    # D2): the router's shared half, the one the devices and the analyzer
-    # feed. Built here while there is one deck (`build(sources=…)` hands a
-    # meta controller's one in, so two routers read one feed); plan 44 §2 calls it shared
+    # what the sources said this frame (routing_sources.Sources): the
+    # router's shared half, the one the devices and the analyzer feed.
+    # `build(sources=…)` hands a meta controller's one in, so two routers
+    # read one feed
     sources: Sources | None = None
-    # the bands' names in strip order (`undo.Undo.tag`): the shape the meta
-    # controller's stack keeps `band.*` values for (`meta_stack`)
-    band_shape: Callable[[], Any] | None = None
 
     @property
     def graph(self):
@@ -137,124 +232,122 @@ class Deck:
 
     @property
     def meta_reg(self) -> MetaRegistry | None:
-        """The meta controller's params this deck's registry holds by reference (plan 44
-        D3, `params.MetaRegistry`): one for every deck."""
+        """The meta controller's params this deck's registry holds by reference
+        (`params.MetaRegistry`): one for every deck."""
         return self.reg.meta_reg
 
     @property
     def meta_table(self):
         """The meta controller's half of the binding table this deck's table holds by
-        reference (plan 44 D3, `routing.MetaTable`): the meta rows
-        and `bindings.json`."""
+        reference (`routing.MetaTable`): the meta rows
+        and `meta.desk`."""
         return self.table.meta_table
 
     @classmethod
     def build(cls, *, library, control, audio, table: Callable[[Registry], Bindings],
               renderer=None, media=None, restart: Callable[[], Any] | None = None,
-              dream=None, fx=None, ghost=None,
+              fx=None,
               clock: tempo.Clock | None = None, lfos: lfo.LFOs | None = None,
               sources: Sources | None = None,
               meta_reg: MetaRegistry | None = None,
               hands: Callable[[Registry], Any] | None = None,
               outputs: Callable[[Registry], Any] | None = None,
-              panel: Callable[..., Any] | None = None,
+              experiments: Callable[..., Any] | None = None,
               devices: Callable[..., Any] | None = None,
               made: DeckHooksMade | None = None,
               attach: bool = True, startup: bool = True, install: bool = True,
-              on_air: bool = True, tag: Callable[[], Any] | None = None,
+              on_air: bool = True,
               warm: bool = False) -> Deck:
         """`app.main`'s deck lines, in their order. `library`, `control`
-        and `audio` (anything with a `.chain`) are the meta controller's, built and
-        wired to each other first (the band hooks, `control.library`);
+        and `audio` (the audio engine) are the meta controller's, built and
+        wired to each other first (`control.library`);
         `table(reg)` loads the binding table and declares the desk's
         params on `reg`. `renderer` (the app's; None headless) supplies the
-        look-back's, the effects' and the hands' states;
-        headless, `dream` / `fx` / `ghost` stand in for them (a fresh one
-        each when None) — given with a renderer they are a ValueError,
-        since the renderer's states are the ones it draws. `media` is the channels' `MediaState`, `restart`
+        effects' state; headless, `fx` stands in for it (a fresh one when
+        None) — given with a renderer it is a ValueError, since the
+        renderer's state is the one it draws. Every hands node's state is
+        the view's node store's, handed to the renderer by the loaded
+        patch's graph. `media` is the channels' `MediaState`, `restart`
         the `app.restart` param's callback, `clock` / `lfos` a clock and
         an LFO bank to use in place of new ones, `sources` the shared
-        sources the router reads (plan 44 D2; new ones when None) — their
+        sources the router reads (new ones when None) — their
         clock, when they have one, is the deck's unless `clock` is given,
-        and a different `clock` is refused there. `meta_reg` (plan 44 D3) is
+        and a different `clock` is refused there. `meta_reg` is
         the meta controller's params (`params.build_meta`) this deck's registry
-        follows; None: `build_registry` makes them (the one deck there is
-        today). The hooks, each called
+        follows; None: `build_registry` makes them. The hooks, each called
         where `main` builds that meta controller object, each returning what it made:
         `hands(reg)` the hands' setup, `outputs(reg)` the outputs' params
-        and switches, `panel(reg, view, clock=, lfos=, envs=, seq=,
-        output=)` the panel (its `ui.*` params, and its handles on what
-        exists by then; `output` is what `outputs` returned), and
-        `devices(reg, router, learn, panel=, hand_settings=)` the devices —
-        before the startup loadable patch lands (`panel` and `hand_settings` are
-        what those hooks returned). A hook left out passes None on; `made`
+        and switches, `experiments(reg, view, output=)` the experiments' params
+        and the engine's objects beside them (`output` is what `outputs`
+        returned), and `devices(reg, router, learn, hand_settings=)` the devices —
+        before the startup loadable patch lands (`hand_settings` is what `hands`
+        returned). A hook left out passes None on; `made`
         (a `DeckHooksMade`) collects every hook's return for the caller.
 
         Three steps act on what there is one of in the process, and are
         switches so a second deck can leave them alone: `attach` (the
         library binds this registry, "default" is its state now),
-        `startup` (the show's startup loadable patch lands on this deck) and
+        `startup` (what the launch opens lands on this deck) and
         `install` (this deck's undo is the one `undo.push` and the
         `edit.*` triggers reach). All three default on, as `main` has them;
-        a second deck built beside the first passes all three False, and
-        D2+ decides their real shape. `on_air` (plan 44 D3, review of #351):
-        this deck is the meta controller's lead — its `apply` lands the meta controller's
-        params once a frame; a deck built beside it passes False. `warm`: build every shape's geometry
-        on a background thread once the startup loadable patch has landed."""
+        a second deck built beside the first passes all three False.
+        `on_air`: this deck is the meta controller's lead — its `apply` lands the meta controller's
+        params once a frame; a deck built beside it passes False. `warm`: open this Mac's store of
+        every shape's geometry, or have it built (`shapestore.start`)."""
         if renderer is not None:
-            given = [k for k, v in (("dream", dream), ("fx", fx), ("ghost", ghost))
-                     if v is not None]
-            if given:
-                raise ValueError(f"Deck.build: {', '.join(given)} given with a renderer, "
-                                 "whose own states the deck's params must drive")
-            dream, fx, ghost = renderer.lookback.state, renderer.fx.state, renderer.ghost.state
-        # one clock for every deck (plan 44 §2): a clock other than the shared
+            if fx is not None:
+                raise ValueError("Deck.build: fx given with a renderer, whose own state "
+                                 "the deck's params must drive")
+            fx = renderer.fx.state
+        # one clock for every deck: a clock other than the shared
         # sources' is refused before anything registers on it
         if (sources is not None and clock is not None and sources.clock is not None
                 and clock is not sources.clock):
             raise ValueError("Deck.build: the sources step every bank on their own clock; "
                              "a different `clock` was given")
         library = library.base           # (a deck's own view, `Deck.beside`: the one library)
-        on_deck = library.on_deck()      # this deck's bank and loadable patches (plan 44 D5a)
+        on_deck = library.on_deck()      # this deck's bank and loadable patches
         s = ViewState()
-        reg = build_registry(s, control, audio, on_deck.install,
-                             dream=dream if dream is not None else DreamState(),
-                             fx=fx if fx is not None else FxState(),
-                             ghost=ghost if ghost is not None else GhostState(),
+        fx = fx if fx is not None else FxState()
+        reg = build_registry(s, control, audio, on_deck.meta_state,
+                             fx=fx,
                              media=media, restart=restart, meta_reg=meta_reg)
         beside = meta_reg is not None and not on_air    # a deck beside the first (`beside`)
         if on_air and reg.meta_reg is not None:
-            # (review of #351: the deck on air lands the meta controller's params —
+            # (the deck on air lands the meta controller's params —
             # named, never "whichever registry followed first")
             reg.meta_reg.on_air_reg = reg
         made = made if made is not None else DeckHooksMade()
         if hands is not None:
             made.hands = hands(reg)            # before attach: "default" includes them
-        # the tap-tempo clock and the LFO bank (tempo.py, lfo.py; four by
-        # default, up to 16, plan 31 B): their knobs are params too, so a
-        # loadable patch carries a tempo and an LFO arrangement
-        # one clock for every deck (plan 44 §2): shared sources that have
+        # the tap-tempo clock (tempo.py, the meta controller's) and the LFO
+        # bank (lfo.py: a new patch's, none, up to 16, each LFO's knobs params
+        # a loadable patch carries); the bank starts as a new patch does, so
+        # the first LFO added is LFO 1
+        # one clock for every deck: shared sources that have
         # one bring it, and the router refuses any other (`Router.use_bank`)
         if clock is None and sources is not None:
             clock = sources.clock
         clock = clock if clock is not None else tempo.Clock()
-        lfos = lfos if lfos is not None else lfo.LFOs()
+        lfos = lfos if lfos is not None else lfo.LFOs(n=0)
         if not beside:                         # the meta controller's, declared by the first deck
             tempo.register(reg, clock)
         lfo.register(reg, lfos, clock)
-        # plan 31: the envelope bank (the five lane envelopes, plus extras) and
+        fx.follow(clock, lfos)          # an effect's clock may be synced to either,
+        s.follow(clock, lfos)           # as may a shape's spin and a pattern's
+        # the envelope bank (the five lane envelopes, plus extras) and
         # the step sequencer that fires them — registered beside the LFOs and
         # before attach, so "default" holds their knobs and an empty pattern
         envs = envelope.Envelopes()
         seq = sequencer.Sequencer()
         envelope.register(reg, envs, clock)
         sequencer.register(reg, seq, clock)
-        # plan 60: the hand rig's grip, a patch's own (each deck's; the on-air
+        # the hand rig's grip, a patch's own (each deck's; the on-air
         # deck's acts on the one world, `app._step_world`) — before attach, so
         # "default" holds it off
         grip.register(reg, grip.GripState())
         # the render window's placement registers before attach, so "default"
-        # includes output.* and reset / the dirty dot see them (audit L6)
+        # includes output.* and reset / the dirty dot see them
         if outputs is not None:
             made.outputs = outputs(reg)
         # one binding table for keys, pad, MIDI and lanes — read before
@@ -263,25 +356,29 @@ class Deck:
         bindings = table(reg)
         if attach:
             library.attach(reg)
-        if panel is not None:
-            # the panel's own ui.* params, and its handles on what exists now
-            made.panel = panel(reg, s, clock=clock, lfos=lfos, envs=envs, seq=seq,
-                               output=made.outputs)
+            # a voice added later is fresh at its kind's defaults, not at the
+            # values it was edited to before its group was first asked about
+            library.fresh_from("lfo", lfos.fresh_values)
+            library.fresh_from("env", envs.fresh_values)
+            # …and a media channel at a new channel's
+            library.fresh_from("channel", media_channels.fresh_values)
+        if experiments is not None:
+            experiments(reg, s, output=made.outputs)
         # the router: this deck's evaluator over the sources every source
-        # feeds (plan 44 D2) — the meta controller's when handed in, else its own
+        # feeds — the meta controller's when handed in, else its own
         sources = sources if sources is not None else Sources()
         router = Router(reg, bindings, sources=sources)
-        router.use_lfos(lfos, clock)           # they step inside the pass (plan 28 N0)
-        router.use_bank(envs, clock)           # …and so do the envelopes (plan 31)
+        router.use_lfos(lfos, clock)           # they step inside the pass
+        router.use_bank(envs, clock)           # …and so do the envelopes
         router.use_sequencer(seq, envs)        # after the banks begin, before the plan
-        # the loadable patches (loadable.py): the library's `presets/` files, landed on the
-        # registry and the table; the project's bank loads through it
+        # the loadable patches (loadable.py): the library's `loadable/` files, landed on the
+        # registry and the table; the meta controller's bank loads through it
         loaded_patch = LoadedPatch(on_deck, reg, router)
         if renderer is not None:
-            # plan 26 A4: a loadable patch's graph section sets the renderer's wiring and
-            # hands an extra hands node its own state (`Renderer.ghost_states`)
+            # a loadable patch's graph section sets the renderer's wiring and
+            # hands it every hands node's state (`Renderer.ghost_states`)
             loaded_patch.graph.attach(renderer)
-            # plan 44 D3: the bus cuts are the loaded patch's — the renderer
+            # the bus cuts are the loaded patch's — the renderer
             # reads them off the loadable patches (`graph.bus_cuts_of`: `LoadedPatch.bus_cuts`)
             renderer.bus_source = loaded_patch
             renderer.deck_reg = reg            # whose picture it is (the poi's guide)
@@ -290,49 +387,52 @@ class Deck:
         # refused (learn.py; the band.sel.* rule is the registry's `real`)
         learn = Learn(reg, router.table, lane=router.lane)   # hand:7 and hand:right.y: one axis
         if devices is not None:
-            made.devices = devices(reg, router, learn, panel=made.panel,
-                                   hand_settings=made.hands)
-        # the project's startup loadable patch (D11), once, now that everything it lands
-        # on exists; a missing one is said on the panel and the app runs on
-        if startup:
-            library.install.load_startup()
+            made.devices = devices(reg, router, learn, hand_settings=made.hands)
+        # what the launch opens (`MetaState.load_launch`: the meta controller's
+        # startup loadable patch, or this Mac's latest), once, now that everything
+        # it lands on exists; a missing one is said on the panel and the app runs on.
+        # A launch that opens none — no library, a meta controller that names
+        # none, or a startup patch that is gone — lands the default patch instead
+        # (`LoadedPatch.default`: a tesseract turning in the scene), so the
+        # app never comes up on an empty frame
+        if startup and not library.meta_state.load_launch():
+            loaded_patch.default()
         if warm:
-            # every shape's faces, triangles and UVs built now, off the frame, the
-            # startup loadable patch's shape first, so the first switch to a big one
-            # (rectified 600-cell, 600-cell, 120-cell, Clifford torus) does not stutter
-            geometry.warm_all(first=s.shape)
-        # undo (undo.py, plan 15 WP1), built after the startup loadable patch so a
-        # launch starts with an empty stack: this deck's preset only (plan 44
-        # D5b), bases through the registry, table parts through the table, what
+            # every shape's faces, triangles and UVs ready made, so the first
+            # switch to a big one (rectified 600-cell, 600-cell, 120-cell,
+            # Clifford torus) does not stutter
+            shapestore.start(library.machine)
+        # undo (undo.py), built after the startup loadable patch so a
+        # launch starts with an empty stack: this deck's preset only, bases through the registry, table parts through the table, what
         # is loaded through the deck's marks, and a restore tells the router its
         # macros are acted on. The meta params are on `meta_stack`'s
         marks = Marks(loaded_patch.lib)
         undo_obj = undos.Undo(reg, router.table, marks=marks, only=in_patch,
                               on_restore=router.sync_macros,
-                              # the LFOs' membership (plan 31 B), read off the
+                              # the dive's framing goes with the camera, and the
+                              # dive is told how to take a restored camera
+                              beside=DiveFrame(s),
+                              # the LFOs' membership, read off the
                               # router at each step, so a re-classed router counts
                               banks=lambda: router._banks(),
                               # (the first deck is the one installed; the latch's words)
                               called=f"on deck {1 if install else 2}")
-        reg.chase_undo = undo_obj          # one base chase hold, one step here (plan 52)
+        reg.chase_undo = undo_obj          # one base chase hold, one step here
         if install:
             undos.install(undo_obj)        # what undo.push and the edit.* triggers reach
         return cls(reg=reg, view=s, table=router.table, router=router, lfos=lfos, envs=envs,
                    seq=seq, clock=clock, loaded_patch=loaded_patch, learn=learn, undo=undo_obj, marks=marks,
-                   renderer=renderer, sources=sources,
-                   band_shape=tag if tag is not None else (
-                       (lambda: tuple(s.name for s in audio.chain.spec))
-                       if audio is not None else None))
+                   renderer=renderer, sources=sources)
 
     def chase(self, on: bool) -> bool:
-        """Hold or let go of the base chase on this deck (plan 52): the
+        """Hold or let go of the base chase on this deck: the
         performer into this deck's bases, one step on this deck's undo.
         Returns whether it is on now. `deck.chase` is the same road."""
         return self.reg.base_chase(on, steps=self.undo)
 
     @classmethod
     def beside(cls, first: Deck, *, renderer=None, media=None, lfos=None) -> Deck:
-        """A deck beside `first` (plan 44 D4): its own look — registry,
+        """A deck beside `first`: its own look — registry,
         view, table, router, banks, loadable patches, undo, `renderer` (on the same
         context; None headless) and `media` (its `Channels`, over the meta controller's
         sources) — over `first`'s shared meta params and rows, sources and clock.
@@ -344,71 +444,79 @@ class Deck:
             table=lambda reg: Bindings([], meta_table=first.table.meta_table),
             renderer=renderer, media=media, lfos=lfos,
             meta_reg=first.meta_reg, sources=first.sources,
-            attach=False, startup=False, install=False, on_air=False,
-            tag=first.band_shape)
+            attach=False, startup=False, install=False, on_air=False)
 
     def targets(self) -> list[tuple[Any, str, str]]:
         """The live objects a hot reload re-classes, as (object, module,
-        class) — the deck itself, then the ones `app.main` listed for these
+        class) — the deck itself, then the ones `app.main` lists for these
         objects, in its order; re-evaluated each swap, so a voice made since
-        counts. The clock is listed here while
-        the deck builds it (plan 44 §2 calls it shared: D3+ hands the meta controller's
-        in, and the meta controller lists it)."""
+        counts. The clock is listed here because the deck builds it."""
         r = self.renderer
         return [
             (self, "deck", "Deck"),
             *([(r, "render", "Renderer"),
-               (r.scene, "render", "SceneTarget"),
-               (r.cover, "render", "CoverTarget"),
-               (r.lookback, "lookback", "Lookback"),
-               (r.lookback.state, "lookback", "DreamState"),
+               # the renderer's own pass and every scene's, each its targets
+               *(x for sp in r._all_passes()
+                 for x in ((sp, "render", "ScenePass"), (sp.target, "render", "SceneTarget"),
+                           (sp.cover, "render", "CoverTarget"))),
                (r.fx, "fx", "FxChain"),
                (r.fx.state, "fx", "FxState"),
-               (r.ghost, "ghost", "Ghost"),
-               (r.ghost.state, "ghost", "GhostState")] if r is not None else []),
+               # each shape's faces' picture and each pattern's, by node
+               *(x for ft in (getattr(r, "face_pics", None), getattr(r, "pattern_pics", None))
+                 if ft is not None
+                 for x in ((ft, "render", "FaceTargets"),
+                           *((t, "render", "FaceTarget") for t in ft.of.values())))]
+             if r is not None else []),
             (self.view, "view", "ViewState"),
+            # each node's state in the view's store, as it is at this swap
+            # (its params are bound to it, so it is re-classed, never
+            # replaced), by the module its class is of (a hands node's `ghost`)
+            *[(st, type(st).__module__.rpartition(".")[2], type(st).__name__)
+              for st in self.view.nodes.values()],
+            # a camera's orbit, which writes its pose
+            *[(st.orbit, "view", "Orbit") for st in self.view.nodes.values()
+              if type(st).__name__ == "CameraState"],
             (self.reg, "params", "Registry"),
-            # plan 44 D3: the meta controller's params this deck holds by reference (listed
-            # here while there is one deck; D4+ hands the meta controller's in)
+            # the meta controller's params this deck holds by reference
             *([(sr, "params", "MetaRegistry")]
               if (sr := getattr(self.reg, "meta_reg", None)) is not None else []),
             *[(p, "params", "Param") for p in self.reg],
             (self.marks, "library", "Marks"),
             (self.undo, "undo", "Undo"),
-            # the router's shared half (plan 44 D2), while the deck builds it
-            # (getattr: a stand-in deck, or one from before D2, has none)
+            # the router's shared half
+            # (getattr: a stand-in deck has none)
             *([(src, "routing_sources", "Sources")]
               if (src := getattr(self, "sources", None)) is not None else []),
             (self.router, "routing", "Router"),
             (self.loaded_patch, "loadable", "LoadedPatch"),
-            # plan 44 D5a: its view of the library (getattr: a stand-in deck has none)
-            *([(on, "library", "DeckLibrary"), (on.install, "library", "DeckInstall")]
+            # its view of the library (getattr: a stand-in deck has none)
+            *([(on, "library", "DeckLibrary"), (on.meta_state, "library", "DeckMetaState")]
               if (on := getattr(self.loaded_patch, "lib", None)) is not None else []),
-            (self.loaded_patch.graph, "loadable", "GraphSection"),      # plan 26 A4
+            (self.loaded_patch.graph, "loadable", "GraphSection"),
             (self.learn, "learn", "Learn"),
             (self.clock, "tempo", "Clock"),
             (self.lfos, "lfo", "LFOs"),
-            # the LFOs as they are at this swap: N of them, with gaps (plan 31 B)
+            # the LFOs as they are at this swap: N of them, with gaps
             *[(lf, "lfo", "LFO") for lf in self.lfos.lfos],
-            # the envelopes the same way (plan 31: five lane ones and the
+            # the envelopes the same way (five lane ones and the
             # extras), and the sequencer with its lanes
             (self.envs, "envelope", "Envelopes"),
             *[(e, "envelope", "Envelope") for e in self.envs.voices],
             (self.seq, "sequencer", "Sequencer"),
             *[(ln, "sequencer", "Lane") for ln in self.seq.lanes],
-            # the totem's state (plan 47), once the panel hook registered it
+            # the totem's state, once the panel hook registered it
             *([(st, "totem", "TotemState")]
               if (st := totem.state_of(self.reg)) is not None else []),
-            # …and the poi's (plan 47, the poi)
+            # …and the poi's
             *([(sw, "poi", "PoiState")]
               if (sw := poi.state_of(self.reg)) is not None else []),
-            # …and the grip's (plan 60), each deck's own
+            # …and the grip's, each deck's own
             *([(gs, "grip", "GripState")]
               if (gs := getattr(self.reg, "grip", None)) is not None else []),
         ]
 
 
-# ------------------------------------------------------- the two decks (D5a)
+# ------------------------------------------------------------- the two decks
 
 # the holders that are no device; a device's holder name is its role
 KEYS = "window:keys"
@@ -444,7 +552,7 @@ class MetaRows:
 
 @dataclass(frozen=True)
 class MovedThen:
-    """What a step of a player's move remembers of the moment it began (row 800).
+    """What a step of a player's move remembers of the moment it began.
     `gone`: the controllers not there then, so not "unplugged since". `decks`: each
     pointer's side, on air or off, as a side: the fader may have crossed by the undo."""
 
@@ -453,10 +561,11 @@ class MovedThen:
 
 
 class MetaPlayers:
-    """Who holds what and who is where, as `undo.Undo` reads it (`Undo.moves`, row
-    740): one part of what the meta stack holds, restored through the meta controller."""
+    """Who holds what and who is where, as `undo.Undo` reads it (`Undo.moves`):
+    one part of what the meta stack holds, restored through the meta controller."""
 
     heard: tuple[str, bool] | None = None    # what ⌘Z last said over the board, and if it warns
+    heard_n = 0                              # …counted, so the same words twice are said twice
 
     def __init__(self, meta: MetaController):
         self.meta = meta
@@ -478,28 +587,125 @@ class MetaPlayers:
 
 
 def meta_stack(first: Deck, moves: MetaPlayers | None = None) -> undos.Undo:
-    """The meta controller's undo stack (plan 44 D5b): an `Undo` over the
+    """The meta controller's undo stack: an `Undo` over the
     `MetaRegistry` and the `MetaTable` every deck holds by reference, what
-    is loaded through the library's `MetaMarks`, and with `moves` who holds what
-    (row 740). `first` is whichever deck has the band hooks; the stack is no deck's."""
+    is loaded through the library's `MetaMarks`, and with `moves` who holds what.
+    `first` is whichever deck has the band hooks; the stack is no deck's. An
+    analyzer device's own settings are its own stack's (`DeviceStacks`)."""
     return undos.Undo(first.meta_reg, MetaRows(first.meta_table), moves=moves,
                       called="on the meta controller",
-                      marks=MetaMarks(first.loaded_patch.lib.base), tag=first.band_shape)
+                      marks=MetaMarks(first.loaded_patch.lib.base),
+                      only=lambda p: p.group not in DEVICE_GROUPS)
+
+
+# the param groups that are devices' own settings, each device on a
+# stack of its own (`DeviceStacks`): an analyzer device's `band.<id>.*`
+DEVICE_GROUPS = ("analyzer",)
+
+
+class NoRows:
+    """A table with nothing in it, as `undo.Undo` reads one: a device's stack
+    watches params alone."""
+
+    bindings: tuple = ()
+    macros: dict = {}  # noqa: RUF012 — never mutated: there are none
+
+    def routes(self) -> tuple:
+        return ()
+
+    def desk(self) -> tuple:
+        return ()
+
+    def macros_doc(self) -> dict:
+        return {}
+
+
+class LayoutMarks:
+    """What is loaded, for an analyzer device's stack: its band layout
+    (`band.<id>.layout`), put back first so its bands exist before their values,
+    and the band patch it is on (`control.Control.current`, what it landed),
+    put back last."""
+
+    def __init__(self, reg, role: str, control=None):
+        self.reg, self.role, self.pid, self.control = reg, role, f"band.{role}.layout", control
+
+    def take(self):
+        p = self.reg.get(self.pid)
+        c = self.control
+        on = (None, None) if c is None else (
+            c.current.get(self.role), copy.deepcopy(c._landed.get(self.role)))
+        return (None if p is None else p.base, *on)
+
+    def before(self, mark) -> None:
+        p = self.reg.get(self.pid)
+        if p is not None and mark is not None and mark[0] is not None and p.base != mark[0]:
+            p.set(mark[0])
+
+    def put(self, mark) -> None:
+        c = self.control
+        if c is None or mark is None:
+            return
+        _layout, name, landed = mark
+        for table, v in ((c.current, name), (c._landed, landed)):
+            if v is None:
+                table.pop(self.role, None)
+            else:
+                table[self.role] = copy.deepcopy(v)
+
+
+class DeviceStacks:
+    """An undo stack for each device with settings of its own — each
+    analyzer device the engine lists (`AudioEngine.listed`), over its
+    `band.<id>.*` params on the `MetaRegistry`, its layout as what is loaded —
+    kept in step with the engine's list and ticked with the other stacks, each installed
+    for ⌘Z by its role (`undo.install_device`)."""
+
+    def __init__(self, reg, audio=None, control=None):
+        self.reg, self.audio, self.control = reg, audio, control
+        self.stacks: dict[str, undos.Undo] = {}
+
+    def _sync(self) -> None:
+        listed = getattr(self.audio, "listed", None)
+        have = {lst.id: lst for lst in listed()} if listed is not None else {}
+        for role in [r for r in self.stacks if r not in have]:
+            del self.stacks[role]
+            undos.install_device(role, None)
+        for role, lst in have.items():
+            if role not in self.stacks:
+                pre = f"band.{role}."
+                u = undos.Undo(self.reg, NoRows(), tagged=(), watches_reg=False,
+                               marks=LayoutMarks(self.reg, role,
+                                                 getattr(self, "control", None)),
+                               called=f"on analyzer {lst.label}",
+                               only=lambda p, pre=pre: p.id.startswith(pre))
+                self.stacks[role] = u
+                undos.install_device(role, u)
+
+    def tick(self, now: float) -> None:
+        self._sync()
+        for u in list(self.stacks.values()):
+            u.tick(now)
 
 
 def _carry(src: Deck, dst: Deck) -> None:
-    """What `LoadedPatch.document` does not hold and a copy must (the reading's rows 3
-    and 4), after the doc road landed the rest: the turn as it stands (`pose` folds
-    it, which is not the same bits), the field's and the media path's phases, each
+    """What `LoadedPatch.document` does not hold and a copy must: the turn as it stands (`pose` folds
+    it, which is not the same bits), each instancing node's and the media path's phases, each
     param's running state with its chase ledger (`Registry.take_running`: the pose's
     ledger too, which no snapshot holds), each row's and bank's, and the renderer's
     clocks. One clock steps both
     banks, so nothing here is a lock: each deck runs on from where the copy left it.
     A clip's place and the trails are not carried: a load's start empty."""
-    dst.router.modgraph                  # noqa: B018 — its lost rows forgotten first (plan 52)
+    dst.router.modgraph                  # noqa: B018 — its lost rows forgotten first
     sv, dv = src.view, dst.view
-    dv.ang, dv.body, dv.held = list(sv.ang), copy.copy(sv.body), sv.held
-    dv.inst_phase, dv.media_phase = sv.inst_phase, sv.media_phase
+    for name, c in dv.nodes.items():
+        got = sv.nodes.get(name)
+        if isinstance(c, ShapeState) and isinstance(got, ShapeState):
+            c.take_spin(got)
+        elif isinstance(c, InstancesState) and isinstance(got, InstancesState):
+            c.phase = got.phase               # an instancing node's motion
+            c.depth = got.depth               # and where its dive is
+        elif isinstance(c, PatternState) and isinstance(got, PatternState):
+            c.media_phase = got.media_phase   # the pattern's media path
     dst.reg.take_running(src.reg)
     dst.router.take_running(src.router)
     theirs = src.router._banks()
@@ -534,36 +740,36 @@ def _carry_bank(src, dst) -> None:
 
 
 class MetaController:
-    """What is set for a performance or an install, around the looks: it owns
+    """What is set for a performance, around the looks: it owns
     exactly two `Deck`s (`docs/GLOSSARY.md`) and says which deck each holder is
     on. Each controller has its own pointer (`pointer(role)`, `point`), and so do
     the keys and the mouse, and the panel has its own (`panel_pointer`,
     `point_panel`): none moves with another, so players can sit on either deck
     and the panel can show either. `on_air_pointer` is the deck the outputs
-    show; it stays on deck 1 until the crossfader decides it (D5c).
+    show; it stays on deck 1 until the crossfader decides it.
 
     A holder reads through its pointer each time. `point` moves only the
     pointer: what a holder kept of the deck it left is its own to let go when
     it next looks (`MidiIO._follow_pointer`). A deck not in `decks` is refused.
 
-    `undo` is its own stack (`meta_stack`, plan 44 D5b), beside one on each deck:
+    `undo` is its own stack (`meta_stack`), beside one on each deck:
     `stacks` are the three, all ticked each frame. A stack stays with its `Deck`
-    whatever points at it. A player's move is one step on `undo` (row 740), and
+    whatever points at it. A player's move is one step on `undo`, and
     its undo goes the same road back (`put_players`).
 
-    `players` (plan 55) say where the controllers go: a controller's pointer
+    `players` say where the controllers go: a controller's pointer
     starts on the deck its player's duty says (`deck_for`), `move_player` moves
     all a player holds, `register` moves a controller to a player. On air is
     `on_air`, off air `off_air`; when the crossfader moves `on_air_pointer`
     (`follow_fader`) both duties go across. The keys and the mouse are no player's
     and act on the picture, so they go across too; the panel stays where it was
     put. `on_players` is told when who holds what changes: a pad's rows name its
-    player, so the device list reads it again.
+    player, so the device registry reads it again.
 
     `mix` is the crossfader (`output.xfade`, `output.xfade_s`): `tick` runs a
     timed `crossfade` and follows the fader, and `parked` is the one list of decks
     off air, what `Host.off_air` reads. `row_load` is where a bank verb from a row
-    lands (each deck's `DeckInstall` asks it), and `bars_load` why it may not now."""
+    lands (each deck's `DeckMetaState` asks it), and `bars_load` why it may not now."""
 
     # (class-level: read by a meta controller from before a hot reload)
     timed: TimedFade | None = None
@@ -576,8 +782,8 @@ class MetaController:
                  mix: Mix | None = None):
         self.decks = (first, second)
         for deck in self.decks:
-            project = getattr(getattr(getattr(deck, "loaded_patch", None), "lib", None), "install", None)
-            if isinstance(project, DeckInstall):     # (a stand-in deck has none)
+            project = getattr(getattr(getattr(deck, "loaded_patch", None), "lib", None), "meta_state", None)
+            if isinstance(project, DeckMetaState):     # (a stand-in deck has none)
                 project.meta = self
         reg = getattr(first, "reg", None)
         fader = reg.get("output.xfade") if reg is not None else None
@@ -594,6 +800,7 @@ class MetaController:
         self.pointers: dict[str, Pointer] = {}
         self.on_panel: list[Callable[[Deck], Any]] = []   # told after the panel moves
         self.undo = meta_stack(first, MetaPlayers(self))
+        self.device_undo = DeviceStacks(getattr(first, "meta_reg", None))   # its engine: `app.main`
         undos.install_meta(self.undo)
         undos.on_air(first.undo)
 
@@ -620,8 +827,8 @@ class MetaController:
         return self.timed is not None or between_ends(self.mix.xfade)
 
     def bars_load(self) -> str | None:
-        """Why a bank verb from a row may not load now, or None when it may (the owner,
-        2026-11-04: changing what is on air is intentional, never from the desk). While
+        """Why a bank verb from a row may not load now, or None when it may: changing
+        what is on air is intentional, never from the desk. While
         the crossfader is between its ends both decks are on air. The panel's own load
         is the intentional one and never asks."""
         if self.mixing:
@@ -629,14 +836,14 @@ class MetaController:
                     "are on air. Let it reach one end first")
         return None
 
-    def off_air_project(self) -> DeckInstall | None:
+    def off_air_project(self) -> DeckMetaState | None:
         """The deck off air's bank view (a stand-in deck has none)."""
-        project = getattr(getattr(getattr(self.off_air, "loaded_patch", None), "lib", None), "install", None)
-        return project if isinstance(project, DeckInstall) else None
+        project = getattr(getattr(getattr(self.off_air, "loaded_patch", None), "lib", None), "meta_state", None)
+        return project if isinstance(project, DeckMetaState) else None
 
-    def row_load(self) -> tuple[DeckInstall | None, str | None]:
+    def row_load(self) -> tuple[DeckMetaState | None, str | None]:
         """Where a bank verb from a row lands, and why it may not: (where, None) or
-        (None, why). The owner, 2026-11-06, row 700: a press always loads into the deck
+        (None, why). A press always loads into the deck
         off air, whichever deck its player or the keys are on, and never touches the room.
         A load is the meta controller's verb, the named exception to "a row acts only on
         the `Deck` its player is on"; no loadable patch's row can reach it (`routing.meta_refusal`)."""
@@ -646,7 +853,7 @@ class MetaController:
     def loaded_words(self, name: str) -> str:
         """The status line after a row's load: what, where, and that the room is as it
         was. ⌘Z only where it is true (`undo.takes_back`): coming to the deck later
-        latches it (row 753)."""
+        latches it."""
         off = self.deck_name(self.off_air)
         back = "; ⌘Z takes it back" if undos.takes_back(self.off_air.undo) else ""
         return f"{name} loaded off air on {off}; the room still sees {self.deck_name(self.on_air)}{back}"
@@ -665,7 +872,7 @@ class MetaController:
 
     @property
     def stacks(self) -> tuple[undos.Undo, ...]:
-        """Every undo stack: each deck's and this one's."""
+        """Every deck's undo stack and this one's; the devices' are `device_undo`'s."""
         return (self.decks[0].undo, self.decks[1].undo, self.undo)
 
     def pointer(self, holder: str) -> Pointer:
@@ -693,7 +900,7 @@ class MetaController:
         it. It stays until someone moves it. Each controller lets go of the deck
         it left at its next `act` (`Router.pad_left`, `MidiIO._follow_pointer`,
         `routing.let_go_lost`); a row on it there goes dormant in that deck's
-        next pass. One step on the meta stack (row 740)."""
+        next pass. One step on the meta stack."""
         duty = Duty(duty)
         if self.players.get(number).duty != duty:
             undos.push_meta(f"player {number} to {duty.value.replace('_', ' ')}")
@@ -707,8 +914,8 @@ class MetaController:
                 p.deck, self.seats[role] = deck, number
 
     def reseat(self) -> None:
-        """A controller whose player changed by a change of the device list (the
-        first pad disabled, so the next is player 1's) goes to that player's deck.
+        """A controller whose player changed by a change of the device entries (the
+        first pad unplugged, so the next is player 1's) goes to that player's deck.
         One whose player is the same stays where it is, mapped elsewhere or not."""
         for role, p in self.pointers.items():
             if role not in (KEYS, MOUSE):
@@ -717,14 +924,14 @@ class MetaController:
                     p.deck, self.seats[role] = self.deck_of_player(number), number
 
     def place_players(self) -> None:
-        """Every player where its duty says: for what moves on air (D5c), so an
+        """Every player where its duty says: for what moves on air, so an
         on-air player stays on air and an off-air one with the off-air `Deck`."""
         for player in self.players:
             self._place(player.number)
 
     def register(self, role: str, number: int) -> None:
         """Player `number` holds the controller `role` from now on, remembered;
-        the controller goes to that player's deck. One step on the meta stack (row 740)."""
+        the controller goes to that player's deck. One step on the meta stack."""
         self.players.get(number)
         if self.players.player_of(role).number != number:     # (holds already: nothing to write)
             undos.push_meta(f"{role} to player {number}")
@@ -733,20 +940,6 @@ class MetaController:
         self.seats[role] = number
         for fn in self.on_players:
             fn()
-
-    def rename_controller(self, old: str, new: str) -> None:
-        """The controller `old` is called `new`, as the other Mac took the name first:
-        its holder, its seat and its pointer go with it. `old`, now that Mac's controller,
-        starts where any new one does."""
-        self.players.rename(old, new)
-        if old in self.seats:
-            self.seats[new] = self.seats.pop(old)
-        if old in self.pointers:
-            pointer = self.pointers.pop(old)
-            if new in self.pointers:        # (it opened under its new name first: that one stays)
-                self.pointers[new].deck = pointer.deck
-            else:
-                self.pointers[new] = pointer
 
     def _where_is(self, role: str) -> str:
         return self.presence(role) if self.presence is not None else THERE
@@ -761,10 +954,10 @@ class MetaController:
                           for r, p in self.pointers.items() if r not in (KEYS, MOUSE)})
 
     def refuses_players(self, doc: dict, then: MovedThen | None = None) -> str | None:
-        """Why who holds what may not go back to `doc` now (row 800): a controller it moves
+        """Why who holds what may not go back to `doc` now: a controller it moves
         that was there when the step began and is unplugged now. Going back would reopen it
-        under another name, a device nobody has. One off the device list passes: nothing
-        opens for a role no entry lists, there is no plugging it back in to ask for, and
+        under another name, a device nobody has. One with no device entry passes: nothing
+        opens for a role no entry names, there is no plugging it back in to ask for, and
         nothing must wait behind it for good. One already gone then goes back as it came,
         and a duty moves no holder."""
         was, now = doc["controllers"], self.players.held
@@ -778,13 +971,13 @@ class MetaController:
         return f"{', '.join(unplugged)} unplugged since that move. Plug {it} back in and try again"
 
     def put_players(self, doc: dict, then: MovedThen | None = None) -> None:
-        """An undo of a move (row 800): who holds what and who is where as `doc` says,
+        """An undo of a move: who holds what and who is where as `doc` says,
         remembered. A controller the step moved, by its holder or its player's duty, goes
         back to the side it was on as the step began, so one mapped off air stays off the
         room's deck, or where its player's duty says if it had no pointer then. One nobody
         moved stays, mapped since or not. (Not `reseat`, which knows only the duty's deck.)
-        The device list is read again from `tick`, never here: the ⌘Z may be a row
-        firing inside a device's own `act`, and that list closes and opens devices."""
+        The device entries are read again from `tick`, never here: the ⌘Z may be a row
+        firing inside a device's own `act`, and that read closes and opens devices."""
         players = self.players
         was = {r: (players.player_of(r).number, players.player_of(r).duty)
                for r in self.pointers if r not in (KEYS, MOUSE)}
@@ -817,7 +1010,7 @@ class MetaController:
         for fn in self.on_panel:
             fn(deck)
 
-    # ---- the crossfader (D5c): on air by the fader's side, no swap ----
+    # ---- the crossfader: on air by the fader's side, no swap ----
 
     def follow_fader(self) -> bool:
         """On air follows the side the fader is on, past `MIDDLE` so a fader
@@ -918,11 +1111,12 @@ class MetaController:
         else:
             self.mix.xfade = x                # (no param: a test rig with no outputs hook)
 
-    # ---- copy on air to off air (D5c): the second verb ----
+    # ---- copy on air to off air: the second verb ----
 
-    def copy_on_air(self) -> list[str]:
+    def copy_on_air(self, label: str | None = None) -> list[str]:
         """The deck on air's look onto the deck off air, so the two run as one
-        until someone touches either. One step on the off-air deck's stack; onto an
+        until someone touches either. One step on the off-air deck's stack, named
+        `label` (by default "copy <look> from on air"); onto an
         empty deck, none, since there is nothing to go back to. What it does to the
         deck on air: nothing. Returns the ids the document names that the deck
         lacks. See `_carry` for what a document does not hold."""
@@ -930,7 +1124,7 @@ class MetaController:
         name, loaded_patch = src.loaded_patch.current, dst.loaded_patch
         empty = loaded_patch.current is None and dst.graph.spec is None and not dst.undo.stack
         doc = src.loaded_patch.document(name or "untitled")
-        undos.push_on(dst.reg, f"copy {name or 'untitled'} from on air", load=True)
+        undos.push_on(dst.reg, label or f"copy {name or 'untitled'} from on air", load=True)
         missing = loaded_patch.load_doc(doc)
         _carry(src, dst)
         loaded_patch.landing = (*copy.deepcopy(src.loaded_patch.landing[:2]), None)
@@ -955,7 +1149,7 @@ class MetaController:
                 *[(p, "pointer", "Pointer") for p in self.pointers.values()]]
 
 
-# ------------------------------------------------------------- the fade (D4)
+# ------------------------------------------------------------- the fade
 
 @dataclass
 class Mix:
@@ -1006,10 +1200,10 @@ XFADE_S_TIP = "How long a timed fade runs the crossfader, in seconds. 0 is a cut
 
 
 def register_xfade(reg, mix: Mix) -> list[str]:
-    """`output.xfade` and `output.xfade_s` (plan 44 §3 D4): the meta controller's,
+    """`output.xfade` and `output.xfade_s`: the meta controller's,
     like `output.dim` — group `output`, never persisted, not modulatable (a band
     on the fade would cut the room on every kick) — so they cross no file. The
-    desk's crossfader is the first (D5d, `apc40.META_CONTROLS`)."""
+    desk's crossfader is the first (`apc40.META_CONTROLS`)."""
     settings = {"group": "output", "persist": False}
     reg.continuous("output.xfade", "Crossfade", lambda: mix.xfade,
                    lambda v: setattr(mix, "xfade", min(1.0, max(0.0, float(v)))),
@@ -1021,7 +1215,7 @@ def register_xfade(reg, mix: Mix) -> list[str]:
 
 
 def draw_size(full: tuple[int, int], cap: tuple[int, int] | None, fading: bool) -> tuple[int, int]:
-    """The size a deck off air draws an output of size `full` at (plan 44 §8):
+    """The size a deck off air draws an output of size `full` at:
     the output's own during a fade (its frame then fits the render cap as the
     on-air deck's does), `preview_size` (under the cap, at most 1280 px on its
     long side) otherwise, what the panel's backdrop draws (`Fade.preview`)."""
@@ -1030,13 +1224,14 @@ def draw_size(full: tuple[int, int], cap: tuple[int, int] | None, fading: bool) 
 
 def hand_over(main, off_air) -> None:
     """What the off-air deck's renderer reads this frame that the frame gave the
-    on-air one: the bands, the window's ground and the render cap (§8: on both
+    on-air one: the bands, the window's ground, its cut-through and the render cap (on both
     renderers). Its dim stays 1: the mix is laid before the on-air deck's dim. Its
     look — wiring, media, bus cuts, extra hands — is its own, and the meta controller's wires
     (the clouds, the hands' source, the poi) stand on both from `app.main`, so
     either deck can be on air."""
     off_air.bands = getattr(main, "bands", ())
     off_air.bg_alpha = getattr(main, "bg_alpha", 1.0)
+    off_air.cut_through = getattr(main, "cut_through", True)
     off_air.max_frame = getattr(main, "max_frame", None)
     off_air.dim = 1.0
 
@@ -1054,15 +1249,22 @@ def _spec_of(deck):
     return getattr(getattr(deck, "graph", None), "spec", None)
 
 
-def _dreams(deck) -> bool:
-    """Does this deck's look use the dream worker now: a dream node in its
-    graph, turned on?"""
+def dreams(deck) -> bool:
+    """Does this deck's look use the dream worker now: a dream (the
+    effect file `dream`, any instance) in its graph, turned on?"""
     spec = deck.graph.spec
-    return spec is not None and spec.dream is not None and bool(deck.renderer.dreamer.state.on)
+    if spec is None:
+        return False
+    names = {e.name for e in spec.effects if e.file == "dream"}
+    for w in spec.wires or ():
+        names |= {effect_of(x) for x in (w.src, w.node) if x.partition(".")[0] == "dream"
+                  and wire_node_kind(x) in ("effect", "slot")}
+    values = deck.renderer.fx.state.values
+    return any(bool(values.get(n, {}).get("on")) for n in names)
 
 
 class Fade:
-    """The one mix between the deck on air and the other (plan 44 D4). `k` is the
+    """The one mix between the deck on air and the other. `k` is the
     other's share of the picture, off `output.xfade`. Once a frame before the on-air
     deck draws: `begin_frame` (the dream worker's lend, and at 0 the fade's rest);
     above 0, the deck off air draws (`draw`) and each view carries its picture for
@@ -1087,6 +1289,7 @@ class Fade:
         self.resting = REST_FRAMES         # frames at 0 since it last did
         self.warm_deck: Deck | None = None   # the deck to draw once (`ask_warm`)
         self.warm_error = ""               # what its last warm draw said, until the next
+        self.shot_target = None            # what `snapshot` draws the deck off air into
         self.said: Callable[[str], Any] | None = None   # told when a warm draw fails
         # each deck's graph as last told (`ask_warm`): a save lands no new one
         self.specs = {id(d): _spec_of(d) for d in self.decks}
@@ -1126,8 +1329,8 @@ class Fade:
                 self.off_air.renderer.release_sized()
 
     def lend(self) -> None:
-        """One dream worker (§2, row 558): at rest the on-air deck's, and in a fade
-        the deck coming in's while its look has a dream on (`_dreams`) — from
+        """One dream worker: at rest the on-air deck's, and in a fade
+        the deck coming in's while its look has a dream on (`dreams`) — from
         `LEND_AT` on and until the fader reaches an end, so a fader nudged or
         jittering at the bottom of its throw never wipes the on-air deck's dream,
         and on air moving at the middle, where neither deck stops being drawn,
@@ -1139,7 +1342,7 @@ class Fade:
         rest = self.rest
         coming = self.decks[1] if rest is self.decks[0] else self.decks[0]
         share = k if coming is self.off_air else 1.0 - k
-        take = k > 0.0 and _dreams(coming) and (self.lent_to is coming or share >= LEND_AT)
+        take = k > 0.0 and dreams(coming) and (self.lent_to is coming or share >= LEND_AT)
         to = coming if take else rest
         if to is self.lent_to:
             return
@@ -1147,7 +1350,7 @@ class Fade:
         if self.dream is None:
             return
         for d in self.decks:
-            d.renderer.dreamer.source = self.dream if d is to else None
+            d.renderer.fx.dream_source = self.dream if d is to else None
         self.dream.lend(to.reg)
 
     def ask_warm(self, deck: Deck) -> None:
@@ -1164,8 +1367,8 @@ class Fade:
 
     def warm(self, w: int, h: int, dpr: float, switches, samples: int | None = None) -> bool:
         """Once after a copy or a load: the deck off air drawn small and thrown
-        away, so a shader's compile lands now and not in a fade's first frame (the
-        reading's risk 3). Not above 0, where it is drawn anyway, nor once that deck
+        away, so a shader's compile lands now and not in a fade's first frame.
+        Not above 0, where it is drawn anyway, nor once that deck
         has gone on air. Leaves nothing: its delays hold nothing again, its targets
         go. A raise stays on `warm_error` until the next warm draw, and `said` is
         told at once: this is the moment to learn it. True when it drew."""
@@ -1177,7 +1380,7 @@ class Fade:
         why = ""
         try:
             hand_over(self.on_air.renderer, r)
-            view = View(replace(switches, dim=1.0), WARM_SIZE, target=tgt.fit(WARM_SIZE),
+            view = OutputDraw(replace(switches, dim=1.0), WARM_SIZE, target=tgt.fit(WARM_SIZE),
                         viewport=(0, 0, *WARM_SIZE), samples=samples)
             r.draw_outputs(deck.view, w, h, dpr, [view])
             why = view.error or ""
@@ -1197,13 +1400,15 @@ class Fade:
         """The deck off air for the panel's backdrop (`panel_view`, an
         `outputs.Preview`), after `draw`: a fade's own picture on a frame the deck
         already drew, since its delays turn once a frame (`render.py`), else one
-        draw at `draw_size(full, cap, False)` into the preview's tap. A raise is
-        said on `error`, and a frame that fails leaves the last picture lit. True when
+        draw at `draw_size(full, cap, False)` into the preview's tap — and the
+        picture the deck wires into `canvas.image`, when it wires one, in
+        place of the tap's. A raise is said on `error`, and a frame that fails leaves the last picture lit. True when
         it published."""
         self.previewed = True
         if self.drew and self.targets:
             if not self.first_ok:
                 return False
+            panel_view.own = False
             panel_view.publish(self.targets[0].tex, 0.0)
             self.shown = panel_view         # (a texture of ours: `_forget_shown`)
             return True
@@ -1213,11 +1418,48 @@ class Fade:
             return False
         r = self.off_air.renderer
         self.resting = 0                   # its frame-sized targets rest as a fade's do
+        # a picture the deck wires into `canvas.image` is its backdrop
+        wired = getattr(r, "canvas_wired", None)
+        own = wired is not None and wired()
         try:
             hand_over(self.on_air.renderer, r)
             size = draw_size(full, r.max_frame, False)
-            view = View(replace(switches, dim=1.0), size, target=tap.fit(size),
+            view = OutputDraw(replace(switches, dim=1.0), size, target=tap.fit(size),
                         viewport=(0, 0, *size))
+            r.canvas_wanted = own
+            r.draw_outputs(self.off_air.view, w, h, dpr, [view])
+        except Exception as e:  # noqa: BLE001 — the deck off air must not cost the on-air deck
+            self.error = f"{type(e).__name__}: {e}"[:160]
+            return False
+        finally:
+            r.canvas_wanted = False
+        if view.error:
+            self.error = view.error
+            return False
+        panel_view.own = own
+        panel_view.publish(r.canvas_tex if own else tap.tex, 0.0)
+        return True
+
+    # DEBT: thumbnail-off-air-cold-frame
+    def snapshot(self, w: int, h: int, dpr: float, full: tuple[int, int], switches) -> bool:
+        """The deck off air drawn once for a snapshot its renderer was asked
+        for (`Renderer.want_shot`: a patch's thumbnail), on a frame neither a
+        fade nor the panel's backdrop draws it: one draw at
+        `draw_size(full, cap, False)`, as `preview`'s, into a target of its
+        own, so its renderer reaches its frame's end and begins the snapshot
+        there. On a frame that did draw it, nothing: that frame's end began
+        it. A raise is said on `error`. True when it drew."""
+        if self.drew or self.previewed:
+            return False
+        r = self.off_air.renderer
+        self.resting = 0                   # its frame-sized targets rest as a fade's do
+        try:
+            if self.shot_target is None:
+                self.shot_target = self.make_target(self.ctx)
+            hand_over(self.on_air.renderer, r)
+            size = draw_size(full, r.max_frame, False)
+            view = OutputDraw(replace(switches, dim=1.0), size,
+                              target=self.shot_target.fit(size), viewport=(0, 0, *size))
             r.draw_outputs(self.off_air.view, w, h, dpr, [view])
         except Exception as e:  # noqa: BLE001 — the deck off air must not cost the on-air deck
             self.error = f"{type(e).__name__}: {e}"[:160]
@@ -1225,10 +1467,9 @@ class Fade:
         if view.error:
             self.error = view.error
             return False
-        panel_view.publish(tap.tex, 0.0)
         return True
 
-    def draw(self, views: list[View], w: int, h: int, dpr: float,
+    def draw(self, views: list[OutputDraw], w: int, h: int, dpr: float,
              samples: int | None = None) -> bool:
         """Deck 2 onto a frame texture per view, at that view's size and
         through its switches at full dim; each view it drew then carries the
@@ -1246,7 +1487,7 @@ class Fade:
             while len(self.targets) < len(views):
                 self.targets.append(self.make_target(self.ctx))
             sizes = [draw_size(v.size, r.max_frame, True) for v in views]
-            drawn = [View(replace(v.switches, dim=1.0), sz, target=self.targets[i].fit(sz),
+            drawn = [OutputDraw(replace(v.switches, dim=1.0), sz, target=self.targets[i].fit(sz),
                           bg_alpha=v.bg_alpha, viewport=(0, 0, *sz),
                           samples=samples if i == 0 else None)
                      for i, (v, sz) in enumerate(zip(views, sizes, strict=True))]
@@ -1268,6 +1509,9 @@ class Fade:
         for tgt in self.targets:
             tgt.release()
         self.targets = []
+        tgt, self.shot_target = getattr(self, "shot_target", None), None
+        if tgt is not None:
+            tgt.release()
         self._forget_shown()
 
     def _forget_shown(self) -> None:

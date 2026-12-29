@@ -2,9 +2,10 @@
 
 The analyzer's expressiveness is a handful of one-pole followers: the level
 path's asymmetric attack / decay per band, the transient path's fast
-tracker, the STAC and SLEW shapers. They are `pole` and `follow` here, and
-the chain calls them (analyzer.py, bands.py) — the same arithmetic, to the
-bit, so the parity oracle still holds. Beside them, `spring`: a damped
+tracker, the STAC and SLEW shapers. They are `pole` and `follow` here:
+bands.py's scalar shapers call them, and the pooled chain
+(analyzer_pool.py) runs the same arithmetic over arrays. Beside them,
+`spring`, which the SPRG shaper runs band by band: a damped
 spring, solved exactly per step, so it is frame-rate independent and stable
 at any dt.
 
@@ -13,7 +14,7 @@ row carries one (`routing.Binding.motion`) and the Router runs it on the
 row's reading before push / position, so a stick that snaps back to centre
 arrives at the param as a glide or a bounce. A row with none takes its
 source's own feel (`Router.feel_of`): the pad's, a meta controller setting, for
-the `axis` lanes — the same knobs drive the sticks' default camera job.
+the `axis` lanes — the same knobs drive the sticks' default steering job.
 
   follow   asymmetric one-pole, the analyzer's level path: `atk` seconds
            moving away from rest, `rel` seconds moving back toward it.
@@ -47,7 +48,7 @@ MODES = ("off", "follow", "spring")
 ATK_MAX = 2.0        # s — the panel's throws; a file may hold more
 REL_MAX = 4.0
 # s — the panel's spring throws: 20 Hz … 0.1 Hz, the slowest the Hz knob
-# before 2026-10-29 reached, so an old file's spring still reads as it was
+# once reached, so an old file's spring still reads as it was
 DUR_MIN, DUR_MAX = 0.05, 10.0
 BOUNCE_MIN, BOUNCE_MAX = -0.75, 0.95     # ζ 4 … ζ 0.05
 # the named springs: perceptual duration (s), bounce. Apple's smooth and
@@ -198,8 +199,7 @@ class Motion:
 
 
 OFF = Motion("off")
-# the feel a new route row is made with (the owner, 2026-10-31, after the
-# show of the 30th: every new route is a spring): the named `smooth`,
+# the feel a new route row is made with (every new route is a spring): the named `smooth`,
 # critically damped, so a reading lands without overshoot. A row keeps its
 # own feel on file; `Binding.motion`'s dataclass default stays None so a
 # row written without one still reads as auto (its source's feel)

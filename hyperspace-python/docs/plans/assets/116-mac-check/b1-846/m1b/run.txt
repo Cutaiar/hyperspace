@@ -1,0 +1,38 @@
+the engine runs (pid 8921); control at ipc:///tmp/hs116b/e/cmd.sock; its log is /tmp/hs116b/e/engine.log
+loaded p235 on deck 1 · on air
+== one panel 18:21:06
+the engine runs: pid 8921
+control: ipc:///tmp/hs116b/e/cmd.sock
+log: /tmp/hs116b/e/engine.log
+clients: 2
+  panel (panel) on deck 1 · on air
+  panel.2 (panel) on deck 1 · on air
+panel: its own process, pid 8929, up 11 s
+== second panel joined (pid 8952) 18:21:14
+the engine runs: pid 8921
+control: ipc:///tmp/hs116b/e/cmd.sock
+log: /tmp/hs116b/e/engine.log
+clients: 3
+  panel (panel) on deck 1 · on air
+  panel.2 (panel) on deck 1 · on air
+  panel.3 (panel) on deck 1 · on air
+panel: its own process, pid 8929, up 19 s
+refused (no-param): there is no param view.instances on deck 1 · on air
+killing second panel 8952 at 18:21:39
+m1b.sh: line 21:  8952 Killed: 9               $H panel --frames 0 > "$O/panel2.log" 2>&1
+== after killing the second panel 18:21:44
+the engine runs: pid 8921
+control: ipc:///tmp/hs116b/e/cmd.sock
+log: /tmp/hs116b/e/engine.log
+clients: 3
+  panel (panel) on deck 1 · on air
+  panel.2 (panel) on deck 1 · on air
+  cli.6 (panel) on deck 1 · on air
+panel: its own process, pid 8929, up 49 s
+recording output 1 for 60 s
+saved /private/tmp/hs116b/lib/recordings/hyperspace-hd-20261223-182119.mp4 (01:00)
+default
+missing 0 frames in 0 gaps, repeated 982 in 333 runs
+--still 0.02
+missing 0 frames in 0 gaps, repeated 218 in 177 runs
+the engine (pid 8921) has stopped

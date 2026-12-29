@@ -1,14 +1,11 @@
 """Idle lights: a controller's LEDs animate while nobody is using it.
 
-A `[[devices]]` MIDI entry opts in with an ``idle`` table (or just the name
-of a light set)::
+A MIDI device opts in with an ``idle`` setting (or just the name of a light
+set) among this Mac's settings for its role, ``devices.<role>`` in
+``machine.json``, laid over its detected entry (`devicesettings.over`)::
 
-    [[devices]]
-    role = "ddj-flx4"
-    kind = "midi"
-    profile = "generic"
-    port = "DDJ-FLX4"
-    idle = { lights = "ddj-flx4", after = 30, yield_to = ["rekordbox"] }
+    "devices": {"ddj-flx4": {"idle": {"lights": "ddj-flx4", "after": 30,
+                                      "yield_to": ["rekordbox"]}}}
 
 Nothing is toggled by hand. The animation starts on its own once nobody has
 touched the device for ``after`` seconds and ends on the frame someone does
@@ -32,7 +29,7 @@ lights and put them back. So it keeps out of the way instead:
      FLX4 a pad-mode press makes it repaint the pads at once. A desk whose
      profile owns its lights (the APC40) redraws its own state after the dark.
 
-What `tools/flx4_led_probe.py` found on the owner's FLX4 (2026-11-19):
+What `tools/flx4_led_probe.py` found on a DDJ-FLX4:
 
   * **The addresses** (Mixxx's community mapping, Pioneer-DDJ-FLX4.midi.xml)
     light what they name, but for reloop (0x4D): the FLX4 has no such button,
@@ -138,7 +135,7 @@ class Light:
 
 def _flx4_named() -> list[tuple[str, Light]]:
     """The DDJ-FLX4's lights with their names (Mixxx's mapping, each confirmed on
-    the owner's unit by tools/flx4_led_probe.py, 2026-11-19). Deck 1 is channel 0, deck 2 channel 1; the pads are on channel 7
+    a unit by tools/flx4_led_probe.py). Deck 1 is channel 0, deck 2 channel 1; the pads are on channel 7
     (deck 1) and 9 (deck 2), one note block per pad mode, SHIFT's on 8 and 10.
     Only the hot-cue block (notes 0-7, the mode it powers up in) is drawn:
     another mode's block would light pads that mode shows. x runs left to
@@ -167,7 +164,7 @@ FLX4_NAMES: dict[tuple[str, int, int], str] = {lt.key: name for name, lt in _flx
 
 # the APC40's button field below its clip grid, top to bottom (apc40.py's
 # N_CLIPSTOP, N_SELECT, N_ACTIVATOR, N_SOLO, N_ARM) and each row's centre in
-# layout units (apc40.LAYOUT; tests/test_idle_lights.py holds the two together)
+# layout units (apc40.LAYOUT; tests/devices/test_idle_lights.py holds the two together)
 _APC40_ROWS = ((0x34, 5.8), (0x33, 6.9), (0x32, 8.1), (0x31, 9.1), (0x30, 10.1))
 _APC40_GRID = (("green", 1), ("yellow", 5), ("red", 3))     # apc40.GREEN, YELLOW, RED
 
@@ -306,6 +303,11 @@ class IdleLights:
         self._last_touch = self.clock()
 
     @property
+    def effect(self) -> idle_effects.Effect | None:
+        """The effect playing now, for the hot reloader (`devices.MidiDevice.targets`)."""
+        return None if self._effect is None else self._effect[2]
+
+    @property
     def yielding(self) -> bool:
         """An app it gives way to is running."""
         return self.watch is not None and self.watch.running
@@ -316,7 +318,7 @@ class IdleLights:
     def is_touch(self, kind: str, channel: int, number: int, value: int) -> bool:
         """Is a message from the device a person's touch? A note, a SysEx and anything
         else is. A continuous control (``cc``, ``pitch`` with its value in 0..127) is
-        not when it is only twitching. The FLX4 probe (2026-11-19) heard its crossfader
+        not when it is only twitching. The FLX4 probe heard its crossfader
         send 546 messages in 120 s with no hand on it, its 14-bit pair (CC 31 / 63
         on channel 6): the MSB wandering a step at a time, the LSB anywhere. So:
 
@@ -432,7 +434,7 @@ def parse_never(items: Iterable[str]) -> set[tuple[str, int, int]]:
 
 def from_entry(idle, *, default_set: str | None = None, start_watch: bool = True,
                clock: Callable[[], float] = time.monotonic) -> IdleLights | None:
-    """The animator a `[[devices]]` entry's ``idle`` asks for, or None.
+    """The animator a MIDI device entry's ``idle`` asks for, or None.
     ``idle`` is absent / false (none), true (the profile's own set,
     `default_set`), a set's name, or a table: ``lights`` (a set's name),
     ``after`` (seconds), ``pattern`` (a name, a list, or ``"all"``),
@@ -446,7 +448,7 @@ def from_entry(idle, *, default_set: str | None = None, start_watch: bool = True
     if isinstance(idle, str):
         idle = {"lights": idle}
     if not isinstance(idle, dict):
-        # a config.toml mistake, read as the entry's error line like every other
+        # a device entry's mistake, read as the entry's error line like every other
         raise ValueError(f"idle: {idle!r} is not a table, a light set's name or true")  # noqa: TRY004
     name = idle.get("lights", default_set)
     if name not in SETS:
@@ -459,7 +461,7 @@ def from_entry(idle, *, default_set: str | None = None, start_watch: bool = True
         if n not in pattern_names():
             raise ValueError(f"idle.pattern: {n!r} is not one of {', '.join(pattern_names())}")
     each = float(idle.get("each", EACH_S))
-    if not each > 0.0:
+    if not (math.isfinite(each) and each > 0.0):
         raise ValueError(f"idle.each: {idle.get('each')!r} is not a number of seconds")
     shape = str(idle.get("shape", "Tesseract"))
     if "zoom" in names:

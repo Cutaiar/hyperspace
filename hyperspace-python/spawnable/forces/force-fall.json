@@ -1,0 +1,76 @@
+{
+ "schema": "hyperspace.patch/18",
+ "name": "force fall",
+ "note": "A vector field with a steady push added: gravity, wind or a current. Line (Out direction) is the same unit vector everywhere, pointing along its Angle; Scale × sets the strength in frame heights per 1/60 s; Combine adds it to the field that comes in. Angle 4.712 pulls down (gravity), 0 or 3.142 blows sideways (wind), anything else is a current. Drop it on the field wire into a Mosh or a Displace. The push is added each frame, not built up over time: things drift at a steady speed, they don't speed up.",
+ "nodes": [
+  {
+   "kind": "effect",
+   "file": "line"
+  },
+  {
+   "kind": "effect",
+   "file": "scale"
+  },
+  {
+   "kind": "effect",
+   "file": "combine"
+  }
+ ],
+ "wires": [
+  {
+   "from": "line.1.slot.1",
+   "to": "scale.1.slot.1.image"
+  },
+  {
+   "from": "scale.1.slot.1",
+   "to": "combine.1.slot.1.field"
+  }
+ ],
+ "values": {
+  "line.1.on": true,
+  "line.1.out": 1,
+  "line.1.angle": 4.7124,
+  "scale.1.on": true,
+  "scale.1.mul": 0.01,
+  "scale.1.offset": 0.0,
+  "combine.1.on": true,
+  "combine.1.how": 0
+ },
+ "modifiers": [],
+ "routes": [],
+ "desk": [],
+ "macros": {},
+ "lfos": [],
+ "envs": [],
+ "ports": [
+  {
+   "id": "in",
+   "type": "field",
+   "to": "combine.1.slot.1.image",
+   "was": "flow.1.slot.1"
+  },
+  {
+   "id": "out",
+   "type": "field",
+   "from": "combine.1.slot.1",
+   "was": "mosh.1.slot.1.field"
+  }
+ ],
+ "layout": {
+  "render:line.1": [
+   0,
+   -160
+  ],
+  "render:scale.1": [
+   240,
+   -160
+  ],
+  "render:combine.1": [
+   480,
+   0
+  ]
+ },
+ "units": {
+  "fx.depth": "taper"
+ }
+}

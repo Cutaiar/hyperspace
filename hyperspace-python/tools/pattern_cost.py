@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""What each face pattern costs (plan 22 B3), as a relative number.
+"""What each face pattern costs, as a relative number.
 
 The 600-cell (1200 triangular faces) and the 120-cell (720 pentagons) with
 their faces on, drawn offscreen at 1280×720 with each pattern in turn,
@@ -27,11 +27,11 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from hyperspace.geometry import SHAPES
-from hyperspace.graph import Wiring
-from hyperspace.graphmigrate import wired_wiring
 from hyperspace.patterns import MODES
 from hyperspace.render import Renderer
-from hyperspace.view import ViewState
+from hyperspace.view import PATTERN, SHAPE, PatternState, ShapeState, ViewState
+from tools.migration.graphmigrate import wired_wiring
+from tools.migration.oldsection import OldWiring
 
 OUT = ROOT / "docs" / "plans" / "assets" / "22-face-patterns" / "b3-cost.txt"
 SIZE = (1280, 720)
@@ -45,9 +45,9 @@ def main() -> int:
     args = ap.parse_args()
     ctx = moderngl.create_context(standalone=True)
     r = Renderer(ctx)
-    # plan 36 T3: a bare renderer draws the app's empty frame; the
-    # tool's own wiring is today's frame (render.render_offscreen's)
-    r.wiring = wired_wiring(Wiring())
+    # a bare renderer draws the app's empty frame; the tool's own wiring
+    # is the current frame (render.render_offscreen's)
+    r.wiring = wired_wiring(OldWiring())
     r.bands = LOUD
     fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer(SIZE)])
     shapes = [next(i for i, s in enumerate(SHAPES) if s.name == n) for n in SHAPE_NAMES]
@@ -55,8 +55,9 @@ def main() -> int:
     for mode, m in enumerate(MODES):
         ms = []
         for shape in shapes:
-            s = ViewState(shape=shape, faces=True, pattern=mode, pattern_mix=1.0,
-                          ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3])
+            s = ViewState(nodes={
+                SHAPE: ShapeState.at(form=shape, faces=True, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3]),
+                PATTERN: PatternState(mode=mode, mix=1.0)})
             times = []
             for k in range(args.frames + 3):
                 fbo.use()

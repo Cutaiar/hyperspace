@@ -1,12 +1,12 @@
 """The time-by-param lint: does a shader multiply a time by a param?
 
-The rule (the owner, 2026-11-02; DECISIONS "Effects and the look-back"):
+The rule (DECISIONS "Effects and the look-back"):
 **no shader multiplies time by a param**. `u_phase * u_drift` reads as a
 rate, but the shader sees the integrated phase, so a knob step of
 Δdrift shifts the field by `phase × Δdrift` — whole screens, hours into a
 set. A rate-like param is integrated by the host (`// @clock` in fx.py,
 `Renderer._pattern_clock` for the patterns) and the shader reads the
-phase. `tests/test_shader_time_lint.py` runs this over every shipped
+phase. `tests/render/test_effect_clocks_and_tapers.py` runs this over every shipped
 shader; this module is the detector.
 
 What counts, exactly:

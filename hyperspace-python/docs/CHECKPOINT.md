@@ -4,11 +4,17 @@ Hyperspace is a live-visuals app: a 4D polytope driven by music, hands
 (an Ultraleap camera), an APC40 and LFOs, shown on a Pepper's Ghost glass
 and a projector. It is one Python process in `hyperspace-python/`.
 
+> Which docs are authoritative, and what code and tests may contain: the
+> root [`CLAUDE.md`](../../CLAUDE.md). The narrative sections below and
+> everything in `plans/` are history. Check them against the code.
+
 ## Where things are
 
 - **The app:** `hyperspace-python/` (package `hyperspace/`, tests in
-  `tests/`, tools in `tools/`). Presets are shared through a cloud-synced
-  folder named by `[library] path` (plan 25; [`SETUP.md`](SETUP.md)).
+  `tests/`, tools in `tools/`). Loadable patches and patches are shared
+  through a cloud-synced library folder named by `library.path` in
+  `machine.json` ([`SETUP.md`](SETUP.md)); the meta controller, the device
+  settings and the config are each Mac's own, in that file.
 - **Run it:** `uv sync`, then `uv run hyperspace`; machine setup is in
   [`SETUP.md`](SETUP.md).
 - **The docs:**
@@ -19,11 +25,10 @@ and a projector. It is one Python process in `hyperspace-python/`.
   - [`ENGINEERING.md`](ENGINEERING.md): how each part behaves.
   - [`DECISIONS.md`](DECISIONS.md): the decisions in force, and what was
     decided not to build.
-  - [`DECISION-REGISTER.md`](DECISION-REGISTER.md): rows 34–541 (bar
-    109), built on a recommendation and waiting for the owner's keep or
-    overturn; row 109 records the owner's plan 25 answers, and some later
-    rows are the owner's own answers before a build (plan 40's 501–510
-    among them).
+  - [`DECISION-REGISTER.md`](DECISION-REGISTER.md): the decisions taken
+    during builds, each with its state in the table: the owner's answer,
+    the bulk acceptance its header describes, or pending. A record:
+    check a row against the code and DECISIONS.
   - [`AUDIT-2026-09.md`](AUDIT-2026-09.md): the open defects.
   - [`AUDIT-STRUCTURE-2026-10.md`](AUDIT-STRUCTURE-2026-10.md): the code's shape on 2026-10-27,
     re-measured 2026-11-06. A record: plan 58 §6 decides what's done.
@@ -40,17 +45,15 @@ and a projector. It is one Python process in `hyperspace-python/`.
 
 ## Where the code stands
 
-`main` holds everything through plan 25 (the shared library folder),
-plan 22's shapes and face patterns among it, and the fixes merged since
-(the pad's share button #197, the hands' own `leapc_cffi` #201, uv's
-own Python 3.14 #206, among others). Plans 24, 26 and 27 were run
-together on 2026-10-14 and are built on `plan-24-26-27-integration`,
-waiting for the owner's merge into `main` (PR #195): the party fixes
+`main` holds every run below and the work merged since; `git log` and
+the PRs are the current state, and [`ARCHITECTURE.md`](ARCHITECTURE.md)
+says what the code is. The paragraphs below record each run as it was
+built, in the words of its time: the show, the install, the environment
+and the device list they name are gone. Plans 24, 26 and 27 were run
+together on 2026-10-14: the party fixes
 ([`plans/24-party-fixes.md`](plans/24-party-fixes.md)), the render graph
 ([`plans/26-render-graph.md`](plans/26-render-graph.md)) and the device
 registry ([`plans/27-device-registry.md`](plans/27-device-registry.md)).
-No preset was edited or added. Check `git log` and the PRs for the
-current state.
 
 **Plans 28 and 30 are built** on `plan-28-30-integration` (cut from the
 plan 24–26–27 branch with `main` merged in), waiting for the run's final
@@ -76,13 +79,13 @@ then plan 37), which goes to `main` in one final PR the owner merges.
 They ran in parallel, one branch each.
 
 - **Plan 38, hold the projector** ([`plans/38-hold.md`](plans/38-hold.md)).
-  **hold** keeps every output on the wiring, the rig's bus cables and the
+  **hold** keeps every output on the wiring, the environment's bus cables and the
   look as they were at the press, still live under the bands and LFOs,
   while every edit (a GRAPH change, **new**, a load) lands as the preview
   behind GRAPH's nodes, drawn by a second renderer only while the page
   shows it, with a PROJECTOR inset of what the room sees. **take** cuts
   to the preview; **drop** goes back to the hold point as one undo step
-  (the preset's part, not the rig). A landing during a hold keeps the
+  (the preset's part, not the environment). A landing during a hold keeps the
   projector's effects, switches, resizes, mattes, cuts and segments; a
   load's delay reset goes to the preview.
 - **Plan 39, vision** ([`plans/39-vision.md`](plans/39-vision.md), every
@@ -133,8 +136,8 @@ writes the file; the **patches** chip and **spawn ▸** land one in any
 preset under fresh ids as one undo step through the existing doors, its
 host ports open pins, or spliced in when dropped on a picture cable; a
 knob or hand that collides is asked in one sheet, every row starting on
-the patch. The devices the loaded preset wants and the rig lacks are said
-on the group, as **N devices missing** on GRAPH's head and the PRESET
+the patch. The devices the loaded preset wants and the environment lacks are said
+on the group, as **N devices missing** on the footer and the PRESET
 strip, and on SYSTEM; a device coming back is said in the footer. The fx
 module presets are retired outright (the FX page stays, less its module
 strip); `patch.py` is `modgraph.py`. Plan 38's PROJECTOR inset, which
@@ -151,13 +154,12 @@ tier**: nothing ships with the app, nothing is "factory", nothing is
 hidden, every preset is listed, loaded, renamed and trashed alike, and a
 fresh library opens an unsaved `untitled` show on a blank preset. The
 twenty-five presets the build shipped, their generator and the `party` /
-`house` shows left the app; the files are the golden frames' corpus now
-(`tests/corpus/`, `tools/golden_frames.py` `CORPUS_PRESETS`, the test
-harness's `seed`), and the goldens' subjects and hashes are unchanged.
+`house` shows left the app (kept as a test corpus until 2026-11-29, then
+cut with everything made from them).
 The band scenes are code data (`hyperspace/scenes/band/`). The PRESETS
 page is the preset strip over a flat list of every preset (click loads;
 rename, ×), the trash at its foot, the patches fold and one line for the
-show (what it is, its name ●, open ▾, save, as…, new) — no pills, no
+show (what it is, its name ●, open ▾, save, as, new) — no pills, no
 "starts on", no drop-down, no module-preset fold. The pads are the desk's
 to set; `startup` stays in the show file for Home. The Drive library's
 `hidden.json` was deleted and the four unhidden shipped presets adopted
@@ -187,7 +189,7 @@ the owner's: no browser lab). D1–D5 are recommendations pending the
 owner (register rows 565–569); hand check 425 ran on the real Joy-Con
 the same day: the flash, every button, the stick's rest and reach, the
 sensors' axes and the outputs all as built (findings and a tape slice in
-the tree, `tests/test_pads_joycon_real.py`); 424 and 426–429 (group AV)
+the tree, `tests/devices/test_pads_nintendo.py`); 424 and 426–429 (group AV)
 remain. **Restart** rather than hot reload (the road's module list
 changed).
 
@@ -213,48 +215,40 @@ an idealized control object; draft PR #342 is its record.
   revisit". Joy-Cons: plan 46.
 - **Plan 37: the owner's list of face patterns** (register row 417, D1).
   The sheets are in `plans/assets/37-faces/`. With the list, the owner
-  also says whether to renumber `view.pattern` or keep tombstones, and the
-  controller allows the `preset.py` edit. Then P2 runs: shaders and modes
-  dropped, presets migrated to their nearest kept mode with a note, and
-  only those presets' goldens re-recorded. Only the second half of check
+  also says whether to renumber `view.pattern` or keep tombstones. Then
+  P2 runs: shaders and modes dropped, loadable patches migrated to their
+  nearest kept mode with a note, and only their goldens re-recorded. Only the second half of check
   375 waits for P2.
-- **The hand checks.** None has been run by a person. Start from
+- **The hand checks.** Few have been run by a person. Start from
   [`TESTING-GUIDE.md`](TESTING-GUIDE.md), on a copy of `~/Hyperspace`;
   plans 24, 26 and 27 add checks 144–218, plans 30 and 28 checks
   220–276 (N8's palette as compression 267–271, N9's graph by concern
   272–276). Above all: a cable dragged on the GRAPH page (247), which no
   test can do. Plans 37, 38 and 39 add groups AH (370–376: the pictures
   on GRAPH, their cost, the hover, the faces sheets, `acid-scene`), AI
-  (377–383: the hold on the rig with the projector up, take, drop, the
+  (377–383: the hold with the projector up, take, drop, the
   desk buttons, the preview's cost) and AJ (384–393: the camera, a
   dancer, the party light, two cameras, an unplugged camera, and the
   honest cut-through by eye). Plan 40 adds group AK (394–401: group and
   ungroup, save and spawn, splice, the conflict sheet with the APC40, the
-  desk unplugged and plugged back, a rig without a Leap, the fx module
+  desk unplugged and plugged back, a Mac without a Leap, the fx module
   presets gone, a patch twice).
-- **The owner's keep or overturn** on register rows 34–310 (the answer
-  sheet at the top of [`DECISION-REGISTER.md`](DECISION-REGISTER.md)),
-  plans 30 and 28's being rows 214–310 (N7's 278–290, N8's 291–298, N9's
-  299–310); and on rows 417–500, plans 37, 38 and 39's: plan 37's
-  417–429 and 460 (D1, 417, still open), plan 38's 430–439 (its D1–D5
-  are 430–434, taken as recommended) and 461–470, plan 39's 440–459 and
-  471–497 (440–447 the owner's own), and the integrator's 498–500; and
-  plan 40's 501–536 (501–510 its D1–D10, the owner's own; **521 pending
-  the owner**: whether a preset with no group also saves as `/8`, per row
-  394; 524 answered 2026-11-04, yes, the take-over chip, wave 3 P3).
-- **Both Macs on this build before sharing presets**: an older build
-  drops a preset's modifiers and positions when it saves (row 277), and
-  refuses a preset with a GRAPH group outright (plan 40's `groups` key,
-  `hyperspace.preset/8`).
+- **The owner's keep or overturn** on the register rows the table
+  still marks pending ([`DECISION-REGISTER.md`](DECISION-REGISTER.md));
+  a row its header says was bulk accepted can be reopened.
+- **Both Macs on one build before sharing the library**: an older build
+  refuses, or saves less of, a loadable patch or patch a newer one wrote.
 - **The owner's creative pass** on the new mechanisms, which few of his
   presets use yet: fader sets for S1–S8, hand mappings (the dance sources,
   the grab), dance presets, palettes and where they sit, modifier
   patches, desk templates, and the presets' graph wiring (hands in the
   scene, as lines, in the history, on one output); touch shows.
-- **Plan 29**, the devices: wands, drums, a Kinect or other depth sensor
-  (the point-cloud node is ready for it), DMX / sACN lights, bulbs, a
-  generic on-screen desk.
-- **Known faults**: the open audit finding P6.
+- **Plan 29**, the devices: wands, drums, DMX / sACN lights, bulbs, a
+  generic on-screen desk. Each new device type is a catalog record
+  (`devicecatalog.py`) from a real probe (`tools/device_probe.py`); the
+  Leap has none yet, so the hands do not run (DEBT `leap-not-listed`).
+- **Known faults**: the small defects in
+  [`AUDIT-2026-09.md`](AUDIT-2026-09.md); no larger finding is open.
 - **Things nobody has observed:** frame pacing with two screens; a screen
   unplugged mid-run; anything on the APC40, the hand camera, the
   projector or the glass — the registry's devices, the hands through the
@@ -280,20 +274,18 @@ an idealized control object; draft PR #342 is its record.
 - **The app leaves by one door.** Ctrl-C asks the frame loop to quit
   (`app._install_quit_signals`); nothing in `app.main` may let a signal
   unwind the stack, or the teardown after the loop is skipped and the
-  terminal gets a traceback (2026-11-11). **And SIGTERM stays the
+  terminal gets a traceback. **And SIGTERM stays the
   kernel's** — a Python handler cannot run while the main thread is wedged
   in a driver call, which is when a kill matters most, so handling it would
   cost more than the teardown it would buy.
-  `tests/test_quit_signal.py` runs the real app and interrupts it.
+  `tests/contracts/test_kept_for_other_parts.py` runs the real app and interrupts it.
 - A change to a file format backs the old file up before the first
   rewrite.
 - **Work on current `main`, and stay on it.** `git fetch origin main` before
   starting, and again before every push or hand-off: rebase the branch onto
   it, rerun the tests, then push. A branch that has fallen behind `main`
-  undoes what merged meanwhile for anyone who runs it (2026-11-07: a branch
-  cut before #426 brought the CONTROLS title bar back on the owner's
-  screen). After a rebase, check the hand-check numbers and DECISIONS rows
-  against `main`'s (`tests/test_doc_numbers.py`).
+  undoes what merged meanwhile for anyone who runs it. After a rebase, check the hand-check numbers and DECISIONS rows
+  against `main`'s (`tests/contracts/test_doc_tails.py`).
 
 ## Ideas for later (not started)
 
@@ -301,10 +293,12 @@ an idealized control object; draft PR #342 is its record.
   `struct {uint8 ver; uint8 id; float qw, qx, qy, qz}`, little-endian,
   100 Hz; orientation deltas go to the XW / YW / ZW phase offsets, never
   to a speed; a silent prop decays to no contribution.
-- DJ Link tempo: `{bpm, beat_phase, bar_phase, master_deck, on_air[]}`;
-  a pure-Python source first, Beat-Link-Trigger over OSC as the fallback.
-  MIDI clock in is the other tempo source. (DECISIONS currently says
-  neither is built: tempo is tap-only.)
+- Pro DJ Link from CDJs and DJM mixers on the wire (CDJ-3000, DJM-V10):
+  their beat packets carry the BPM and the beat within the bar, so the
+  bar could follow too, and their status packets the master deck and
+  what is on air. Not on a computer running Rekordbox's own Pro DJ Link
+  (one program per interface holds its ports). Rekordbox on the same
+  computer is followed by Ableton Link (`linkfollow.py`).
 - Audio delay compensation: stream latency + analysis latency − about
   1 ms, calibrated with a metronome.
 - FL Studio does not fuse 14-bit MSB/LSB pairs in "Link to controller":

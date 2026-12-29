@@ -1,0 +1,6 @@
+{
+  "_": "Every (kind, site) of the package that tests/render/test_frame_thread_calls.py sees make a GL call that waits for the GPU, each with the DEBT entry it stands on. An entry leaves when its DEBT entry's fix lands; a new one needs a DEBT entry first.",
+  "sites": {
+    "query hyperspace.render:PassTimer.end_frame": "pass-timer-reads-at-lag-3"
+  }
+}

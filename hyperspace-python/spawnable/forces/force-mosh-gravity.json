@@ -1,0 +1,147 @@
+{
+ "schema": "hyperspace.patch/18",
+ "name": "force mosh gravity",
+ "note": "Mosh melt with gravity that builds up: force gravity's Line, Scale and Accumulate added to the Flow's motion between the Flow and the Mosh, so whatever is on screen moves with its motion and falls, faster and faster. Accumulate Mode empty starts the fall again; raise Mosh Refresh to heal faster.",
+ "nodes": [
+  {
+   "kind": "composite"
+  },
+  {
+   "kind": "effect",
+   "file": "flow"
+  },
+  {
+   "kind": "effect",
+   "file": "line"
+  },
+  {
+   "kind": "effect",
+   "file": "scale"
+  },
+  {
+   "kind": "effect",
+   "file": "accumulate"
+  },
+  {
+   "kind": "effect",
+   "file": "combine"
+  },
+  {
+   "kind": "effect",
+   "file": "mosh"
+  },
+  {
+   "kind": "delay"
+  }
+ ],
+ "wires": [
+  {
+   "from": "composite.1",
+   "to": "flow.1.slot.1.image"
+  },
+  {
+   "from": "composite.1",
+   "to": "mosh.1.slot.1.image"
+  },
+  {
+   "from": "flow.1.slot.1",
+   "to": "combine.1.slot.1.image"
+  },
+  {
+   "from": "line.1.slot.1",
+   "to": "scale.1.slot.1.image"
+  },
+  {
+   "from": "scale.1.slot.1",
+   "to": "accumulate.1.slot.1.image"
+  },
+  {
+   "from": "accumulate.1.slot.1",
+   "to": "combine.1.slot.1.field"
+  },
+  {
+   "from": "combine.1.slot.1",
+   "to": "mosh.1.slot.1.field"
+  },
+  {
+   "from": "mosh.1.slot.1",
+   "to": "delay.1.image"
+  },
+  {
+   "from": "delay.1",
+   "to": "mosh.1.slot.1.stack"
+  }
+ ],
+ "values": {
+  "flow.1.on": true,
+  "line.1.on": true,
+  "line.1.out": 1,
+  "line.1.angle": 4.7124,
+  "scale.1.on": true,
+  "scale.1.mul": 0.0003,
+  "scale.1.offset": 0.0,
+  "accumulate.1.on": true,
+  "accumulate.1.keep": 0.98,
+  "combine.1.on": true,
+  "combine.1.how": 0,
+  "mosh.1.on": true,
+  "mosh.1.refresh": 0.01
+ },
+ "modifiers": [],
+ "routes": [],
+ "desk": [],
+ "macros": {},
+ "lfos": [],
+ "envs": [],
+ "ports": [
+  {
+   "id": "in",
+   "type": "image",
+   "to": "composite.1.under",
+   "was": "scene"
+  },
+  {
+   "id": "out",
+   "type": "image",
+   "from": "mosh.1.slot.1",
+   "was": "output.all.image"
+  }
+ ],
+ "layout": {
+  "render:composite.1": [
+   0,
+   0
+  ],
+  "render:flow.1": [
+   240,
+   -120
+  ],
+  "render:line.1": [
+   240,
+   -300
+  ],
+  "render:scale.1": [
+   480,
+   -300
+  ],
+  "render:accumulate.1": [
+   720,
+   -300
+  ],
+  "render:combine.1": [
+   960,
+   -120
+  ],
+  "render:mosh.1": [
+   1200,
+   0
+  ],
+  "render:delay.1": [
+   1200,
+   220
+  ]
+ },
+ "units": {
+  "fx.depth": "taper"
+ }
+}

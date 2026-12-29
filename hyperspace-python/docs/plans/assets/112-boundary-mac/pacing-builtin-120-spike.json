@@ -1,0 +1,618 @@
+{
+ "tool": "tools/picture_spike/pacing",
+ "machine": {
+  "system": "Darwin",
+  "machine": "arm64",
+  "python": "3.14.4",
+  "moderngl": "5.12.0",
+  "macos": "26.6",
+  "chip": "Apple M3 Max"
+ },
+ "gl": "Apple M3 Max",
+ "args": {
+  "paces": "timer,paced,vsync,late,shown",
+  "insets": "on,off",
+  "display": "window",
+  "hz": 120.0,
+  "ppm": 1700.0,
+  "work": 6.0,
+  "spike": 30,
+  "spike_ms": 25.0,
+  "seconds": 20.0,
+  "repeat": 2,
+  "option": "s1",
+  "out": "320x180"
+ },
+ "cells": [
+  {
+   "option": "s1",
+   "readers": 1,
+   "repeat": 0,
+   "pace": "timer",
+   "inset": "on",
+   "hz": 57.9,
+   "seen": 0.2492,
+   "seen_worst_s": 0.25,
+   "read_ms": [
+    3.881958,
+    20.946084
+   ],
+   "swap_ms": [
+    18.625292,
+    35.730792
+   ],
+   "missed": null,
+   "gap_ms": [
+    16.706916,
+    35.091208
+   ],
+   "cpu_ms": 6.498,
+   "cpu_ms_per_s": 416.9,
+   "screens": [
+    {
+     "name": "Built-in Retina Display",
+     "maximumFramesPerSecond": 120.0,
+     "minimumRefreshInterval": 0.008333333,
+     "maximumRefreshInterval": 0.041666667,
+     "displayUpdateGranularity": 0.004166667
+    }
+   ]
+  },
+  {
+   "option": "s1",
+   "readers": 1,
+   "repeat": 0,
+   "pace": "paced",
+   "inset": "on",
+   "hz": 57.8,
+   "seen": 0.2492,
+   "seen_worst_s": 0.25,
+   "read_ms": [
+    15.593583,
+    32.423417
+   ],
+   "swap_ms": [
+    21.96575,
+    41.4695
+   ],
+   "missed": null,
+   "gap_ms": [
+    16.733333,
+    36.309417
+   ],
+   "cpu_ms": 6.555,
+   "cpu_ms_per_s": 419.0,
+   "screens": [
+    {
+     "name": "Built-in Retina Display",
+     "maximumFramesPerSecond": 120.0,
+     "minimumRefreshInterval": 0.008333333,
+     "maximumRefreshInterval": 0.041666667,
+     "displayUpdateGranularity": 0.004166667
+    }
+   ]
+  },
+  {
+   "option": "s1",
+   "readers": 1,
+   "repeat": 0,
+   "pace": "vsync",
+   "inset": "on",
+   "hz": 59.3,
+   "seen": 0.2492,
+   "seen_worst_s": 0.2459,
+   "read_ms": [
+    10.374542,
+    26.884791
+   ],
+   "swap_ms": [
+    25.35375,
+    42.086209
+   ],
+   "missed": 1239,
+   "gap_ms": [
+    16.692125,
+    33.321166
+   ],
+   "cpu_ms": 6.473,
+   "cpu_ms_per_s": 424.4,
+   "screens": [
+    {
+     "name": "Built-in Retina Display",
+     "maximumFramesPerSecond": 120.0,
+     "minimumRefreshInterval": 0.008333333,
+     "maximumRefreshInterval": 0.041666667,
+     "displayUpdateGranularity": 0.004166667
+    }
+   ]
+  },
+  {
+   "option": "s1",
+   "readers": 1,
+   "repeat": 0,
+   "pace": "late",
+   "inset": "on",
+   "hz": 111.6,
+   "seen": 0.2492,
+   "seen_worst_s": 0.2459,
+   "read_ms": [
+    1.919583,
+    22.529584
+   ],
+   "swap_ms": [
+    3.117625,
+    22.797959
+   ],
+   "missed": 116,
+   "gap_ms": [
+    8.254459,
+    27.034834
+   ],
+   "cpu_ms": 6.41,
+   "cpu_ms_per_s": 789.9,
+   "screens": [
+    {
+     "name": "Built-in Retina Display",
+     "maximumFramesPerSecond": 120.0,
+     "minimumRefreshInterval": 0.008333333,
+     "maximumRefreshInterval": 0.041666667,
+     "displayUpdateGranularity": 0.004166667
+    }
+   ]
+  },
+  {
+   "option": "s1",
+   "readers": 1,
+   "repeat": 0,
+   "pace": "shown",
+   "inset": "on",
+   "hz": 58.0,
+   "seen": 0.2492,
+   "seen_worst_s": 0.25,
+   "read_ms": [
+    14.95,
+    32.871
+   ],
+   "swap_ms": [
+    21.378458,
+    41.2615
+   ],
+   "missed": null,
+   "gap_ms": [
+    16.697083,
+    36.305708
+   ],
+   "cpu_ms": 6.524,
+   "cpu_ms_per_s": 418.2,
+   "screens": [
+    {
+     "name": "Built-in Retina Display",
+     "maximumFramesPerSecond": 120.0,
+     "minimumRefreshInterval": 0.008333333,
+     "maximumRefreshInterval": 0.041666667,
+     "displayUpdateGranularity": 0.004166667
+    }
+   ]
+  },
+  {
+   "option": "s1",
+   "readers": 1,
+   "repeat": 0,
+   "pace": "timer",
+   "inset": "off",
+   "hz": 58.7,
+   "seen": null,
+   "missed": null,
+   "gap_ms": [
+    16.718959,
+    36.022666
+   ],
+   "cpu_ms": 6.359,
+   "cpu_ms_per_s": 413.3,
+   "screens": [
+    {
+     "name": "Built-in Retina Display",
+     "maximumFramesPerSecond": 120.0,
+     "minimumRefreshInterval": 0.008333333,
+     "maximumRefreshInterval": 0.041666667,
+     "displayUpdateGranularity": 0.004166667
+    }
+   ]
+  },
+  {
+   "option": "s1",
+   "readers": 1,
+   "repeat": 0,
+   "pace": "paced",
+   "inset": "off",
+   "hz": 114.5,
+   "seen": null,
+   "missed": null,
+   "gap_ms": [
+    8.204458,
+    26.191208
+   ],
+   "cpu_ms": 6.233,
+   "cpu_ms_per_s": 790.5,
+   "screens": [
+    {
+     "name": "Built-in Retina Display",
+     "maximumFramesPerSecond": 120.0,
+     "minimumRefreshInterval": 0.008333333,
+     "maximumRefreshInterval": 0.041666667,
+     "displayUpdateGranularity": 0.004166667
+    }
+   ]
+  },
+  {
+   "option": "s1",
+   "readers": 1,
+   "repeat": 0,
+   "pace": "vsync",
+   "inset": "off",
+   "hz": 111.1,
+   "seen": null,
+   "missed": 172,
+   "gap_ms": [
+    8.268,
+    26.087958
+   ],
+   "cpu_ms": 6.224,
+   "cpu_ms_per_s": 765.9,
+   "screens": [
+    {
+     "name": "Built-in Retina Display",
+     "maximumFramesPerSecond": 120.0,
+     "minimumRefreshInterval": 0.008333333,
+     "maximumRefreshInterval": 0.041666667,
+     "displayUpdateGranularity": 0.004166667
+    }
+   ]
+  },
+  {
+   "option": "s1",
+   "readers": 1,
+   "repeat": 0,
+   "pace": "late",
+   "inset": "off",
+   "hz": 111.7,
+   "seen": null,
+   "missed": 125,
+   "gap_ms": [
+    8.291083,
+    26.258541
+   ],
+   "cpu_ms": 6.248,
+   "cpu_ms_per_s": 772.4,
+   "screens": [
+    {
+     "name": "Built-in Retina Display",
+     "maximumFramesPerSecond": 120.0,
+     "minimumRefreshInterval": 0.008333333,
+     "maximumRefreshInterval": 0.041666667,
+     "displayUpdateGranularity": 0.004166667
+    }
+   ]
+  },
+  {
+   "option": "s1",
+   "readers": 1,
+   "repeat": 0,
+   "pace": "shown",
+   "inset": "off",
+   "hz": 57.9,
+   "seen": null,
+   "missed": 1266,
+   "gap_ms": [
+    16.696875,
+    33.194958
+   ],
+   "cpu_ms": 6.291,
+   "cpu_ms_per_s": 404.2,
+   "screens": [
+    {
+     "name": "Built-in Retina Display",
+     "maximumFramesPerSecond": 120.0,
+     "minimumRefreshInterval": 0.008333333,
+     "maximumRefreshInterval": 0.041666667,
+     "displayUpdateGranularity": 0.004166667
+    }
+   ]
+  },
+  {
+   "option": "s1",
+   "readers": 1,
+   "repeat": 1,
+   "pace": "timer",
+   "inset": "on",
+   "hz": 57.5,
+   "seen": 0.2492,
+   "seen_worst_s": 0.25,
+   "read_ms": [
+    4.528166,
+    21.199083
+   ],
+   "swap_ms": [
+    19.113,
+    38.225667
+   ],
+   "missed": null,
+   "gap_ms": [
+    16.699958,
+    34.685
+   ],
+   "cpu_ms": 6.492,
+   "cpu_ms_per_s": 414.0,
+   "screens": [
+    {
+     "name": "Built-in Retina Display",
+     "maximumFramesPerSecond": 120.0,
+     "minimumRefreshInterval": 0.008333333,
+     "maximumRefreshInterval": 0.041666667,
+     "displayUpdateGranularity": 0.004166667
+    }
+   ]
+  },
+  {
+   "option": "s1",
+   "readers": 1,
+   "repeat": 1,
+   "pace": "paced",
+   "inset": "on",
+   "hz": 57.9,
+   "seen": 0.2492,
+   "seen_worst_s": 0.25,
+   "read_ms": [
+    15.41275,
+    32.539
+   ],
+   "swap_ms": [
+    21.807875,
+    42.195667
+   ],
+   "missed": null,
+   "gap_ms": [
+    16.735291,
+    36.111
+   ],
+   "cpu_ms": 6.565,
+   "cpu_ms_per_s": 419.9,
+   "screens": [
+    {
+     "name": "Built-in Retina Display",
+     "maximumFramesPerSecond": 120.0,
+     "minimumRefreshInterval": 0.008333333,
+     "maximumRefreshInterval": 0.041666667,
+     "displayUpdateGranularity": 0.004166667
+    }
+   ]
+  },
+  {
+   "option": "s1",
+   "readers": 1,
+   "repeat": 1,
+   "pace": "vsync",
+   "inset": "on",
+   "hz": 58.7,
+   "seen": 0.2492,
+   "seen_worst_s": 0.25,
+   "read_ms": [
+    17.515875,
+    33.922334
+   ],
+   "swap_ms": [
+    32.655625,
+    49.484459
+   ],
+   "missed": 1255,
+   "gap_ms": [
+    16.676959,
+    33.311958
+   ],
+   "cpu_ms": 6.513,
+   "cpu_ms_per_s": 423.0,
+   "screens": [
+    {
+     "name": "Built-in Retina Display",
+     "maximumFramesPerSecond": 120.0,
+     "minimumRefreshInterval": 0.008333333,
+     "maximumRefreshInterval": 0.041666667,
+     "displayUpdateGranularity": 0.004166667
+    }
+   ]
+  },
+  {
+   "option": "s1",
+   "readers": 1,
+   "repeat": 1,
+   "pace": "late",
+   "inset": "on",
+   "hz": 111.4,
+   "seen": 0.2492,
+   "seen_worst_s": 0.2459,
+   "read_ms": [
+    2.385541,
+    28.991166
+   ],
+   "swap_ms": [
+    3.314959,
+    29.31325
+   ],
+   "missed": 123,
+   "gap_ms": [
+    8.2735,
+    26.959333
+   ],
+   "cpu_ms": 6.413,
+   "cpu_ms_per_s": 788.8,
+   "screens": [
+    {
+     "name": "Built-in Retina Display",
+     "maximumFramesPerSecond": 120.0,
+     "minimumRefreshInterval": 0.008333333,
+     "maximumRefreshInterval": 0.041666667,
+     "displayUpdateGranularity": 0.004166667
+    }
+   ]
+  },
+  {
+   "option": "s1",
+   "readers": 1,
+   "repeat": 1,
+   "pace": "shown",
+   "inset": "on",
+   "hz": 57.7,
+   "seen": 0.2492,
+   "seen_worst_s": 0.25,
+   "read_ms": [
+    15.539625,
+    32.200459
+   ],
+   "swap_ms": [
+    22.005958,
+    41.00375
+   ],
+   "missed": null,
+   "gap_ms": [
+    16.727958,
+    36.344041
+   ],
+   "cpu_ms": 6.56,
+   "cpu_ms_per_s": 418.8,
+   "screens": [
+    {
+     "name": "Built-in Retina Display",
+     "maximumFramesPerSecond": 120.0,
+     "minimumRefreshInterval": 0.008333333,
+     "maximumRefreshInterval": 0.041666667,
+     "displayUpdateGranularity": 0.004166667
+    }
+   ]
+  },
+  {
+   "option": "s1",
+   "readers": 1,
+   "repeat": 1,
+   "pace": "timer",
+   "inset": "off",
+   "hz": 57.8,
+   "seen": null,
+   "missed": null,
+   "gap_ms": [
+    16.704958,
+    33.27475
+   ],
+   "cpu_ms": 6.323,
+   "cpu_ms_per_s": 405.6,
+   "screens": [
+    {
+     "name": "Built-in Retina Display",
+     "maximumFramesPerSecond": 120.0,
+     "minimumRefreshInterval": 0.008333333,
+     "maximumRefreshInterval": 0.041666667,
+     "displayUpdateGranularity": 0.004166667
+    }
+   ]
+  },
+  {
+   "option": "s1",
+   "readers": 1,
+   "repeat": 1,
+   "pace": "paced",
+   "inset": "off",
+   "hz": 113.2,
+   "seen": null,
+   "missed": null,
+   "gap_ms": [
+    8.255042,
+    26.26225
+   ],
+   "cpu_ms": 6.226,
+   "cpu_ms_per_s": 780.7,
+   "screens": [
+    {
+     "name": "Built-in Retina Display",
+     "maximumFramesPerSecond": 120.0,
+     "minimumRefreshInterval": 0.008333333,
+     "maximumRefreshInterval": 0.041666667,
+     "displayUpdateGranularity": 0.004166667
+    }
+   ]
+  },
+  {
+   "option": "s1",
+   "readers": 1,
+   "repeat": 1,
+   "pace": "vsync",
+   "inset": "off",
+   "hz": 74.4,
+   "seen": null,
+   "missed": 935,
+   "gap_ms": [
+    16.005708,
+    33.01475
+   ],
+   "cpu_ms": 6.27,
+   "cpu_ms_per_s": 516.5,
+   "screens": [
+    {
+     "name": "Built-in Retina Display",
+     "maximumFramesPerSecond": 120.0,
+     "minimumRefreshInterval": 0.008333333,
+     "maximumRefreshInterval": 0.041666667,
+     "displayUpdateGranularity": 0.004166667
+    }
+   ]
+  },
+  {
+   "option": "s1",
+   "readers": 1,
+   "repeat": 1,
+   "pace": "late",
+   "inset": "off",
+   "hz": 59.5,
+   "seen": null,
+   "missed": 1233,
+   "gap_ms": [
+    16.691292,
+    33.420709
+   ],
+   "cpu_ms": 6.328,
+   "cpu_ms_per_s": 416.9,
+   "screens": [
+    {
+     "name": "Built-in Retina Display",
+     "maximumFramesPerSecond": 120.0,
+     "minimumRefreshInterval": 0.008333333,
+     "maximumRefreshInterval": 0.041666667,
+     "displayUpdateGranularity": 0.004166667
+    }
+   ]
+  },
+  {
+   "option": "s1",
+   "readers": 1,
+   "repeat": 1,
+   "pace": "shown",
+   "inset": "off",
+   "hz": 61.1,
+   "seen": null,
+   "missed": 1204,
+   "gap_ms": [
+    16.669334,
+    33.304125
+   ],
+   "cpu_ms": 6.293,
+   "cpu_ms_per_s": 426.1,
+   "screens": [
+    {
+     "name": "Built-in Retina Display",
+     "maximumFramesPerSecond": 120.0,
+     "minimumRefreshInterval": 0.008333333,
+     "maximumRefreshInterval": 0.041666667,
+     "displayUpdateGranularity": 0.004166667
+    }
+   ]
+  }
+ ]
+}

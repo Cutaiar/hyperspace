@@ -1,380 +1,159 @@
-"""The fx browser — the effect nodes in the loaded graph (plan 33 U).
+"""An effect's strip: the selection view of an effect node on GRAPH.
 
-Plan 49 stage 2 retired the FX page: this browser is GRAPH's side pane's
-fx section (`ui_pane.SECTIONS`), and `ui.page` on FX focuses that section.
-"The page" below is that section's body.
+`strip` draws one effect instance's controls — the shared ones (a vertical
+mix fader beside on, blend and, where the file moves with time, the clock
+with its speed, tempo division or LFO) and a row per annotated uniform, with
+the file's parse or compile error under its title and its description behind
+the title's mark. `ui_graph`'s side pane draws it for a
+selected effect node; there is no page listing every effect, and no
+bypass or mix over all of them: each effect runs at its own settings.
 
-The owner's "file explorer" over the graph (row 348): the page lists every
-effect instance the loaded patch's graph holds — in the run, on a branch,
-unreached — grouped by where its path ends (`groups`): **Run** (in wire
-order), **→ faces**, **→ pattern media**, **→ backdrop**, **→ output N**,
-**→ <effect> aux**, and **reaches nothing** last. An effect behind a switch
-is grouped by the switch's destination; one that ends in two places is
-listed under each. The page adds, removes, wires and reorders nothing:
-that is GRAPH's.
+Where an effect's paths end names its title's note, in the words of
+`surface.effects.groups`: **Run** (in wire order), **→ faces**, **→ pattern
+media**, **→ output N**, **→ <effect> aux**, then **fed by nothing** and
+**reaches nothing**.
 
-The head is `fx.on` and `fx.mix`, every effect's bypass and fade; the
-**→ faces** group's header carries the two chips of `fx.face_map` (how a
-picture wired into the faces sits on them). Each row is the effect's name
-(a chip: a click picks it), an `on` check, a small `mix`, and its state in
-a word — running, off, why it idles (`why_idle`) or its compile error. The
-picked effect is one panel state shared with GRAPH's side pane
-(`Panel.fx_selected`): picking a node on either page picks it on both.
-Its **strip** is drawn under the list — the effect's own four (on, mix,
-speed, blend) and a row per annotated uniform, with the file's parse or
-compile error under its title — and **Show on GRAPH** selects and centres
-its node there (`ui_graph.select_effect`). The strip is the GRAPH page's
-side pane for a selected effect node too.
+An effect that is not running for a cause its strip does not show says why
+(`why_idle`, `IDLE`): an amber notice over its rows — on the faces with
+Faces off — with a chip that mends it ("faces on"). The other causes have
+no notice, being on the strip already: its own switch and mix are its
+first controls, and its title says where it ends ("reaches nothing", "fed by
+nothing"). The rows stay live, and are dimmed while a switch holds the
+effect dark (it is off, or Faces is off). An effect that is only unwired
+or mixed to 0 keeps its rows at full strength: that is how it is set up
+before it is wired or faded in.
 
-An effect that is not running says why on its strip (plan 16 WP3,
-`why_idle`): one line over its rows — off, reaching nothing, on the faces
-with Faces off, every effect bypassed, FX mix at 0, its own mix at 0 — with
-a chip that mends the ones a click can ("turn on", "faces on", "effects
-on"). The rows under the line are dimmed but live.
+An effect whose Python half sets its strip out in sections (`fx.sections`) has them drawn
+under the common rows by `ui_sections`; any other has its rows in the file's order.
 
-Gone with the stack (plan 33 T7, row 341): the chip grid and its
-drag-to-reorder, the placed grid, the order slider, the ONTO chips, the
-faces lines and `fx.select`.
-
-A function over the Panel, like ui_lookback: no state of its own, and a
+A function over the Panel, like ui_lfo: no state of its own, and a
 save of this file lands live (hotreload.MODULES). The effects are whatever
-the loaded graph holds of the files in shaders/fx/, so the page draws from
-the graph and the live FxState rather than a fixed id list.
+the loaded graph holds of the files in shaders/fx/. The strip reads them
+through the panel's client alone: the node as its file declares it and
+where the effects end (`PanelClient.effect`, `effect_ends`), the values it
+runs at (`ParamView.value`), and it writes by the client's commands.
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable, Iterator
+
 from imgui_bundle import imgui
 
-from . import ui
-from .fx import FACE_MAPS, FX_DIR, PER_FACE
-from .graph import _PICTURE_PORTS, run_back, run_of, wire_node_kind
+from . import ui, ui_client, ui_clock, ui_fields, ui_kit, ui_palette, ui_sections
+from .paramspec import Kind
+from .surface.effects import FACES, UNFED, UNREACHED
 
-# the groups `groups` makes, as their headers say them
-RUN = "Run"
-FACES = "→ faces"
-PATTERN = "→ pattern media"
-BACKDROP = "→ backdrop"
-UNREACHED = "reaches nothing"
-# a picture port's sink → the group it ends in (an output, an aux: by name)
-_ENDS = {"shape.faces": FACES, "pattern.media": PATTERN, "backdrop.image": BACKDROP,
-         "fx.image": RUN, "output.all.image": RUN}     # (plan 35: a wired frame's run's end)
-EMPTY = "no effects in the graph — add one on graph (right-click the canvas)"
-SHOW = "Show on graph"
-NAME_W = 0.42       # of the page's width: a row's name chip
-MIX_W = 0.30        # …and its mix
+# the words on the rows a Python half adds, by key
+EXTRA_WORDS = {"dive_at": "dive point", "dive_snap": "snap", "dive_next": "next"}
 IDLE_ALPHA = 0.45   # how much of an idle strip's rows shows through the veil
-# why_idle's reason → the strip's line, then the chip beside it, the param
-# the chip sets and the chip's hover (None: a fader or GRAPH mends it, not a click)
+# the idle notice's plate: its padding, and how much of the amber its ground and edge take
+NOTICE_PAD = imgui.ImVec2(10.0, 7.0)
+NOTICE_FILL = 0.10
+NOTICE_EDGE = 0.38
+FADER_W = 40.0        # px: the mix fader's column beside the shared controls
+FADER_H = 128.0       # px: the least height that column has
+CAUTION_ICON = "triangle_alert"     # Lucide's name (hyperspace/dkit/icons.py)
+# idle by its wires or a mix at 0 alone: no veil
+UNVEILED = frozenset({UNREACHED, UNFED, "mix 0"})
+# why_idle's reasons whose cause is not on the strip → the notice's line,
+# then the chip beside it, the param the chip sets and the chip's hover
+# (None: a fader mends it, not a click)
 IDLE = {
-    "off": ("off — nothing below shows until it is on", "turn on", "fx.{name}.on",
-            "Switch this effect on."),
-    UNREACHED: ("it reaches nothing — wire it on graph to see it", None, None, None),
-    "faces off": ("it ends on the faces, and Faces is off", "faces on", "view.faces",
-                  "Switch the faces on (the Faces check in the view and faces sections)."),
-    "bypassed": ("every effect is bypassed", "effects on", "fx.on",
-                 "Switch the effects on (the Effects check at the top)."),
-    "fx mix 0": ("FX mix is at 0", None, None, None),     # its fader is at the top of the page
-    "mix 0": ("its mix is at 0", None, None, None),       # its fader is the next row
+    "faces off": ("it ends on the faces, and Faces is off", "faces on", "shape.1.faces",
+                  "Switch the faces on (the Faces check on the shape's node)."),
 }
-# one line at the page's width (plan 20 WP2: it wrapped to two by 2 px)
-RESET_NOTE = "a patch load resets these: save a patch to keep them"
-
-
-def groups(spec) -> list[tuple[str, list[str]]]:
-    """The effect instances of graph `spec` (a `graph.GraphSpec`; None for
-    none) grouped by where their path ends, in the page's order: `Run` (the
-    run's wire order, `graph.run_of`), `→ faces`, `→ pattern media`, `→
-    backdrop`, `→ output <n>` by n, `→ <effect> aux` by effect, any other
-    end (`→ history`), and `reaches nothing` last. A path is followed
-    through effects' `image` inputs and through switches (to their
-    destination, whatever their pick: the page shows what is wired);
-    an effect ending in two places is in each group; within a group the
-    effects are in path order, the head first. Empty groups are left out.
-    Pure: it reads the spec alone (D1's placements as the wires they are).
-
-    Plan 35 T3: in a wired frame (every load's) the run is the effects from
-    the look-back into All outputs, and a name is a wired frame's (`hands`
-    the geometry, `lookback` no effect); a copy groups with its wires."""
-    if spec is None:
-        return []
-    wired = bool(getattr(spec, "wired", False))
-
-    def kind_of(name: str) -> str | None:
-        return wire_node_kind(name, wired=wired)
-    # (the picture ports `graph.reaches` follows: a value port carries none)
-    wires = [w for w in spec.all_wires() if w.port in _PICTURE_PORTS]
-    names = {e.name for e in spec.effects}
-    for w in wires:
-        names.update(n for n in (w.src, w.node) if kind_of(n) == "effect")
-    out_of: dict[str, list] = {}
-    for w in wires:
-        out_of.setdefault(w.src, []).append(w)
-    run = run_back(spec, "output.all.image") if wired else run_of(spec)
-    ends: dict[str, dict[str, int]] = {}      # effect → its ends → its distance from each
-
-    def follow(node: str, seen: frozenset[str]) -> dict[str, int]:
-        got: dict[str, int] = {}
-        for w in out_of.get(node, ()):
-            kind, port = kind_of(w.node), w.port
-            if w.node in seen:
-                continue
-            if kind in ("effect", "switch", "composite", "copy") and port != "aux":
-                for end, d in follow(w.node, seen | {w.node}).items():
-                    got[end] = min(got.get(end, d + 1), d + 1)
-                continue
-            end = _end_of(w.dst, kind, w.node, port)
-            got[end] = min(got.get(end, 1), 1)
-        return got
-
-    for name in names:
-        ends[name] = follow(name, frozenset({name}))
-    # D1's `after` a node (plan 30): the effect is laid on that node's
-    # picture wherever it goes — no wire of its own says where, so the
-    # group is the place (`→ after hands`)
-    for e in spec.effects:
-        if e.placed and e.where[0] == "after" and not ends.get(e.name):
-            ends[e.name] = {f"→ after {e.where[1]}": 1}
-    by: dict[str, list[str]] = {}
-    for name in sorted(names):
-        for end in ends[name] or {UNREACHED: 0}:
-            by.setdefault(end, []).append(name)
-    for end, members in by.items():
-        if end == RUN:
-            members.sort(key=lambda n: (run.index(n) if n in run else len(run), n))
-        else:                                  # the head first: the farthest from the sink
-            members.sort(key=lambda n: (-ends[n].get(end, 0), n))
-    return [(end, by[end]) for end in sorted(by, key=_group_key)]
-
-
-def _end_of(dst: str, kind: str | None, node: str, port: str) -> str:
-    """The group a wire into `dst` ends a path in."""
-    if dst in _ENDS:
-        return _ENDS[dst]
-    if kind == "output":
-        return f"→ output {node.partition('.')[2]}"
-    if port == "aux":
-        return f"→ {node} aux"
-    return f"→ {node}"
-
-
-def _group_key(end: str) -> tuple:
-    fixed = {RUN: 0, FACES: 1, PATTERN: 2, BACKDROP: 3}
-    if end in fixed:
-        return (fixed[end], 0, "")
-    if end == UNREACHED:
-        return (9, 0, "")
-    if end.startswith("→ output "):
-        n = end[len("→ output "):]
-        return (4, int(n) if n.isdecimal() else 0, n)
-    if end.endswith(" aux"):
-        return (5, 0, end)
-    return (6, 0, end)
-
-
-def _spec(panel):
-    """The loaded patch's graph spec (`Panel.graph_now`), or None: a
-    stand-in Panel, no loadable patches, no graph."""
-    now = getattr(panel, "graph_now", None)
-    try:
-        return now()[1] if now is not None else None
-    except (AttributeError, TypeError):     # a stand-in renderer or library: no graph
-        return None
-
-
-def page(panel, dt: float) -> None:
-    chain = getattr(panel.renderer, "fx", None)
-    fx = _state(panel)
-    panel._section("effects", "fx", note=f"shaders/{FX_DIR.name}/*.glsl · live")
-    panel._check("fx.on")
-    imgui.same_line()
-    panel._slider("fx.mix")
-    # plan 14 WP5: a loadable patch load replaces every effect value (plan 13 D2),
-    # so what is tried here is gone on the next F-key unless it is saved
-    _faint(RESET_NOTE)
-    if fx is None:
-        imgui.text_disabled("no renderer")
-        return
-    found = groups(_spec(panel))
-    if not found:
-        imgui.text_disabled(EMPTY)
-    sel = getattr(panel, "fx_selected", None)
-    for title, names in found:
-        _group(panel, chain, fx, title, names, sel)
-    sel = getattr(panel, "fx_selected", None)
-    if sel is None:
-        return
-    imgui.dummy(imgui.ImVec2(0, 2))
-    # the button first, at the strip's head: a long strip never pushes it
-    # off the page
-    if sel in fx.specs:
-        if ui.chip(f"{SHOW}##fx.show"):
-            from . import ui_graph  # (late: ui_graph imports this page for its strip)
-            ui_graph.select_effect(panel, sel)
-        if imgui.is_item_hovered():
-            ui.tooltip("select this effect's node on the canvas and bring it "
-                              "on screen")
-    strip(panel, sel)
-
-
-def _group(panel, chain, fx, title: str, names: list[str], sel: str | None) -> None:
-    """One group: its header (the faces' with `fx.face_map`'s chips), then
-    a row per effect. Its widgets under an id of the group's, so an effect
-    listed in two groups is two rows with ids of their own."""
-    imgui.push_id(title)
-    try:
-        if title == FACES:
-            _faces_header(panel)
-        else:
-            ui._micro(title, ui.DIM)
-        for name in names:
-            _effect_row(panel, chain, fx, title, name, name == sel)
-    finally:
-        imgui.pop_id()
-
-
-def _effect_row(panel, chain, fx, title: str, name: str, open_: bool) -> None:
-    """One effect's row: its name (a chip: a click picks it, never switches
-    it), its `on`, a small `mix` and its state in a word. An instance whose
-    file is gone has its name and the word alone."""
-    avail = imgui.get_content_region_avail().x
-    spec = fx.specs.get(name)
-    label = spec.label if spec is not None else name
-    if ui.lit_chip(f"{ui.fit_text(label, avail * NAME_W - 2 * ui.CHIP_PAD.x)}"
-                   f"##row.{title}.{name}", open_, ui.TEXT if open_ else None,
-                   imgui.ImVec2(avail * NAME_W, 0)):
-        panel.fx_selected = name
-    if imgui.is_item_hovered():
-        ui.tooltip(f"{name} — click to play its params below")
-    if spec is None:
-        imgui.same_line()
-        imgui.text_colored(ui.WARN, f"no {fx.file_of(name)} effect in this build")
-        return
-    p = panel.reg.get(f"fx.{name}.on")
-    if p is not None:
-        imgui.same_line()
-        real = panel._real(p)
-        changed, on = ui.checkbox(f"##on.{title}.{name}", bool(real.base))
-        panel._tip(p)
-        panel._ctx(p, key=".row")
-        panel._learn_frame(p)
-        panel._mod_dot(real)
-        if changed:
-            real.set(on)
-    if f"fx.{name}.mix" in panel.reg:
-        imgui.same_line()
-        panel._slider(f"fx.{name}.mix", avail * MIX_W)
-    imgui.same_line()
-    word = state_word(chain, fx, name, title, bool(getattr(panel.view, "faces", True)))
-    imgui.text_colored(ui.FAINT if word == "running" else ui.WARN,
-                       ui.fit_text(word, imgui.get_content_region_avail().x))
-
-
-def state_word(chain, fx, name: str, where: str = RUN, faces_on: bool = True) -> str:
-    """A row's state in a word: `error: <first line>` for a file that does
-    not compile, else why it idles (`why_idle`, with `where` its group —
-    `reaches nothing`, the faces with Faces off), else `running`."""
-    err = _error(chain, fx, name)
-    if err:
-        return f"error: {err.splitlines()[0]}"
-    why = why_idle(fx, name, faces_on or where != FACES, reached=where != UNREACHED)
-    return why if why is not None else "running"
-
-
-def _faces_header(panel) -> None:
-    """The `→ faces` group's header, one chip tall: its title and, at the
-    right end, the two chips of `fx.face_map`, the lit one how the faces
-    show a picture wired into them. A chip click is Param.set; its
-    right-click is the param's menu, so it can be learned."""
-    p = panel.reg.get("fx.face_map")
-    _chip_baseline()
-    ui._micro(FACES, ui.DIM)
-    if p is None:
-        return
-    fx = _state(panel)
-    now = getattr(fx, "face_map", PER_FACE)     # what the faces show: the effective value
-    avail = imgui.get_content_region_avail().x
-    x = imgui.get_cursor_pos_x() + avail - ui.chip_w(*FACE_MAPS)
-    for i, label in enumerate(FACE_MAPS):
-        imgui.same_line(x) if i == 0 else imgui.same_line()
-        if ui.lit_chip(f"{label}##map.{p.id}.{i}", i == now):
-            p.set(i)                            # a scene-setter's write to the base
-        panel._tip(p, lambda: f"{p.tip}\n{panel._mod_line(p)}" if p.modulated else p.tip)
-        panel._ctx(p, key=f".map{i}")           # a key each: one popup id per item
-        panel._learn_frame(p)
-        if i == now:
-            panel._mod_dot(p)
 
 
 def _where(panel, name: str) -> list[str]:
-    """The groups effect `name` is listed in on the loaded graph."""
-    return [title for title, names in groups(_spec(panel)) if name in names]
+    """The groups effect `name` is listed in on the loaded graph
+    (`surface.effects.groups`)."""
+    c = ui_client.of(panel)
+    return [] if c is None else [title for title, names in c.effect_ends() if name in names]
 
 
 def strip(panel, sel: str) -> None:
     """One effect's strip — its title (its file and where its paths end in
-    the hover), its tip, why it is idle, on and mix, speed and blend, then
-    its own params: the FX page's open strip, and the GRAPH page's side
-    column for a selected effect node (plan 28 N2)."""
-    r = panel.reg
-    chain = getattr(panel.renderer, "fx", None)
-    fx = _state(panel)
-    if fx is None or sel not in fx.specs:
-        imgui.text_disabled(f"no effect {sel}" if fx is not None else "no renderer")
+    the note, its description behind the mark), why it is idle, the controls
+    every effect shares beside its mix fader (`_shared`), then its own
+    params: GRAPH's side pane for a selected effect node."""
+    c = ui_client.of(panel)
+    spec = c.effect(sel) if c is not None else "no client"
+    if c is None or isinstance(spec, str):
+        imgui.text_disabled(spec if isinstance(spec, str) else "no client")
         return
-    spec = fx.specs[sel]
-    pre = f"fx.{sel}"
+    pre = sel
     where = _where(panel, sel)
-    _strip_header(panel, fx, sel, " · ".join(where) if where else None)
-    if spec.tip:
-        imgui.push_style_color(imgui.Col_.text, ui.FAINT)
-        imgui.text_wrapped(spec.tip)
-        imgui.pop_style_color()
-    err = _error(chain, fx, sel)
+    _strip_header(panel, spec, " · ".join(where) if where else None)
+    err = spec["error"]
     if err:
         imgui.text_colored(ui.WARN, err)
-    # plan 16 WP3: an effect that is not running says why, and the rows
-    # under the line are dimmed but live — set it up dark, then switch it on.
-    # Plan 33 T7: "faces off" and "reaches nothing" read its paths
-    faces_on = bool(getattr(panel.view, "faces", True)) or not where or where != [FACES]
-    idle = why_idle(fx, sel, faces_on, reached=where != [UNREACHED] if where else True)
-    if idle is not None:
+    # an effect idle for a cause that is not on its strip says why (`IDLE`).
+    # Its controls are dimmed but live while a switch holds it dark — set it
+    # up dark, then switch it on — and not while it is only unwired or mixed
+    # to 0 (`UNVEILED`).
+    # "faces off" and "reaches nothing" read its paths
+    faces_on = spec["faces"] or not where or where != [FACES]
+    idle = why_idle({"on": True, "mix": 1.0, **_values(c, sel, ("on", "mix"))}, faces_on,
+                    reached=where != [UNREACHED] if where else True,
+                    fed=where != [UNFED] if where else True)
+    if idle in IDLE:
         _idle_line(panel, sel, idle)
-    panel._check(f"{pre}.on")
-    imgui.same_line()
-    panel._slider(f"{pre}.mix")
-    if idle not in (None, "mix 0"):     # at "mix 0" this fader is the one the line names
-        _dim(imgui.get_item_rect_min(), imgui.get_item_rect_max())
-    top = imgui.get_cursor_screen_pos()
-    right = top.x + imgui.get_content_region_avail().x
-    rects = {f"{pre}.mix": (imgui.get_item_rect_min(), imgui.get_item_rect_max())}
+    veiled = idle is not None and idle not in UNVEILED
+    rects: dict = {}
 
     def drawn(pid: str) -> None:        # the control just drawn, for _relearn_frame
         rects[pid] = (imgui.get_item_rect_min(), imgui.get_item_rect_max())
-    panel._row(f"{pre}.speed", label="speed")
-    drawn(f"{pre}.speed")
-    panel._label_cell("blend")
-    panel._tip(r[f"{pre}.blend"])
+    top, right = _shared(panel, spec, pre, drawn, veiled)
     sp = imgui.get_style().item_spacing.x
-    # plan 33 U: no order slider — an effect's place is its wires (GRAPH)
-    panel._combo(f"{pre}.blend")
-    drawn(f"{pre}.blend")
-    mode = fx.values[sel].get("mode", 0)
-    labels = {p.key: p.label.lower() for p in spec.params}
-    choices = {p.key for p in spec.params if p.choices}
-    for label, keys in strip_rows(sel, [p.key for p in spec.params if f"{pre}.{p.key}" in r],
-                                  mode):
+    params = spec["params"]
+    mode = _values(c, sel, ("mode",)).get("mode", 0)
+    labels = {p["key"]: p["label"].lower() for p in params}
+    choices = {p["key"] for p in params if p["choices"]}
+    pads = ui_kit.ready()                   # no kit, no pads — its sliders, packed
+    if pads and spec["sections"]:
+        rects.update(ui_sections.draw(panel, pre, spec, {**labels, **EXTRA_WORDS}, _dim))
+        if veiled:
+            _dim(top, imgui.ImVec2(right, imgui.get_cursor_screen_pos().y))
+            _relearn_frame(panel, rects)
+        return
+    shown = pad_rows(spec["pads"], sel,
+                     [p["key"] for p in params if c.describe(f"{pre}.{p['key']}") is not None],
+                     mode, pads)
+    if pads:
+        shown = knob_runs(shown, lambda k: ui_fields.is_knob(panel, f"{pre}.{k}"))
+    shown = with_extras(shown, spec["extras"], spec["extras_above"])
+    for label, keys in shown:
+        if label == EXTRAS:
+            for pid in _extras(panel, pre, keys):
+                drawn(pid)
+            continue
+        if label == KNOBS:                  # knob params, side by side
+            rects.update(knob_rows(panel, pre, keys, labels))
+            continue
+        pad = _pad_of(spec["pads"], keys[0]) if pads else None
+        if pad is not None and keys == pad["keys"]:     # the square and its knobs
+            for pid, rr in ui_fields.inline_pad(panel, [f"{pre}.{k}" for k in keys],
+                                                pad["label"]).items():
+                rects[pid] = rr
+            continue
         if len(keys) == 1 and keys[0] in choices:
-            # a discrete choice (plan 30 N8, `@param choice`): a picker
+            # a discrete choice (`@param choice`): a picker
             panel._label_cell(labels[keys[0]])
-            panel._ctx_label(r[f"{pre}.{keys[0]}"])   # its label opens the menu, as a row's
+            panel._ctx_label(panel._view(f"{pre}.{keys[0]}"))   # its label opens the menu, as a row's
             panel._combo(f"{pre}.{keys[0]}")
             drawn(f"{pre}.{keys[0]}")
-            line = compress_line(fx.values[sel]) if _is_palette(sel) and not mode else None
+            line = (compress_line(_values(c, sel, labels)) if _is_palette(sel) and keys[0] == "mode" and not mode
+                    else None)
             if line is not None:
                 imgui.push_style_color(imgui.Col_.text, ui.FAINT)
                 imgui.text(line)
                 imgui.pop_style_color()
+            if _is_palette(sel) and keys[0] == "mode" and pads:
+                got = ui_palette.body(panel, sel, mode)
+                if got is not None:         # a colour view drew the mode's rows
+                    rects.update(got)
+                    break
             continue
         if len(keys) == 1:
             panel._row(f"{pre}.{keys[0]}", label=labels[keys[0]])
@@ -389,7 +168,7 @@ def strip(panel, sel: str) -> None:
         w = (room - gap * (ends - 1)) / ends
         for i, k in enumerate(keys):
             if i and pair and i < 2:
-                # a slice's two ends: from → to (plan 30 N8)
+                # a slice's two ends: from → to
                 imgui.same_line()
                 imgui.text_disabled(ARROW)
                 imgui.same_line()
@@ -398,22 +177,90 @@ def strip(panel, sel: str) -> None:
             panel._slider(f"{pre}.{k}", TURN_W if turn and i == 2 else w)
             drawn(f"{pre}.{k}")
         if pair and _is_palette(sel) and keys[0] == "hue_from":
-            _hue_bar(fx.values[sel])
-    if idle is not None:
+            _hue_bar(_values(c, sel, labels))
+    if veiled:
         _dim(top, imgui.ImVec2(right, imgui.get_cursor_screen_pos().y))
         _relearn_frame(panel, rects)
 
 
-# plan 24 C6: an effect with many params would scroll the page, so the rows
+def _shared(panel, spec: dict, pre: str, drawn: Callable[[str], None],
+            veiled: bool) -> tuple[imgui.ImVec2, float]:
+    """The controls every effect node has, in the column beside its mix
+    fader: on, blend and, for a timed one, its clock. Returns where the
+    effect's own params begin and the pane's right edge there, for the veil."""
+    start = imgui.get_cursor_screen_pos()
+    right = start.x + imgui.get_content_region_avail().x
+    gap = imgui.get_style().item_spacing.x * 2
+    imgui.indent(FADER_W + gap)
+    panel._check(f"{pre}.on")
+    under_on = imgui.get_cursor_screen_pos()
+    ui_clock.named(panel, f"{pre}.blend", "blend")
+    # no order slider — an effect's place is its wires (GRAPH)
+    panel._combo(f"{pre}.blend")
+    drawn(f"{pre}.blend")
+    if spec["timed"]:
+        ui_clock.draw(panel, pre, speed=f"{pre}.speed", drawn=drawn)
+    end = imgui.get_cursor_screen_pos()
+    imgui.unindent(FADER_W + gap)
+    height = max(end.y - start.y - imgui.get_style().item_spacing.y, FADER_H)
+    ui_fields.vfader(panel, f"{pre}.mix", "mix", start.x, start.y, FADER_W, height)
+    mix = (imgui.ImVec2(start.x, start.y), imgui.ImVec2(start.x + FADER_W, start.y + height))
+    imgui.set_cursor_screen_pos(imgui.ImVec2(start.x, start.y + height))
+    imgui.dummy(imgui.ImVec2(1.0, 0.0))
+    top = imgui.get_cursor_screen_pos()
+    if veiled:
+        _dim(*mix)
+        _dim(under_on, imgui.ImVec2(right, top.y))
+    return top, right
+
+
+def with_extras(rows: list[tuple[str, list[str]]], extras: list[str], above: str
+                ) -> list[tuple[str, list[str]]]:
+    """`rows` with the row of `extras`, labelled `EXTRAS`, right above the row
+    that holds `above`; first when none does, and `rows` as it is without extras."""
+    if not extras:
+        return rows
+    at = next((i for i, (_, keys) in enumerate(rows) if above in keys), 0)
+    return [*rows[:at], (EXTRAS, extras), *rows[at:]]
+
+
+def _extras(panel, pre: str, keys: list[str]) -> Iterator[str]:
+    """The params `keys` an effect's Python half adds, on one row named for the
+    first: a picker for an enum, a button for a trigger, the pickers sharing
+    the room the buttons leave. Yields each one's id once it is drawn."""
+    pids = [f"{pre}.{k}" for k in keys]
+    if not pids:
+        return
+    words = [EXTRA_WORDS.get(k, k) for k in keys]
+    picks = [panel._view(pid).kind is Kind.ENUM for pid in pids]
+    panel._label_cell(words[0])
+    panel._ctx_label(panel._view(pids[0]))
+    gap = imgui.get_style().item_spacing.x
+    buttons = [ui.button_w(w) for w, pick in zip(words, picks, strict=True) if not pick]
+    room = imgui.get_content_region_avail().x - sum(buttons) - gap * (len(pids) - 1)
+    for i, (pid, word, pick) in enumerate(zip(pids, words, picks, strict=True)):
+        if i:
+            imgui.same_line()
+        if pick:
+            panel._combo(pid, room / sum(picks))
+        else:
+            panel._button(pid, word)
+        yield pid
+
+
+# an effect with many params would scroll the page, so the rows
 # are packed by a convention in the uniform names: consecutive params that
 # share a stem and end _lo/_hi, or _hue/_sat/_val, share one row (sat_lo +
 # sat_hi -> "sat"; a1_hue + a1_sat + a1_val -> "a1"). Every param is still
 # declared and routable; this only decides what the strip draws
-# plan 30 N8: and _from/_to — a slice's two ends, drawn `from → to`
+# and _from/_to — a slice's two ends, drawn `from → to`
 # (and a slice's `_turn` after them on the same row)
 ROW_SUFFIXES = (("_lo", "_hi"), ("_from", "_to", "_turn"), ("_from", "_to"),
                 ("_hue", "_sat", "_val"))
 ARROW = "→"
+EXTRAS = "\0extras"    # the label of the Python half's own row (`with_extras`)
+KNOBS = "\0knobs"      # the label of a merged run of knob params (`knob_runs`)
+KNOB_WORDS_MIN = 36.0   # px: the least room a knob field leaves its words ("360°", a short label)
 TURN_W = 64         # px: the hue row's turn slider, after from → to
 # and the palette shows one mode's rows at a time: effect -> mode -> key prefixes hidden
 HIDDEN_BY_MODE = {
@@ -429,7 +276,7 @@ def _is_palette(name: str) -> bool:
 
 
 def compress_line(v: dict) -> str:
-    """The palette's compress mode in the owner's words (plan 30 N8):
+    """The palette's compress mode as a line of text:
     `compress into: hue 170° → 230° · sat 0.00 → 1.00 · val 0.00 → 1.00`."""
     turn = float(v.get("hue_turn", 0.0))
     return (f"compress into: hue {v.get('hue_from', 0.0):.0f}° → {v.get('hue_to', 360.0):.0f}°"
@@ -464,9 +311,110 @@ def _hue_bar(v: dict) -> None:
     imgui.dummy(imgui.ImVec2(1.0, HUE_BAR_H))
 
 
+def _pad_of(pads: list[dict], key: str) -> dict | None:
+    """The pad of `pads` (an effect's, as `surface.effects.effect` gives
+    them) that draws `key`, or None."""
+    return next((p for p in pads if key in p["keys"]), None)
+
+
+def _values(c, name: str, keys) -> dict:
+    """Effect `name`'s params `keys` by key, each the value it runs at
+    (`ParamView.value`); a key it has no param for is left out."""
+    out = {}
+    for k in keys:
+        v = c.view(f"{name}.{k}")
+        if v is not None and v.value is not None:
+            out[k] = v.value
+    return out
+
+
+def pad_rows(spec_pads: list[dict], name: str, keys: list[str], mode: int = 0,
+             pads: bool = True) -> list[tuple[str, list[str]]]:
+    """`strip_rows` with the pads resolved first: a `@pair` or
+    `@volume` of `spec_pads` (the effect's, `surface.effects.effect`) whose
+    keys are all shown is one row of its keys, at its first key's place,
+    and only the keys between pads are packed — so a pad over two keys
+    `strip_rows` would pack together (`sat_lo`, `sat_hi`) is still a pad.
+    Without `pads` (no kit) it is `strip_rows` exactly."""
+    if not pads:
+        return strip_rows(name, keys, mode)
+    hide = HIDDEN_BY_MODE.get(name.partition(".")[0], {}).get(1 if mode else 0, ())
+    keys = [k for k in keys if not k.startswith(hide)]
+    shown = set(keys)
+    rows: list[tuple[str, list[str]]] = []
+    run: list[str] = []
+    done: set[str] = set()
+    for k in keys:
+        pad = _pad_of(spec_pads, k)
+        if pad is None or not shown.issuperset(pad["keys"]):
+            run.append(k)
+            continue
+        if k in done:
+            continue
+        rows += strip_rows(name, run, mode)
+        run = []
+        done.update(pad["keys"])
+        rows.append((pad["label"].lower(), list(pad["keys"])))
+    return rows + strip_rows(name, run, mode)
+
+
+def knob_runs(rows: list[tuple[str, list[str]]], is_knob: Callable[[str], bool]
+              ) -> list[tuple[str, list[str]]]:
+    """`rows` with each run of consecutive one-param rows whose param
+    `is_knob` merged into one row labelled `KNOBS`, its keys in order. A
+    row of several params (a pad, a packed group) and a one-param row that
+    is not a knob end the run and pass through unchanged."""
+    out: list[tuple[str, list[str]]] = []
+    for label, keys in rows:
+        if len(keys) == 1 and is_knob(keys[0]):
+            if out and out[-1][0] == KNOBS:
+                out[-1][1].append(keys[0])
+            else:
+                out.append((KNOBS, [keys[0]]))
+        else:
+            out.append((label, keys))
+    return out
+
+
+def knobs_per_row(width: float, gap: float, count: int) -> int:
+    """How many knob fields share a row `width` wide: as many as fit, each a
+    knob and `KNOB_WORDS_MIN` of words, and the run split into rows of as equal a count as
+    that allows (five knobs where three fit are 3 + 2, never 3 + 1 + 1)."""
+    cell = 2 * (ui.KNOB_R + ui.KNOB_MARGIN) + ui_kit.mod("tokens").SPACE[2] + KNOB_WORDS_MIN
+    fit = max(1, int((width + gap) // (cell + gap)))
+    rows = -(-count // fit)
+    return -(-count // rows)
+
+
+def knob_rows(panel, pre: str, keys: list[str], labels: dict) -> dict:
+    """The knob params `keys` under prefix `pre` (``<pre>.<key>``) as knob fields, `knobs_per_row`
+    to a row and every row's cells the width of the first's (a short last
+    row leaves its right side empty). Their item rects, by param id."""
+    k = ui_kit.begin(panel)
+    h = ui_fields.knob_field_h()
+    gap = ui_kit.mod("tokens").SPACE[3]
+    per = knobs_per_row(imgui.get_content_region_avail().x, gap, len(keys))
+    form = []
+    for i in range(0, len(keys), per):
+        row = [(f"{pre}.{key}", h) for key in keys[i:i + per]]
+        row += [(f"#{i}.{j}", h) for j in range(per - len(row))]
+        form.append(row)
+    rects: dict = {}
+
+    def cell(pid: str, rect) -> None:
+        if pid.startswith("#"):
+            return
+        ui_fields.knob_field(panel, k, pid, rect, label=labels[pid[len(pre) + 1:]])
+        rects[pid] = (imgui.get_item_rect_min(), imgui.get_item_rect_max())
+
+    with ui_kit.mod("uictx").chrome(k):
+        ui_fields.form(panel, k, form, cell, gap_x=gap, gap_y=gap)
+    return rects
+
+
 def strip_rows(name: str, keys: list[str], mode: int = 0) -> list[tuple[str, list[str]]]:
     """The open strip's param rows: (label, [param keys on the row])."""
-    # an instance (`palette.2`, plan 26 A4) hides as its file does
+    # an instance (`palette.2`) hides as its file does
     hide = HIDDEN_BY_MODE.get(name.partition(".")[0], {}).get(1 if mode else 0, ())
     keys = [k for k in keys if not k.startswith(hide)]
     rows: list[tuple[str, list[str]]] = []
@@ -484,20 +432,13 @@ def strip_rows(name: str, keys: list[str], mode: int = 0) -> list[tuple[str, lis
     return rows
 
 
-def _strip_header(panel, fx, name: str, place: str | None = None) -> None:
-    """The open strip's title; its note the file name and where the
-    effect's paths end (`place`, the page's groups). Plan 33 U: no ONTO
-    chips and no order — where an effect runs is its wires, edited on GRAPH."""
-    spec = fx.specs[name]
-    note = f"{spec.name}.glsl" + (f" · {place}" if place else "")
-    panel._section(spec.label.lower(), note=note)
-
-
-def _faint(text: str) -> None:
-    """A wrapped line in the quietest text colour."""
-    imgui.push_style_color(imgui.Col_.text, ui.FAINT)
-    imgui.text_wrapped(text)
-    imgui.pop_style_color()
+def _strip_header(panel, spec: dict, place: str | None = None) -> None:
+    """The open strip's title, effect `spec`'s (`surface.effects.effect`);
+    its note the file name and where the effect's paths end (`place`,
+    `surface.effects.groups`). Where an effect runs is its wires, edited
+    on GRAPH."""
+    note = f"{spec['file']}.glsl" + (f" · {place}" if place else "")
+    panel._section(spec["label"].lower(), note=note, about=spec["tip"])
 
 
 def _chip_baseline() -> None:
@@ -508,54 +449,93 @@ def _chip_baseline() -> None:
     imgui.pop_style_var()
 
 
-def why_idle(fx, name: str, faces_on: bool = True, reached: bool = True) -> str | None:
-    """Why `name` is not running, first reason only; None while it runs.
-    "off" | "reaches nothing" | "faces off" | "bypassed" | "fx mix 0" | "mix 0".
+def why_idle(v: dict, faces_on: bool = True, reached: bool = True,
+             fed: bool = True) -> str | None:
+    """Why the effect whose running ``on`` and ``mix`` are `v`'s is not
+    running, first reason only; None while it runs.
+    "off" | "fed by nothing" | "reaches nothing" | "faces off" | "mix 0" (`fed` False: nothing is wired into its input).
 
-    With the two flags left True it is None exactly when `FxState.live`
-    says the effect draws. Plan 33 T7: where it is wired is the caller's to
+    With the flags left True it is None exactly when `FxState.live`
+    says the effect draws. Where it is wired is the caller's to
     say — `reached` False for an effect whose paths reach nothing (it never
     runs), `faces_on` False for one that ends only on the faces while
-    `view.faces` is off (the faces draw nothing)."""
-    v = fx.values[name]
+    `shape.1.faces` is off (the faces draw nothing)."""
     if not v["on"]:
         return "off"
+    if not fed:
+        return UNFED
     if not reached:
         return UNREACHED
     if not faces_on:
         return "faces off"
-    if not fx.on:
-        return "bypassed"
-    if fx.mix <= 0.0:
-        return "fx mix 0"
     if v["mix"] <= 0.0:
         return "mix 0"
     return None
 
 
 def _idle_line(panel, name: str, reason: str) -> None:
-    """The open strip's one line saying why its effect is not running, and
-    for the three reasons a click mends, the chip that mends it. The chip
-    writes a base through Param.set, as the checks do."""
+    """The open strip's notice saying why its effect is not running, for a
+    reason in `IDLE`: an amber plate the pane's width, Lucide's caution
+    triangle, the reason (wrapped where the pane is narrow) and, for one a
+    click mends, the chip that mends it at the right end. The chip writes a base, a
+    click's `set` as the checks send it."""
     text, chip, pid, tip = IDLE[reason]
-    if chip is None:
-        imgui.text_colored(ui.WARN, text)
-        return
-    p = panel.reg[pid.format(name=name)]
-    _chip_baseline()
-    imgui.text_colored(ui.WARN, text)
-    imgui.same_line()
-    if ui.chip(f"{chip}##idle.{p.id}"):
-        p.set(True)
-    # the line reads what runs (the effective value), the chip writes the
-    # base: while a source holds the switch off the hover names it
-    panel._tip(p, lambda: f"{tip}\n{panel._mod_line(p)}" if p.modulated else tip)
+    # (no chip on a deck without the param it sets)
+    p = panel._view_of(pid.format(name=name)) if chip else None
+    chip = chip if p is not None else None
+    start = imgui.get_cursor_screen_pos()
+    width = imgui.get_content_region_avail().x
+    line = imgui.get_text_line_height()
+    chip_w = ui.chip_w(chip) if chip else 0.0
+    gap = imgui.get_style().item_spacing.x
+    dl = imgui.get_window_draw_list()
+    dl.channels_split(2)                # the plate is sized by what it holds: drawn after, under
+    dl.channels_set_current(1)
+    imgui.set_cursor_screen_pos(imgui.ImVec2(start.x + NOTICE_PAD.x + line + gap,
+                                             start.y + NOTICE_PAD.y))
+    imgui.begin_group()
+    text_y = imgui.get_cursor_screen_pos().y
+    if chip:
+        _chip_baseline()
+        text_y += ui.CHIP_PAD.y
+    room = start.x + width - NOTICE_PAD.x - (chip_w + gap if chip else 0.0)
+    imgui.push_text_wrap_pos(imgui.get_cursor_pos_x() + room - imgui.get_cursor_screen_pos().x)
+    imgui.text_colored(ui.CAUTION, text)
+    imgui.pop_text_wrap_pos()
+    if p is not None:
+        imgui.same_line()
+        imgui.set_cursor_screen_pos(imgui.ImVec2(start.x + width - NOTICE_PAD.x - chip_w,
+                                                 start.y + NOTICE_PAD.y))
+        if ui.chip(f"{chip}##idle.{p.id}"):
+            panel._set(p, {"on": True})
+        # the line reads what runs (the effective value), the chip writes the
+        # base: while a source holds the switch off the hover names it
+        panel._tip(p, lambda: f"{tip}\n{panel._mod_line(p)}" if p.modulated else tip)
+    imgui.end_group()
+    end = imgui.ImVec2(start.x + width, imgui.get_item_rect_max().y + NOTICE_PAD.y)
+    dl.channels_set_current(0)
+    c = ui.CAUTION
+    dl.add_rect_filled(start, end, ui.u32(imgui.ImVec4(c.x, c.y, c.z, NOTICE_FILL)), ui.ROUND)
+    dl.add_rect(start, end, ui.u32(imgui.ImVec4(c.x, c.y, c.z, NOTICE_EDGE)), ui.ROUND)
+    _caution_mark(dl, imgui.ImVec2(start.x + NOTICE_PAD.x, text_y), line)
+    dl.channels_merge()
+    imgui.set_cursor_screen_pos(imgui.ImVec2(start.x, end.y))
+    imgui.dummy(imgui.ImVec2(width, 0.0))
+
+
+def _caution_mark(dl, at: imgui.ImVec2, size: float) -> None:
+    """Lucide's `triangle_alert`, stroked in the caution amber, `size` square
+    at `at`. Off the kit there is no icon to draw: its room is left empty."""
+    if ui_kit.ready():
+        c = ui.CAUTION
+        ui_kit.mod("draw").icon(dl, CAUTION_ICON, at.x, at.y, size, (c.x, c.y, c.z, c.w))
 
 
 def _relearn_frame(panel, rects: dict) -> None:
     """The learn frame of an armed row, drawn again over the veil: the cue
     that a row is waiting for a control must not be dimmed with it."""
-    pid = panel.learn.learning if panel.learn is not None else None
+    c = ui_client.of(panel)
+    pid = c.armed() if c is not None else None
     if pid in rects:
         r0, r1 = rects[pid]
         imgui.get_window_draw_list().add_rect(
@@ -565,18 +545,11 @@ def _relearn_frame(panel, rects: dict) -> None:
 
 def _dim(lo: imgui.ImVec2, hi: imgui.ImVec2) -> None:
     """Dim what is already drawn in the rect: a veil of the window's ground
-    over it. The controls under it stay live (they are not disabled, fork
-    F2), and their menus, tooltips and combo lists — windows of their own —
-    stay at full strength, which a pushed style alpha would not leave them."""
+    over it. The controls under it stay live (they are not disabled), and
+    their menus, tooltips and combo lists — windows of their own — stay at full strength, which a pushed style alpha would not leave them."""
     c = imgui.get_style_color_vec4(imgui.Col_.window_bg)
     imgui.get_window_draw_list().add_rect_filled(
         lo, hi, ui.u32(imgui.ImVec4(c.x, c.y, c.z, 1.0 - IDLE_ALPHA)))
-
-
-def _state(panel):
-    """The live FxState — the renderer's; None headless."""
-    chain = getattr(panel.renderer, "fx", None)
-    return None if chain is None else chain.state
 
 
 def _error(chain, fx, name: str) -> str:

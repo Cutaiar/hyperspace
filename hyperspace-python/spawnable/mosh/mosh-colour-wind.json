@@ -1,0 +1,152 @@
+{
+ "schema": "hyperspace.patch/18",
+ "name": "mosh colour wind",
+ "note": "The wind inlet's colours blow the paint inlet along: its red pushes right (or left, below mid-grey) and its green up (To field, red/green), scaled small and added to the paint's own motion, then turned slowly round the middle by a Swirl. A colourful moving video makes gusts; a still one a steady drift. Raise the Scale's × for a stronger wind, 0 for the paint's motion alone.",
+ "nodes": [
+  {
+   "kind": "composite"
+  },
+  {
+   "kind": "effect",
+   "file": "flow"
+  },
+  {
+   "kind": "effect",
+   "file": "tofield"
+  },
+  {
+   "kind": "effect",
+   "file": "scale"
+  },
+  {
+   "kind": "effect",
+   "file": "combine"
+  },
+  {
+   "kind": "effect",
+   "file": "swirl"
+  },
+  {
+   "kind": "effect",
+   "file": "mosh"
+  },
+  {
+   "kind": "delay"
+  }
+ ],
+ "wires": [
+  {
+   "from": "composite.1",
+   "to": "flow.1.slot.1.image"
+  },
+  {
+   "from": "composite.1",
+   "to": "mosh.1.slot.1.image"
+  },
+  {
+   "from": "tofield.1.slot.1",
+   "to": "scale.1.slot.1.image"
+  },
+  {
+   "from": "flow.1.slot.1",
+   "to": "combine.1.slot.1.image"
+  },
+  {
+   "from": "scale.1.slot.1",
+   "to": "combine.1.slot.1.field"
+  },
+  {
+   "from": "combine.1.slot.1",
+   "to": "swirl.1.slot.1.image"
+  },
+  {
+   "from": "swirl.1.slot.1",
+   "to": "mosh.1.slot.1.field"
+  },
+  {
+   "from": "mosh.1.slot.1",
+   "to": "delay.1.image"
+  },
+  {
+   "from": "delay.1",
+   "to": "mosh.1.slot.1.stack"
+  }
+ ],
+ "values": {
+  "flow.1.on": true,
+  "tofield.1.on": true,
+  "tofield.1.read": 2,
+  "scale.1.on": true,
+  "scale.1.mul": 0.004,
+  "combine.1.on": true,
+  "combine.1.how": 0,
+  "swirl.1.on": true,
+  "swirl.1.swirl": 0.003,
+  "swirl.1.radius": 0.6,
+  "mosh.1.on": true,
+  "mosh.1.refresh": 0.01
+ },
+ "modifiers": [],
+ "routes": [],
+ "desk": [],
+ "macros": {},
+ "lfos": [],
+ "envs": [],
+ "ports": [
+  {
+   "id": "paint",
+   "type": "image",
+   "to": "composite.1.under",
+   "was": "scene"
+  },
+  {
+   "id": "wind",
+   "type": "image",
+   "to": "tofield.1.slot.1.image",
+   "was": "scene"
+  },
+  {
+   "id": "out",
+   "type": "image",
+   "from": "mosh.1.slot.1",
+   "was": "output.all.image"
+  }
+ ],
+ "layout": {
+  "render:composite.1": [
+   0,
+   0
+  ],
+  "render:flow.1": [
+   240,
+   -160
+  ],
+  "render:tofield.1": [
+   0,
+   -400
+  ],
+  "render:scale.1": [
+   240,
+   -400
+  ],
+  "render:combine.1": [
+   480,
+   -260
+  ],
+  "render:swirl.1": [
+   720,
+   -260
+  ],
+  "render:mosh.1": [
+   960,
+   0
+  ],
+  "render:delay.1": [
+   960,
+   220
+  ]
+ },
+ "units": {
+  "fx.depth": "taper"
+ }
+}

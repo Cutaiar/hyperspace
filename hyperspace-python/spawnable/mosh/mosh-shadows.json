@@ -1,0 +1,107 @@
+{
+ "schema": "hyperspace.patch/18",
+ "name": "mosh shadows",
+ "note": "Where the source is bright it stays clean, where it is dark it moshes: To field reads the source's brightness (unsigned: black 0, white 1) into Mosh's Refresh. The same wire from a Matte or a segment's mask moshes the parts that mask leaves out.",
+ "nodes": [
+  {
+   "kind": "composite"
+  },
+  {
+   "kind": "effect",
+   "file": "flow"
+  },
+  {
+   "kind": "effect",
+   "file": "mosh"
+  },
+  {
+   "kind": "delay"
+  },
+  {
+   "kind": "effect",
+   "file": "tofield"
+  }
+ ],
+ "wires": [
+  {
+   "from": "composite.1",
+   "to": "flow.1.slot.1.image"
+  },
+  {
+   "from": "composite.1",
+   "to": "mosh.1.slot.1.image"
+  },
+  {
+   "from": "flow.1.slot.1",
+   "to": "mosh.1.slot.1.field"
+  },
+  {
+   "from": "mosh.1.slot.1",
+   "to": "delay.1.image"
+  },
+  {
+   "from": "delay.1",
+   "to": "mosh.1.slot.1.stack"
+  },
+  {
+   "from": "composite.1",
+   "to": "tofield.1.slot.1.image"
+  },
+  {
+   "from": "tofield.1.slot.1",
+   "to": "mosh.1.refresh"
+  }
+ ],
+ "values": {
+  "flow.1.on": true,
+  "mosh.1.on": true,
+  "tofield.1.on": true,
+  "tofield.1.about": 1,
+  "mosh.1.refresh": 0.0
+ },
+ "modifiers": [],
+ "routes": [],
+ "desk": [],
+ "macros": {},
+ "lfos": [],
+ "envs": [],
+ "ports": [
+  {
+   "id": "in",
+   "type": "image",
+   "to": "composite.1.under",
+   "was": "scene"
+  },
+  {
+   "id": "out",
+   "type": "image",
+   "from": "mosh.1.slot.1",
+   "was": "output.all.image"
+  }
+ ],
+ "layout": {
+  "render:composite.1": [
+   0,
+   0
+  ],
+  "render:flow.1": [
+   240,
+   -120
+  ],
+  "render:mosh.1": [
+   480,
+   0
+  ],
+  "render:delay.1": [
+   480,
+   220
+  ],
+  "render:tofield.1": [
+   240,
+   120
+  ]
+ },
+ "units": {
+  "fx.depth": "taper"
+ }
+}

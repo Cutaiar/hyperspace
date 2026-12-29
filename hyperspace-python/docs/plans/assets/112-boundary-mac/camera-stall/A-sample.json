@@ -1,0 +1,123 @@
+{
+  "pid": 75701,
+  "seconds": 8.0,
+  "interval_ms": 10,
+  "thread": "Thread_259619293: Hyperspace",
+  "samples": 677,
+  "buckets": [
+    {
+      "bucket": "Python",
+      "samples": 272,
+      "pct": 40.2
+    },
+    {
+      "bucket": "GL: glReadPixels_Exec",
+      "samples": 97,
+      "pct": 14.3
+    },
+    {
+      "bucket": "imgui",
+      "samples": 50,
+      "pct": 7.4
+    },
+    {
+      "bucket": "GL: glDrawArraysInstanced_ACC_GL3Exec",
+      "samples": 47,
+      "pct": 6.9
+    },
+    {
+      "bucket": "waiting in glDrawArraysInstanced_ACC_GL3Exec",
+      "samples": 40,
+      "pct": 5.9
+    },
+    {
+      "bucket": "cond_wait",
+      "samples": 37,
+      "pct": 5.5
+    },
+    {
+      "bucket": "os.stat",
+      "samples": 25,
+      "pct": 3.7
+    },
+    {
+      "bucket": "GL: glTexSubImage2D_Exec",
+      "samples": 14,
+      "pct": 2.1
+    }
+  ],
+  "categories": [
+    {
+      "bucket": "python",
+      "samples": 272,
+      "pct": 40.2
+    },
+    {
+      "bucket": "gl_driver",
+      "samples": 187,
+      "pct": 27.6
+    },
+    {
+      "bucket": "wait",
+      "samples": 113,
+      "pct": 16.7
+    },
+    {
+      "bucket": "imgui",
+      "samples": 50,
+      "pct": 7.4
+    },
+    {
+      "bucket": "other",
+      "samples": 30,
+      "pct": 4.4
+    },
+    {
+      "bucket": "stat",
+      "samples": 25,
+      "pct": 3.7
+    }
+  ],
+  "top_leaves": [
+    {
+      "frame": "iokit_user_client_trap (IOKit)",
+      "samples": 112,
+      "pct": 16.5
+    },
+    {
+      "frame": "_PyEval_EvalFrameDefault (Python)",
+      "samples": 103,
+      "pct": 15.2
+    },
+    {
+      "frame": "__psynch_cvwait (libsystem_kernel.dylib)",
+      "samples": 43,
+      "pct": 6.4
+    },
+    {
+      "frame": "??? (_imgui_bundle.cpython-314-darwin.so)",
+      "samples": 39,
+      "pct": 5.8
+    },
+    {
+      "frame": "semaphore_wait_trap (libsystem_kernel.dylib)",
+      "samples": 38,
+      "pct": 5.6
+    },
+    {
+      "frame": "mach_msg2_trap (libsystem_kernel.dylib)",
+      "samples": 27,
+      "pct": 4.0
+    },
+    {
+      "frame": "stat (libsystem_kernel.dylib)",
+      "samples": 25,
+      "pct": 3.7
+    },
+    {
+      "frame": "agxsTwiddleAddressCommon<(TwiddleOrder)1, AGXSConverterPassThru<true, 4ul, 1u, (TwiddleOrder)1>>(AGXSConverterPassThru<true, 4ul, 1u, (TwiddleOrder)1>::twid_ptr_type, AGXSConverterPassThru<true, 4ul, 1u, (TwiddleOrder)1>::lin_ptr_type, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned long, agxsTwiddledBlockInfo*, agxsSparseInfo*) (AGXMetalG15X_M1)",
+      "samples": 14,
+      "pct": 2.1
+    }
+  ]
+}

@@ -1,16 +1,16 @@
-"""The device registry (plan 27): every input or output the meta controller has,
-listed in the library's ``devices.json`` (`devicelist`), opened behind its own entry,
+"""The device registry: every input or output the meta controller has,
+detected, the app's own or the meta controller's (`detected.DeviceSet`), opened behind its own entry,
 polled in order each frame, and closed in one list.
 
 A *device* is anything that satisfies the `Device` protocol below:
 `open()`, `poll(dt, now)`, `close()`, a `status` for the SYSTEM page, a
 `role`, its `sources` (the ports it publishes), `feed(sources)` (the
-shared `routing_sources.Sources`, plan 44 D2),
-`learn(learn)` and `wants` (what a Learn can arm it for). Today's inputs
-are devices since B2: `MidiDevice` — one per MIDI entry, each with its own
+shared `routing_sources.Sources`),
+`learn(learn)` and `wants` (what a Learn can arm it for). The inputs
+are devices: `MidiDevice` — one per MIDI entry, each with its own
 `profile` (`apc40`, `generic`) and its own rows (`cc@<role>:…` for every
 MIDI role but the first) —, `PadDevice` (the gamepad: its rows, its axis
-lanes and the sticks' default camera job) and the hands'
+lanes and the sticks' default steering job) and the hands'
 `hands.device.HandsDevice` (a thin wrapper over the liftable `HandsIO`);
 the bridge is one device with both halves (`BridgeDevice`: its `ext` lanes
 a source, its out half a sink) and a `midi-out` entry is a sink alone
@@ -18,7 +18,7 @@ a source, its out half a sink) and a `midi-out` entry is a sink alone
 its adapter object (`io`: `midi.MidiIO`, `gamepad.Pad`, `hands.HandsIO`,
 `bridge.Bridge`). This module is the one importer of every adapter
 module, each imported lazily inside its device's `open`, so importing
-`app` imports none of them (tests/test_app_boundary.py).
+`app` imports none of them (tests/host/test_boundary.py).
 
 **Roles, not serials** (decision 11): an entry has a `role` — `apc40`,
 `pad`, `leap`, `wand1` — the name the SYSTEM page, the notes and a MIDI
@@ -26,7 +26,7 @@ row's qualifier (``cc@launch:0:7``) use. A role contains no ``:``. **For
 today's devices the role is not the scheme:** a loadable patch names a *scheme*
 (`hand:right.roll`, `axis:LX`, `ext:3`, `cc:0:48`) and the device's
 `schemes` tuple says which schemes its role publishes, so every existing
-row is unchanged whatever the entry is called. A new device (B4's OSC)
+row is unchanged whatever the entry is called. A new device (OSC)
 publishes under its role. Two enabled devices may not **feed** one
 scheme: the sources hold one vector per fed scheme (`feeds`), so a second
 pad (`axis`) or a second hands device (`hand`) is refused with a note
@@ -36,7 +36,7 @@ unqualified MIDI row is the first MIDI role's (`midi_roles`), the second
 desk's rows carry its role. One role, one entry (config drops a
 duplicate role).
 
-**Schemes from the registry** (B2): which schemes are continuous, and in
+**Schemes from the registry:** which schemes are continuous, and in
 what order a page offers them, is `continuous_schemes` (the analyzer's
 `lane` and the LFOs' `lfo` first, then each device's `feeds`); which a
 device delivers as rows is `row_schemes`; what a Learn can be armed for is
@@ -49,7 +49,7 @@ fader, a lane) or a *trigger* (a hit, a button, a pad — with a velocity
 when the device sends one). Discrete controls stay scene-setters: a
 device delivers them as rows through the table (`Router.pad`,
 `MidiIO._handle`), never as a feed. A device may expose `layers`
-(decision 14: the APC40 as two nodes in plan 28): the first MIDI role's
+(decision 14: the APC40 as two nodes): the first MIDI role's
 desk has two, the patch layer and SHIFT's global one.
 
 **The frame.** `DeviceRegistry.poll` runs in the scene-setter slot
@@ -59,7 +59,7 @@ feed slot (after the analyzer's lanes, before the LFOs and the pass):
 each device publishes its vectors. `send` runs after `reg.apply`: the
 sinks. One device's exception never stops the frame: it is recorded
 on the device (`status = "error: …"`) and on the registry (`error`, the
-hot-reload toast), and the next device runs.
+red banner), and the next device runs.
 
 **Coming and going — whose job reconnect is.** The registry retries a
 device whose `open()` *raised*: `error: …`, said once (stderr and the
@@ -67,24 +67,24 @@ config notes), opened again on the `Ports` schedule (midi.py: every 2 s
 five times, then every 10 s). A device whose `open()` returned but whose
 hardware is not there reports `lost` and **reconnects itself** on its own
 schedule — today's adapters do (`midi.Ports.retry`, the pad's GLFW poll
-and USB rescan, the hands' Leap thread and DAW port), and a B2 / B4
+and USB rescan, the hands' Leap thread and DAW port), and any new
 device must too; the registry never closes or reopens a `lost` device
 (a `Ports` of its own inside `poll` is the pattern). The registry asks the list
-(`devicelist.DeviceList`, whose worker does the disk) every `WATCH_FRAMES` frames
+(`detected.DeviceSet`) every `WATCH_FRAMES` frames
 whether it changed, closing what left and opening what arrived; a bad list is a note
 and the old one stands.
 
-**Sinks** (plan 27 B3). A sink takes values *out* of the app: a device's
+**Sinks.** A sink takes values *out* of the app: a device's
 `sinks` are its sink ports (a `Port` whose `scheme` is the device's role and
 whose `name` is the channel, so its `address` is ``<role>:<channel>`` —
-``bridge:3``), and its `send(reg, analyzer)` runs in the slot after
+``bridge:3``), and its `send(reg, audio)` runs in the slot after
 `reg.apply`, reading **effective** values. What a sink sends is the
 meta controller's *sink rows* (routing.py, `SINK_OP`): a `Binding` from a param
-(``param:<id>``) or a lane (``lane:<i>``, ``lane:*``) to a sink port, in
-`bindings.json` (sinks are meta controller), made on the ROUTING page or by the param
+(``param:<id>``) or an analyzer's lane (``lane@<id>:<i>``, ``lane@<id>:*``) to a sink port, in
+`meta.desk` (sinks are meta controller), made on the ROUTING page or by the param
 menu's "Learn sink ▸ <role>:<channel>" (learn.Learn.learn_sink) — the same
 table and Learn as a hand routed to a param, with no referee (a sink row is
-not a performer). An entry's old `send` list (`[bridge] send`) becomes its
+not a performer). An entry's `send` list (the bridge's) becomes its
 rows once, the first launch it is on with none (`DeviceRegistry`'s
 `_seed_sinks`, one note). The SYSTEM line of a sink says how many rows it
 sends (``n sinks``) before its last message.
@@ -96,35 +96,38 @@ import functools
 import math
 import sys
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 import numpy as np
 
+from . import bodytrack, crops, skeleton
+from .pads.models import PLAYER_LIGHTS
+from .people import Person
+from .people import first as first_person
 from .players import THERE, UNLISTED, UNPLUGGED
 
 # the open-retry schedule — midi.Ports' (RECONNECT_S, RECONNECT_FAST,
 # RECONNECT_SLOW_S), restated here because midi is imported only behind
-# a device's entry; tests/test_devices.py holds the two equal
+# a device's entry; tests/devices/test_one_device_fails_alone.py holds the two equal
 RETRY_S = 2.0
 RETRY_FAST = 5
 RETRY_SLOW_S = 10.0
-WATCH_FRAMES = 30        # the device list's mtime is looked at this often (as the shaders are)
+WATCH_FRAMES = 30        # the device set is asked this often whether it moved (as the shaders are)
 REOPEN_S = 3.0           # a device reopened while connected: longer than one `RETRY_S` to find it
 STATUSES = ("connected", "lost", "off")     # …and "error: <why>"
-# fed by the analyzer, the LFOs, the envelopes and the sequencer (plan 31),
-# not a device
-BUILTIN_SCHEMES = ("lane", "lfo", "env", "seq")
-# plan 40 T4: the schemes no device feeds, which `wants` never names — the
+# fed by the LFOs, the envelopes and the sequencer, not a device (an
+# analyzer is a device: its lanes are ``lane@<id>``)
+BUILTIN_SCHEMES = ("lfo", "env", "seq")
+# the schemes no device feeds, which `wants` never names — the
 # built-in lanes, the modifiers' outputs (modifiers.SCHEME, restated: this
 # module imports nothing of the app at its top) and the keyboard
 NO_DEVICE_SCHEMES = (*BUILTIN_SCHEMES, "mod", "key")
 # a role-less row's role when no listed device publishes its scheme: the
-# meta controller's usual name for the kind behind it (config.py's example list); a
+# meta controller's usual name for the kind behind it; a
 # scheme not here is a role of its own (an OSC device's scheme is its
-# role). Plan 28 N5's table, moved here from graphview by plan 40 T4
-# (graphview reads it from here: the placeholder node keeps its words)
+# role). graphview reads it from here: the placeholder node keeps its words
 SCHEME_ROLE = {"hand": "leap", "hands": "leap", "axis": "pad", "pair": "pad", "pad": "pad",
                "hat": "pad",
                "touch": "pad", "motion": "pad",
@@ -139,19 +142,19 @@ def retry_after(misses: int) -> float:
 
 @dataclass(frozen=True)
 class Port:
-    """One source (or, from B3, one sink) a device publishes — what the
-    node editor (plan 28) draws a device from, so there is no second
+    """One source (or one sink) a device publishes — what the
+    node editor draws a device from, so there is no second
     description of it. `scheme` is the Router scheme the port lives under
     (`hand`, `axis`, `cc`), `name` the address after it (``right.roll``,
     ``LX``, ``0:48``), and `address` the row's source string,
     ``scheme:name`` — a cable can be built from a port. `kind` is
-    ``value`` or ``trigger`` — or ``cloud`` (plan 27 B4: a `PointCloud`
+    ``value`` or ``trigger`` — or ``cloud`` (a `PointCloud`
     the device publishes on the registry, `DeviceRegistry.clouds`, never
     through the Router; its scheme is ``cloud``); `rest` where a value idles; `bipolar` a
     value centred on its rest; `velocity` a trigger that carries one;
     `group` folds a long list (the APC40's hundred controls); `layer` the
     device layer the port belongs to ("" = every layer). A *sink* port
-    (plan 27 B3, `Device.sinks`) has the device's role as its `scheme`
+    (`Device.sinks`) has the device's role as its `scheme`
     and a channel as its `name`, so its `address` is ``<role>:<channel>``
     — what a sink row targets."""
 
@@ -174,7 +177,7 @@ class Port:
 @runtime_checkable
 class Device(Protocol):
     """What the registry asks of a device. `role` names it on the SYSTEM
-    page and in the notes; `kind` is its `[[devices]]` kind; `schemes`
+    page and in the notes; `kind` is its device entry's kind; `schemes`
     the Router keys it publishes under (a new device's is its role;
     today's keep the schemes their rows use) and `feeds` the subset it
     feeds continuous vectors under (the pad's `axis`, not its `pad` /
@@ -189,9 +192,9 @@ class Device(Protocol):
     frame's discrete controls as rows; `feed` publishes the continuous
     vectors, labels, rests, gates and names; `sinks` are the device's sink
     ports (``<role>:<channel>``) and `send` the sink half, after
-    `reg.apply` (plan 27 B3). `targets` are the live objects the hot reloader re-classes.
+    `reg.apply`. `targets` are the live objects the hot reloader re-classes.
     `wants` are what a Learn can be armed for and this device completes
-    (plan 27 B2: ``desk`` for MIDI, ``pad``, ``hand:left`` /
+    (``desk`` for MIDI, ``pad``, ``hand:left`` /
     ``hand:right``; a new device's role by default)."""
 
     role: str
@@ -248,35 +251,42 @@ class Context:
     # the registry itself (set by `DeviceRegistry`): a sink that carries
     # another device's output (the hands' DAW messages) finds it by role
     devices: object | None = None
-    # what the pad devices share (plan 27 B6, gamepad.Claims): which GLFW
+    # what the pad devices share (gamepad.Claims): which GLFW
     # joystick each reads, the pinned indices, the one USB reader's owner.
     # Made by the first pad that opens
     pads: object | None = None
-    # who holds which controller (plan 55, players.Players), which names a pad's
-    # rows; None: every pad its kind's primary or its role, as plan 27 B6 had it
+    # who holds which controller (players.Players), which names a pad's
+    # rows; None: every pad is its kind's primary or its role
     players: object | None = None
+    # the host's door out, which a control client's ``quit`` asks
+    # (`surface.wire.server`); None: no client can stop the engine
+    quit: Any = None
 
 
 class Base:
     """The protocol's defaults: a device that does nothing until a
-    subclass says otherwise. `entry` is its checked `[[devices]]` table,
+    subclass says otherwise. `entry` is its checked device entry,
     `ctx` the host's `Context`; a shim built in a test over an adapter of
     its own passes `io` and needs neither."""
 
     kind = ""
+    # the kind as the SYSTEM page's tiles name it; "" names it by `kind` itself
+    kind_words = ""
     schemes: tuple[str, ...] = ()
     feeds: tuple[str, ...] = ()
     layers: tuple[str, ...] = ()
-    # plan 27 B6: may several entries of this kind be enabled at once? A
-    # repeatable kind's first enabled entry (`primaries`) publishes its
-    # schemes bare, as every row before B6 names them; each later one
-    # publishes them under its role (``axis@p2``, `qualify`), so no two
-    # feed one Router key. A kind that is not repeatable keeps B1's rule:
-    # a second entry that would feed a scheme already fed is refused
+    # may several entries of this kind be enabled at once? A repeatable
+    # kind's first enabled entry (`primaries`) publishes its schemes bare;
+    # each later one publishes them under its role (``axis@p2``, `qualify`),
+    # so no two feed one Router key. A kind that is not repeatable refuses
+    # a second entry that would feed a scheme already fed
     repeatable = False
     # the device's qualifier: "" for its kind's primary, else its role
     qualifier = ""
-    # which deck this controller is on (plan 44 D5a, `pointer.Pointer`); None,
+    # is it a controller a player holds (one that feeds or has rows)? An
+    # analyzer is not: its lanes are the meta controller's, nobody's
+    controller = True
+    # which deck this controller is on (`pointer.Pointer`); None,
     # no meta controller yet: `ctx`'s registry and table, and the frame's router
     pointer = None
 
@@ -294,7 +304,7 @@ class Base:
         self.pointer = pointer
         # a device that is its own adapter (a live media kind once open:
         # `LiveKind.open` sets io to self) has nothing to hand on to —
-        # calling its own point again recursed until the app died at start
+        # calling its own point again would recurse without end
         point = getattr(type(self.io), "point", None) if self.io is not self else None
         if point is not None:
             point(self.io, pointer, panel)
@@ -357,8 +367,8 @@ class Base:
 
     @property
     def wants(self) -> tuple[str, ...]:
-        """A new device that feeds can be armed for by its role (plan 27
-        B2); today's devices name theirs as a class tuple."""
+        """A device that feeds can be armed for by its role; today's
+        devices name theirs as a class tuple."""
         return (self.role,) if self.feeds else ()
 
     @property
@@ -366,12 +376,12 @@ class Base:
         """The schemes this device delivers discrete rows under (the
         referee's `row_schemes`): its `schemes` less its `feeds` — the
         pad's `pad` / `hat`, MIDI's three. A device whose role is its
-        scheme and which has both lanes and hits under it (B4's OSC) says
+        scheme and which has both lanes and hits under it (OSC) says
         so itself."""
         return tuple(s for s in self.schemes if s not in self.feeds)
 
     def qualify(self, q: str) -> None:
-        """Publish under the qualifier `q` (plan 27 B6): a repeatable
+        """Publish under the qualifier `q`: a repeatable
         kind's entry that is not its kind's primary — its `schemes`,
         `feeds` and `rows` become ``<scheme>@<role>``. "" leaves them bare."""
         self.qualifier = q
@@ -389,8 +399,8 @@ class Base:
         """(schemes, feeds, rows) an entry of this kind under `role` would
         publish, before any device is made: what `make` checks a second
         feeder against and what an `off` entry still lists. Today's kinds
-        keep their class tuples; a kind whose role is its scheme (plan 27
-        B4: OSC) overrides this."""
+        keep their class tuples; a kind whose role is its scheme (OSC)
+        overrides this."""
         return cls.schemes, cls.feeds, tuple(s for s in cls.schemes if s not in cls.feeds)
 
     def __repr__(self) -> str:
@@ -416,7 +426,7 @@ class OffDevice(Base):
             w = cls.__dict__.get("wants")
             self._wants = w if isinstance(w, tuple) else ((role,) if self.feeds else ())
             self._wants_for = getattr(cls, "wants_for", None)    # a kind whose wants
-                                                                 # follow its qualifier (B6)
+                                                                 # follow its qualifier
 
     @property
     def wants(self) -> tuple[str, ...]:
@@ -438,7 +448,7 @@ class OffDevice(Base):
 
 class UnknownDevice(Base):
     """An entry whose kind the registry does not know: an error line, so
-    a typo in config.toml is seen, not silently ignored."""
+    a typo in an entry is seen, not silently ignored."""
 
     def __init__(self, role: str, kind: str, entry: dict | None = None,
                  ctx: Context | None = None):
@@ -468,7 +478,7 @@ class RefusedDevice(Base):
         return ()
 
 
-# ---- today's inputs as devices (plan 27 B2) ----
+# ---- today's inputs as devices ----
 
 MIDI_PROFILES = ("apc40", "generic")    # midi.PROFILES' names (midi is imported lazily)
 # `idle = true` animates the profile's own light set (idle_lights.SETS); a generic
@@ -477,10 +487,10 @@ _IDLE_SETS = {"apc40": "apc40"}
 
 
 class MidiDevice(Base):
-    """One MIDI controller (plan 27 B2): a `midi.MidiIO` with the entry's
+    """One MIDI controller: a `midi.MidiIO` with the entry's
     `port` and `profile` (`apc40`, or `generic`: plain CC / note / pitch,
     no feedback) under this entry's role. Several may be listed: the first
-    MIDI role's rows are unqualified (every row written before plan 27),
+    MIDI role's rows are unqualified,
     any other's carry its role (``cc@launch:0:7``) — `MidiIO.qualifier` —
     and each role has its own layer; the first role's desk has two, the
     patch layer and SHIFT's global one (`desk.shift`). Its rows are
@@ -489,6 +499,7 @@ class MidiDevice(Base):
     itself (`midi.Ports.retry`), redrawing every light when it comes."""
 
     kind = "midi"
+    kind_words = "MIDI desk"
     schemes = ("cc", "note", "pitch")
     feeds = ()                  # MIDI is never a feed source: every message is a row
     wants = ("desk",)           # a knob or a button completes a desk learn
@@ -513,6 +524,9 @@ class MidiDevice(Base):
                 idle.close()        # its app watch's thread goes with it
             raise
         self.io.idle = idle
+        if not hasattr(self.io.profile, "degrees_of_freedom"):
+            from .desk_heard import HeardControls
+            self.io.heard = HeardControls(e.get("port") or self.io.port_match, c.home)
 
     def _primary(self) -> bool:
         table = self.table
@@ -526,10 +540,10 @@ class MidiDevice(Base):
 
     @property
     def layers(self) -> tuple[str, ...]:
-        """The desk's layers (decision 14, for plan 28's one node per
+        """The desk's layers (decision 14, one node per
         mode): the first MIDI role's APC40 has the patch layer and SHIFT's
-        global one; any other desk has the patch layer only — no latch of
-        its own in this plan."""
+        global one; any other desk has the patch layer only, with no latch of
+        its own."""
         if self.profile == "apc40" and self._primary():
             return ("preset", "global")
         return ("preset",)
@@ -587,26 +601,28 @@ class MidiDevice(Base):
         idle = getattr(io, "idle", None)            # its idle animation and app watch, too
         if idle is not None:
             out.append((idle, "idle_lights", "IdleLights"))
+            if idle.effect is not None:
+                out.append((idle.effect, "idle_effects", type(idle.effect).__name__))
             if idle.watch is not None:
                 out.append((idle.watch, "idle_lights", "AppWatch"))
         return out
 
 
 class PadDevice(Base):
-    """The gamepad as a device (plan 27 B2): a `gamepad.Pad` polled each
+    """The gamepad as a device: a `gamepad.Pad` polled each
     frame (it finds a pad itself — GLFW, then USB — so absent it is `lost`,
     never an error), offered to an armed Learn pad (`gamepad.learn_from`),
     then in `act` its rows delivered (`Router.pad`: the axis lanes fed —
     their names, labels and rests published by the pad, `gamepad.publish`
-    — and the button and D-pad rows) and **the sticks' default camera
-    job** run (`gamepad.steer`, moved here from `app.frame`: each axis no
+    — and the button and D-pad rows) and **the sticks' default steering
+    job** run (`gamepad.steer`: each axis no
     route names, a relative move on the base, through the pad's feel).
     All in the scene-setter slot.
 
-    Several at once (plan 27 B6): the kind is `repeatable`. The first
+    Several at once: the kind is `repeatable`. The first
     enabled pad entry is the primary — its rows unqualified (``pad:S``,
-    ``axis:LX``, every row before B6), the factory pad rows its, the
-    sticks' camera job its alone; each later pad publishes under its
+    ``axis:LX``), the factory pad rows its, the
+    sticks' steering job its alone; each later pad publishes under its
     role (``pad@p2:S``, ``axis@p2:LX``) and starts with no rows. Each
     reads its own controller (`gamepad.Pad.attach` on the registry's
     shared `Context.pads`): the next free GLFW joystick in list order, or
@@ -615,7 +631,7 @@ class PadDevice(Base):
     GLFW joystick, else to the first ``usb = true`` pad with none. A
     second pad also arms a Learn by its role (`wants_for`).
 
-    **Any controller, any role (plan 42).** The entry's ``controller =``
+    **Any controller, any role.** The entry's ``controller =``
     says which pads it may take (`pads.models.matches`: ``any``, a model
     such as ``edge``, a family ``sony`` / ``xbox``, a USB id), ``hid``
     whether Sony pads are read over hidapi (USB and Bluetooth: the
@@ -654,10 +670,10 @@ class PadDevice(Base):
     @staticmethod
     def wants_for(role: str, qualifier: str) -> tuple[str, ...]:
         """``pad`` — Learn pad, completed by whichever pad moves — and, for
-        a pad other than the primary, its role too (plan 27 B6): "Learn
+        a pad other than the primary, its role too: "Learn
         p2" on a param's menu completes only from that pad, so a second
         pad can be learned onto while the first is not plugged in. Its
-        qualifier, which is what its rows say (plan 55: a player's name)."""
+        qualifier, which is what its rows say (a player's name)."""
         return ("pad", "pair", "pair (spring)", qualifier) if qualifier else (
             "pad", "pair", "pair (spring)")
 
@@ -684,7 +700,7 @@ class PadDevice(Base):
     def open(self) -> None:
         from .gamepad import Claims, Pad
         self.io = Pad(usb=bool(self.entry.get("usb", True)))
-        # plan 42: which controllers it may take, the hid road, a tape
+        # which controllers it may take, the hid road, a tape
         tape = self.entry.get("tape")
         self.io.hid = bool(self.entry.get("hid", True))
         self.io.controller = str(self.entry.get("controller", "any") or "any")
@@ -706,7 +722,7 @@ class PadDevice(Base):
     @property
     def last(self) -> str:
         """Where the pad reads from — ``glfw 1`` (the GLFW joystick index,
-        so two pads are told apart, plan 27 B6) or ``usb: <name>`` — and,
+        so two pads are told apart) or ``usb: <name>`` — and,
         while lost, why: a pinned index waited for, the USB reader's note,
         or that another pad owns the USB reader."""
         io = self.io
@@ -718,7 +734,7 @@ class PadDevice(Base):
             name = getattr(usb, "name", "") if io.source == "usb" else ""
             jid = getattr(io, "jid", None) if io.source == "glfw" else None
             if io.source in ("hid", "tape"):
-                # plan 42: which pad, how it is linked, its battery
+                # which pad, how it is linked, its battery
                 model = getattr(getattr(io, "model", None), "name", "") or "pad"
                 link = getattr(io, "link", "") or io.source
                 head = f"{io.source}: {model} ({link})"
@@ -743,21 +759,21 @@ class PadDevice(Base):
     @property
     def sources(self) -> tuple[Port, ...]:
         """The pad's fixed layout as ports, each addressed as this pad's
-        rows name it — qualified for every pad but the primary (plan 27
-        B6: ``axis@p2:LX``), as `MidiDevice.sources` does for a desk."""
+        rows name it — qualified for every pad but the primary
+        (``axis@p2:LX``), as `MidiDevice.sources` does for a desk."""
         from . import gamepad as g
+        from .pads import lanes, models
         q = self.qualifier
 
         def sc(s: str) -> str:
             return f"{s}@{q}" if q else s
         model = self.model
 
-        def has(n: str) -> bool:      # a single Joy-Con has less than a face (plan 43)
+        def has(n: str) -> bool:      # a single Joy-Con has less than a face
             return model is None or model.has_control(n)
         axes = [Port(n, lb, rest=r, bipolar=n in g.STICKS,
                      group="sticks" if n in g.STICKS else "triggers", scheme=sc("axis"))
-                for n, lb, r in zip(g.AXES, g.AXIS_LABELS, g.AXIS_RESTS, strict=True) if has(n)]
-        from .pads import models
+                for n, lb, r in zip(g.AXES, lanes.AXIS_LABELS, g.AXIS_RESTS, strict=True) if has(n)]
         pairs = [Port(f"{a}/{b}", models.pair_label(model, a, b), rest=0.5, bipolar=True,
                       group="pairs", scheme=sc(g.PAIR_SCHEME))
                  for a, b in models.natural_pairs(model)]
@@ -802,20 +818,22 @@ class PadDevice(Base):
 
     @property
     def sinks(self) -> tuple[Port, ...]:
-        """The pad's outputs as sink ports (plan 42), ``<role>:<channel>``
+        """The pad's outputs as sink ports, ``<role>:<channel>``
         — `SINKS` — when its model has them."""
         m = self.model
         if m is None or not m.outputs:
             return ()
         # the channels keep their numbers; a pad shows only those it has (a
-        # Joy-Con: rumble and the player lights, no light bar — plan 43)
+        # Joy-Con: rumble and the player lights, no light bar)
         return tuple(Port(str(k), label, group="feedback", scheme=self.role)
                      for k, (key, label) in enumerate(SINKS) if SINK_CAP[key] in m.outputs)
 
     def send(self, reg, analyzer) -> None:
         """The sink rows on this pad's ports, read after `reg.apply`, as one
-        `Effects` over the pad's identity (`pad_effects`); the hid reader
-        writes it only when it changed."""
+        `Effects` over the pad's identity (`pad_effects`), and over that,
+        while output 1 is recorded, the recording's lights
+        (`recording_effects`); the hid reader writes it only when it
+        changed."""
         io = self.io
         if io is None or not getattr(io, "on", False) or not hasattr(io, "send_effects"):
             return
@@ -828,12 +846,16 @@ class PadDevice(Base):
         if table is not None and hasattr(table, "sinks"):
             from .routing import sink_values
             vals = sink_values(table.sinks(self.role), reg, analyzer)
-        io.send_effects(pad_effects(vals, self.identity))
+        effects = pad_effects(vals, self.identity)
+        rec = reg.get(RECORD_PARAM) if reg is not None else None
+        if rec is not None and rec.value:
+            effects = recording_effects(effects, time.monotonic())
+        io.send_effects(effects)
 
     @property
     def identity(self) -> tuple[tuple[int, int, int], int]:
         """(light colour, player number) with no sink row on them: the
-        entry's ``light`` / ``player``, else by who holds the pad (plan 55), else
+        entry's ``light`` / ``player``, else by who holds the pad, else
         by its place among the pads (`PLAYER_LIGHTS`, as a PlayStation numbers
         its pads)."""
         place = 1
@@ -842,7 +864,7 @@ class PadDevice(Base):
         if claims is not None and io is not None and io in getattr(claims, "order", ()):
             place = claims.order.index(io) + 1
         if (held_by := getattr(self.ctx, "players", None)) is not None:
-            place = held_by.player_of(self.role).number     # plan 55: its player, once there are
+            place = held_by.player_of(self.role).number     # its player, once there are
         rgb = _hex_rgb(self.entry.get("light"))
         if rgb is None:
             rgb = PLAYER_LIGHTS[(place - 1) % len(PLAYER_LIGHTS)]
@@ -855,7 +877,7 @@ class PadDevice(Base):
         self._taken = False
         self._dt = dt
         if self.io is not None:
-            self.io.dt_hint = dt       # the touch and motion lanes' time (plan 42)
+            self.io.dt_hint = dt       # the touch and motion lanes' time
             self.io.poll()
             # a pad reads the `Deck` it drives: that deck's dict, no copy (`params.declare_dial`)
             modes = getattr(self.reg, "dial_modes", None)
@@ -883,16 +905,16 @@ class PadDevice(Base):
         return self._taken
 
     def act(self, router) -> None:
-        """The pad's rows, then the sticks' camera job — on the registry
-        of the deck it is on (`Base.reg`), else the router's. The camera
-        job is one pad's on each deck (plan 27 B6, decision 24: defaults
-        author no look; plan 55, `steers`): another's unrouted axes do nothing."""
+        """The pad's rows, then the sticks' steering job — on the registry
+        of the deck it is on (`Base.reg`), else the router's. The steering
+        job is one pad's on each deck (decision 24: defaults
+        author no look; `steers`): another's unrouted axes do nothing."""
         self._router = router       # `close` lets go through it: no later frame will
         io = self.io
         if io is None:
             return
         q = self.qualifier
-        # moved to another deck since last frame (plan 44 D5a): that deck's
+        # moved to another deck since last frame: that deck's
         # router lets go of this pad, as MIDI's `_follow_pointer` does
         was = self.__dict__.get("_acted_on")
         if was is not None and was is not router:
@@ -920,13 +942,18 @@ class PadDevice(Base):
             routed = (claimed(axis) or ()) if claimed is not None else ()
             self._dialed = gamepad.dialed(routed)
             if reg is not None and self.steers(router):
+                got = getattr(reg, "get", None)
+                chosen = getattr(got("world.sticks_target") if callable(got) else None,
+                                 "value", None)
                 gamepad.steer(io, router, reg, self.__dict__.get("_dt", 0.0),
-                              routed={*(set(routed) - quiet), *self._no_camera_job(model, reg)},
-                              scheme=axis)
+                              routed={*(set(routed) - quiet), *self._no_steering_job(model, reg)},
+                              scheme=axis,
+                              target=chosen if isinstance(chosen, str) and chosen
+                              else gamepad.TARGET)
 
     def steers(self, router) -> bool:
-        """Is the camera job this pad's: the first pad listed on the deck it is on
-        (plan 55)? So with every player on air it is the first pad's, as ever, and
+        """Is the steering job this pad's: the first pad listed on the deck it is on?
+        So with every player on air it is the first pad's, as ever, and
         a player off air alone, or the only pad given to player 2, keeps a stick
         that orbits. With no pointer or no list: the primary's."""
         devs = getattr(self.ctx, "devices", None)
@@ -946,15 +973,14 @@ class PadDevice(Base):
             super().close()
 
     def feed(self, sources) -> None:
-        """The pad's touch and motion lanes into the shared sources (plan
-        44 D2), in the feed slot like every device's lanes; its axis lanes
+        """The pad's touch and motion lanes into the shared sources, in the feed slot like every device's lanes; its axis lanes
         are fed by `Router.pad`, in `act`, into the router's sources."""
         io = self.io
         if io is not None:
             self._feed_extras(sources, io, self.qualifier)
 
     def _totem(self, io, reg) -> dict:
-        """The totem and the poi experiments (plan 47, totem.py, poi.py):
+        """The totem and the poi experiments (totem.py, poi.py):
         while `totem.on` the first pad with motion sensors turns the shape,
         while `poi.on` it swings the shape as a poi's weight; the buttons
         each uses are held off the pad's rows (`Router.pad`'s `skip`).
@@ -1000,9 +1026,9 @@ class PadDevice(Base):
         return frozenset(gamepad.LANES.index(b.parts[0]) for b in rows(self.role)
                          if b.scheme == "axis")
 
-    def _no_camera_job(self, model, reg) -> tuple[int, ...]:
+    def _no_steering_job(self, model, reg) -> tuple[int, ...]:
         """The axes a pad with a layout of its own (a Joy-Con) keeps off the
-        sticks' camera job (`gamepad.steer`), free for a learned route: its
+        sticks' steering job (`gamepad.steer`), free for a learned route: its
         triggers always, and its stick while the totem reads this pad, whose
         gyro has the rotation."""
         from . import gamepad, totem
@@ -1025,7 +1051,7 @@ class PadDevice(Base):
         return skip | routing.layout_of(getattr(io, "model", None)).sources
 
     def _feed_extras(self, sources, io, q: str) -> None:
-        """The ``touch`` and ``motion`` lanes (plan 42): their names,
+        """The ``touch`` and ``motion`` lanes: their names,
         labels, rests, kinds and gates published once per scheme, then this
         frame's vector — None while the pad read has neither, so their
         routes let go. Sources without `feed` (a shim) are left alone."""
@@ -1062,7 +1088,7 @@ class PadDevice(Base):
         return [(self.io, "gamepad", "Pad")] if self.io is not None else []
 
 
-# ---- the pad's outputs (plan 42) ----
+# ---- the pad's outputs ----
 
 # a pad's sink channels, in order: (key, label) — `pad_effects` reads them
 SINKS = (
@@ -1082,8 +1108,6 @@ SINK_CAP = {"light.hue": "light", "light.level": "light", "light.white": "light"
             "rumble.low": "rumble", "rumble.high": "rumble",
             "trigger.left": "triggers", "trigger.right": "triggers",
             "players": "players", "mic": "mic"}
-# the light bar by the pad's place, as a PlayStation colours its pads
-PLAYER_LIGHTS = ((0, 0, 255), (255, 0, 0), (0, 255, 0), (255, 0, 255), (0, 255, 255))
 TRIGGER_START = 0.15     # where a sink's resistance starts in the trigger's travel
 
 
@@ -1095,9 +1119,10 @@ def _hex_rgb(v) -> tuple[int, int, int] | None:
     if len(h) != 6:
         return None
     try:
-        return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+        r, g, b = (int(h[i:i + 2], 16) for i in (0, 2, 4))
     except ValueError:
         return None
+    return r, g, b
 
 
 def pad_effects(vals: dict[int, float], identity) -> object:
@@ -1144,15 +1169,33 @@ def pad_effects(vals: dict[int, float], identity) -> object:
                         left=trig("trigger.left"), right=trig("trigger.right"))
 
 
+# while output 1 is recorded (media/record.py's `record.on`) a pad with a
+# light bar says so: the bar blinks red, full then dim
+RECORD_PARAM = "record.on"
+RECORD_LIGHT = (255, 0, 0)
+RECORD_DIM = 0.2         # the blink's low half, of the full red
+RECORD_BLINK_S = 1.0     # one blink, full then dim
+
+
+def recording_effects(effects, now: float):
+    """`effects` as a pad shows them while the app records, at `now`
+    (seconds, any steady clock): the light bar red in place of its colour,
+    full for the first half of each `RECORD_BLINK_S` and dim for the
+    second. Everything else is left as it is."""
+    full = (now % RECORD_BLINK_S) < RECORD_BLINK_S / 2
+    k = 1.0 if full else RECORD_DIM
+    return replace(effects, light=tuple(round(c * k) for c in RECORD_LIGHT))
+
+
 class BridgeDevice(Base):
-    """`bridge.Bridge` as one device with two halves (plan 27 B3): its
+    """`bridge.Bridge` as one device with two halves: its
     ports looked for again in `poll`; the inbound lanes fed as ``ext``,
     with their labels and rests, in the feed slot (`receive`, `publish`);
     and the out half a **sink** — in the slot after `reg.apply`, the
-    meta controller's sink rows on this role (``param:view.bright → bridge:3``,
+    meta controller's sink rows on this role (``param:shape.1.bright → bridge:3``,
     routing.sink_values) read as effective values and sent through the
     bridge's gate (`send_values`). With no binding table in the context (a
-    bare shim) the out half sends the entry's old `send` list, as a
+    bare shim) the out half sends the entry's `send` list, as a
     `Bridge` on its own does."""
 
     kind = "bridge"
@@ -1166,7 +1209,6 @@ class BridgeDevice(Base):
                  io=None, audio=None):
         super().__init__(role, entry, ctx, io=io)
         self.audio = audio if audio is not None else self.ctx.audio
-        self._n = 0          # the analyzer's lane count, last seen: `lane:*` falls to 0 once
 
     def open(self) -> None:
         from . import bridge
@@ -1217,23 +1259,21 @@ class BridgeDevice(Base):
             return
         table = self.table
         if table is None or not hasattr(table, "sinks"):
-            io.transmit(analyzer)                    # a bare shim: the old `send` list
+            io.transmit(analyzer)     # a bare shim: the old `send` list
             return
         from .routing import sink_values
-        io.send_values(sink_values(table.sinks(self.role), reg, analyzer, self._n))
-        if analyzer is not None:
-            self._n = int(getattr(analyzer, "n", self._n))
+        io.send_values(sink_values(table.sinks(self.role), reg, analyzer))
 
     def targets(self) -> list[tuple]:
         return [(self.io, "bridge", "Bridge")] if self.io is not None else []
 
 
-# ---- the sinks (plan 27 B3): a device that only sends ----
+# ---- the sinks: a device that only sends ----
 
 def _lane_sinks(role: str, sender, entry: dict) -> tuple[Port, ...]:
     """A bridge-encoded output's lanes as sink ports, from the open
     adapter's encoding (`sender`: anything with encoding / channel / cc)
-    or, before it opens, the entry's (the `[bridge]` defaults otherwise)."""
+    or, before it opens, the entry's (the bridge's defaults in config.py otherwise)."""
     enc = str(getattr(sender, "encoding", None) or entry.get("encoding") or "pitch")
     ch = int(getattr(sender, "channel", entry.get("channel", 0)) or 0)
     cc = int(getattr(sender, "cc", entry.get("cc", 16)) or 0)
@@ -1246,21 +1286,21 @@ def _lane_sinks(role: str, sender, entry: dict) -> tuple[Port, ...]:
 
 
 class MidiOutDevice(Base):
-    """A MIDI output as a sink (`kind = "midi-out"`, plan 27 B3): a port
+    """A MIDI output as a sink (`kind = "midi-out"`): a port
     found by `port` (a substring of an existing one, else a virtual port
     of that name unless ``virtual = false``; `bridge.OutPort`, looked for
     again on midi.Ports' schedule when it goes), carrying
 
       * the DAW messages of the hands device whose role `carries` names —
-        what `HandsIO._send` sent before plan 27 B3 (`HandsIO.carry`): the
-        `hands-daw` entry the `[hands] out` setting becomes at load
+        what `HandsIO.carry` sends: the
+        `hands-daw` entry the hands' `out` setting becomes at load
         (config.py). When the port comes back after a gap the DAW is
         brought up to date (`HandsIO.resync`) before the hands' frame runs;
       * the meta controller's sink rows on this role, encoded like the bridge's
         lanes (`encoding`, `channel`, `cc`, `rate`; `bridge.Sender`).
 
-    A `lost` port is looked for again in `poll` (the device's own job,
-    B1). Nothing here feeds; it publishes no sources."""
+    A `lost` port is looked for again in `poll` (the device's own job).
+    Nothing here feeds; it publishes no sources."""
 
     kind = "midi-out"
     schemes: tuple[str, ...] = ()
@@ -1272,7 +1312,6 @@ class MidiOutDevice(Base):
         super().__init__(role, entry, ctx, io=io)
         self.sender = sender
         self._resync: list = []      # the carried DAW's notes, to go first after a reconnect
-        self._n = 0
         self._last = ""
 
     @property
@@ -1357,11 +1396,9 @@ class MidiOutDevice(Base):
             rows = table.sinks(self.role)
             if rows and io.on:
                 from .routing import sink_values
-                for m in self.sender.messages(sink_values(rows, reg, analyzer, self._n)):
+                for m in self.sender.messages(sink_values(rows, reg, analyzer)):
                     if not self._send(m):
                         break
-        if analyzer is not None:
-            self._n = int(getattr(analyzer, "n", self._n))
 
     def targets(self) -> list[tuple]:
         return [(self.io, "bridge", "OutPort")] if self.io is not None else []
@@ -1380,7 +1417,7 @@ def _said(m) -> str:
     return str(t)
 
 
-# ---- point clouds (plan 27 B4): the source type, its file, a recorded-cloud device ----
+# ---- point clouds: the source type, its file, a recorded-cloud device ----
 
 CLOUD_SCHEME = "cloud"          # a cloud is published as ``cloud:<role>`` (`DeviceRegistry.clouds`)
 CLOUD_FILE_VERSION = 1
@@ -1403,10 +1440,10 @@ def _frozen(a, what: str, n: int | None = None) -> np.ndarray:
 
 @dataclass(frozen=True, eq=False)
 class PointCloud:
-    """One frame of a point-cloud source (plan 27 B4) — not a scalar lane:
+    """One frame of a point-cloud source — not a scalar lane:
     a device publishes it on the registry under ``cloud:<role>``
     (`DeviceRegistry.clouds`), never through the Router, and the render
-    graph's point-cloud geometry node (plan 26 A4b) draws it.
+    graph's point-cloud geometry node draws it.
 
     `points` is N×3 float32, C-contiguous and read-only: a GPU-ready
     buffer (``ctx.buffer(cloud.points)`` uploads it as it is), in the
@@ -1448,16 +1485,29 @@ class PointCloud:
                 f"{', colors' if self.colors is not None else ''})")
 
 
+# a recording's `view`: how its clouds were made from its depth pictures
+# (`kinect.deproject`), in this order — focal length (px), the full
+# picture's width and height (px), `centre` (m), `mirror` (0 or 1), `step`
+CLOUD_VIEW_KEYS = ("focal", "width", "height", "centre", "mirror", "step")
+
+
 @dataclass(frozen=True)
 class CloudFile:
     """A recorded point-cloud sequence as `read_clouds` gives it: `rate`
     frames per second, `offsets` (F + 1) into the concatenated `points`
-    (and `colors`, or None), so frames may differ in size."""
+    (and `colors`, or None), so frames may differ in size. A recording
+    from a depth sensor may also hold each frame's depth picture (`depth`,
+    F×h×w uint16 millimetres, at any fraction of the full picture), how the
+    clouds were made from them (`view`, `CLOUD_VIEW_KEYS` → value) and the
+    accelerometer's reading per frame (`accel`, F×3 m/s², NaN where none)."""
 
     points: np.ndarray
     offsets: np.ndarray
     rate: float
     colors: np.ndarray | None = None
+    depth: np.ndarray | None = None
+    view: dict | None = None
+    accel: np.ndarray | None = None
 
     def __len__(self) -> int:
         return len(self.offsets) - 1
@@ -1467,15 +1517,32 @@ class CloudFile:
         a, b = int(self.offsets[i]), int(self.offsets[i + 1])
         return self.points[a:b], (None if self.colors is None else self.colors[a:b])
 
+    def picture(self, i: int) -> np.ndarray | None:
+        """Frame `i`'s depth picture (read-only), or None when not recorded."""
+        return None if self.depth is None else self.depth[i]
 
-def write_clouds(path: Path | str, frames, rate: float, colors=None) -> Path:
+    def gravity(self, i: int) -> tuple[float, float, float] | None:
+        """Frame `i`'s accelerometer reading, or None when not recorded."""
+        if self.accel is None or not np.isfinite(self.accel[i]).all():
+            return None
+        x, y, z = (float(v) for v in self.accel[i])
+        return x, y, z
+
+
+def write_clouds(path: Path | str, frames, rate: float, colors=None, *, depth=None,
+                 view: dict | None = None, accel=None) -> Path:
     """A point-cloud sequence to `path` (.npz, version 1): `frames` a list
     of N×3 arrays (N may differ per frame), `colors` None or one N×3 RGB
     0–1 array per frame. The file holds ``version`` (1), ``rate`` (frames
     per second), ``offsets`` (int64, F + 1: frame i is
     ``points[offsets[i]:offsets[i + 1]]``), ``points`` (float32, M×3,
     every frame concatenated) and, when given, ``colors`` (float32, M×3)
-    — plain numpy, so a recorder in any tool can write one."""
+    — plain numpy, so a recorder in any tool can write one.
+
+    A depth sensor's recording may add ``depth`` (one h×w uint16 picture
+    a frame, all the same size), ``view`` (float64, `CLOUD_VIEW_KEYS` in
+    order; needs `depth`) and ``accel`` (float64 F×3, a frame's None as
+    NaN). A reader that knows none of them plays the points as before."""
     pts = [np.asarray(f, dtype=np.float32).reshape(-1, 3) for f in frames]
     if not pts:
         raise ValueError("a cloud file needs at least one frame")
@@ -1490,6 +1557,23 @@ def write_clouds(path: Path | str, frames, rate: float, colors=None) -> Path:
         if [len(c) for c in cols] != [len(f) for f in pts]:
             raise ValueError("colors must be one N×3 array per frame, N as its points")
         data["colors"] = np.concatenate(cols)
+    if depth is not None:
+        pics = np.stack([np.asarray(d) for d in depth])
+        if pics.ndim != 3 or len(pics) != len(pts) or not np.issubdtype(pics.dtype, np.integer):
+            raise ValueError("depth must be one h×w picture of whole millimetres per frame")
+        data["depth"] = pics.astype(np.uint16)
+        if view is not None:
+            missing = [k for k in CLOUD_VIEW_KEYS if k not in view]
+            if missing:
+                raise ValueError(f"view lacks {', '.join(missing)}")
+            data["view"] = np.array([float(view[k]) for k in CLOUD_VIEW_KEYS])
+    elif view is not None:
+        raise ValueError("a view says how depth pictures were made: give the depth too")
+    if accel is not None:
+        acc = np.array([(np.nan,) * 3 if a is None else a for a in accel], np.float64)
+        if acc.shape != (len(pts), 3):
+            raise ValueError("accel must be one (x, y, z) or None per frame")
+        data["accel"] = acc
     path = Path(path)
     np.savez_compressed(path, **data)
     return path
@@ -1513,22 +1597,72 @@ def read_clouds(path: Path | str) -> CloudFile:
         offsets = np.array(z["offsets"], dtype=np.int64)
         points = _frozen(z["points"], "points")
         colors = _frozen(z["colors"], "colors", len(points)) if "colors" in keys else None
+        depth = np.array(z["depth"]) if "depth" in keys else None
+        vrow = np.array(z["view"], np.float64) if "view" in keys else None
+        accel = np.array(z["accel"], np.float64) if "accel" in keys else None
     if not (np.isfinite(rate) and rate > 0):
         raise ValueError(f"{name}: rate {rate} is not a positive number")
     if (offsets.ndim != 1 or len(offsets) < 2 or offsets[0] != 0
             or offsets[-1] != len(points) or np.any(np.diff(offsets) < 0)):
         raise ValueError(f"{name}: offsets do not walk the {len(points)} points")
-    offsets.flags.writeable = False
-    return CloudFile(points, offsets, rate, colors)
+    frames = len(offsets) - 1
+    if depth is not None and (depth.ndim != 3 or len(depth) != frames or depth.dtype != np.uint16):
+        raise ValueError(f"{name}: depth is not one uint16 picture a frame")
+    if vrow is not None and (depth is None or vrow.shape != (len(CLOUD_VIEW_KEYS),)):
+        raise ValueError(f"{name}: view is not {len(CLOUD_VIEW_KEYS)} numbers beside depth")
+    if accel is not None and accel.shape != (frames, 3):
+        raise ValueError(f"{name}: accel is not one reading a frame")
+    for a in (offsets, depth, accel):
+        if a is not None:
+            a.flags.writeable = False
+    view = None if vrow is None else dict(zip(CLOUD_VIEW_KEYS, (float(v) for v in vrow), strict=True))
+    return CloudFile(points, offsets, rate, colors, depth, view, accel)
+
+
+def recording_view(f: CloudFile) -> skeleton.View | None:
+    """How a recording's clouds were made from its depth pictures, or None
+    when it holds no view."""
+    v = f.view
+    if v is None:
+        return None
+    return skeleton.View(v["focal"], int(v["width"]), int(v["height"]), v["centre"],
+                         bool(v["mirror"]), int(v["step"]))
+
+
+def cropped(f: CloudFile, i: int, quads: tuple[crops.CropQuad, ...]
+            ) -> tuple[np.ndarray, np.ndarray | None, np.ndarray | None]:
+    """Frame `i`'s points, colours and depth picture with what `quads` hide
+    taken out (`crops`): the points by their own rays, the picture's readings
+    as no reading. As recorded when there are no quads or no view."""
+    pts, cols = f.frame(i)
+    depth = f.picture(i)
+    view = recording_view(f)
+    if not quads or view is None:
+        return pts, cols, depth
+    keep = crops.keep(view.sensor(pts), quads)
+    pts = pts[keep]
+    pts.flags.writeable = False
+    if cols is not None:
+        cols = cols[keep]
+        cols.flags.writeable = False
+    if depth is not None:
+        lim = crops.limits(quads, view.focal, (depth.shape[0], depth.shape[1]),
+                           (view.width, view.height))
+        depth = crops.cut(depth, lim)
+        depth.flags.writeable = False
+    return pts, cols, depth
 
 
 class CloudDevice(Base):
-    """A recorded point cloud played back as a source (plan 27 B4), so the
-    `PointCloud` type is exercised with no sensor — the Kinect and the
-    live sensors are plan 29. Its entry: `file` (a `write_clouds` .npz; a
+    """A recorded point cloud played back as a source, so the
+    `PointCloud` type is exercised with no sensor (a live one: kinect.py).
+    Its entry: `file` (a `write_clouds` .npz; a
     relative path is the home's), `rate` (frames per second; default the
     file's own), `loop` (default true: at the end it starts again; false
-    holds the last frame). It plays at its own rate against the frame's
+    holds the last frame). The on-air patch's crop quads for it (`set_crop`,
+    as a Kinect's) cut its points and depth pictures as the live sensor's
+    would be, on a recording with its view (which places them in the
+    sensor's frame); on one without, they are not applied. It plays at its own rate against the frame's
     clock, whatever the app's frame rate: polled at `now`, it shows
     recorded frame ``floor((now − start) · rate)`` (mod the file's length
     when looping) and that count is the cloud's `frame` id. Its one port
@@ -1545,6 +1679,8 @@ class CloudDevice(Base):
         super().__init__(role, entry, ctx, io=io)
         self.cloud: PointCloud | None = None     # the frame published last; None until polled
         self._start: float | None = None
+        self._crop: tuple[crops.CropQuad, ...] = ()
+        self.tracker: bodytrack.BodyTracker | None = None
 
     @property
     def file(self) -> Path:
@@ -1576,6 +1712,7 @@ class CloudDevice(Base):
             raise ValueError(f"rate = {r!r} is not a positive number of frames per second")
         self.io = read_clouds(self.file)
         self.cloud, self._start = None, None
+        self.tracker = _new_tracker(self.tracker, f"cloud-{self.role}")
 
     @property
     def last(self) -> str:
@@ -1601,44 +1738,313 @@ class CloudDevice(Base):
             k = min(k, len(io) - 1)
         if self.cloud is not None and self.cloud.frame == k:
             return
-        pts, cols = io.frame(k % len(io))
+        i = k % len(io)
+        view = recording_view(io)
+        pts, cols, depth = cropped(io, i, self._crop)
         self.cloud = PointCloud(pts, now, k, cols)
+        tr = self.tracker
+        if tr is not None and tr.wanted:
+            g = io.gravity(i)
+            up = None if g is None or view is None else skeleton.up_from_accel(g, view.mirror)
+            tr.offer(self.cloud.points, now, k, depth=depth if view else None,
+                     view=view, up=up)
+
+    @property
+    def crop(self) -> tuple[crops.CropQuad, ...]:
+        """The crop quads it is cut by: the on-air patch's."""
+        return self._crop
+
+    def set_crop(self, quads) -> None:
+        """The on-air patch's crop quads for this recording (none: no crop);
+        a change shows from the next recorded frame."""
+        quads = tuple(quads)
+        if quads != self._crop:
+            self._crop, self.cloud = quads, None
+
+    @property
+    def body(self) -> skeleton.Body | None:
+        """The newest body fitted to this recording (`bodytrack`), or None."""
+        return None if self.tracker is None else self.tracker.body
 
     def close(self) -> None:
         self.cloud, self._start = None, None
+        if self.tracker is not None:
+            self.tracker.close()
         super().close()
 
 
+def find_role(role: str) -> dict | None:
+    """The first input device whose device catalog role is `role`
+    (`devicecatalog.recognise`, `role_of`), as `audio.input_devices` lists it;
+    None when none is plugged in."""
+    from . import audio
+    from . import devicecatalog as cat
+    for d in audio.input_devices():
+        found = cat.Found(cat.AUDIO, str(d["name"]), inputs=int(d.get("channels") or 0))
+        model = cat.recognise(found)
+        if model is not None and cat.role_of(model, found) == role:
+            return d
+    return None
+
+
+class AudioInDevice(Base):
+    """An audio interface as a source (`kind = "audio-in"`): the input
+    device whose name holds `device` (``"Scarlett 18i20"``, ``"BlackHole
+    16ch"``), every channel it has (or the first `channels` of them) on one
+    stream at `rate` (0: the engine's capture rate), pushed whole into a
+    bus (`audio.Bus`) the engine lists under the role (`AudioEngine.attach_bus`).
+    With ``catalog`` true, `device` is the interface's device catalog role
+    (``scarlett-18i20``), and the input whose role it is is opened
+    (`find_role`): what a meta controller's analyzer names as its source.
+    Its channels are ``<role>:1`` … ``<role>:<C>`` (`channel_names`).
+
+    It feeds the Router nothing: it is what analyzers listen to. An
+    interface that is not plugged in, or that stops under us (its stream no
+    longer `active`), is `lost`, and the device looks for it again itself,
+    on the registry's retry schedule (`retry_after`); its bus leaves the
+    engine while it is gone. A role that is an internal source's name (mic,
+    file, mix) is an error."""
+
+    kind = "audio-in"
+    kind_words = "audio in"
+    schemes: tuple[str, ...] = ()
+    feeds: tuple[str, ...] = ()
+    wants: tuple[str, ...] = ()
+
+    def __init__(self, role: str, entry: dict | None = None, ctx: Context | None = None, *,
+                 io=None):
+        super().__init__(role, entry, ctx, io=io)
+        self.bus = None          # audio.Bus while the stream runs
+        self.info: dict | None = None
+        self._misses = 0
+        self._retry_at = 0.0
+        self._why = ""
+
+    @property
+    def device(self) -> str:
+        return str(self.entry.get("device") or "")
+
+    @property
+    def channels(self) -> int:
+        return self.bus.channels if self.bus is not None else 0
+
+    def channel_names(self) -> list[str]:
+        from .audio import channel_names
+        return channel_names(self.role, self.channels)
+
+    def open(self) -> None:
+        from .audio import INTERNAL_SOURCES
+        if not self.device:
+            raise ValueError("an audio-in entry needs a device (a name, or part of one)")
+        if self.role in INTERNAL_SOURCES:
+            raise ValueError(f"{self.role!r} is an internal source's name: pick another role")
+        self._connect()
+
+    def _connect(self) -> bool:
+        """Open the stream if the device is there; False (and `lost`) if not."""
+        from . import audio
+        info = (find_role(self.device) if self.entry.get("catalog")
+                else audio.find_input(self.device))
+        if info is None:
+            self._why = f"waiting for {self.device}"
+            return False
+        channels = int(info["channels"])
+        cap = int(self.entry.get("channels") or 0)
+        if cap > 0:
+            channels = min(channels, cap)
+        engine = self.ctx.audio
+        rate = float(self.entry.get("rate") or 0) or float(getattr(engine, "sr", 48_000.0))
+        bus = audio.Bus(channels, rate)
+        stream = audio.sd.InputStream(device=info["index"], channels=channels, samplerate=rate,
+                                      callback=lambda indata, *_: bus.push(indata))
+        stream.start()
+        self.io, self.bus, self.info, self._why = stream, bus, info, ""
+        self._misses = 0
+        attach = getattr(engine, "attach_bus", None)
+        if attach is not None:
+            attach(self.role, bus)
+        return True
+
+    def _drop(self) -> None:
+        io, bus = self.io, self.bus
+        self.io = self.bus = None
+        detach = getattr(self.ctx.audio, "detach_bus", None)
+        if detach is not None:
+            detach(self.role, bus)
+        if io is not None:
+            try:
+                io.stop()
+                io.close()
+            except Exception as e:  # noqa: BLE001 — a stream gone with its device
+                self._why = f"{self.device}: {e}"
+
+    def poll(self, dt: float, now: float) -> None:
+        if self.io is not None:
+            if getattr(self.io, "active", True):
+                return
+            self._drop()                       # unplugged, or stopped under us
+            self._why = f"{self.device} went away"
+            self._retry_at = now + retry_after(self._misses)
+            return
+        if now < self._retry_at:
+            return
+        try:
+            ok = self._connect()
+        except Exception as e:  # noqa: BLE001 — a device that will not open is said, then retried
+            ok, self._why = False, f"could not open {self.device}: {e}"
+        if not ok:
+            self._misses += 1
+            self._retry_at = now + retry_after(self._misses)
+
+    def close(self) -> None:
+        self._drop()
+
+    @property
+    def last(self) -> str:
+        if self.bus is None:
+            return self._why
+        name = (self.info or {}).get("name", self.device)
+        return f"{name}  ·  {self.bus.channels} ch  ·  {self.bus.rate / 1000:.1f} kHz"
+
+
+class AnalyzerDevice(Base):
+    """An analyzer as a device of the meta controller (`kind = "analyzer"`):
+    pointed at one source — an `audio-in` device's role, or the engine's own
+    ``mic``, ``file`` or ``mix`` — through its `taps` (``[channel, gain]``
+    pairs, 1-based, summed to mono; ``[[1, 1.0]]`` by default), and named
+    for its use by `name` (``kick``). Its role is its id, fixed when it is
+    made: what its lanes (``lane@<id>:3``) and its settings
+    (``band.<id>.*``) are saved under, so renaming it (`name`) moves
+    nothing stored.
+
+    The device is a view: the engine owns the analysis
+    (`AudioEngine.add_analyzer`, a `audio.Listener`), steps it once a
+    frame and feeds its lanes. Opening lists it with the engine; closing
+    unlists it, its settings kept for its return. It is `connected` while
+    its source is there and `lost` ("waiting for <source>") while not,
+    its lanes resting. No player holds it (`controller` False), and a
+    Learn is never armed for it."""
+
+    kind = "analyzer"
+    wants: tuple[str, ...] = ()
+    controller = False
+
+    def __init__(self, role: str, entry: dict | None = None, ctx: Context | None = None, *,
+                 io=None):
+        super().__init__(role, entry, ctx, io=io)
+        self.schemes, self.feeds, _ = self.publishes(role, entry)
+
+    @classmethod
+    def publishes(cls, role: str, entry: dict | None = None
+                  ) -> tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]]:
+        scheme = f"lane@{role}"
+        return (scheme,), (scheme,), ()
+
+    @property
+    def source(self) -> str:
+        return str(self.entry.get("source") or "")
+
+    @property
+    def listener(self):
+        find = getattr(self.ctx.audio, "analyzer", None)
+        return find(self.role) if find is not None else None
+
+    def open(self) -> None:
+        add = getattr(self.ctx.audio, "add_analyzer", None)
+        if add is None:
+            raise ValueError("no audio engine to analyse with")
+        if not self.source:
+            raise ValueError("an analyzer entry needs a source (an audio-in role, mic, file or mix)")
+        self.io = add(self.role, self.source, self.entry.get("taps"),
+                      str(self.entry.get("name") or ""))
+
+    def close(self) -> None:
+        drop = getattr(self.ctx.audio, "drop_analyzer", None)
+        if self.io is not None and drop is not None:
+            drop(self.role)
+        self.io = None
+
+    @property
+    def status(self) -> str:
+        if self.error or self.io is None:
+            return super().status
+        return "connected" if self.io.live else "lost"
+
+    @property
+    def last(self) -> str:
+        lst = self.io
+        if lst is None:
+            return ""
+        if not lst.live:
+            return f"waiting for {lst.source}"
+        taps = ", ".join(f"{lst.source}:{ch}" + ("" if g == 1.0 else f" ×{g:g}")
+                         for ch, g in lst.taps)
+        return f"{lst.label}  ·  {taps}  ·  {lst.chain.n} bands"
+
+    @property
+    def sources(self) -> tuple[Port, ...]:
+        lst = self.io
+        if lst is None:
+            return ()
+        scheme = f"lane@{self.role}"
+        return tuple(Port(str(i), name, scheme=scheme)
+                     for i, name in enumerate(lst.chain.band_names))
+
+
+def _new_tracker(old: bodytrack.BodyTracker | None, name: str) -> bodytrack.BodyTracker:
+    """A fresh tracker for a device opening (its thread starts on the first
+    ask), keeping the fit's settings of the one it had."""
+    if old is not None:
+        old.close()
+    t = bodytrack.BodyTracker(name)
+    if old is not None:
+        t.fit = t.skeleton.fit = old.fit
+    return t
+
+
 def kinds() -> dict[str, type[Base]]:
-    """The kinds the registry knows: `[[devices]] kind` → the device class.
-    B3 adds "midi-out", B4 adds "osc" and "cloud", plan 32 T8 the live
-    media kinds "ndi", "syphon" and "camera" — here and nowhere else
-    (a new kind is one line here and its own class: no edit to `app.py`).
-    The hands' device lives in its own package (`hands/device.py`, plan 27
-    B2), which imports this module, so it is looked up when asked for —
+    """The kinds the registry knows: a device entry's `kind` → the device class.
+    Every kind is listed here and nowhere else (a new kind is one line here
+    and its own class: no edit to `app.py`). The hands' device lives in its
+    own package (`hands/device.py`), which imports this module, so it is looked up when asked for —
     `devices.KINDS` and `devices.HandsDevice` read through here too."""
     from .hands.device import HandsDevice
+    from .kinect import KinectDevice  # (libfreenect is loaded on its own thread)
+    from .kinect2 import Kinect2Device  # (hs_freenect2 is loaded on its own thread)
     from .media.camera import CameraKind  # (each imports its library only in a scan or open)
     from .media.ndi import NdiKind
     from .media.syphon import SyphonKind
     from .osc import OscDevice  # (osc.py imports pythonosc only when a server opens)
+    from .surface.wire.server import ControlDevice  # (imports zmq only when it opens)
     return {
         "midi": MidiDevice,
         "gamepad": PadDevice,
         "hands": HandsDevice,
         "bridge": BridgeDevice,
-        "midi-out": MidiOutDevice,          # plan 27 B3: a sink alone
+        "midi-out": MidiOutDevice,          # a sink alone
         "osc": OscDevice,
         "cloud": CloudDevice,
-        "ndi": NdiKind,                     # plan 32 T8: live media feeds, `media_feeds`
+        "kinect": KinectDevice,             # a live cloud and its pictures
+        "kinect2": Kinect2Device,           # the same, from an Xbox One Kinect
+        "ndi": NdiKind,                     # live media feeds, `media_feeds`
         "syphon": SyphonKind,
         "camera": CameraKind,
+        "audio-in": AudioInDevice,          # an interface's channels, for the analyzers
+        "analyzer": AnalyzerDevice,         # lanes of its own, from one source's taps
+        "control": ControlDevice,           # the control API's server: clients over ZeroMQ
     }
 
 
 def kind_class(kind: str) -> type[Base] | None:
     """The device class of `kind`, or None for a kind the registry lacks."""
     return kinds().get(kind)
+
+
+def kind_words(kind: str) -> str:
+    """`kind` as the SYSTEM page names it: its class's `kind_words`, else
+    `kind` itself (a kind the registry lacks included)."""
+    cls = kind_class(kind)
+    return (cls.kind_words if cls is not None else "") or kind
 
 
 def __getattr__(name: str):
@@ -1654,7 +2060,7 @@ _ROLE = "\0role:"       # `claimed`'s key for a role (no scheme starts with a NU
 
 
 def qualifiers_of(entries: list[dict], players=None) -> dict[str, str]:
-    """role → its qualifier, for each repeatable kind's entry (plan 55): a
+    """role → its qualifier, for each repeatable kind's entry: a
     player's first controller of the kind publishes under the player's name
     (`players.qualifier_of`: bare for player 1), enabled entries first as
     `primaries_of` goes, a role already spelled as its holder's name first of
@@ -1692,7 +2098,7 @@ def _controllers_in(entries: list[dict]) -> list[str]:
     out = []
     for e in entries:
         cls = kind_class(str(e.get("kind", "")))
-        if cls is not None:
+        if cls is not None and cls.controller:
             _, feeds, rows = cls.publishes(str(e.get("role", "")), e)
             if feeds or rows:
                 out.append(str(e.get("role", "")))
@@ -1700,8 +2106,8 @@ def _controllers_in(entries: list[dict]) -> list[str]:
 
 
 def primaries_of(entries: list[dict]) -> dict[str, str]:
-    """kind → the role of its primary entry, for each repeatable kind
-    (plan 27 B6): the first *enabled* entry of the kind in list order,
+    """kind → the role of its primary entry, for each repeatable kind:
+    the first *enabled* entry of the kind in list order,
     else (none enabled) the first listed — the one whose rows are
     unqualified."""
     out: dict[str, str] = {}
@@ -1718,17 +2124,17 @@ def primaries_of(entries: list[dict]) -> dict[str, str]:
 
 def make(entry: dict, ctx: Context | None = None, claimed: dict[str, str] | None = None,
          qualifiers: dict[str, str] | None = None) -> Base:
-    """A device for one checked `[[devices]]` entry (config.devices):
+    """A device for one checked device entry (`deviceentry.checked`):
     `OffDevice` when it is not enabled, `UnknownDevice` for a kind the
     table lacks, `RefusedDevice` on a true collision — an earlier enabled
     entry of the same role, or one that already **feeds** one of its
     `feeds` (`claimed`: fed scheme → role, filled here for the next
-    entry). The registry claims (scheme, role), not scheme (plan 27 B6):
+    entry). The registry claims (scheme, role), not scheme:
     a repeatable kind's entry publishes under `qualifiers` (role → its
     qualifier; `qualifiers_of`, `qualify`: a second pad feeds ``axis@p2``), so
     two pads never collide; a kind
     that cannot qualify (the hands: forty lanes of another shape) is
-    refused as in B1. A kind that feeds nothing (MIDI: rows, not vectors)
+    refused likewise. A kind that feeds nothing (MIDI: rows, not vectors)
     is never refused for a scheme, so two desks of different roles both
     open. Nothing is opened here."""
     role, kind = str(entry.get("role", "")), str(entry.get("kind", ""))
@@ -1748,7 +2154,7 @@ def make(entry: dict, ctx: Context | None = None, claimed: dict[str, str] | None
             return RefusedDevice(role, kind, "", "", entry, ctx,
                                  why=f"role {role!r} is listed twice — not opened")
         claimed[_ROLE + role] = role
-        feeds = cls.publishes(role, entry)[1]       # an OSC role feeds its own name (B4)
+        feeds = cls.publishes(role, entry)[1]       # an OSC role feeds its own name
         if q:
             from .routing import qualified
             feeds = tuple(qualified(s, q) for s in feeds)
@@ -1767,8 +2173,8 @@ def make_all(entries: list[dict], ctx: Context | None = None) -> list[Base]:
     """One device per entry, in order, each later entry refused a role or
     the fed schemes an earlier enabled one claims (roles are unique
     already: config drops a duplicate role at load and on a re-read); a
-    repeatable kind's entries qualified by who holds them (plan 27 B6,
-    plan 55: `qualifiers_of`)."""
+    repeatable kind's entries qualified by who holds them
+    (`qualifiers_of`)."""
     claimed: dict[str, str] = {}
     quals = qualifiers_of(entries, getattr(ctx, "players", None))
     return [make(e, ctx, claimed, qualifiers=quals) for e in entries]
@@ -1779,18 +2185,16 @@ def _err(where: str, e: Exception) -> str:
 
 
 class DeviceRegistry:
-    """The list of devices, in `[[devices]]` order: opened each behind its
+    """The devices, in the device set's order: opened each behind its
     own entry (`open_all`), polled in order each frame, closed in one
-    list (reverse order). `entries` are checked entries (config.devices);
+    list (reverse order). `entries` are checked entries (`deviceentry.checked`);
     `devices` may be given ready-made (tests, the frame-order stubs).
-    `store` is the list both Macs share (`devicelist.DeviceList`), which it
-    watches and `relist`s from; `path`, with no store, a config.toml to
-    watch instead (RT1 retires that road). `clock` is the retry clock
+    `store` is the list it watches and `relist`s from (`detected.DeviceSet`); with none, the list is the one given. `clock` is the retry clock
     (monotonic, as midi.Ports'). `listeners` are called after any open
     or close, so the host can re-point what holds an adapter (the panel,
     the ghost renderer).
 
-    Plan 40 T4, the arrival: `poll` compares each device's `status` with
+    The arrival: `poll` compares each device's `status` with
     last frame's; on a change it calls the listeners once for the frame
     and `said(role, before, after)` once per device that changed — a hook
     the app sets to the footer line (`arrival`: "apc40 connected — 6
@@ -1798,24 +2202,20 @@ class DeviceRegistry:
     way. The status is only read: the hardware is polled once, by its
     device, as before."""
 
-    def said(self, role: str, before: str | None, after: str) -> None:
-        """The status-change hook (plan 40 T4): a no-op until the app sets
-        an instance's own (`rig.said = …`, app.py)."""
+    # the control API's clients (`surface.device.ClientsDevice`), polled after every
+    # listed device in the scene-setter slot, so their writes land last; None: no
+    # client can reach the engine. Class-level, so a registry from before a hot reload has it
+    clients: Any = None
 
-    def renamed(self, old: str, new: str) -> None:
-        """A controller adopted here is `new`: the file gave `old` to the other Mac's. A
-        hook the app sets to the meta controller's (`rename_controller`), so who holds it
-        follows; with none, the players'."""
-        players = getattr(self.ctx, "players", None)
-        if players is not None:
-            players.rename(old, new)
+    def said(self, role: str, before: str | None, after: str) -> None:
+        """The status-change hook: a no-op until the app sets
+        an instance's own (`device_reg.said = …`, app.py)."""
 
     def __init__(self, entries: list[dict] | None = None, ctx: Context | None = None, *,
-                 devices: list | None = None, path: Path | None = None,
+                 devices: list | None = None,
                  clock=time.monotonic, notes: list[str] | None = None, store=None):
         self.ctx = ctx if ctx is not None else Context()
         self.notes = notes if notes is not None else self.ctx.notes
-        self.path = Path(path) if path is not None else None
         self.store = store
         self.clock = clock
         self.entries: list[dict] = [dict(e) for e in (entries or [])]
@@ -1827,13 +2227,12 @@ class DeviceRegistry:
         self.listeners: list = []
         self._say_players()
         self._seed_sinks(self.entries)   # an old `send` list → the meta controller's sink rows, once
-        self.error = ""              # this frame's first device error (the toast)
+        self.error = ""              # this frame's first device error (the banner's)
         # a device handed in with its adapter (tests, the frame-order stubs) is open
         self._opened: set[str] = {d.role for d in self.devices if getattr(d, "io", None) is not None}
         self._retry: dict[str, tuple[int, float]] = {}   # role → (misses, next try)
         self._frames = 0
-        self._mtime: float | None = self._stat()
-        # plan 40 T4: role → the status last seen (`_statuses`); a role first
+        # role → the status last seen (`_statuses`); a role first
         # seen is stored without a word — the launch says nothing
         self._status: dict[str, str] = {}
 
@@ -1850,7 +2249,7 @@ class DeviceRegistry:
         return next((d for d in self.devices if d.role == role), None)
 
     def presence(self, role: str) -> str:
-        """Where the controller `role` is, for an undo of a move (row 800): `UNLISTED`,
+        """Where the controller `role` is, for an undo of a move: `UNLISTED`,
         no entry lists it; `UNPLUGGED`, listed and lost; else `THERE`. One switched off is
         there. One `apply` has just reopened reads as lost until a poll finds it (a pad's
         `io.on`), and that is no unplugging: it is there for `REOPEN_S`, or until it says."""
@@ -1874,6 +2273,15 @@ class DeviceRegistry:
         None when none is open."""
         return next((d.io for d in self.devices
                      if d.kind == kind and getattr(d, "io", None) is not None), None)
+
+    def hands_tracker(self, role: str | None = None):
+        """The open hands tracker (`HandsIO`) a hands node follows: the
+        device listed under `role`, if it is a hands device, else none;
+        `role` None, the first hands device (one is all the room lists)."""
+        if role is None:
+            return self.adapter("hands")
+        d = next((d for d in self.devices if d.role == role), None)
+        return getattr(d, "io", None) if d is not None and d.kind == "hands" else None
 
     def live_adapter(self, kind: str):
         """The first open adapter of `kind` that has its hardware now (its
@@ -1902,7 +2310,7 @@ class DeviceRegistry:
         built-in `lane` (the analyzer), `lfo`, `env` and `seq` first, then each listed
         device's `feeds` in list order (an `off` device's too, so a loadable patch
         row naming it stays a dormant route, not an unknown one). What the
-        Router offers (`Router.schemes`, plan 27 B2: no fixed tuple)."""
+        Router offers (`Router.schemes`: no fixed tuple)."""
         out = list(BUILTIN_SCHEMES)
         for d in self.devices:
             for s in getattr(d, "feeds", ()):
@@ -1922,7 +2330,7 @@ class DeviceRegistry:
             if rows is None:
                 fed = getattr(d, "feeds", ())
                 rows = tuple(s for s in getattr(d, "schemes", ()) if s not in fed)
-            for s in rows:          # an OSC role's hits are rows under its fed scheme (B4)
+            for s in rows:          # an OSC role's hits are rows under its fed scheme
                 if s not in out:
                     out.append(s)
         return tuple(out)
@@ -1930,12 +2338,11 @@ class DeviceRegistry:
     def midi_roles(self) -> tuple[str, ...]:
         """Every MIDI entry's role, off or not, the one whose rows are
         unqualified first (`Bindings.midi_roles`): the first MIDI role whose
-        profile is the binding table's (`bindings.json`'s "profile",
+        profile is the binding table's (`meta.desk`'s "profile",
         `apc40` by default) — the desk the file's rows were written for —
         else the first listed; the rest in list order. So a generic box
         listed above the APC40 never inherits the APC40's rows or SHIFT,
-        and a meta controller whose only desk is generic still maps (orchestrator's
-        ruling on PR #181)."""
+        and a meta controller whose only desk is generic still maps."""
         midi = [d for d in self.devices if d.kind == "midi"]
         table = getattr(self.ctx, "table", None)
         want = str(getattr(table, "profile", "") or "apc40")
@@ -1948,12 +2355,12 @@ class DeviceRegistry:
 
     def primaries(self) -> dict[str, str]:
         """scheme → the role whose rows on it are unqualified, for every
-        scheme but MIDI's (plan 27 B6; MIDI's rule is `midi_roles`): the
+        scheme but MIDI's (MIDI's rule is `midi_roles`): the
         first listed device that publishes the scheme bare and is not off,
         refused or unknown — a repeatable kind's primary (``pad``, ``axis``,
         ``hat`` → the first enabled pad), any other device its own
         schemes. `Bindings.primaries`, through `Router.use`. A role spelled as
-        another device's address is left out (plan 55): ``@p2`` is then that
+        another device's address is left out: ``@p2`` is then that
         device's, not an alias for the bare rows."""
         out: dict[str, str] = {}
         names = {q for d in self.devices if (q := getattr(d, "qualifier", ""))}
@@ -1967,7 +2374,7 @@ class DeviceRegistry:
         return out
 
     def wants(self) -> tuple[str, ...]:
-        """What a Learn can be armed for on this rig (`Learn.wants`), in
+        """What a Learn can be armed for with these devices (`Learn.wants`), in
         list order, off devices' included (the learn completes once the
         device is on): each device's `wants` — ``desk`` for every MIDI
         role, ``pad``, ``hand:left`` / ``hand:right``, a new device's role."""
@@ -1987,9 +2394,9 @@ class DeviceRegistry:
         return tuple(out)
 
     def _seed_sinks(self, entries: list[dict]) -> None:
-        """An enabled entry's old `send` list (`[bridge] send`, the bridge's
-        default ``["lane:*"]`` included) becomes the meta controller's sink rows on
-        its role — **once per role**, marked done in `bindings.json` itself
+        """An enabled entry's `send` list (the bridge's, its
+        default ``["lane@analyzer:*"]`` included) becomes the meta controller's sink rows on
+        its role — **once per role**, marked done in `meta.desk` itself
         (`Bindings.sinks_seeded`, never by consuming the owner's config
         key): a role in that list is never seeded again, so deleting every
         row of it on ROUTING, or the list changing mid-run, brings
@@ -2017,18 +2424,16 @@ class DeviceRegistry:
             table.bindings += rows       # checked already; the load's notes stand
             said = ", ".join(f"{b.source} → {b.target}" for b in rows) or "nothing"
             self._note(f"bindings: [{e.get('kind', role)}] send is now sink rows in "
-                       f"bindings.json ({said}) — the rows say from here on; edit them on "
+                       f"the meta controller's rows ({said}) — the rows say from here on; edit them on "
                        "ROUTING (sinks)")
             for why in bad:
                 self._note(f"bindings: [{e.get('kind', role)}] send {why} — not translated")
-        # a file still holding a loadable patch's part waits for the first-launch
-        # migration to rewrite it (routing.Bindings.load): the rows are in
-        # memory until then, and that rewrite keeps them
-        if added and hasattr(table, "write") and getattr(table, "carried", None) is None:
+        # (a file the launch refused is not written: `MetaTable.refused`)
+        if added and hasattr(table, "write"):
             table.write()
 
     def _say_players(self) -> None:
-        """Pads there are and none is player 1's (plan 55): the bare rows wait, and
+        """Pads there are and none is player 1's: the bare rows wait, and
         a stick going dead with no word is the one thing not to do."""
         pads = [d for d in self.devices if isinstance(d, PadDevice)]
         if (getattr(self.ctx, "players", None) is not None and pads
@@ -2036,18 +2441,18 @@ class DeviceRegistry:
             self._note("players: no pad is player 1's — the bare pad rows wait for one")
 
     def _tell_table(self) -> None:
-        """The shared binding table learns the MIDI roles in list order
-        (plan 27 B2), so a desk opened next reads and writes its own rows."""
+        """The shared binding table learns the MIDI roles in list order,
+        so a desk opened next reads and writes its own rows."""
         table = getattr(self.ctx, "table", None)
         if table is not None:
             table.midi_roles = self.midi_roles()
-            table.primaries = self.primaries()      # plan 27 B6: every other scheme's
+            table.primaries = self.primaries()      # every other scheme's
 
     @property
     def clouds(self) -> dict[str, PointCloud]:
-        """The point clouds the open devices publish (plan 27 B4), as
+        """The point clouds the open devices publish, as
         ``cloud:<role>`` → that device's latest `PointCloud`, in list order
-        — what the render graph's point-cloud node reads (plan 26 A4b).
+        — what the render graph's point-cloud node reads.
         Not through the Router: a cloud is not a scalar lane. A device that
         is closed, removed or not yet polled has no entry."""
         out: dict[str, PointCloud] = {}
@@ -2057,8 +2462,55 @@ class DeviceRegistry:
                 out[f"{CLOUD_SCHEME}:{d.role}"] = c
         return out
 
+    def crop(self, by_role: dict) -> None:
+        """Each open device that takes a crop (`set_crop`) gets the quads
+        `by_role` names for its role, none when it names none: what the
+        on-air patch's cloud nodes say (`graph.cloud_crops`), handed over
+        each frame. A device that raises is recorded, as a poll's."""
+        for d in self.devices:
+            fn = getattr(d, "set_crop", None)
+            if fn is None or d.role not in self._opened:
+                continue
+            try:
+                fn(by_role.get(d.role, ()))
+            except Exception as e:  # noqa: BLE001 — one device's fault, said on its line
+                d.error = f"crop: {type(e).__name__}: {e}"
+
+    def body(self, role: str, source: str = "fit") -> skeleton.Body | Person | None:
+        """The body of device `role`, asking for it, or None: no such device
+        open, none with a cloud, or no person found yet. `source` "people",
+        on a device that finds people (a `people_tracker`), is the first
+        person found in its picture (`people.first` of `people`), and the
+        fit is not asked; otherwise it is the body fitted to the device's
+        cloud (`bodytrack.BodyTracker.want`: a device fits a body only while
+        something has asked lately). Either is read by `joint(name)`,
+        `confidence`, `joints`, `joint_confidence` and `state`."""
+        if role not in self._opened:
+            return None
+        d = self.get(role)
+        if source == "people" and getattr(d, "people_tracker", None) is not None:
+            return first_person(self.people(role))
+        tr = getattr(d, "tracker", None)
+        if tr is None:
+            return None
+        tr.want()
+        return tr.body
+
+    def people(self, role: str) -> tuple[Person, ...]:
+        """Everyone found in device `role`'s picture (`people.Person`s, by
+        id), asking for them (`peopletrack.PeopleTracker.want`: a device
+        runs its pose model only while something has asked lately); () with
+        no such device open or none that finds people."""
+        if role not in self._opened:
+            return ()
+        pt = getattr(self.get(role), "people_tracker", None)
+        if pt is None:
+            return ()
+        pt.want()
+        return pt.people
+
     def media_feeds(self) -> dict:
-        """The live media feeds the open devices have found (plan 32 T8),
+        """The live media feeds the open devices have found,
         as source id → `media.live.LiveSource`, in list order (the first
         device to find an id keeps it) — what the app's media resolver
         answers `live(sid)` from. Each device's dict is made by its own
@@ -2077,7 +2529,7 @@ class DeviceRegistry:
     def lines(self) -> list[tuple[str, str, str, int, str]]:
         """One (role, kind, status, n sources, last) per device — the
         SYSTEM page's lines. A sink's `last` starts with what it sends:
-        ``n sinks``, its enabled sink rows (plan 27 B3)."""
+        ``n sinks``, its enabled sink rows."""
         out = []
         table = getattr(self.ctx, "table", None)
         for d in self.devices:
@@ -2096,7 +2548,7 @@ class DeviceRegistry:
         """The hot reloader's swap targets: each device's adapter object,
         the shims and the registry itself."""
         out: list[tuple] = [(self, "devices", "DeviceRegistry")]
-        for d in self.devices:
+        for d in [*self.devices, *([self.clients] if self.clients is not None else [])]:
             mod = type(d).__module__.removeprefix(f"{__package__}.")
             out.append((d, mod, type(d).__name__))
             out += d.targets()
@@ -2125,7 +2577,7 @@ class DeviceRegistry:
         if d.status == "off" or isinstance(d, UnknownDevice | RefusedDevice):
             if d.role not in self._retry and not isinstance(d, OffDevice):
                 self._retry[d.role] = (0, float("inf"))
-                self._note(f"config: [[devices]] {d.role}: {d.error}"
+                self._note(f"devices: {d.role}: {d.error}"
                            + ("" if isinstance(d, RefusedDevice) else " — not opened"))
             return False
         try:
@@ -2148,7 +2600,7 @@ class DeviceRegistry:
         fails is a note and `error: …`, the rest open."""
         for d in self.devices:
             self._open(d)
-        self._statuses(say=False)        # plan 40 T4: the launch is no change
+        self._statuses(say=False)        # the launch is no change
         self._changed()
 
     def _close(self, d) -> None:
@@ -2166,6 +2618,9 @@ class DeviceRegistry:
         close list for a quit and a restart (the pad included)."""
         for d in reversed(self.devices):
             self._close(d)
+        pads = getattr(self.ctx, "pads", None)
+        if pads is not None:
+            pads.close()                    # the hid hub's scan thread, joined
         store = self.__dict__.get("store")
         if store is not None:
             store.close()
@@ -2190,8 +2645,8 @@ class DeviceRegistry:
         return True
 
     def point(self, pointer_of, panel) -> None:
-        """Hand every controller its own pointer, now and whenever one opens
-        (plan 44 D5a): `pointer_of(role)` is `MetaController.pointer`, keyed
+        """Hand every controller its own pointer, now and whenever one opens:
+        `pointer_of(role)` is `MetaController.pointer`, keyed
         by role so a controller that comes back is on the deck it left; `panel`
         the panel's pointer."""
         self.pointer_of, self.panel_pointer = pointer_of, panel
@@ -2205,16 +2660,17 @@ class DeviceRegistry:
             self._holders = None
 
     def holders(self) -> dict:
-        """scheme → the pointer of the controller that feeds it (plan 55): what
+        """scheme → the pointer of the controller that feeds it: what
         `Sources.away_from` asks, so a row acts only on the deck its controller
-        is on. A device with no pointer holds nothing. Made once per device
+        is on. A device with no pointer, or that is no controller (an
+        analyzer: both decks hear it), holds nothing. Made once per device
         list; a pointer's move is seen through the pointer."""
         got = self.__dict__.get("_holders")
         if got is None:
             got = {}
             for d in self.devices:
                 p = getattr(d, "pointer", None)
-                if p is not None:
+                if p is not None and getattr(d, "controller", True):
                     for s in getattr(d, "feeds", ()):
                         got.setdefault(s, p)
             self._holders = got
@@ -2249,7 +2705,7 @@ class DeviceRegistry:
     def mapped(self, deck, b) -> None:
         """A Learn on `deck` has just made row `b` (`Learn.mapped`): one
         controller points at one deck at a time, and mapping it elsewhere moves
-        it (plan 55). The player's duty does not move; moving the player brings
+        it. The player's duty does not move; moving the player brings
         it back. Its presses let go at its next `act`, on the deck it left."""
         d = self.controller_of(deck.table, b)
         p = getattr(d, "pointer", None)
@@ -2265,14 +2721,15 @@ class DeviceRegistry:
     def poll(self, dt: float, now: float, *, router=None, learn=None) -> None:
         """The scene-setter slot: each open device polled, offered to the
         armed Learn, then its rows delivered (`act`), on the router of the
-        deck that device is on (`router`: one with no pointer). A device that
-        would not open is tried again when its schedule says; the config list
-        is re-read when the file changed (`watch`)."""
+        deck that device is on (`router`: one with no pointer); then the
+        control API's clients (`clients`), whose batches land last. A device that
+        would not open is tried again when its schedule says; the device set
+        is asked again whether it moved (`watch`)."""
         self.error = ""
         self._frames += 1
         if self._frames % WATCH_FRAMES == 0:
             self.watch()
-        told = False                    # plan 40 T4: the listeners, once a frame at most
+        told = False                    # the listeners, once a frame at most
         for d in list(self.devices):
             if d.role not in self._opened:
                 misses, at = self._retry.get(d.role, (0, 0.0))
@@ -2288,7 +2745,11 @@ class DeviceRegistry:
                 p = getattr(d, "pointer", None)
                 on = p.deck.router if p is not None else router
                 self._guard(d, lambda d=d, on=on: d.act(on))
-        # plan 40 T4: after every device's poll, what changed is said; a
+        # the control API's clients last of all: the last writer wins
+        c = self.clients
+        if c is not None:
+            self._guard(c, lambda: c.poll(dt, now))
+        # after every device's poll, what changed is said; a
         # hardware that came back inside its adapter (midi.Ports.retry →
         # MidiIO._connected, which relit the desk already) tells the
         # listeners here, once — or not again, when an open that succeeded
@@ -2297,8 +2758,7 @@ class DeviceRegistry:
             self._changed()
 
     def _statuses(self, say: bool = True) -> bool:
-        """Each listed device's `status` against the last seen (plan 40
-        T4): a change is stored and, with `say`, handed to `said` — True
+        """Each listed device's `status` against the last seen: a change is stored and, with `say`, handed to `said` — True
         when any role's changed. A role seen for the first time is stored
         silently; a role no longer listed is forgotten (`_word`: an error
         is no coming or going)."""
@@ -2322,7 +2782,7 @@ class DeviceRegistry:
         return changed
 
     def _word(self, d) -> str | None:
-        """The status `_statuses` compares (plan 40 T4): ``connected``,
+        """The status `_statuses` compares: ``connected``,
         ``lost``, ``off`` as the device says them; an error on a device that
         is open (a poll that raised, an adapter's own error) None — its
         error line says it, and a step that raises every other frame must
@@ -2347,7 +2807,7 @@ class DeviceRegistry:
 
     def feed(self, sources) -> None:
         """The feed slot: every open device publishes its vectors into
-        the shared sources (routing_sources.Sources, plan 44 D2: what every
+        the shared sources (routing_sources.Sources: what every
         deck's pass reads; a router stands in for its own sources)."""
         for d in list(self.devices):
             if d.role in self._opened:
@@ -2355,7 +2815,7 @@ class DeviceRegistry:
 
     def send(self, reg, analyzer=None) -> None:
         """After `reg.apply`: the sinks read effective values out, each
-        device in list order (plan 27 B3), off the deck that device is on
+        device in list order, off the deck that device is on
         (`reg`: one with no pointer)."""
         for d in list(self.devices):
             if d.role in self._opened:
@@ -2365,66 +2825,43 @@ class DeviceRegistry:
 
     # ---- the list, watched ----
 
-    def _stat(self) -> float | None:
-        if self.path is None:
-            return None
-        try:
-            return self.path.stat().st_mtime
-        except OSError:
-            return None
-
     def relist(self) -> bool:
-        """The list as the store has it, applied (an adopt, here on this Mac: an entry
-        that won't check is left out, and the rest stand). True when anything changed."""
+        """The entries as the store has them, applied at once (after the meta controller's
+        analyzers change: an entry that won't check is left out, and the rest stand). True
+        when anything changed."""
         store = self.__dict__.get("store")
         if store is None:
             return False
-        for old, new in store.take_renames():
-            self.renamed(old, new)
         entries, problems, _notes = store.checked()
         for why in problems:
             self._note(why)
         return self.apply(entries)
 
     def watch(self) -> bool:
-        """Re-read the list when its file moved; True when the list changed. A file
-        that will not parse, or a list with a bad entry, is a note and the old list
-        stands, with every device still running. The store's list when there is one
-        (`DeviceList.look`: the other Mac's change lands here, and no local adopt is
-        lost to it); else `path`'s `[[devices]]`."""
+        """Re-read the store's list when it moved; True when the list changed. A
+        list with a bad entry is a note and the old list stands, with every device
+        still running. With no store, nothing is watched."""
         store = self.__dict__.get("store")
         if store is not None:
             try:
                 changed = store.look()
-                # (asked whether or not the list moved: a launch's rename left no change behind)
-                renames = store.take_renames()
-                for old, new in renames:
-                    self.renamed(old, new)
-                if not changed and not renames:
+                fresh = getattr(store, "fresh_notes", None)
+                for note in fresh() if fresh is not None else ():
+                    self._note(note)            # what the store found to say since it was asked
+                if not changed:
                     return False
                 entries, problems, _notes = store.checked()
                 if problems:
                     self._note(f"devices: the list not applied — {problems[0]} — the old list stands")
                     return False
                 return self.apply(entries)
-            except Exception as e:  # noqa: BLE001 — what's in a shared file never stops a frame
+            except Exception as e:  # noqa: BLE001 — a bad entry never stops a frame
                 self._note(_err("devices: the list not applied, and the old one stands", e))
                 return False
-        if self.path is None:
-            return False
-        mtime = self._stat()
-        if mtime == self._mtime:
-            return False
-        self._mtime = mtime
-        from . import config
-        entries, problems = config.read_devices(self.path)
-        if problems:
-            self._note(f"config: [[devices]] not applied — {problems[0]} — the old list stands")
-            return False
-        return self.apply(entries)
+        return False
 
     def apply(self, entries: list[dict]) -> bool:
-        """A new device list: what left is closed, what arrived is opened,
+        """New device entries: what left is closed, what arrived is opened,
         an entry that changed is closed and opened again, the rest stay;
         the order becomes the list's. True when anything changed."""
         new = [dict(e) for e in entries]
@@ -2433,12 +2870,12 @@ class DeviceRegistry:
         fresh = {d.role: d for d in make_all(new, self.ctx)}
         changed = False
         devices = []
-        arrived: list[str] = []         # plan 40 T4: added or reopened, said below
+        arrived: list[str] = []         # added or reopened, said below
         for e in new:
             role = e["role"]
             kept = have.get(role)
             # unchanged, refused or not exactly as before, and under the same
-            # qualifier (plan 27 B6: the first pad leaving makes the second
+            # qualifier (the first pad leaving makes the second
             # the primary — it reopens with its rows bare): the device stays
             if kept is not None and old.get(role) == e and (
                     isinstance(kept, RefusedDevice) == isinstance(fresh[role], RefusedDevice)
@@ -2469,7 +2906,7 @@ class DeviceRegistry:
             for d in devices:
                 if d.role not in self._opened:
                     self._open(d)
-            # plan 40 T4: an added device says what it brings, as hardware
+            # an added device says what it brings, as hardware
             # that comes back does ("leap connected — 3 rows live"); a
             # reopened one only when its status moved
             seen = self.__dict__.setdefault("_status", {})
@@ -2486,16 +2923,16 @@ class DeviceRegistry:
         return changed
 
 
-# ---- what the loaded patch wants, and the arrival (plan 40 T4) ----
+# ---- what the loaded patch wants, and the arrival ----
 #
-# The bindings on a device the meta controller lacks were never dropped (decision 11:
-# a performer row on a scheme no device feeds waits; a patch-layer desk
+# The bindings on a device the meta controller lacks are never dropped (a performer
+# row on a scheme no device feeds waits; a patch-layer desk
 # row is kept whatever is plugged in, and the desk relights from the table
-# when its port comes back). What was missing is the *saying*: which
+# when its port comes back). What is said: which
 # devices the loaded patch wants and does not have, and a word when one
 # arrives. `wants` is that answer, pure over the table and the registry;
 # the GRAPH head's and the PRESET strip's chip, the SYSTEM page's lines,
-# a group node's status line (T2) and a spawn's notes (T3) all read it.
+# a group node's status line and a spawn's notes all read it.
 
 CONNECTED, LOST, OFF, MISSING = "connected", "lost", "off", "missing"
 WANT_STATES = (CONNECTED, LOST, OFF, MISSING)
@@ -2508,11 +2945,11 @@ WANT_ROWS_SHOWN = 8         # a line names this many rows, then "+ k more"
 
 @dataclass(frozen=True)
 class Want:
-    """One device role the loaded patch's rows name (plan 40 T4): `state`
+    """One device role the loaded patch's rows name: `state`
     is the registry's view this frame — ``connected`` (listed, live),
     ``lost`` (listed, the hardware away, or in error), ``off`` (listed,
-    ``enabled = false``) or ``missing`` (no entry for the role: "not in this
-    rig"); `scheme` the first scheme a row of it names (``cc``, ``hand``);
+    ``enabled = false``) or ``missing`` (no entry for the role: "not set up on this
+    Mac"); `scheme` the first scheme a row of it names (``cc``, ``hand``);
     `rows` those rows' sources in words, each once, in table order
     ("K1", "right hand y" — routing.row_words)."""
 
@@ -2597,7 +3034,7 @@ def _lands(where: str, only) -> bool:
 
 
 def wants(table, registry, only=None) -> list[Want]:
-    """Every device role the loaded patch's rows name (plan 40 T4), in
+    """Every device role the loaded patch's rows name, in
     table order, each with its state this frame and its rows in words.
     A row's role is its ``@role`` qualifier; else, for ``cc:`` / ``note:``
     / ``pitch:``, the first MIDI role (`DeviceRegistry.midi_roles`, the
@@ -2607,8 +3044,8 @@ def wants(table, registry, only=None) -> list[Want]:
     (graphview). A built-in scheme (`NO_DEVICE_SCHEMES`: ``lane``,
     ``lfo``, ``env``, ``seq``, ``mod``, the keys) is no device's and never
     named. `only`, when given, keeps the rows that land on those ids — a
-    param id, a modifier id, or an id a landing starts with (``fx.acid.2``
-    covers ``fx.acid.2.speed``): `wants_for`. Pure: reads the table and
+    param id, a modifier id, or an id a landing starts with (``acid.2``
+    covers ``acid.2.speed``): `wants_for`. Pure: reads the table and
     the registry (`registry` None: a test rig with nothing listed).
 
     >>> [(w.role, w.state, w.rows) for w in wants(table, meta controller)]   # doctest: +SKIP
@@ -2627,7 +3064,7 @@ def wants(table, registry, only=None) -> list[Want]:
             continue
         _, at, q = head.partition("@")
         if at and q:
-            # whoever publishes that address answers for it (plan 55: a player's
+            # whoever publishes that address answers for it (a player's
             # name, which a role may be spelled as); else the role it names
             role = listed.get(head) or q
         elif scheme in _MIDI:
@@ -2636,7 +3073,7 @@ def wants(table, registry, only=None) -> list[Want]:
         else:
             role = prim.get(scheme) or listed.get(scheme)
             if not role:
-                # pads there are, and none is player 1's (plan 55): not the pad's words
+                # pads there are, and none is player 1's: not the pad's words
                 role = (PLAYER_1 if any(base_scheme(s) == scheme for s in listed)
                         else SCHEME_ROLE.get(scheme, scheme))
         # the desk's glyphs for an APC40's rows: a listed desk's own profile;
@@ -2661,11 +3098,10 @@ def wants(table, registry, only=None) -> list[Want]:
 
 
 def wants_for(table, registry, ids) -> list[Want]:
-    """The wants whose rows land on `ids` (plan 40 T4, for a group node,
-    T2): a collection of param ids and modifier ids, each covering the
+    """The wants whose rows land on `ids` (for a group node): a collection of param ids and modifier ids, each covering the
     ids under it — `wants(table, registry, only=ids)`.
 
-    >>> wants_for(table, device_reg, ["fx.acid.2", "mod.3"])            # doctest: +SKIP
+    >>> wants_for(table, device_reg, ["acid.2", "mod.3"])            # doctest: +SKIP
     [Want(role='apc40', state='lost', scheme='cc', rows=('K1', 'K2'))]
     """
     return wants(table, registry, only=frozenset(ids))
@@ -2687,7 +3123,7 @@ def want_lines(ws, limit: int = WANT_ROWS_SHOWN) -> list[str]:
 
 
 def want_words(ws, limit: int = WANT_ROWS_SHOWN) -> str:
-    """The wants as a group node's status line says them (plan 40 T4):
+    """The wants as a group node's status line says them:
     "waits for apc40 (lost): K1, K2 · leap (not set up on this Mac): right hand
     y"; "" when every device is there.
 
@@ -2700,7 +3136,7 @@ def want_words(ws, limit: int = WANT_ROWS_SHOWN) -> str:
 
 
 def missing_chip(ws) -> str | None:
-    """The GRAPH head's and the PRESET strip's chip (plan 40 T4): "1 device
+    """The GRAPH head's and the PRESET strip's chip: "1 device
     missing", "2 devices missing"; None when every wanted device is there."""
     n = sum(1 for w in ws if w.lacking)
     if not n:
@@ -2709,9 +3145,9 @@ def missing_chip(ws) -> str | None:
 
 
 def wanted_lines(ws) -> list[str]:
-    """The SYSTEM page's lines under the device lines (plan 40 T4), one per
-    wanted role the meta controller lacks: "wanted by the preset: leap — not in this
-    rig; 3 rows wait", "wanted by the preset: apc40 — lost; 6 controls
+    """The SYSTEM page's lines under the device lines, one per
+    wanted role the meta controller lacks: "wanted by the patch: leap — not set up on this
+    Mac; 3 rows wait", "wanted by the patch: apc40 — lost; 6 controls
     wait". Nothing for a connected role, nothing when the loadable patch wants
     nothing."""
     return [f"wanted by the patch: {w.role} — {STATE_WORDS[w.state]}; {w.count} wait"
@@ -2720,8 +3156,8 @@ def wanted_lines(ws) -> list[str]:
 
 def said_words(role: str, before: str | None, after: str, ws=()) -> str:
     """The footer's line when `role`'s status moved from `before` to
-    `after` (plan 40 T4; `before` None: a device just added to
-    config.toml), counted from the wants `ws`:
+    `after` (`before` None: a device just added to
+    the list), counted from the wants `ws`:
 
       lost → connected   "apc40 connected — 6 controls live"
       off → connected    "leap on — 3 rows live"
@@ -2743,6 +3179,6 @@ def said_words(role: str, before: str | None, after: str, ws=()) -> str:
 
 
 def arrival(table, registry, role: str, before: str | None, after: str) -> str:
-    """`said_words` with the wants of the moment (plan 40 T4): what the
+    """`said_words` with the wants of the moment: what the
     app's `DeviceRegistry.said` hook hands the footer (app.py)."""
     return said_words(role, before, after, wants(table, registry))

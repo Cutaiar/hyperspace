@@ -1,4 +1,4 @@
-"""Shared helpers for the WP6-0 look-back (temporal Deep Dream) spike.
+"""Shared helpers for the look-back (temporal Deep Dream) benchmarks.
 
 Nothing here is imported by the `hyperspace` package. Every script in this
 directory is standalone:
@@ -36,11 +36,11 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from hyperspace.render import Renderer
-from hyperspace.view import ViewState
+from hyperspace.view import PATTERN, SHAPE, PatternState, ShapeState, ViewState, orientation_of
 
 ASSETS = ROOT / "docs" / "plans" / "assets" / "06-lookback"
 
-# Judge scenes for the spike: a 24-cell and a 600-cell, faces + pattern on.
+# Judge scenes: a 24-cell and a 600-cell, faces + pattern on.
 # Shape indices follow hyperspace.geometry.SHAPES.
 SCENE_24CELL = {"shape": 10, "faces": True, "pattern": 2, "bright": 1.0}
 SCENE_600CELL = {"shape": 16, "faces": True, "pattern": 3, "bright": 1.0}
@@ -142,10 +142,11 @@ class Scene:
                  shape: int = 10, faces: bool = True, pattern: int = 2, bright: float = 1.0,
                  speed: float = 0.30, alpha: bool = False, **view):
         self.ctx, self.w, self.h, self.dt = ctx, w, h, dt
-        self.state = ViewState(shape=shape, faces=faces, pattern=pattern, bright=bright,
-                               speed=speed, **view)
+        self.state = ViewState(**view, nodes={
+            SHAPE: ShapeState(form=shape, faces=faces, bright=bright, speed=speed),
+            PATTERN: PatternState(mode=pattern)})
         self.state.ang = [0.3, 0.7, 1.1, 0.5, 0.9, 1.3]
-        self.state.yaw, self.state.pitch = 0.4, 0.25
+        self.state.orientation = orientation_of(0.4, 0.25)
         self.tex = ctx.texture((w, h), 4)
         self.fbo = ctx.framebuffer(color_attachments=[self.tex])
         self.renderer = Renderer(ctx)

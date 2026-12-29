@@ -1,8 +1,17 @@
 #!/usr/bin/env python3
-"""The one migration (plan 57 §7, §7a): a library to `/11`, its shows to install files.
+"""The one migration: a library to the schemas this build reads — every
+loadable patch to ``hyperspace.loadable/28``, every patch to the current
+``hyperspace.patch``, its shows and older install files to ``hyperspace.install/2``,
+and this Mac's ``bindings.json`` to ``hyperspace.bindings/18``, its rows on the
+panel's navigation into the panel's own ``navigation.json`` where they differ
+from the panel's factory rows.
+
+The app opens only the loadable patch and patch schemas, keeps this Mac's state in
+``<home>/machine.json``, and refuses an older file in words naming this tool; every step that lifts an old file lives in `tools/migration/`,
+which only this tool imports.
 
     uv run python tools/migrate_library.py [--library PATH] [--show NAME] [--apply]
-                                           [--force NAME …]
+                                           [--force NAME …] [--jobs N] [-v]
     uv run python tools/migrate_library.py --library PATH --to FOLDER [--force NAME …]
 
 **The default is a dry run: nothing is written anywhere but a scratch folder.** ``--apply``
@@ -10,49 +19,86 @@ refuses to run while Hyperspace is open on this Mac (it says if it can't tell, a
 never see the other Mac: quit there first), then, in this order, because of what reads what:
 
 1. **One backup** of the whole library, ``<home>/library-backup-<stamp>/``, never inside it.
-2. **The trash is deleted, not converted** (the owner, 2026-11-06): ``<library>/trash`` and
+2. **The trash is deleted, not converted**: ``<library>/trash`` and
    ``presets-backup-*``.
-3. **The retaper,** a no-op after the first (`retaper_plan`), and module presets and
-   ``patch/1`` files into the one format (`group_plan`).
-4. **Every loadable patch to** ``hyperspace.loadable/11`` by `hyperspace.headless.resave`, in
-   place, with three checks: it loads; it is a fixed point (loaded and saved untouched again,
-   the same bytes); and the same picture: the old file and its ``/11`` are each drawn on the
-   golden-frame rig, the rig's show open, and every output's hash must match. Both are drawn
-   by this build, so that proves the written ``/11`` draws what this build draws of the old
-   file, never what an older build drew. **Shows still exist here:** an old file takes the
-   eye, looks and cuts of **the rig's show** (``--show NAME``, else this Mac's last show, else
-   the library's one show). A file that fails a check is not written and stays readable; it
-   is listed at the end, and ``--force NAME`` writes it despite a picture or fixed-point
-   difference (never one that doesn't load, or an old file whose section "was not read").
-5. **Each show to** ``installs/<stem>.json`` (`library.install_doc`), last of the file
-   rewrites, and it opens in the new reader before its show goes. Each show becomes an
-   install; merging by machine would guess. ``startup`` that names no file is cleared and
-   said (``mine``'s ``MIGRATED``); bank slots that point at nothing are reported and left.
-6. **Tidy:** ``fx/``, ``.bak-v2-*`` and folders with nothing in them (a Drive ``Icon`` and
-   ``.DS_Store`` count as nothing) are deleted.
+3. **The retaper,** a no-op after the first (`retaper_plan`); then this Mac's
+   ``<home>/bindings.json`` to ``hyperspace.bindings/18`` and its navigation rows to
+   the panel's table, whose differences from the panel's factory rows, where there are
+   any, are ``<home>/navigation.json`` (`migration.bindings`: each kept beside itself as
+   ``<file>.bak-v<schema>`` first; with no ``bindings.json``, an old
+   ``<home>/midi_map.json`` is read into one, and left as it is); then module presets and
+   older patches into the current one (`group_plan`, `migration.fragments`).
+4. **Every loadable patch to** ``hyperspace.loadable/28``, in place: lifted by
+   `migration.loadables.migrate` (the point clouds the patch's own nodes, one per cloud
+   device this Mac lists that its scene drew; an old file takes the eye, looks and cuts of
+   **the environment's show**: ``--show NAME``, else this Mac's last show, else the library's one
+   show), then loaded and saved by the app (`hyperspace.headless.resave`), and what the app
+   saved is written. Three checks: it loads; it is a fixed point (loaded and saved untouched
+   again, the same bytes); and the migrated file and the app's save of it draw the same on
+   the golden-frame rig, every output's hash matching. The app no longer draws the old file,
+   so nothing here compares against it: run this tool on the build before the one that
+   refuses old files to check that. A file that fails a check is not written and stays as
+   it is; it is listed at the end, and ``--force NAME`` writes it despite a picture or
+   fixed-point difference (never one that doesn't load, or an old file whose section
+   "was not read").
+5. **Each show to** ``installs/<stem>.json`` (`migration.shows.install_doc`), last of the
+   file rewrites, and it opens in the app's reader before its show goes. Each show becomes
+   an install; merging by machine would guess. ``startup`` that names no file is cleared
+   and said (``mine``'s ``MIGRATED``); bank slots that point at nothing are reported and
+   left.
+6. **Tidy:** ``.bak-v2-*`` and folders with nothing in them (a Drive ``Icon`` and
+   ``.DS_Store`` count as nothing) are deleted, and what an older build left that no build
+   reads (`migration.leftovers`): every install file as ``/2`` in today's ids, the retired module
+   groups' folders deleted, this Mac's trash under its old folder names.
 7. **The folder move, last of all:** ``presets/`` to ``loadable/``, a rename, so a failure
    before it leaves today's paths.
 
+**A rig that would merge two analyzers is not run at all**: a device list that already
+holds a device of its own as ``analyzer`` while a file still names the old analyzer
+(`migration.analyzerids.collision`) is said, and nothing is written.
+
+**This Mac's machine files** come first, each lifted on its own (`migration.machine`):
+``config.toml`` (as text, its comments kept), ``hands.json``, and ``surfaces.json`` with
+this Mac's copy of it; then the one-purpose files an older build kept in the home
+(``last_install`` or ``last_show``, ``recent_patches``, ``launch_opens``, ``ui.json``,
+``windows.json``) into this Mac's store, ``<home>/machine.json``, and removed
+(`migration.machinestore`). Last, once the shows are install files, the install this Mac
+opened last (else the library's one install) becomes its meta controller, the store's
+``meta`` (`fold_meta`), on a library already moved too; then devices by their catalog
+roles, a group's devices as its analyzers, the device list's analyzers as a group and in
+this Mac's meta controller, `installs/` and `displays.json` moved into `.migrated/`, and
+this Mac's `hands.json` and display rows as its device settings (`devices_and_meta`,
+`migration.devicesmeta`). ``--apply`` copies each into
+``<home>/machine-backup-<stamp>/``
+before writing it; ``--to`` leaves them alone. With no library there (the Drive
+unmounted), this Mac's own files are still lifted, and the run then stops.
+
 A second run does nothing, and makes no backup. A run after an old build saved into the old
-folders takes those files as well. Each Mac's ``bindings.json`` moves at its own next launch,
-by the road it already has; ``last_show`` is read into ``last_install`` the same way.
+folders takes those files as well; the app reads none of the old folders or files.
+
+The checks of step 4 run ``--jobs N`` at a time, each in a process of its own (default:
+half this Mac's cores; ``--jobs 1`` runs them one by one here). Whatever N, the results and
+what is written are the same. While they run, one line counts them; the summary at the end
+lists every file not written and why. ``--verbose`` says a line for each file as its check
+ends, with its notes, and lets through what the app and the GL driver print as it loads.
 
 ``--to FOLDER`` writes each loadable patch that passed into FOLDER under its own file name:
-the library is read, never written, and no backup is made. The test corpus was made so, with
-``$HYPERSPACE_HOME`` pointed at a scratch folder.
+the library is read, never written, and no backup is made.
 
 The library is ``--library``, else the config's ``[library] path``, else the machine home.
 Exit status: 0 when every file is (or would be) migrated or already was, 1 when any was (or
-would be) skipped or left, 2 when there is no library, ``--show`` names no show, or the app is
-open on this Mac.
+would be) skipped or left, 2 when there is no library, ``--show`` names no show, the app is
+open on this Mac, or two analyzers would merge.
 """
 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -65,17 +111,19 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from tools.migration import NOTHING_FILES  # what makes no folder worth keeping
+
 LOADABLE = "loadable"
 OLD_LOADABLE = "presets"
 PROJECTS = "projects"
 INSTALLS = "installs"
 SHOW_SUFFIX = ".hyp.json"
 BACKUP_PREFIX = "library-backup-"
-NEWEST = "hyperspace.loadable/11"         # plan 57 (FQ4)
-OLD_BACKUPS = "presets-backup-"           # a hand-made copy, deleted with the trash (§7a)
+NEWEST = "hyperspace.loadable/28"
+NEW = "/" + NEWEST.rpartition("/")[2]     # how the words say it ("/17")
+OLD_BACKUPS = "presets-backup-"           # a hand-made copy, deleted with the trash
 TRASH = "trash"
-NOTHING_FILES = ("Icon\r", "Icon", ".DS_Store")   # what makes no folder worth keeping
-# (OLD_LOADABLE too: a folder the owner made under presets/ and left empty moves with it)
+# (OLD_LOADABLE too: a folder made under presets/ and left empty moves with it)
 KEPT_FOLDERS = {"media", "media-cache", "weights", "trash", LOADABLE, OLD_LOADABLE, INSTALLS,
                 "patches"}
 # what a load note says of a graph section the build refused (loadable.py:
@@ -93,7 +141,7 @@ class Result:
     new: str = ""                   # the schema it saves as
     notes: list[str] = field(default_factory=list)
     error: str = ""                 # it does not load (nothing to write)
-    fixed: bool = False             # the /11 re-saves as itself
+    fixed: bool = False             # the newest re-saves as itself
     picture: str = ""               # the round trip: "same", "differs (k of n outputs)", or why not drawn
     unchanged: bool = False         # the save is the file's own bytes
     data: bytes = b""               # what a write puts there
@@ -111,12 +159,18 @@ def machine_home() -> Path:
 
 
 def configured_library(home: Path) -> Path:
-    """The config's ``[library] path`` (home/config.toml), else `home`. A config.toml that
-    won't parse raises LookupError: the run never falls back to the home then (row 843)."""
+    """The library the store names (``library.path`` in home/machine.json), else
+    the config's ``[library] path`` (home/config.toml, an older form read as it is
+    lifted), else `home`. A config.toml that won't parse raises LookupError: the run
+    never falls back to the home then."""
     from hyperspace import config
+    from tools.migration import machine
+    stored = config.load(home)["library"]["path"]
+    if stored:
+        return Path(stored)
     cfg_path = home / config.FILE
     if cfg_path.is_file():
-        cfg = config.load(cfg_path)
+        cfg = machine.read_config(cfg_path)
         if cfg.get("error"):
             raise LookupError(f"{cfg_path} does not read ({cfg['error']}): fix it, or give "
                               "--library FOLDER")
@@ -126,9 +180,39 @@ def configured_library(home: Path) -> Path:
     return home
 
 
+def cloud_roles_of(library: Path, home: Path, planned: bytes | None = None
+                   ) -> tuple[str, ...]:
+    """The cloud devices' roles this Mac draws, in list order — the
+    shared device list's (``<library>/devices.json``, `devicelist`), checked as
+    the app checks an entry (`deviceentry.checked`: roles trimmed, a duplicate or a
+    bad entry dropped), and authoritative once it reads, even empty; only with
+    no list that reads, the config's ``[[devices]]`` seed (checked by
+    `config.load`) — the kinds `graph.CLOUD_DEVICES` (a cloud, a Kinect): what a
+    loadable patch from before ``/13`` drew a point cloud for in its scene
+    (`graphmigrate.thirteen`). None found is none. `planned`: the device list
+    this run would write there and hasn't (a dry run's seed), read in its place."""
+    from hyperspace import config, deviceentry
+    from hyperspace.graph import CLOUD_DEVICES
+    from tools.migration import devicelistfile as devicelist
+    from tools.migration import machine
+    entries: list[dict] | None = None
+    listed = library / "devices.json"
+    if planned is not None or listed.is_file():
+        try:
+            raw, _ = devicelist.parse(planned if planned is not None else listed.read_bytes())
+            entries = deviceentry.checked(raw, home)[0]
+        except (OSError, ValueError):
+            entries = None
+    if entries is None:
+        entries = (machine.config_devices(home / config.FILE)
+                   if (home / config.FILE).is_file() else [])
+    return tuple(str(e["role"]) for e in entries
+                 if e.get("kind") in CLOUD_DEVICES and e.get("role"))
+
+
 def loadable_files(library: Path) -> list[Path]:
     """The library's loadable patches: ``loadable/`` and ``presets/`` every folder down, as
-    the library lists them (`library._walk`, plan 48 stage 2: hidden folders skipped, never
+    the library lists them (`library._walk`: hidden folders skipped, never
     through a link): a dot-file (a write's temp file), a backup (``.bak-``) and anything in
     ``trash/`` left out."""
     from hyperspace.library import _walk
@@ -159,14 +243,17 @@ def app_running() -> tuple[bool | None, str]:
     except (OSError, subprocess.SubprocessError) as e:
         return None, f"can't tell whether Hyperspace is open on this Mac ({e}): make sure it isn't"
     for row in out.splitlines():
-        if "bin/hyperspace" in row or "-m hyperspace" in row or "hyperspace.app" in row:
+        # the app names its own process (`app.run`); the other forms are its
+        # command line in the moment before it has
+        named = row.split(None, 1)[1:] == ["Hyperspace"]
+        if named or "bin/hyperspace" in row or "-m hyperspace" in row or "hyperspace.app" in row:
             return True, f"Hyperspace is open on this Mac: {row.strip()[:100]}"
     return False, "Hyperspace is not open on this Mac (the other Mac can't be seen from here)"
 
 
 def show_files(library: Path) -> list[Path]:
     """The library's shows: ``projects/*.hyp.json``, a dot-file and a backup
-    left out (plan 43 C2)."""
+    left out."""
     folder = library / PROJECTS
     if not folder.is_dir():
         return []
@@ -182,24 +269,18 @@ def _read(path: Path) -> dict | None:
     return doc if isinstance(doc, dict) else None
 
 
-def rig_show(library: Path, home: Path, name: str | None = None
-             ) -> tuple[Path | None, dict | None, str]:
-    """The show whose eye the loadable patches take (plan 43 C2): `name` (a file
-    stem), else this Mac's last show if the library holds it, else the
-    library's only show — (its path or None, its `headless.show_seed` or
-    None when it kept no eye and no camera position, a line saying which).
-    A show that no longer holds the eye (saved on this build before the
-    migration ran) gives the eye its ``.bak-v2-eye`` kept. Raises
-    LookupError for a `name` the library has no show of."""
-    from hyperspace import headless
-    from hyperspace.library import (
-        LAST_INSTALL,
-        LAST_SHOW,
-        kept_eye,
-        kept_look,
-        show_eye,
-        show_look,
-    )
+def environment_show(library: Path, home: Path, name: str | None = None
+             ) -> tuple[Path | None, object | None, str]:
+    """The show whose eye and look the old loadable patches take: `name` (a
+    file stem), else this Mac's last show if the library holds it, else the
+    library's only show — (its path or None, what it hands an old patch
+    (`migration.loadables.Show`, None for no show), a line saying which).
+    A show that no longer holds the eye or the look (saved by an older build
+    before the migration ran) gives what its ``.bak-v2-eye`` /
+    ``.bak-v2-look`` kept. Raises LookupError for a `name` the library has
+    no show of."""
+    from tools.migration import machinestore as store
+    from tools.migration import shows as S
 
     shows = {p.name[: -len(SHOW_SUFFIX)]: p for p in show_files(library)}
     if name is not None:
@@ -207,12 +288,7 @@ def rig_show(library: Path, home: Path, name: str | None = None
             raise LookupError(f"no show {name!r} under {library / PROJECTS}")
         path, how = shows[name], "--show"
     else:
-        last = ""
-        for file in (LAST_INSTALL, LAST_SHOW):
-            try:
-                last = last or (home / file).read_text().strip()
-            except OSError:
-                pass
+        last = store.last_install(home)
         if last in shows:
             path, how = shows[last], "this Mac's last show"
         elif len(shows) == 1:
@@ -223,51 +299,91 @@ def rig_show(library: Path, home: Path, name: str | None = None
             return None, None, (f"show: none ({why}) — every loadable patch takes the build's "
                                 "default eye, hands' and clouds' looks, and no bus cut")
     doc = _read(path)
-    eye, _at = show_eye(doc)
-    kept, kept_at = ({}, None) if eye else kept_eye(path)
-    look, cuts = show_look(doc)
-    k_look, k_cuts = ({}, None) if (look or cuts.cut) else kept_look(path)
-    seed = headless.show_seed(doc, kept, kept_at, k_look, k_cuts)
-    if kept:
+    own_eye, _ = S.show_eye(doc)
+    own_look, own_cuts = S.show_look(doc)
+    show = S.show_of(doc, path)
+    if show.eye and not own_eye:
         how += f", its eye from a backup of {path.name}"
-    if k_look or (k_cuts is not None and k_cuts.cut):
+    if (show.look or show.cuts.cut) and not (own_look or own_cuts.cut):
         how += f", its look from a backup of {path.name}"
-    session = seed["session"] if seed is not None else {}
+    session = {**show.look, **show.eye}
     said = (", ".join(f"{k} {v:.4g}" for k, v in sorted(session.items())) if session
             else "no eye nor look (the build's defaults)")
-    cut = (seed or {}).get("rig", {}).get("cut", [])
+    cut = show.cuts.to_json().get("cut", []) if show.cuts.cut else []
     said += (f"; {len(cut)} bus cut(s) into every loadable patch: "
              + ", ".join(f"{c['from']} → {c['to']}" for c in cut) if cut else "; no bus cut")
-    return path, seed, f"show: {path.name[: -len(SHOW_SUFFIX)]} ({how}) — {said}"
+    return path, show, f"show: {path.name[: -len(SHOW_SUFFIX)]} ({how}) — {said}"
+
+
+def _owed(path: Path) -> bool:
+    """Whether loadable patch file `path` has migration to do: an older
+    schema, or a current one that still names a retired word
+    (`migration.loadables.migrate` changes it). One that does not read is
+    owed too: its check says why."""
+    from tools.migration import loadables
+
+    doc = _read(path)
+    if doc is None or doc.get("schema") != NEWEST:
+        return True
+    try:
+        return loadables.migrate(doc).doc is not doc
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return True
+
+
+def _unknown_line(ids: list[str]) -> str:
+    """The load's line for ids nothing has, as `LoadedPatch.load_doc` words it."""
+    return f"{len(ids)} unknown id(s): " + ", ".join(ids[:4]) + ("…" if len(ids) > 4 else "")
 
 
 def check(path: Path, library: Path, scratch: Path, *, picture=None,
-          show: dict | None = None, file: str | None = None) -> Result:
-    """Load, save, re-save and draw loadable patch file `path` (`picture`: the
-    golden rig's, `golden_frames.picture`; a test may hand its own), the
-    rig's show `show` (a `headless.show_seed`) open. An old file whose
-    section the load did not read is an error: never written (`NOT_READ`).
+          show=None, file: str | None = None, clouds: tuple[str, ...] = ()) -> Result:
+    """Migrate, load, save, re-save and draw loadable patch file `path`.
+    The old file is lifted to ``/17`` by the migration (`migration.loadables`,
+    the environment's show `show` handing it its eye and look, `clouds` this Mac's
+    cloud devices' roles); the app then loads that and saves it, and what it
+    saved is what a write puts there. Checked: it loads; it is a fixed point
+    (loaded and saved untouched again, the same bytes); and the migrated file
+    and the app's save of it draw the same (`picture`: the golden rig's,
+    `golden_frames.picture`; a test may hand its own). An old file whose
+    section the app did not read is an error: never written (`NOT_READ`).
     `file` is what the result calls it — its path under ``presets/``
-    (``party/trip.json``, plan 48 stage 2), else its file name."""
-    from hyperspace import graphmigrate, headless
+    (``party/trip.json``), else its file name."""
+    from hyperspace import headless, loadable
     from hyperspace.library import LibraryError
+    from tools.migration import graphmigrate, loadables
 
     res = Result(file or path.name)
     original = path.read_bytes()
     try:
-        res.old = str(json.loads(original).get("schema") or "?")
-    except ValueError as e:
+        doc = json.loads(original)
+        res.old = str(doc.get("schema") or "?")
+    except (ValueError, AttributeError) as e:
         res.error = f"not JSON: {e}"
         return res
     try:
-        data, notes, name = headless.resave(path, scratch / "once", library=library, show=show)
+        got = loadables.migrate(doc, show=show, clouds=clouds)
+    except (ValueError, KeyError, TypeError, AttributeError) as e:
+        res.error = f"does not migrate: {e}"
+        return res
+    lifted = scratch / "lifted" / path.name
+    lifted.parent.mkdir(parents=True, exist_ok=True)
+    lifted.write_bytes(original if got.doc is doc else loadable.dumps(got.doc).encode())
+    try:
+        data, notes, name, unknown = headless.resave(lifted, scratch / "once", library=library)
     except (LibraryError, ValueError, KeyError, TypeError, OSError, RuntimeError) as e:
         res.error = f"does not load: {e}"
         return res
-    res.data, res.notes, res.name = data, notes, name
-    version = graphmigrate.schema_version(json.loads(original))
+    # (an id the show handed on for a node this patch does not declare —
+    # another patch's `ghost.2.*` — is the show's leftover, not the patch's)
+    left = [k for k in unknown if k not in got.from_show]
+    notes = [n for n in notes if not re.match(r"\d+ unknown id\(s\): ", n)]
+    if left:
+        notes.append(_unknown_line(left))
+    res.data, res.notes, res.name = data, [*got.notes, *notes], name
+    version = graphmigrate.schema_version(doc)
     if (version is None or version < graphmigrate.SEVEN) and any(NOT_READ in n for n in notes):
-        res.error = ("its graph section was not read by this build (black) — writing its /11 "
+        res.error = ("its graph section was not read by this build (black) — writing its newest "
                      "would lose the migration for good")
         return res
     res.new = str(json.loads(data).get("schema"))
@@ -276,16 +392,16 @@ def check(path: Path, library: Path, scratch: Path, *, picture=None,
     nine.parent.mkdir(parents=True, exist_ok=True)
     nine.write_bytes(data)
     try:
-        again, _, _ = headless.resave(nine, scratch / "twice", library=library, show=show)
+        again, _, _, _ = headless.resave(nine, scratch / "twice", library=library)
         res.fixed = again == data
     except (LibraryError, ValueError, KeyError, TypeError, OSError, RuntimeError) as e:
         res.fixed = False
-        res.notes = [*res.notes, f"its /11 does not load: {e}"]
+        res.notes = [*res.notes, f"its {NEW} does not load: {e}"]
     if picture is None:
         picture = _golden_picture()
     try:
-        before, _ = picture(path, library=library, show=show)
-        after, _ = picture(nine, library=library, show=show)
+        before, _ = picture(lifted, library=library)
+        after, _ = picture(nine, library=library)
     except Exception as e:  # noqa: BLE001 — a loadable patch the rig cannot draw is a skip, said
         res.picture = f"not drawn: {type(e).__name__}: {e}"
         return res
@@ -294,18 +410,141 @@ def check(path: Path, library: Path, scratch: Path, *, picture=None,
     return res
 
 
+def default_jobs() -> int:
+    """How many checks run at once by default: half this Mac's cores. Each
+    worker holds a whole app and the golden rig, so every core would
+    crowd the memory and the GPU."""
+    return max(1, (os.cpu_count() or 2) // 2)
+
+
+def _check_one(path: Path, library: Path, scratch: Path, show, file: str,
+               clouds: tuple[str, ...]) -> Result:
+    """`check` as a worker process runs it, drawing on the golden rig."""
+    return check(path, library, scratch, show=show, file=file, clouds=clouds)
+
+
+def _silence() -> None:
+    """Points this process's file descriptors 1 and 2 at /dev/null: what a
+    load says goes into its result's notes, and the GL driver writes its
+    own lines past Python's streams."""
+    sys.stdout.flush()
+    sys.stderr.flush()
+    null = os.open(os.devnull, os.O_WRONLY)
+    os.dup2(null, 1)
+    os.dup2(null, 2)
+    os.close(null)
+
+
+@contextlib.contextmanager
+def _silenced(on: bool):
+    """`_silence` for the block, and Python's own streams with it (a caller's
+    may not be descriptors 1 and 2): all given back after it."""
+    if not on:
+        yield
+        return
+    kept = os.dup(1), os.dup(2)
+    try:
+        _silence()
+        with open(os.devnull, "w") as null, contextlib.redirect_stdout(null), \
+                contextlib.redirect_stderr(null):
+            yield
+    finally:
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os.dup2(kept[0], 1)
+        os.dup2(kept[1], 2)
+        os.close(kept[0])
+        os.close(kept[1])
+
+
+class Progress:
+    """The one line a quiet run says while it checks: how many of `total`
+    are done and how many failed, rewritten in place on a terminal and
+    said once at the end anywhere else."""
+
+    def __init__(self, total: int, out=None):
+        self.total, self.done, self.failed = total, 0, 0
+        self.out = out if out is not None else sys.stdout
+        self.live = self.out.isatty()
+
+    def words(self) -> str:
+        failed = f", {self.failed} failed" if self.failed else ""
+        return f"checked {self.done} of {self.total} loadable patches{failed}"
+
+    def __call__(self, r: Result) -> None:
+        self.done += 1
+        self.failed += not r.ok
+        if self.live:
+            self.out.write("\r\x1b[K" + self.words() + " so far")
+            self.out.flush()
+
+    def end(self) -> None:
+        self.out.write(("\r\x1b[K" if self.live else "") + self.words() + "\n")
+        self.out.flush()
+
+
+def check_all(files: list[Path], library: Path, read_from: Path, scratch: Path, *,
+              picture=None, show=None, clouds: tuple[str, ...] = (), jobs: int = 1,
+              said=lambda r: None, quiet: bool = False) -> list[Result]:
+    """`check` for every loadable patch in `files` (under `library`, the loads
+    reading `read_from`), each in its own folder under `scratch`: the
+    results in the order of `files`, `said` called with each as it ends.
+
+    With `jobs` above 1 the checks run in that many processes, started with
+    ``spawn``: `headless.resave` points ``HYPERSPACE_HOME`` at its scratch
+    while it loads and the golden rig's GL context is the process's own, so
+    two checks never share a process. A `picture` of the caller's own is not
+    sent to a worker: the checks then run here, one by one. A check whose
+    worker died is an error (nothing written), naming why. `quiet`: what the
+    checks print themselves (the app's warnings, the GL driver's log) goes
+    to /dev/null; the results keep the load's notes."""
+    def job(k: int, path: Path) -> tuple:
+        return path, read_from, scratch / str(k), show, under_folder(library, path), clouds
+
+    if jobs <= 1 or picture is not None or len(files) <= 1:
+        out = []
+        for k, path in enumerate(files):
+            p, lib, where, sh, file, cl = job(k, path)
+            with _silenced(quiet):
+                r = check(p, lib, where, picture=picture, show=sh, file=file, clouds=cl)
+            said(r)
+            out.append(r)
+        return out
+    import multiprocessing
+    from concurrent.futures import ProcessPoolExecutor, as_completed
+
+    # (by its package name: a worker imports it so whether this module runs
+    # as a script or was loaded from its file under another name)
+    from tools.migrate_library import _check_one
+
+    out: list[Result | None] = [None] * len(files)
+    with ProcessPoolExecutor(max_workers=min(jobs, len(files)),
+                             mp_context=multiprocessing.get_context("spawn"),
+                             initializer=_silence if quiet else None) as pool:
+        running = {pool.submit(_check_one, *job(k, path)): k for k, path in enumerate(files)}
+        for done in as_completed(running):
+            k = running[done]
+            try:
+                r = done.result()
+            except Exception as e:  # noqa: BLE001 — a worker that died is that file's error, said
+                r = Result(under_folder(library, files[k]),
+                           error=f"its check did not finish: {type(e).__name__}: {e}")
+            said(r)
+            out[k] = r
+    return [r for r in out if r is not None]
+
+
 def _golden_picture():
     """tools/golden_frames.py's `picture` (imported late: the module points
     HYPERSPACE_HOME at a scratch folder unless one is set)."""
     sys.path.insert(0, str(ROOT / "tools"))
     import golden_frames
 
-    def draw(path: Path, *, library: Path | None = None, show: dict | None = None):
+    def draw(path: Path, *, library: Path | None = None):
         # (prefixed: never a fixture's slug, which the rig draws its own way;
-        # plan 36 T3: the windows as the rig ships — the switch states the
-        # goldens emulate are retired, and a `/10` is drawn as it is wired)
+        # the windows as the rig ships, and a `/10` is drawn as it is wired)
         return golden_frames.picture(path, slug=f"lib-{_slug(path.stem)}", library=library,
-                                     states=golden_frames.SHIPPED, show=show)
+                                     states=golden_frames.SHIPPED)
     return draw
 
 
@@ -329,7 +568,7 @@ def _retaper_tool():
 
 
 def retaper_plan(library: Path, home: Path) -> list[tuple[Path, object]]:
-    """What the retaper would write first (plan 43 C2: one bump moves
+    """What the retaper would write first (one bump moves
     everything): every patch and this Mac's bindings.json
     still without the taper marker, each with its `retaper_routes.Change`.
     The loadable patches are retapered by their own resave."""
@@ -339,10 +578,13 @@ def retaper_plan(library: Path, home: Path) -> list[tuple[Path, object]]:
     rt = _retaper_tool()
     files = FxState().files
     out = [(p, rt.plan(p, files, kind="patch")) for p in rt.json_files(library / rt.PATCHES)]
-    # (plan 44 D3: no desk templates — a `desk/` folder left over is never read,
+    # (no desk templates — a `desk/` folder left over is never read,
     # never rewritten)
+    # (a bindings.json the bindings step lifts is left to it: that step measures
+    # its depths along the tapers, `migration.bindings.migrate`)
+    from tools.migration import bindings as table_tool
     table = home / routing.FILE
-    if table.is_file():
+    if table.is_file() and not table_tool.owed(_read(table)):
         out.append((table, rt.plan(table, files, kind="bindings")))
     return [(p, c) for p, c in out if c.changed]
 
@@ -350,12 +592,12 @@ def retaper_plan(library: Path, home: Path) -> list[tuple[Path, object]]:
 def retaper_write(todo) -> list[str]:
     """Write `retaper_plan`'s documents (after the library's backup): the
     bindings table kept beside itself first, as the retaper keeps it."""
-    from hyperspace import routing
+    from tools.migration.bindings import backup as bindings_backup
     said = []
     for path, c in todo:
         if c.kind == "bindings":
             schema = str(json.loads(path.read_text()).get("schema", "")).rpartition("/")[2] or "0"
-            if routing.backup(path, schema) is None:
+            if bindings_backup(path, schema) is None:
                 said.append(f"{path.name}: not retapered — no backup could be made")
                 continue
         write(path, c.text.encode())
@@ -365,8 +607,8 @@ def retaper_write(todo) -> list[str]:
 def shared_retapers(library: Path, todo) -> bool:
     """Whether `retaper_plan` would rewrite a document a loadable patch's load reads
     beside it (`headless.SHARED_FOLDERS`, the module presets — none today:
-    the retaper rewrites patches and `bindings.json`, plan 44 D3 retired the
-    desk templates) — else the library itself is what every loadable patch is
+    the retaper rewrites patches and `bindings.json`, never desk
+    templates) — else the library itself is what every loadable patch is
     computed against."""
     from hyperspace.headless import SHARED_FOLDERS
     for path, _c in todo:
@@ -374,7 +616,7 @@ def shared_retapers(library: Path, todo) -> bool:
             rel = path.relative_to(library)
         except ValueError:
             continue
-        # (plan 50: `patches/` is shared for its groups' folders — a module
+        # (`patches/` is shared for its groups' folders — a module
         # group's patches; a top-level patch is spawned, never read by a load)
         if len(rel.parts) > 2 and rel.parts[0] in SHARED_FOLDERS:
             return True
@@ -416,7 +658,9 @@ class InstallMove:
 def install_plan(library: Path) -> tuple[list[InstallMove], list[str]]:
     """Every show (and an install file a Mac saved into ``projects/``) as its
     ``installs/<stem>.json`` (`library.install_doc`), each read back through the new reader;
-    ``startup`` naming no file cleared, bank slots naming nothing reported. Returns (the
+    a bare name of a patch in a folder of ``presets/`` written as its one ``folder/NAME``
+    (one it could be several of reported and left); ``startup`` naming no file cleared,
+    bank slots naming nothing reported. Returns (the
     moves, words for what is left: a file that won't read, a place already holding others)."""
     from hyperspace.library import (
         LOADABLE as GROUP,
@@ -425,39 +669,118 @@ def install_plan(library: Path) -> tuple[list[InstallMove], list[str]]:
         Library,
         LibraryError,
         _json_text,
-        install_doc,
-        install_stem,
+        fold,
+        split_name,
     )
+    from tools.migration.analyzerids import band_layouts
+    from tools.migration.shows import install_doc
 
     todo: list[InstallMove] = []
     left: list[str] = []
     shows = show_files(library)
     if not shows:
         return todo, left
+    # (a `Library` makes its `installs/`: a plan leaves none it made behind)
+    layouts = band_layouts(library)
+    made = not (library / INSTALLS).exists()
     with tempfile.TemporaryDirectory(prefix="hyperspace-names-") as machine:
         names = Library(library, machine=Path(machine), period=0.0)
+        # the loadable patches still in `presets/` are `loadable/`'s by the end of the
+        # run (`folder_move`): a name is checked against both, the old folder read
+        # through a scratch root whose `loadable` is it
+        moved = None
+        if (library / OLD_LOADABLE).is_dir():
+            root = Path(machine) / "moved"
+            root.mkdir()
+            (root / LOADABLE).symlink_to((library / OLD_LOADABLE).resolve(),
+                                         target_is_directory=True)
+            moved = Library(root, machine=Path(machine), period=0.0)
+
+        def found(n: str) -> bool:
+            return (names.path_of(GROUP, n, loose=True) is not None
+                    or (moved is not None and moved.path_of(GROUP, n, loose=True) is not None))
+
+        # the old layout named a patch in a folder of `presets/` by its leaf alone; after
+        # the move it is `folder/NAME`. A bare name that is no file takes the one
+        # folder-qualified name whose leaf it is (`by_leaf`); none, or several, is left
+        by_leaf: dict[str | None, list[str]] = {}
+        for listed in (moved.list(GROUP) if moved is not None else []):
+            folder, leaf = split_name(listed)
+            if folder:
+                by_leaf.setdefault(fold(leaf), []).append(listed)
+
+        # the names `loadable/` lists, folded: a name that is one of them is that
+        # patch, whatever a file key of `presets/` would also match
+        current = {fold(x) for x in names.list(GROUP)}
+
+        def blocked(n: str) -> str | None:
+            """Why `n` would name another patch after the run: it is no name
+            `loadable/` lists (`current`), and the patch of `presets/` it names has a place in
+            `loadable/` that `folder_move` cannot move it to — another file there, or
+            a folder, or one that cannot be read to compare (so `n` would open
+            something else). None when it lands, or names no patch of `presets/`."""
+            if moved is None or fold(n) in current:
+                return None
+            got = moved.path_of(GROUP, n) or moved.path_of(GROUP, n, loose=True)
+            if got is None:
+                return None
+            rel = got.relative_to(Path(machine) / "moved" / LOADABLE).as_posix()
+            src, dest = library / OLD_LOADABLE / rel, library / LOADABLE / rel
+            head = f"{OLD_LOADABLE}/{rel} cannot move: {LOADABLE}/{rel}"
+            if dest.is_dir():
+                return f"{head} is a folder"
+            try:
+                if dest.exists() and dest.read_bytes() != src.read_bytes():
+                    return f"{head} is another patch"
+            except OSError as e:
+                return f"{head} could not be compared ({e})"
+            return None
+
+        def lift(n: str, where: str, said: list[str]) -> str:
+            """`n` as the run leaves it: itself when it names a file (or has a
+            folder of its own), else its one folder-qualified name, said."""
+            if found(n) or "/" in n:
+                return n
+            hits = by_leaf.get(fold(n), [])
+            if len(hits) == 1:
+                said.append(f"its {where} {n!r} is {hits[0]!r} now (the folder it is in)")
+                return hits[0]
+            if len(hits) > 1:
+                said.append(f"its {where} {n!r} could be any of {', '.join(hits)}: left as it is")
+            return n
         for path in shows:
             doc = _read(path)
             if doc is None:
                 left.append(f"{path.name}: does not read — left as it is")
                 continue
             try:
-                new = install_doc(doc)
+                new = install_doc(doc, layouts)
             except (LibraryError, ValueError, TypeError) as e:
                 left.append(f"{path.name}: {e} — left as it is")
                 continue
             said: list[str] = []
+            if new.get("startup"):
+                new["startup"] = lift(new["startup"], "startup", said)
+            new["bank"] = [lift(n, f"slot {k + 1}", said) if n else n
+                           for k, n in enumerate(new.get("bank") or [])]
+            # a name that would land on another patch: the show is left for a run after the clash is resolved
+            clash = sorted({why for n in [new.get("startup"), *new["bank"]] if n
+                            for why in [blocked(n)] if why})
+            if clash:
+                left.append(f"{path.name}: {'; '.join(clash)} — the show is left as it is; "
+                            "move or rename one of them, then run again")
+                continue
             start = new.get("startup")
-            if start and names.path_of(GROUP, start, loose=True) is None:
+            if start and not found(start) and not by_leaf.get(fold(start)):
                 said.append(f"its startup {start!r} names no file: cleared")
                 new["startup"] = None
             empty = [str(k + 1) for k, n in enumerate(new.get("bank") or [])
-                     if n and names.path_of(GROUP, n, loose=True) is None]
+                     if n and not found(n) and not by_leaf.get(fold(n))]
             if empty:
                 said.append(f"bank slots naming nothing, left as they are: {', '.join(empty)}")
             if not new.get("tuning"):
                 said.append("it holds no tuning: opening it changes none")
-            stem = install_stem(path.name)
+            stem = path.name.removesuffix(SHOW_SUFFIX)
             dest = library / INSTALLS / f"{stem}.json"
             data = _json_text(new).encode()
             if dest.exists() and dest.read_bytes() != data:
@@ -465,12 +788,47 @@ def install_plan(library: Path) -> tuple[list[InstallMove], list[str]]:
                 continue
             # it opens in the new reader, before its show goes
             try:
-                names.install._take(json.loads(data), dest, dest.name)
+                names.meta_state._take(json.loads(data), dest, dest.name)
             except (LibraryError, ValueError, TypeError) as e:
                 left.append(f"{path.name}: its install file does not open ({e}) — left as it is")
                 continue
             todo.append(InstallMove(path, dest, data, said))
+    if made and (library / INSTALLS).is_dir() and not any((library / INSTALLS).iterdir()):
+        (library / INSTALLS).rmdir()
     return todo, left
+
+
+def fold_meta(home: Path, library: Path, *, apply: bool) -> list[str]:
+    """This Mac's last install as its meta controller (`migration.machinestore.meta_plan`),
+    said, and written with `apply`; a line per failure."""
+    from tools.migration import machinestore as store
+    state, said = store.meta_plan(home, library)
+    for words in said:
+        print(("migrate: " if apply and state is not None else
+               "would migrate: " if state is not None else "") + words)
+    return store.meta_write(home, state) if apply and state is not None else []
+
+
+def devices_and_meta(home: Path, library: Path, *, apply: bool,
+                     kept: Path | None = None) -> list[str]:
+    """Devices by catalog role, analyzers in groups and the meta controller, and
+    this Mac's device settings (`migration.devicesmeta`): said, and written with
+    `apply` (the library's half after its backup; this Mac's old files into `kept`,
+    the run's machine backup, when it made one); a line per failure."""
+    from tools.migration import devicesmeta as dm
+    head = "migrate: " if apply else "would migrate: "
+    problems: list[str] = []
+    lib_plan = dm.library_plan(library)
+    for words in dm.library_said(lib_plan):
+        print(head + words)
+    if apply and lib_plan:
+        problems += dm.library_write(lib_plan, write)
+    home_plan = dm.home_plan(home, library)
+    for words in home_plan.said:
+        print(head + words)
+    if apply and home_plan:
+        problems += dm.home_write(home_plan, home, kept)
+    return problems
 
 
 def install_write(todo: list[InstallMove]) -> list[str]:
@@ -504,7 +862,7 @@ def is_home(library: Path, home: Path) -> bool:
 
 
 def trash_plan(library: Path, home: Path) -> list[Path]:
-    """What goes first, after the backup (the owner, 2026-11-06): the library's trash and the
+    """What goes first, after the backup: the library's trash and the
     hand-made ``presets-backup-*``; deleted, never converted. A library that is the Mac's own
     home keeps its trash: that one is the Mac's."""
     if not library.is_dir():
@@ -515,9 +873,9 @@ def trash_plan(library: Path, home: Path) -> list[Path]:
 
 
 def tidy_plan(library: Path) -> list[Path]:
-    """What the run deletes at the end (§7a): the retired ``fx/`` folder and every
-    ``.bak-v2-*`` the shows and loadable patches kept. Empty folders: `empty_folders`."""
-    out = [library / "fx"] if (library / "fx").is_dir() else []
+    """What the run deletes at the end (§7a): every ``.bak-v2-*`` the shows, installs
+    and loadable patches kept. Empty folders: `empty_folders`."""
+    out: list[Path] = []
     for name in (PROJECTS, INSTALLS, OLD_LOADABLE, LOADABLE, "patches"):
         if (library / name).is_dir():
             out += [p for p in sorted((library / name).rglob("*.bak-v2-*")) if p.is_file()]
@@ -574,25 +932,34 @@ def folder_move(library: Path) -> list[str]:
     return said
 
 
-# plan 50: the folders in a library root that hold no module presets — the
+# the folders in a library root that hold no module presets — the
 # document kinds', the shows', the trash, the old routing loadable patches
 NOT_MODULES = (LOADABLE, OLD_LOADABLE, PROJECTS, INSTALLS, "patches", "playlists", "trash",
                "bindings", "media", "venues", "Docs")
 
 
 def group_plan(library: Path) -> tuple[list[tuple[Path, Path, bytes]], list[str]]:
-    """Plan 50 (one format): what moves to the patch's one shape — every
+    """What moves to the patch's one shape — every
     module preset (``<library>/<group>/*.json``, ``hyperspace.preset/1``,
     one group's values) as a patch of that group,
-    ``<library>/patches/<group>/<file>`` (``hyperspace.patch/2``, a
-    ``group`` key: `patches.forward`), and every ``patch/1`` under
-    ``<library>/patches/`` as its ``/2`` in place. Returns ((from, to, the
-    bytes), the words for what is left: a file that will not read, a
-    retired group's (`library.RETIRED_MODULES`: never read, left as it is),
+    ``<library>/patches/<group>/<file>`` (the current ``hyperspace.patch``,
+    a ``group`` key: `migration.fragments.forward`), and every older patch
+    under ``<library>/patches/`` and its group folders as the current one,
+    in place. A group patch's values that another group holds today move
+    into a patch of that group of the same name (`migration.fragments.split`,
+    ``<library>/patches/<that group>/<file>``: a view patch's faces pattern
+    values, an fx patch's faces map, a view or cloud patch's copies; a name
+    that group already holds is not
+    written over: the patch takes the next free name, said).
+    Returns ((from, to, the
+    bytes) — a file it makes from where it comes from, `Made` —, the words for what is left: a file that will not read, a
+    retired group's (`migration.shows.RETIRED_GROUPS`: deleted, `migration.leftovers`),
     a destination already holding other bytes). A dot-file and a backup are
     left out, as everywhere."""
     from hyperspace import patches
-    from hyperspace.library import RETIRED_MODULES, _json_text
+    from hyperspace.library import _json_text
+    from tools.migration import fragments
+    from tools.migration.shows import RETIRED_GROUPS
     todo: list[tuple[Path, Path, bytes]] = []
     said: list[str] = []
     if not library.is_dir():
@@ -607,31 +974,183 @@ def group_plan(library: Path) -> tuple[list[tuple[Path, Path, bytes]], list[str]
             if doc is None or doc.get("schema") != "hyperspace.preset/1":
                 said.append(f"{folder.name}/{path.name}: not a module preset — left as it is")
                 continue
-            if folder.name in RETIRED_MODULES:
+            if folder.name in RETIRED_GROUPS:
                 said.append(f"{folder.name}/{path.name}: a retired group's — deleted")
                 continue
             doc.setdefault(patches.GROUP_KEY, folder.name)
+            lifted: list[str] = []
             try:
-                new = patches.forward(doc)
+                new, moved = fragments.split(doc, notes=lifted)
             except ValueError as e:
                 said.append(f"{folder.name}/{path.name}: {e} — left as it is")
                 continue
-            dest = library / "patches" / folder.name / path.name
+            said += [f"{folder.name}/{path.name}: {n}" for n in lifted]
+            for other in moved:
+                _companion(library, path, folder.name, other, todo, said)
+            # (under its group as named today: `cameraids.GROUPS`)
+            group = _renamed_group(folder.name, new.get(patches.GROUP_KEY))
+            try:
+                dest = _group_folder(library, group) / path.name
+            except ValueError as e:
+                said.append(f"{folder.name}/{path.name}: {e} — left as it is")
+                continue
             data = _json_text(new).encode()
-            if dest.exists() and dest.read_bytes() != data:
-                said.append(f"{folder.name}/{path.name}: patches/{folder.name}/{path.name} "
+            if not _takes(dest, data, todo):
+                said.append(f"{folder.name}/{path.name}: patches/{group}/{path.name} "
                             "holds another file — left as it is")
                 continue
             todo.append((path, dest, data))
-    for path in files(library / "patches"):
-        doc = _read(path)
-        if doc is None:                          # (review fix 5: said, as above)
-            said.append(f"patches/{path.name}: does not read — left as it is")
-            continue
-        if doc.get("schema") != f"{patches.KIND}/1":
-            continue                             # (already /2, or the next build's)
-        todo.append((path, path, _json_text(patches.forward(doc)).encode()))
+    folders = [library / "patches"]
+    if folders[0].is_dir():
+        folders += sorted(d for d in folders[0].iterdir()
+                          if d.is_dir() and not d.name.startswith("."))
+    for folder in folders:
+        for path in files(folder):
+            where = path.relative_to(library).as_posix()
+            doc = _read(path)
+            if doc is None:
+                said.append(f"{where}: does not read — left as it is")
+                continue
+            kind, _, v = str(doc.get("schema") or "").rpartition("/")
+            if kind != patches.KIND or not v.isdigit() or int(v) > patches.VERSION:
+                continue                         # (the next build's)
+            lifted: list[str] = []
+            try:
+                new, moved = fragments.split(doc, notes=lifted)
+            except ValueError as e:
+                said.append(f"{where}: {e} — left as it is")
+                continue
+            said += [f"{where}: {n}" for n in lifted]
+            for other in moved:
+                _companion(library, path, str(doc.get(patches.GROUP_KEY) or ""), other,
+                           todo, said)
+            if new == doc:
+                continue                         # (already current, in today's ids)
+            dest = path
+            data = _json_text(new).encode()
+            group = _renamed_group(folder.name, new.get(patches.GROUP_KEY))
+            if folder != folders[0] and group != folder.name:
+                # a group renamed (`cameraids.GROUPS`): into today's group's folder
+                try:
+                    dest = _group_folder(library, group) / path.name
+                except ValueError as e:
+                    said.append(f"{where}: {e} — left as it is")
+                    continue
+                if not _takes(dest, data, todo):
+                    said.append(f"{where}: patches/{group}/{path.name} holds another file — "
+                                "left as it is")
+                    continue
+            todo.append((path, dest, data))
     return todo, said
+
+
+def _renamed_group(folder: str, group) -> str:
+    """The folder a group patch found in `folder` lands in: today's name of
+    that folder's group when the patch's own group is it (`cameraids.GROUPS`),
+    else the folder it is in. Only a rename the tool knows moves a file; a
+    group a document names is never a path."""
+    from tools.migration.cameraids import GROUPS
+    renamed = GROUPS.get(folder)
+    return renamed if renamed is not None and renamed == group else folder
+
+
+def _group_folder(library: Path, group: str) -> Path:
+    """``<library>/patches/<group>``, refused (ValueError) unless `group` is
+    one plain path component and the folder stays under the library."""
+    if (not group or group in (".", "..") or "/" in group or "\\" in group
+            or Path(group).is_absolute()):
+        raise ValueError(f"group {group!r} is no folder name")
+    out = library / "patches" / group
+    if not out.resolve().is_relative_to(library.resolve()):
+        raise ValueError(f"group {group!r} leaves the library")
+    return out
+
+
+def _takes(dest: Path, data: bytes, todo) -> bool:
+    """Whether `dest` may take `data` in `group_plan`'s list: no file there
+    (or one the list moves away), or the same bytes; and no write the list
+    already plans there of other bytes."""
+    planned = [d for _src, to, d in todo if to == dest]
+    if any(d != data for d in planned):
+        return False
+    return not dest.exists() or dest in _moved_away(todo) or dest.read_bytes() == data
+
+
+def _moved_away(todo) -> set[Path]:
+    """The files `group_plan`'s list moves elsewhere: a destination may be one."""
+    return {src for src, dest, _ in todo if not isinstance(src, Made) and src != dest}
+
+
+@dataclass(frozen=True)
+class Made:
+    """Where a file the migration makes comes from, in `group_plan`'s list
+    in place of a file it moves: `of`, the group patch whose values it holds
+    (`_companion`). Its `name` and `parent` are `of`'s, so a list that reads
+    a move's source reads which preset it came from."""
+
+    of: Path
+
+    @property
+    def name(self) -> str:
+        return self.of.name
+
+    @property
+    def parent(self) -> Path:
+        return self.of.parent
+
+
+def _names_in(folder: Path, todo: list) -> tuple[set[str], set[Path]]:
+    """What a patch to be written into `folder` may not be named: every name
+    a file there or one the plan writes there (`group_plan`'s list) is listed or reached by (its own
+    ``name``, its stem, and the slugs of both: `Library._index`), and their
+    paths."""
+    from hyperspace.library import slug
+    names: set[str] = set()
+    paths: set[Path] = set()
+    # (any case of the extension: a Mac's volume lists `look.JSON` as a patch)
+    found = ([(p, p.read_bytes()) for p in folder.iterdir()
+              if p.suffix.lower() == ".json" and p.is_file()] if folder.is_dir() else [])
+    found += [(d, data) for _, d, data in todo if d.parent == folder]
+    for p, data in found:
+        paths.add(p)
+        try:
+            doc = json.loads(data)
+        except ValueError:
+            doc = None
+        own = doc.get("name") if isinstance(doc, dict) else None
+        for n in (own, p.stem):
+            if isinstance(n, str) and n:
+                names |= {n, slug(n)}
+    return names, paths
+
+
+def _companion(library: Path, path: Path, src: str, doc: dict,
+               todo: list[tuple[Path | Made, Path, bytes]], said: list[str]) -> None:
+    """Group patch `doc` (`fragments.split`: values group patch `path`, of
+    group `src`, held that `doc`'s group holds today) onto `group_plan`'s
+    list, before `path`'s own move, as ``<library>/patches/<its group>/<slug
+    of its name>.json``, its source `Made(path)`. Its name is the source's
+    unless that group lists or reaches a patch by it already, on disk or in
+    this run (`_names_in`): then the first free ``<name> (from <src>)``,
+    ``<name> (from <src> 2)`` …, said."""
+    from hyperspace import patches
+    from hyperspace.library import _json_text, slug
+    group = str(doc.get(patches.GROUP_KEY))
+    folder = library / "patches" / group
+    names, paths = _names_in(folder, todo)
+    base = str(doc.get("name") or path.stem)
+    name, k = base, 1
+    # (and no path anything stands at: a case alias on a case-blind volume, a
+    # dangling link)
+    while (name in names or slug(name) in names or folder / f"{slug(name)}.json" in paths
+           or os.path.lexists(folder / f"{slug(name)}.json")):
+        k += 1
+        name = f"{base} (from {src}{'' if k == 2 else f' {k - 1}'})"
+    if k > 1:
+        said.append(f"{path.name}: the {group} group holds {base!r} already — the values that "
+                    f"moved there from {src} are its patch {name!r}")
+    doc = {**doc, "name": name}
+    todo.append((Made(path), folder / f"{slug(name)}.json", _json_text(doc).encode()))
 
 
 def _patch_schema() -> str:
@@ -642,9 +1161,24 @@ def _patch_schema() -> str:
 def group_write(todo) -> list[str]:
     """Write `group_plan`'s files (after the run's backup): each to its
     place atomically (`write`), then a moved module preset's old file
-    removed — the backup holds it. Returns what went wrong, in words."""
+    removed — the backup holds it. A file the migration makes (`Made`)
+    comes before its source's own entry; one that is not written leaves its
+    source as it is, unmoved and unrewritten, so running the tool again makes
+    it. Returns what went wrong, in words, by the file it was for:
+    nothing when all is written."""
     said = []
+    kept: set[Path] = set()
     for src, dest, data in todo:
+        if isinstance(src, Made):
+            try:
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                write(dest, data)
+            except OSError as e:
+                kept.add(src.of)
+                said.append(f"{dest}: not written — {e}; {src.of} left as it is")
+            continue
+        if src in kept:
+            continue
         try:
             dest.parent.mkdir(parents=True, exist_ok=True)
             write(dest, data)
@@ -655,7 +1189,7 @@ def group_write(todo) -> list[str]:
                 except OSError:
                     pass
         except OSError as e:
-            said.append(f"{src.name}: not moved — {e}")
+            said.append(f"{src}: not moved — {e}")
     return said
 
 
@@ -693,7 +1227,7 @@ def write(path: Path, data: bytes) -> None:
     """`data` over `path` atomically: a dot-named temp file beside it (no
     ``*.json``, so neither the library nor a cloud client takes it for a
     loadable patch), then renamed over the file."""
-    tmp = path.parent / f".{path.name}.migrate-{time.time_ns()}.tmp"
+    tmp = path.parent / f".migrate-{os.getpid()}-{time.time_ns()}.tmp"
     try:
         with open(tmp, "xb") as f:
             f.write(data)
@@ -706,7 +1240,7 @@ def _forced(r: Result, forced: set[str], stems: dict[str, int]) -> bool:
     """Whether ``--force`` names `r`: by its file under ``presets/`` less
     ``.json`` (``party/trip``), or by its stem alone (``trip``) only when no
     other loadable patch of the library has that stem (`stems`: each stem's count;
-    review of #351 — one name never forces a loadable patch in every folder)."""
+    one name never forces a loadable patch in every folder)."""
     if r.file.removesuffix(".json") in forced:
         return True
     stem = Path(r.file).stem
@@ -735,10 +1269,10 @@ def line(r: Result) -> str:
     head = f"{r.file:40s} {r.name!r:36s} {r.old.rpartition('/')[2] or '?':>2} → "
     if r.error:
         return f"{r.file:40s} {'':36s} {r.old.rpartition('/')[2]:>2} → --  SKIP: {r.error}"
-    state = ("already /11, untouched" if r.unchanged and r.ok else
+    state = (f"already {NEW}, untouched" if r.unchanged and r.ok else
              "ok" if r.ok else "SKIP")
     why = [] if r.ok else [w for w in (
-        "" if r.fixed else "its /11 is not a fixed point",
+        "" if r.fixed else f"its {NEW} is not a fixed point",
         "" if r.picture == "same" else f"round-trip picture {r.picture}") if w]
     out = f"{head}{r.new.rpartition('/')[2]}  round-trip picture: {r.picture}  fixed point: " \
           f"{'yes' if r.fixed else 'NO'}  {state}" + (f" ({'; '.join(why)})" if why else "")
@@ -748,6 +1282,8 @@ def line(r: Result) -> str:
 
 
 def main(argv: list[str] | None = None, *, picture=None, running=app_running) -> int:
+    from tools.migration import leftovers
+
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--library", type=Path, default=None,
                     help="the library folder (default: the config's [library] path, "
@@ -767,7 +1303,17 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
     ap.add_argument("--to", type=Path, default=None, metavar="FOLDER",
                     help="write each loadable patch that passed into FOLDER (the library is "
                          "only read; no backup)")
+    ap.add_argument("--jobs", type=int, default=default_jobs(), metavar="N",
+                    help="check N loadable patches at once, each in a process of its own "
+                         f"(default: {default_jobs()}, half this Mac's cores; 1 checks them "
+                         "one by one in this process)")
+    ap.add_argument("--verbose", "-v", action="store_true",
+                    help="a line for every loadable patch as its check ends, its notes, and "
+                         "what the app and the GL driver print while it loads (default: one "
+                         "line counting the checks, then the summary)")
     a = ap.parse_args(argv)
+    if a.jobs < 1:
+        ap.error("--jobs takes 1 or more")
     if a.to is not None and a.apply:
         ap.error("--to writes elsewhere; --apply rewrites the library: one of the two")
     home = machine_home()
@@ -778,10 +1324,9 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
         print(str(e), file=sys.stderr)
         return 2
     library = library.resolve()
-    if not (library / LOADABLE).is_dir() and not (library / OLD_LOADABLE).is_dir():
-        print(f"no loadable patches at {library / LOADABLE} or {library / OLD_LOADABLE}",
-              file=sys.stderr)
-        return 2
+    # (`.migrated/`: a library this run's devices step has already been over)
+    has_library = any((library / d).is_dir()
+                      for d in (LOADABLE, OLD_LOADABLE, PROJECTS, INSTALLS, ".migrated"))
     is_open, words = running()
     print(words)
     if a.apply and is_open:
@@ -794,8 +1339,48 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
     if a.apply:
         print("the other Mac can't be seen from here: it must be closed too, and stay closed "
               "until this finishes")
+    # a device of the person's own already named `analyzer`: refused before any file is written
+    from hyperspace import config
+    from tools.migration import analyzerids
+    from tools.migration import devicelistfile as devicelist
+    merged = analyzerids.collision(home, library if has_library else None, devicelist.FILE,
+                                   devicelist.COPY, config.FILE)
+    if merged is not None:
+        print(f"not run: {merged}", file=sys.stderr)
+        return 2
+    # this Mac's config.toml and hands.json, and the surfaces, each lifted on its own
+    from tools.migration import machine
+    lifts, machine_troubles = (machine.plan(home, library if has_library else None)
+                               if a.to is None else ([], []))
+    lift_words = machine.said(lifts)
+    for words in lift_words:
+        print(("migrate: " if a.apply else "would migrate: ") + words)
+    for words in (machine.said_of_config(home) if a.to is None else ()):
+        if not any(words in w for w in lift_words):
+            print(words)
+    from tools.migration import machinestore as store
+    store_lift, store_troubles = store.plan(home) if a.to is None else (None, [])
+    machine_troubles += store_troubles
+    for words in store.said(store_lift):
+        print(("migrate: " if a.apply else "would migrate: ") + words)
+    kept = None
+    if a.apply and lifts:
+        kept, problems = machine.write(lifts, home)
+        machine_troubles += problems
+    if a.apply and store_lift is not None:
+        kept, problems = store.write(store_lift, kept)
+        machine_troubles += problems
+    if kept is not None:
+        print(f"machine files backed up in {kept}")
+    for words in machine_troubles:
+        print(words)
+    if not has_library:
+        print(f"no library at {library}: no {LOADABLE}/, {OLD_LOADABLE}/, {PROJECTS}/ or "
+              f"{INSTALLS}/" + (" (this Mac's own files done)" if a.apply and (lifts or store_lift) else ""),
+              file=sys.stderr)
+        return 2
     try:
-        _show, seed, said = rig_show(library, home, a.show)
+        _show, show, said = environment_show(library, home, a.show)
     except LookupError as e:
         print(str(e), file=sys.stderr)
         return 2
@@ -804,15 +1389,16 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
           + ("" if a.apply else f"  — written to {a.to}" if a.to is not None
              else "  — dry run, nothing is written"))
     print(said)
-    print("(round-trip picture: the old file as this build loads it, the show open, vs its "
-          "/11 — not parity with an older build; eyeball dream patches live, hand check 366)")
-    # (review 5: every /11 is computed against the module presets as the retaper leaves
+    print("(round-trip picture: the migrated file as this build loads it vs its saved "
+          f"{NEW} — not parity with an older build; eyeball dream patches live)")
+    # (every /11 is computed against the module presets as the retaper leaves
     # them; a dry run and --to read a retapered scratch copy, so they report what --apply writes)
     retapers = retaper_plan(library, home)
     installs, stayed = install_plan(library) if a.to is None else ([], [])
     trash = trash_plan(library, home) if a.to is None else []
     tidy = tidy_plan(library) if a.to is None else []
     empties = empty_folders(library) if a.to is None else []
+    left_over = leftovers.plan(library, home) if a.to is None else []
     if retapers:
         print(f"retaper first: {len(retapers)} document(s) without the taper marker — "
               + ", ".join(f"{c.kind} {p.name}" for p, c in retapers))
@@ -822,8 +1408,16 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
             print(f"  {words}")
     for words in stayed:
         print(f"  {words}")
-    # plan 50: the module presets and the /1 patches into the one shape
+    # the module presets and the /1 patches into the one shape
     moves, left = group_plan(library) if a.to is None else ([], [])
+    # this Mac's bindings.json, or its old MIDI map: a band preset's place is
+    # read from the band presets as the moves above leave them
+    from tools.migration import bindings as table_tool
+    unmoved: list[str] = []                     # (a group patch left unmigrated: `group_write`)
+    table, table_said, table_problems = (table_tool.survey(home, library, moves)
+                                         if a.to is None else (None, [], []))
+    for words in (*table_said, *table_problems):
+        print(words)
     if moves:
         print(f"patches to write as {_patch_schema()}: {len(moves)} — "
               + ", ".join(f"{s.parent.name}/{s.name}" + (
@@ -835,15 +1429,21 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
         print(f"delete: {path.relative_to(library)}" + ("/" if path.is_dir() else ""))
     for path in empties:
         print(f"delete, nothing in it: {path.relative_to(library)}/")
+    for step in left_over:
+        print(step.said)
     old_folder = a.to is None and (library / OLD_LOADABLE).is_dir()
     if old_folder:
         print(f"move: {OLD_LOADABLE}/ → {LOADABLE}/, last of all")
     if a.apply:
-        stale = any((_read(p) or {}).get("schema") != NEWEST for p in files)
+        stale = any(_owed(p) for p in files)
+        from tools.migration import devicesmeta
+        owed108 = bool(devicesmeta.library_plan(library))
         if not (stale or retapers or installs or moves or trash or tidy or empties or old_folder
-                or stayed):
+                or stayed or table or left_over or owed108):
+            machine_troubles += fold_meta(home, library, apply=True)
+            machine_troubles += devices_and_meta(home, library, apply=True, kept=kept)
             print("nothing to do: this library is already moved")
-            return 0
+            return 1 if table_problems or machine_troubles else 0
         try:
             where = backup(library, home)
         except OSError as e:
@@ -857,24 +1457,35 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
         if retapers:
             print(f"retapered {len(retapers)} document(s) along the effect tapers")
         moves, _ = group_plan(library)          # (over what the retaper wrote)
-        for problem in group_write(moves):
+        unmoved = group_write(moves)
+        for problem in unmoved:
             print(problem)
         if moves:
             print(f"wrote {len(moves)} patch(es) as {_patch_schema()}")
+        table, _, _ = table_tool.survey(home, library)     # (over what both wrote)
+        if table is not None:
+            table_problems += table_tool.write(table)
+            print(f"wrote {table.path}")
+    # the clouds an old file's scene drew were this Mac's cloud devices
+    # (a dry run reads the device list its seed would write, as --apply reads it written)
+    planned = next((lf.new for lf in lifts if not a.apply
+                    and lf.path == library / "devices.json"), None)
+    clouds = cloud_roles_of(library, home, planned)
+    if clouds:
+        print(f"point clouds: {', '.join(clouds)} — an old file's scene gets a cloud node each")
     forced = set(a.force)
-    results: list[Result] = []
-    paths: dict[str, Path] = {}
     with tempfile.TemporaryDirectory(prefix="hyperspace-migrate-") as scratch:
-        # (review 2.7: a copy only when a document the loads read is retapered)
+        # (a copy only when a document the loads read is retapered)
         read_from = (retapered_copy(library, retapers, Path(scratch) / "retapered")
                      if not a.apply and shared_retapers(library, retapers) else library)
-        for k, path in enumerate(files):
-            file = under_folder(library, path)
-            r = check(path, read_from, Path(scratch) / str(k), picture=picture, show=seed,
-                      file=file)
-            results.append(r)
-            paths[file] = path
-            print(line(r), flush=True)
+        progress = Progress(len(files))
+        results = check_all(files, library, read_from, Path(scratch), picture=picture,
+                            show=show, clouds=clouds, jobs=a.jobs, quiet=not a.verbose,
+                            said=((lambda r: print(line(r), flush=True)) if a.verbose
+                                  else progress))
+        if not a.verbose:
+            progress.end()
+        paths = {r.file: path for r, path in zip(results, files)}
     counts: dict[str, int] = {}
     for r in results:
         counts[r.old] = counts.get(r.old, 0) + 1
@@ -894,14 +1505,14 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
         for r in writes:
             (a.to / r.file).parent.mkdir(parents=True, exist_ok=True)
             write(a.to / r.file, r.data)
-        print(f"wrote {len(writes)} as /11 into {a.to}, skipped {len(skipped)}")
+        print(f"wrote {len(writes)} as {NEW} into {a.to}, skipped {len(skipped)}")
     elif a.apply:
         for r in writes:
             write(paths[r.file], r.data)
-        print(f"rewrote {len(writes)} as /11, left {len(untouched)} untouched (already /11), "
+        print(f"rewrote {len(writes)} as {NEW}, left {len(untouched)} untouched (already {NEW}), "
               f"skipped {len(skipped)}")
         if skipped:
-            # (review of #434: an old patch not written still takes the show's eye, looks
+            # (an old patch not written still takes the show's eye, looks
             # and bus cuts at load, from the show and its .bak-v2-* files: both stay)
             troubles = [(f"shows and .bak-v2-* files left as they are: {len(skipped)} "
                         "patch(es) not written still read them; --force or fix those, "
@@ -915,16 +1526,21 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
             troubles += install_write(installs)
             print(f"wrote {len(installs)} install file(s)")
             troubles += delete(tidy_plan(library))
+        troubles += leftovers.apply(leftovers.plan(library, home))
         troubles += delete(empty_folders(library))
         troubles += folder_move(library)
+        troubles += fold_meta(home, library, apply=True)
+        troubles += devices_and_meta(home, library, apply=True, kept=kept)
         for words in troubles:
             print(words)
     else:
-        print(f"would rewrite {len(writes)} as /11, leave {len(untouched)} untouched "
-              f"(already /11), skip {len(skipped)}"
+        fold_meta(home, library, apply=False)
+        devices_and_meta(home, library, apply=False)
+        print(f"would rewrite {len(writes)} as {NEW}, leave {len(untouched)} untouched "
+              f"(already {NEW}), skip {len(skipped)}"
               + (f"; retaper {len(retapers)} first" if retapers else "")
               + f"; write {len(installs)} install file(s); delete {len(trash) + len(tidy)} and "
-                f"{len(empties)} empty folder(s)"
+                f"{len(empties)} empty folder(s); {len(left_over)} leftover(s)"
               + (f"; write {len(moves)} patch(es) as {_patch_schema()}" if moves else ""))
         if skipped:
             print("with any patch skipped, --apply leaves the shows and the .bak-v2-* files "
@@ -934,10 +1550,10 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
                                  if any(not r.error for r in skipped) else "") + ":")
         for r in skipped:
             why = r.error or "; ".join(w for w in (
-                "" if r.fixed else "its /11 is not a fixed point",
+                "" if r.fixed else f"its {NEW} is not a fixed point",
                 "" if r.picture == "same" else f"round-trip picture {r.picture}") if w)
             print(f"  {r.file.removesuffix('.json')}: {why}")
-    return 1 if skipped or troubles else 0
+    return 1 if skipped or troubles or table_problems or machine_troubles or unmoved else 0
 
 
 if __name__ == "__main__":

@@ -2,6 +2,7 @@
 // @order 80
 // @blend mix
 // @speed 0.25
+// @cycle tau
 // @tip Noita's trip colour (drugged_color_amount): the green channel pumps with the
 // @tip frame's brightness on a slow sine, so white swings between magenta and hot green
 // @tip and everything else shifts with it. A grain of noise keeps it alive.

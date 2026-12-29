@@ -316,7 +316,7 @@ repeat: works; restore. *Fail:* no prompt → `Learn.learn_source`
 furthest).
 
 **20. `hands-pinch`: pinch zoom while scrolling.**
-Headless: `tests/test_routing.py::test_audit_1_a_relative_writer_on_the_base_holds_under_modulation`.
+Headless: `tests/test_routing.py::test_a_relative_writer_on_the_base_holds_under_modulation`.
 PRESETS: `hands-pinch`. Pinch L middle, move left hand: zoom follows.
 Keep pinching; scroll render window (wheel/trackpad). *Pass:* no
 runaway; release: zoom at scroll's value, not hand's. *Fail:* drift →
@@ -331,7 +331,7 @@ frame later before), nothing else moves
 movement → route in preset (ROUTING); depth stuck → `Follower.live`.
 
 **22. A knob on a hand-owned param.** (APC40)
-Headless: `tests/test_routing.py::test_audit_3_a_knob_moves_the_return_value_under_a_hand tests/test_hands.py::{test_a_hand_leaving_the_box_releases_its_position_row,test_a_hand_outside_the_box_releases_its_rows_and_the_base_returns}`.
+Headless: `tests/test_routing.py::test_a_knob_moves_the_return_value_under_a_hand tests/test_hands.py::{test_a_hand_leaving_the_box_releases_its_position_row,test_a_hand_outside_the_box_releases_its_rows_and_the_base_returns}`.
 PRESETS: `hands-play`; right hand in box (owns Brightness). Turn K1.
 *Pass:* setting moves (readout base, ring), gliding with knob
 smoothing (80 ms at launch); picture doesn't; hand out (past its faces,
@@ -3702,7 +3702,7 @@ lights it in place. *Fail:* a placeholder named after a scheme
 (`axis@p2`).
 
 **259. A patch saved on one Mac loads on the other through the shared library.** (two Macs, a shared folder)
-Headless: `tests/test_modifiers.py::test_modifiers_live_in_the_preset_and_never_in_bindings_json`, `tests/test_graphview.py::test_layout_round_trips_through_the_preset_and_the_show`, `tests/test_graph_wires.py::test_a_wire_list_round_trips_and_d1_keys_read_as_wires`.
+Headless: `tests/test_modifiers.py::test_modifiers_live_in_the_preset_and_never_in_bindings_json`, `tests/test_graphview.py::test_layout_round_trips_through_the_preset_and_the_show`, `tests/test_graph_wires.py::test_a_wire_list_round_trips_and_short_keys_read_as_wires`.
 **Both Macs on this build** (`plan-28-30-integration`, or `main` once it
 is merged), pointed at the same `[library] path` (as 139). On Mac A
 build 249's patch, drag its nodes, add a wire (252's, to output 1), save
@@ -7075,7 +7075,7 @@ still pushing (`listen(None)` not called).
 **448. Video sound with nothing heard is silence; a channel brings it.** (Mac, a show video with sound, after one restart on this build)
 Headless: `tests/test_audio_mix.py` (`test_mix_with_nothing_heard_is_silence_not_an_error`,
 `test_a_stream_that_stops_or_stalls_is_silence_not_the_last_block_held`,
-`test_a_mixer_from_before_v3_learns_to_listen_after_a_hot_reload`).
+`test_a_mixer_without_a_tap_attribute_learns_to_listen_after_a_hot_reload`).
 1. Launch with no channel's `audio` on. AUDIO: *Listen to video sound*.
 2. MEDIA: tick `audio` on A (the video playing at rate 1).
 3. Untick it; then pull the headphones or switch the output device.
@@ -8846,6 +8846,72 @@ Plan 65. Headless: `tests/test_effect_previews.py` (the budget a frame, the stil
 **697. The exported loops.** `uv run python tools/effect_previews.py --out /tmp/effects --sheet`. *Pass:* a PNG and a looping GIF per effect and `sheet.png` grouped by family, each the picture the picker shows. *Fail:* a missing file, a black still, a GIF that does not loop.
 
 **698. Two decks.** Switch the panel to the deck off air and open the picker there; pick an effect. *Pass:* the picker works the same; the effect lands in the off-air deck's patch and the room sees nothing until the crossfade. *Fail:* the effect on the on-air deck, or a preview on an output.
+## FS. Hue cycle retired into Hue turn + fields (rows 1122–1128, 2026-11-25)
+
+Plan 67 §19. Headless: `tests/test_hue_turn.py` (Hue cycle's own shader against the migrated patch, seven settings, three times; the migration's rows, macros, layout, groups, slots, a second instance, knob-only, a fragment, an old file end to end), `tests/test_field_examples.py` (`hue-cycle`). The example is in the Drive library's `loadable/field-examples/`.
+
+**898. The looks look the same.** (Mac, 1080p outputs) Open `party-trip`, `party-acid`, `hands-pinch`, `dial` and the kinetic `comet` and `tunnel`. *Pass:* each looks and moves as it did — the bands, their turning, the paint; GRAPH shows Hue turn with Line, Rings, three Scales and a Combine wired into its Turn, every node lit; the FX pane has them with Hue turn, none under "reaches nothing". Open a look of yours saved with Hue cycle: the load says it is Hue turn now; save, reopen: nothing said. *Fail:* a look whose colours differ at a glance, or a node marked unreached.
+
+**899. Spread under the hands and the desk.** (Mac) `party-trip`: turn the right hand (yaw). *Pass:* the bands widen and narrow as before. Turn the desk knob that was Spread (cc 23): from its middle up, as before; below its middle the bands turn the other way, and the load said so. *Fail:* a push that moves the bands twice as far as before.
+
+**900. The goldens.** (Mac) `uv run pytest -q -m golden`; then `uv run python tools/golden_frames.py --record --only party-trip,party-acid,hands-pinch,dial,palette-glass,wired-outputs,media-chain-faces`. *Pass:* before the record, only those looks differ (the GPU's rounding); after it, every golden passes. *Fail:* another look differs.
+
+## FR. Any knob takes a field (rows 1116–1121, 2026-11-24)
+
+Plan 67 §18. Headless: `tests/test_knob_fields.py` (every knob takes a field or says why; a field of 0 is the unwired knob; half a frame at one value, half at another; clamped or wrapped; the wire's depth saved and read; GRAPH's port, the drop on a knob's row, the depth menu; the FX pane), `tests/test_field_examples.py` (`field-knob` opens with no note, reaches, and draws the field), `tools/fx_sweep.py` (2886 renders, no byte moved). The example is in the Drive library's `loadable/field-examples/`.
+
+**895. A field on a knob.** (Mac, 1080p outputs) Load `field-examples/field-knob`. *Pass:* the wave is still around the middle and ripples more toward the edges; the sub band pumps all of it; the right hand slides the still middle across. Right-click the green cable into Wave, **depth ▸** → −0.25 and raise Wave's Amount: now strong in the middle, still at the edges; ⌘Z puts it back in one step. Save the patch and load it again: the depth is kept. *Fail:* a wave the same everywhere, a jump when the depth changes beyond the picture changing, a depth lost on a reload.
+
+**896. Dropping a field on a knob.** Add Line and Palette, wire the scene through Palette to All outputs, and drag Line's out onto Palette's **Hue turn** row. *Pass:* a wire `line → palette.hue_turn`, the port drawn on Palette's node once wired, Line lit (it reaches), and on the FX pane Line beside Palette in Run — the hue banded across the frame. Drag it onto **Mode** or **Anchors**: refused, in words (a choice; a count); onto Wave's **Drift**: refused (a rate). *Fail:* a field that does nothing, Line under "reaches nothing", or a refusal without words.
+
+**897. Old patches, unchanged.** (Mac) Open three saved looks with effects (`party-noita`, `kinetic-comet`, one of yours) on this build. *Pass:* each looks and moves exactly as before; GRAPH draws no new ports on their nodes. *Fail:* any look that differs.
+## FQ. Fed by nothing, one rule; a Colour generator (rows 1114–1115, 2026-11-25)
+
+R15 and plan 80. Headless: `tests/test_field_wire.py` (the builder, `unfed`, GRAPH and the FX pane agree for a Mandelbrot, Wave, Acid, Waveform and Rings, each wired onward with nothing in), `tests/test_fx.py` (`BROWSED_GROUPS`, the strip's line), `tests/test_unwired_thumbs.py`. Checked in the real app offscreen (`tools/app_driver.py`) on Mesa: nothing here was seen on the Mac.
+
+**893. Fed by nothing says so, a generator runs.** (Mac, GRAPH) Add a Mandelbrot and wire it alone into an output; add a Kaleidoscope and wire it into another output, nothing into its input. *Pass:* the Mandelbrot is lit and draws on its output; the Kaleidoscope is faint and its node says "fed by nothing — wire its input", its hover "wire a picture into it", its thumbnail "fed by nothing: the test card through it here"; the FX section lists it under **fed by nothing** (not "→ output N") and its strip says "fed by nothing — wire its input on graph". Wire the scene into its input: it lights, draws, and moves to "→ output N". A Waveform the same way says the same, its hover "wire a field into it". *Fail:* a faint Mandelbrot, or an effect listed under its output while it draws nothing.
+
+**894. A colour on the cylinder.** (Mac, GRAPH, the outputs on) Right-click the canvas → **effects…** → Colour (under generators); wire it alone into All outputs. *Pass:* it is lit and the outputs are red at once. Drag on the HSV square: across turns the hue round the wheel, up takes it from grey to full; the third knob (Value) darkens it to black. Route an LFO onto Hue: the colour cycles smoothly round and back to red with no jump at the wrap. Set Spin to 0.25: a full turn every four seconds; move Spin while it turns — the colour changes speed, never jumps. Say whether the square reads as the cylinder or a disc is wanted (row 1115). *Fail:* a dark or flickering output, a jump at the wrap or on a Spin step, a knob that does nothing.
+
+## FO. Trip warp taken apart (rows 1110–1112, 2026-11-24)
+
+Plan 67 §16. Headless: `tests/test_trip_patch.py` (the push is the formula; Amount 0 the picture; how near), `tests/test_field_examples.py` (`field-trip` opens with no note). The example is in the Drive library's `loadable/field-examples/`.
+
+**891. Trip warp taken apart.** (Mac, 1080p outputs) Load `party-noita`, then `field-examples/field-trip`, side by side if two decks are free. *Pass:* the same swimming rim and calm middle, the same zoom; the right hand deepens the swim, its depth changes the noise's size, the left hand its drift. Toward the corners the patch may swim a little more up and down (row 1110). Move the Point: the calm middle stays where it was (Rings is not wired to it) — wire the Point into Rings' `field` and it moves. *Fail:* a picture that differs at a glance in the middle third, or a frame rate that drops with the eight passes.
+
+## FN. Measure taken apart, a Point (rows 1104, 1106–1109, 2026-11-24)
+
+Plan 67 §15. Headless: `tests/test_field_wire.py`, `tests/test_wave_patch.py`, `tests/test_blocks_patch.py`, `tests/test_field_examples.py` (every example's nodes reach, on the canvas and the FX pane). The examples are in the Drive library's `loadable/field-examples/`.
+
+**889. One Point, many measures.** (Mac, GRAPH) Load `field-examples/field-rings-lens`. *Pass:* Point → Rings → Displace, all lit, green cables; Rings' knobs are Scale and Out only, and each changes the picture. Right-click the canvas, add a Spokes, wire the same Point into its `field` and Spokes into a second Displace on another output: drag Point's X and both move together. Add a Cells: every knob (Scale, Aspect, Group, Rule, Spread, Pairs) changes its thumbnail; Out place shows a small red-green ramp in every cell. *Fail:* a knob that does nothing, a node drawn faint while wired.
+
+**890. Nothing reaches nothing.** (Mac) Load each of the five `field-examples`, and open the FX section with each field node selected. *Pass:* no node says "reaches nothing"; each sits under Run. *Fail:* any field node faint, or "it reaches nothing — wire it on graph".
+
+## FM. Blocks taken apart (rows 1103, 1105, 2026-11-24)
+
+Plan 67 §14. Headless: `tests/test_blocks_patch.py` (every Blocks choice and pair, three times, one pass per node; every saved Blocks look through the renderer), `tests/test_field_examples.py` (`field-blocks` opens with no note, its routes live), `tools/fx_sweep.py` (Blocks byte for byte on the shared cell pieces). The example is in the Drive library's `loadable/field-examples/`.
+
+**887. Blocks taken apart.** (Mac, a sub band playing, 1080p outputs) Load `distort-blocks-turn`, then `field-examples/field-blocks`, side by side if two decks are free (one on air, one off). *Pass:* the same checkerboard snapping quarter turns, the same response to the sub band and the right hand; the left hand grows the cells in both Measures together; on the canvas five nodes and their green cables. Then set both Measures' Pairs to across and Cell action's Action to swap: whole cells trade places. Wire Measure.2 straight into an output: each cell a small red-green ramp. *Fail:* a picture that differs at a glance (at another frame height the cells differ in size, row 1103: Blocks' Cell is px), cells torn at their edges, or a frame rate that drops with the five passes.
+
+**888. Cell action's half frame heights.** (Mac) In `field-blocks`, drag Displace's Amount down from its top (0.5) to 0.25. *Pass:* every cell moves half as far (a turn becomes a lean), smoothly, nothing jumps; at 0.5 again, the Blocks picture. Say whether a Displace that reaches 1 is worth a migration of the routes on it (row 1105).
+
+## FL. The field wire (rows 1096–1102, 2026-11-23)
+
+Plan 67 F1. Headless: `tests/test_field_wire.py` (types, directives, the wire checks in words, the build, raw values, the grey, off, Displace by a field, the canvas's ports and cable, the thumbnail), `tests/test_field_lib.py`, `tests/test_field_examples.py`. The examples are in the Drive library's `loadable/field-examples/`.
+
+**881. A field cable on the canvas.** (Mac, GRAPH) Load `field-examples/field-rings-lens`. *Pass:* Measure's cable into Displace's `field` port is green, distinct from the red picture cables and the purple masks, at the stage's distance; Measure's node has no picture input. *Fail:* a field cable you cannot tell from a picture cable.
+
+**882. A picture refused, in words.** Drag the scene's output onto Displace's `field` port. *Pass:* the drag goes red and the words name To field; drag it onto To field's input and To field onto `field`: it lands. *Fail:* a silent refusal, or a picture accepted into a field port.
+
+**883. Seeing a field.** Wire Measure straight into an output, and look at its thumbnail and its tile in the effect picker. *Pass:* grey about the middle — mid-grey where the field is 0, lighter where it is positive, darker negative; the direction field coloured (red across, green up). *Fail:* black, white, or a different picture in the three places.
+
+**884. The three examples on stage.** (Mac, a sub band playing) Each of `field-rings-lens`, `field-line-shear`, `field-self-bend`. *Pass:* each does what its Markdown says, with the sub band and the hand on the knobs it names; Amount 0 is the plain picture. Read each Markdown: is it enough to rebuild the patch from scratch? *Fail:* a patch that does not move, or a Markdown that names a knob that is not there.
+
+**885. What a field costs.** (Mac, 1080p outputs, SYSTEM page) `field-rings-lens`. *Pass:* no drop in the frame rate with two fields held. Note the numbers (row 1097: a field held is 33 MB at 1080p). *Fail:* a cost that shows.
+
+**886. Wave taken apart.** (Mac, a sub band playing) Load `distort-wave-ripple`, then `field-examples/field-wave`, side by side if two decks are free (one on air, one off). *Pass:* the same ripples, the same response to the sub band and both hands; on the canvas five nodes and their green field cables; switching Waveform's Shape to square still looks like Wave's slabs (the odd edge pixel is row 1101's). Then wire the Waveform straight into an output as well: grey rings, moving. *Fail:* a picture that differs at a glance, or a frame rate that drops with the five passes.
+
+
 ## DY. The Mandelbrot (rows 872–881, 2026-11-19)
 
 Plan 63. Headless: `tests/test_mandel.py` (the maths against a float64 oracle, the shader against its float32 twin, the drives, the reference's lifetime, the tiles, the sizes). Frame times off the rig mean nothing, so every check here is the rig's. A restart after pulling (`FxChain.mandel` is a new field on a live object, and `mandel` a new module).
@@ -8872,9 +8938,334 @@ Setup for all: on GRAPH, add the **Mandelbrot** effect, wire `scene` into its im
 
 **678. A hand on c deep in.** At 10⁶× with **Steps** at 4096, a hand on **c drive x**. *Pass:* the picture keeps the frame rate while c moves (the reference is computed every frame c changes). *Fail:* a stutter: say at which Steps it starts (the bench's `ref ms`).
 
+## FH. Black is clear (rows 1063–1074, 2026-11-22)
+
+Plan 87. Headless: `tests/test_black_is_clear.py` (the section's `keys`, the knobs, the build's `KeyNode`, the node menu's edit, MEDIA by mouse, both passes against a numpy oracle, an unkeyed channel byte for byte the pass from before, the feather, a keyed Test card over the scene, `screen`). The look, the feel of the knobs and the cost on the rig are the hand checks'.
+
+Setup: a clip with a black ground (fire, smoke, particles on black) in channel A; on GRAPH, `channel.a → composite.over`, `scene → composite.under`, the composite into All outputs, a shape in the scene.
+
+**859. Black is clear on a channel.** MEDIA, channel A: **black is clear** on. *Pass:* the black goes; the fire is over the shape; the picture is unchanged where it is bright; GRAPH's menu on Channel A shows it checked. Off again: the black rectangle is back. *Fail:* any change with it off, or a dark halo round the fire with it on.
+
+**860. Level and softness by hand.** Level 0 → 0.2, then soft 0 → 0.5. *Pass:* level eats into the darks smoothly; soft 0 is a hard edge, higher a gentler one; pure black stays clear throughout.
+
+**861. Keep colour.** Keep colour off, then on, on smoke. *Pass:* on, the thin smoke stays as bright over the shape as it was over black; off, it dims at its edges. Say which the show wants by default.
+
+**862. Feather.** Feather 0 → 16 px on a hard-edged still. *Pass:* the edge softens, nothing shifts, and SYSTEM's line for the node rises a little only while the feather is above 0.
+
+**863. The backdrop.** The `channel to backdrop` starter, the backdrop keyed from its menu. *Pass:* the backdrop's black shows the desktop or ground; the backdrop fader still fades it.
+
+**864. Laid screen.** The composite's menu → **laid screen**, nothing keyed. *Pass:* the clip's black adds nothing, its brights lighten the shape and never clip to a flat white where add would.
+
+**865. A generator.** Add the Test card (and then the Mandelbrot) from the picker, `scene → testcard.image`, the card into the composite's `over`; its menu → **black is clear**. *Pass:* the shape shows between the card's lines (the Mandelbrot: through its black inside); the knobs are on its selection. *Fail:* the card still covers the shape.
+
+**866. An old patch.** Load a loadable patch saved before this branch. *Pass:* it looks exactly as it did, nothing keyed; save it: the file is unchanged.
+
+**867. The scene and an effect keyed.** Key the scene from its menu, over a channel in a composite (channel under, scene over), then an effect after the scene instead. *Pass:* the channel shows wherever the scene (then the effect) is dark; ⌘Z takes each key off in one step.
+## FB. An endless, centred fractal dive (rows 1010–1017, 2026-11-22)
+
+Plan 81. Headless: `tests/test_fractal_dive.py` (every fractal dived sixty levels at a fixed rate, and the sponge and the 5-cell three hundred: no re-root moves a point; the cell's middle stays near the screen's or, holding a point, the point never leaves it; a negative rate back to the whole shape; a grabbed shape dived into; the param routed, saved and loaded). The before/after pair and the alternative are in `plans/assets/81-fractal-dive/`, rendered offscreen on Mesa's software GL, not the rig. A restart after pulling.
+
+Setup for all: VIEW → shape **Menger sponge** (3D → Fractals); **Dive** is the first slider of the FRACTAL section, above **Detail**.
+
+**810. An endless dive.** **Dive** at +1 for two minutes, the shape turning. Then route an LFO to **Dive**, a saw, then a sine. *Pass:* it goes in and never stops; no jump at any level or at the saw's wrap; the picture stays full and centred on what it dives into, not sliding off to one side as before (`before.mp4` beside `after.mp4`). On the sine it dives in and climbs out smoothly. *Fail:* a jump, a stall, the screen half empty, or the picture creeping toward an edge.
+
+**811. Climbing out.** Deep in (a minute at +2), set **Dive** to −2, or a hand on it. *Pass:* it climbs out level by level to the whole shape, centred at zoom 1, and stops there however long the rate stays down. Back to +2 dives in again. *Fail:* a jump, a shape that comes back off centre, or one that keeps shrinking past zoom 1.
+
+**812. The cell's middle (row 1012, the owner's: "cell").** Dive at +1 into the sponge, the 5-cell and the Cantor dust. *Pass:* the screen stays full and centred on the middle of the cell it goes into, level after level; the steer from one cell's middle to the next reads as part of the dive, not a slide toward an edge. *Fail:* a jump, a half-empty screen, or a steer that reads as drift.
+
+**813. A pan and a grab during a dive.** Diving at +1, pan with the stick, then (the grip on, plan 60) grab inside and pull, turn, let go. *Pass:* the pan moves the view and stays moved; the grab moves the space as before (DZ 685); the dive goes on about the middle of the screen; nothing jumps. *Fail:* a pan the dive takes back, a jump at a re-root while held, or a dive that leaves the middle.
+
+**814. Saved with a dive rate.** **Dive** at +0.5 deep in, save the look, load another, load it again. *Pass:* it opens in the same cell (row 889) and goes on diving at once at +0.5. A look saved before plan 81 opens with **Dive** at 0, and a look that is not a fractal saves no dive at all (its file unchanged). *Fail:* the rate lost, or a dive that does not start.
+
+**815. The settle's cost on the rig.** The SYSTEM page's frame time, diving at +2 into the **Sierpinski 5-cell**, the **Cantor dust** and the sponge, faces off, at the show's output size, against the same fractal held still. *Pass:* the frame rate holds; note any spike at a level (a re-root searches the cells; a cloud machine put the worst frame at about 4 ms). *Fail:* a dropped frame at each level.
+## FG. The loader's units note and node mode's dropdowns (rows 1060–1062, 2026-11-22)
+
+Plan 86. Headless: `tests/test_retaper.py` (the note, end to end through a load and a save), `tests/test_nodemode.py` and `tests/test_node_desk.py` (the fill, a knob on a dropdown over a fake APC40), `tests/test_node_mode_pad.py` (a pad's dropdowns on its buttons, over a stand-in pad). Hot reload is enough for `loadable` and `nodemode`; a restart is safe.
+
+**855. A hand-written patch says what it rescaled.** Copy a loadable patch with a route onto an effect's amount (Wobble's, or Acid's Bend), delete its `"units"` key, set that route's depth to 0.12, and open it. *Pass:* the strip says "no "units" marker, so read as a file from before the effect tapers: … rescaled" with "(+n more)" if it has other notes; the patch's notes list names the route, 0.12 and the new depth, and the marker to add. Save it and open it again: no note. Open a patch from the library (marked): no note. *Fail:* no note, a note on a marked file, or a depth that differs from what it was before this change.
+
+**856. A desk knob on a dropdown.** (APC40) Select a node with dropdowns and only a few continuous params (an LFO: Shape and Sync after its faders; Wave has ten faders and four dropdowns, which also fits the desk), and put the desk into node mode on it. *Pass:* the continuous params are on the first knobs as before, the dropdowns on the knobs after them, labelled on the on-screen desk and drawn as node-mode cables; turning a dropdown's knob steps through its choices in the menu's order, the panel's dropdown follows, and the ring stands at the choice; turning it back returns; a dropdown already on a desk row keeps that row and fills no knob. *Fail:* a knob that skips a choice at the ends, a ring that drifts from the choice, a jump when the knob is first touched.
+
+**857. A patch pointed before keeps its map.** Open a patch saved with node mode on (the corpus has none; point one, save, quit, pull this change, open). *Pass:* every knob that held a continuous param holds the same one; only knobs that were empty may now hold a dropdown, and a patch-layer desk row on such a knob is under node mode until you leave. Say whether that last part is acceptable on the patches you play. *Fail:* a continuous param on another knob than before.
+
+**858. A pad cycles dropdowns on its buttons (row 1062).** (an Xbox pad, then a Joy-Con) Point the pad at Wave (or an LFO). *Pass:* the sticks and triggers hold its faders as before; its four dropdowns (Wave blend, along, push, shape) sit on the free buttons in order: on an Xbox pad Wave's ten faders take the sticks, triggers and four pairs (RB/LB among them), so the dropdowns start at the stick clicks; on a node with fewer faders they start at LB. Each is outlined in the pad window and drawn as a node-mode cable; each press of the first one moves Wave blend to its next choice, the last wrapping to the first, the panel's dropdown following, and it stays when you let go; Guide and any button with a row of its own (the chase, a save) do what they did. On a Joy-Con the dropdowns go on the buttons it has. *Fail:* a dropdown that springs back on release, skips a choice, or a button that lost its own job.
+## FA. Mandelbrot fixes (rows 1000–1007, 2026-11-22)
+
+Plan 80. Headless: `tests/test_mandel.py` (the unwired node through the real renderer; the settle colour against the float64 oracle and the GPU against its float32 twin; the measured drives; the packed border pass and the resting skip). The bench ran on this M3 Max, so its numbers are the rig's. Everything below is for the owner's eye and hand.
+
+Setup for all: on GRAPH, add the **Mandelbrot** effect and wire it into an output. Wire nothing into it. For colour, put a **Palette** in gradient mode after it, or set **Output** to ramp.
+
+**800. It draws with nothing wired in.** The Mandelbrot wired only into an output. *Pass:* the set shows at once, with no note; switching it off shows the ground; wiring `scene` into it changes nothing at mix 1. *Fail:* black, or a note that it reads nothing.
+
+**801. The coloured inside deep in.** **Inside** coloured, at the seahorse (Centre −0.743643887037151, 0.131825904205330): Zoom 1e6 and then 9e6, **Steps** 6000. Turn **Cycle** from 64 up to 1024. Then the whole set at Zoom 1, **Tier** direct. *Pass:* each minibrot and bulb shows smooth rings round its centre, finer toward its edge, with no flat grey fill, no rectangular blocks and no flat discs. The rings' spacing follows Cycle, and the whole set looks like the direct tier's. *Fail:* blocks, a flat fill where there were rings, or a seam where the tier changes. Note how slow-settling or unsettled points read: one flat colour, the cap's.
+
+**802. c on a Julia slice.** **Slice** 1, Zoom 1.7, c −0.8 + 0.156i (the owner's patch). Route a knob or a hand onto **c drive x** at depth 1. *Pass:* full throw moves the set fast but followably, about 0.07 of c a second here. Then zoom to 50× and the same: slower in c but about as lively on screen. *Fail:* it tears the set apart in a blink, or barely moves. Note the depth that feels right: TERM_RATE (0.1) is set from it.
+
+**803. z₀ on the Mandelbrot slice, and a tilt.** Slice 0 with a hand on **z₀ drive x**; then **Slice** 0.5 with hands on both drives. *Pass:* the set morphs at a pace like a pan, never in a blink, and pan and Dive feel as before. *Fail:* a lurch when a drive starts, or the rate jumping as you hold it.
+
+**804. The bench.** `uv run python tools/mandel_bench.py --owner`. *Pass:* GPU names the M3 Max, and the lines sit near this run's: direct 1.5e4 3.1 ms, perturbation 1.5e4 5.1, 4e5 9.3, 1e7 14.9, the skip at 3e6 12.8 on and 27.4 off, coloured 1e6 47 and 9e6 90. *Fail:* any line far above, or the skip slower on than off.
+
+**805. The skip rests and wakes.** SYSTEM page, the Mandelbrot's GPU line, **Skip black** on, the inside black. The whole set at Zoom 1, then Dive into the seahorse past 3e6. *Pass:* at Zoom 1 the line matches Skip black off. Past 3e6 it drops to about half of off within a moment of arriving, and the picture never changes as it switches. *Fail:* on costs more than off anywhere, or the inside flickers.
+
+**806. The tier switch after the rewrite.** Dive steadily from 1× through 10⁴× to 10⁸× into the seahorse valley, inside black and then coloured. *Pass:* no seam, flash or shift at 10⁴×. *Fail:* any of them.
+
+**807. Every power deep in.** **Power** 3, 5 and 8 at 10⁵×, on a boundary. *Pass:* the picture is detailed and steady, with no speckle or flat glitch regions, and the frame rate is near Power 2's. *Fail:* speckle, a wrong-looking set, or a large cost.
+## FC. Control widgets (rows 1020–1029, 2026-11-22)
+
+Plan 82. Headless: `tests/test_control_widgets.py` (the parse, the shapes, the ticks; a pad, a knob and a bipolar fader driven by `tests/ui_driver.py`). The pictures in `assets/82-control-widgets/` were made on Mesa's software rasteriser; nothing here was seen on the Mac. Hot reload carries it: no new module, no new field on a live object. While playing, note answers to the plan doc's open style questions (`82-control-widgets.md`, "Open style questions"): sizes, throws, the detent's pull, the ticks' look.
+
+**820. Bipolar faders.** (Mac, the trackpad) Open Kaleidoscope's strip. *Pass:* Swirl rests with its thumb in the middle and no fill; dragged right it fills red from the middle rightward, left leftward; dragged back near the middle it settles on 0.00 without fiddling; Ctrl+click and type 0.01: it stays 0.01. The effect's speed fills from its stop the same way. *Fail:* a fill from the left end, a detent you can't feel, or one that grabs a value you meant to set.
+
+**821. Unity faders.** Kaleidoscope's Zoom, Blocks' Aspect and Hue cycle's Saturation. *Pass:* each rests in the middle at 1, with a notch there; turned down it fills leftward from 1, up rightward; a drag near 1 lands on 1. Prism's Rim (rests at 1 but is no multiplier) fills from the left. Say if another fader wants a detent (row 1022). *Fail:* a unity fader filled from the left, or a notch away from 1.
+
+**822. Ticks.** Kaleidoscope's Segments (2–16), Zoom burst's Taps (4–32), Bloom's Taps (8–96) and Wave Table's Blades (1–5), in the side pane at its narrowest and widest. *Pass:* a tick a step under each track where they fit, evenly thinned where they don't, both ends ticked, never a smear; the thumb lands on a tick at every value. *Fail:* ticks that crowd into a grey bar, or a thumb between ticks.
+
+**823. A pad on a trackpad, at a distance.** (the rig's display, the stage's distance) Prism's Centre pad, then Wave's and Wave Table's Offset. *Pass:* the square reads at once as "the point on the screen"; a tap anywhere puts the dot there, a drag carries it, and the effect's centre follows on the output; ⇧ held moves it finely; you can see the dot without looking for it. Right-click each knob: Learn and the routes are there, one param each. *Fail:* a missed tap, a dot hidden under the finger's ring, a pad too small to aim on.
+
+**824. The volume.** Zoom burst's Burst. *Pass:* drag the square: the burst's centre moves; turn the third knob up: the halo grows and the smear reaches further; double-click the X knob: the centre returns to the middle. A saved patch with Zoom burst loads with its centre and amount as they were. *Fail:* a halo that doesn't follow Amount, or a value moved by a load.
+
+**825. Modulation on a pad.** Route an LFO onto Zoom burst's Centre X (and a hand onto Centre Y). *Pass:* a white dot moves with the lanes, a line from the red dot (where you set it) to it, the knobs' white ticks move, the readouts go red; drag the pad while it rides: the red dot moves, the white one rides about it. *Fail:* the red dot moving with the LFO, or no sign the lane is there.
+## FE. GRAPH: GPU cost at a glance (rows 1040–1045, 2026-11-22)
+
+Plan 84. Headless: `tests/test_gpu_cost.py` (the easing and the ranking, pure; each kind of node's mark; the renderer says what each node made only while asked, and the outputs are the same bytes; off, no push and no badge; the chip never saved). The screens were drawn on Mesa's software rasteriser, so every time in them means nothing; every check here is the rig's. Hot reload is enough.
+
+**840. Rugged Doctor at the floor.** (Mac, the rig, the show on the outputs) Load Rugged Doctor, open GRAPH and light **gpu cost**. *Pass:* one or two nodes glow white with "#1" and "#2" badges, and the line under the head names them with the frame's total; that total is near the frame's time on SYSTEM. Note the three costliest and their times here: they are the answer to plan 66 §3's first item. *Fail:* a total far from SYSTEM's, or a white node that removing does not speed up.
+
+**841. Read at the stage's distance.** (Mac, the panel on its display, stepped back to where you play from) Chip lit, the canvas at the zoom you use. *Pass:* you can tell the costliest node from across the room by its border alone, and read the badges at a normal zoom; every node's title is still legible on its tinted ground. *Fail:* a badge you have to lean in to read at the zoom you use, or a title lost on its ground.
+
+**842. Holds still, follows in a second.** Chip lit on a steady show. *Pass:* the badges' numbers drift by hundredths, no node's colour flickers and no two badges trade ranks back and forth. Then raise a costly effect's knob (Bloom's radius, a Blocks cell count): its mark follows within about a second. *Fail:* flicker, ranks swapping every frame, or a mark that takes several seconds.
+
+**843. Made nothing.** Chip lit. Switch a wired effect off (with no value cable on it, it goes onto its area's idle line: open the line to see it); flip a switch node to its other input; add an effect from the picker on no wire. *Pass:* each says **made nothing** with a grey border (the effect off, the branch behind the unpicked input, the faint new node), never "0.00 ms"; switch them back and each returns at its time. A switch, the pattern, the shape and the hands have no badge (their time is the scene's or their consumer's). *Fail:* a node that made nothing reading as cheap.
+
+**844. Off costs nothing.** (Mac, a heavy patch) SYSTEM's frame time with the chip never lit, then lit, then off again. *Pass:* off again is the same as never lit; lit costs no more than the noise. *Fail:* a frame-time step that stays after the chip is off.
+
+**845. Two decks.** Switch the panel to the deck off air, chip lit. *Pass:* the marks and the line are that deck's patch's (its own nodes and times); back on air, the on-air deck's. *Fail:* one deck's times on the other's nodes.
+## FF. The hands' show look (rows 1050–1053, 2026-11-22)
+
+Plan 85. Headless: `tests/test_ghost.py` (the look's values, the bare state neutral) and `tests/test_set_hands_look.py` (the dry run, the backup, the writes, the wires, the load notes, a second run, the app-open refusal), on tmp copies of corpus patches. Nothing here was seen on the Mac. A restart after pulling.
+
+**850. A new patch's hands.** (Mac, the tracker on) Launch, then **New patch**. *Pass:* both hands show as BONES, PLAIN, at half opacity; HANDS shows Ghost hands on, opacity 50%, style BONES, material PLAIN. Add a second hands node on GRAPH: its hands show the same. *Fail:* hands off, GLASS, or 35% / 60%.
+
+**851. The library run.** (Mac, Hyperspace closed on both Macs) `uv run python tools/set_hands_look.py`, then `uv run python tools/set_hands_look.py --apply`. *Pass:* the dry run lists every patch in every era folder and writes nothing; `--apply` prints a backup path first, and that folder holds the whole library; a second dry run says every patch is already the show look; Drive syncs the files to the other Mac. Note every "left:" line: an answer for the owner. *Fail:* a patch missing from the list, a write with no backup, or a second run with something to do.
+
+**852. A patch whose hands were unwired.** (Mac, after 851) Load a patch the run said it wired. *Pass:* the hands show on the outputs and the guide over them; GRAPH shows the hands layer lit, wired into All outputs' hands and guide; the rest of the patch looks as before. *Fail:* no hands, or a wire you don't expect.
+## FD. Save and load live (rows 1030–1035, 2026-11-22)
+
+Plan 83. Headless: `tests/test_save_live.py` (driven by the mouse: one click saves a new file in the loaded patch's folder that loads back equal, a second never overwrites, the name on the chip; a 40-entry playlist inside the screen, scrolled by the wheel, its row on air in view, its rows a trackpad's size). Nothing here was seen on the Mac. Hot reload is enough: no new field on a live object.
+
+**830. Save as in one press.** (Mac, the trackpad, a live set) On GRAPH, load a patch with **load…**, change something, then press **save as** beside it. *Pass:* one press; the chip reads "saved <name> 2" in red for a few seconds, then "save as" again; the footer names it and the pad it took; **load…** shows the new file beside the old one, and the old file is as it was. *Fail:* a dialog, a second click, a file written over, a name you can't read from where you stand.
+
+**831. In an era folder.** Load a patch from a folder such as `4-install-nov/distort/`, press **save as** twice. *Pass:* two new patches, `… 2` and `… 3`, in that same folder. *Fail:* a save at the library's top, or in another folder.
+
+**832. Learned to a button.** Right-click **save as** → Learn desk, press a desk button (or a pad button). Press it during a set. *Pass:* each press saves a new patch, as the chip does, and the footer says its name. *Fail:* no Learn in the menu, or a press that saves over a patch.
+
+**833. Nothing loaded.** Start a fresh deck (the PRESET strip's **new**) and press **save as**. *Pass:* a `PATCH <n>` at the library's top level. Say whether that is where you want it (row 1032). *Fail:* nothing saved, or an error.
+
+**834. A long playlist scrolls.** Make a playlist of forty entries (or open a long one) and open the **playlist** chip. *Pass:* the popup ends on the screen; the entries scroll under two fingers on the trackpad; every dwell field and × is easy to hit; the add list stays in view under them. *Fail:* rows off the bottom of the screen, or targets too small to hit at the rig.
+
+**835. The entry on air stays in view.** Play that list with short dwells (10 s), the popup open. *Pass:* each new entry on air is scrolled into the list's middle as it goes on, marked ▸ in white; scroll away by hand and the list stays put until the next entry goes on air. Close and reopen the popup: it opens on the entry on air. *Fail:* the playing row out of view, or the list fighting your scroll between advances.
+## FI. Save as ▾: by name and to a place (rows 1075–1080, 2026-11-23)
+
+Plan 88. Headless: `tests/test_save_live.py` (the ▾ joined to **save as** and its two items, by the mouse; a typed name saved in the loaded patch's folder that loads back equal and takes a pad; a taken name refused with the field still open; the dialog's place mapped to a name, a new folder, a place outside the library and a file already there refused; the native save dialog asked on the loaded patch's folder). The app was driven under Xvfb (the menu, the field, a save). ImFileDialog's save mode was not seen: on the Mac it is.
+
+**868. The ▾.** (Mac, the trackpad) On GRAPH, beside **save as**, press ▾. *Pass:* a small menu: **save as name…**, **save to location…**; press **save as** itself: one press saves as before (row 1030), and its right-click still has Learn. *Fail:* the menu on the chip itself, or one press no longer saving.
+
+**869. Save as name.** Load a patch in a folder, ▾ → **save as name…**, type `closing look`, Enter. *Pass:* the field shows `moo 2` selected and your typing replaces it; the chip reads "saved closing look"; **load…** shows it in the loaded patch's folder; it took the next empty pad. Esc or × closes the field without saving. *Fail:* the field elsewhere than the deck row, a save in another folder.
+
+**870. A taken name.** ▾ → **save as name…**, type the loaded patch's own name, Enter. *Pass:* the footer says it is taken; the field stays open; the old file is as it was. *Fail:* a file written over or the field closing.
+
+**871. Save to location.** ▾ → **save to location…**. *Pass:* the file dialog opens in the loaded patch's folder (with nothing loaded: `My Drive/Hyperspace/loadable`); step into another era folder or make a new one, type a name, save: the patch is there, loaded, on a pad, and the chip names it. *Fail:* the dialog opening somewhere outside the library, or the save landing elsewhere than picked.
+
+**872. Outside, and over a file.** In that dialog, save to the Desktop; then again on an existing patch's file (say yes to "Replace?"). *Pass:* both refused on the footer, nothing written. *Fail:* a file outside the library, or a patch written over.
+
+## FJ. An effect's slots, no copy node (rows 1081–1086, 2026-11-23)
+
+Plan 89. Headless: `tests/test_effect_slots.py` (the migration, the ladder, a fragment, three slots of one effect drawn on GL), `tests/test_graph_edit.py` (add, remove, close up, delete), the goldens (every through golden recorded with copies draws byte for byte through slots).
+
+**873. One node, one set of knobs.** (Mac, the trackpad) On GRAPH, right-click an effect → **add slot**. *Pass:* the effect's node grows a second row of ports (`image 2`, `aux 2`, `2` out); wire a picture into `image 2` and `2` into a window: that window shows the effect on that picture; selecting the node shows one set of controls, and turning a knob bends both pictures at once. *Fail:* a second node, an empty side panel, or a knob that bends one picture only.
+
+**874. Remove and paste.** With three slots wired, the effect's menu → **remove slot 2**. *Pass:* what fed slot 2 now feeds what it fed; slot 3's cables are now on slot 2's ports; ⌘Z puts it back. Then ⌘C on the effect and ⌘V: a fourth row of ports on the same node. *Fail:* a cable lost, or a new node from ⌘V.
+
+**875. An old library.** Open a patch saved before this build with a "hands through the effects" window or a copy node. *Pass:* the strip says it was migrated to `/12`; the window draws as before (compare with the other Mac before it updates); the effect's node carries the slot; save and reopen: the same. Then, on the Mac the goldens were recorded on, `uv run pytest -m golden tests/test_golden_frames.py` (the container that built this draws on llvmpipe, where the byte-for-byte golden test skips). *Pass:* every golden byte for byte. *Fail:* a missing picture, a dropped wire, a copy node on the canvas, or a golden that moved.
+
+## EB. The FRACTAL section (rows 902–905, 2026-11-20)
+
+Plan 64. Headless: `tests/test_ui_pane.py::test_the_fractal_section_draws_its_controls_inside_the_pane` (every control drawn, inside the pane, at every layout) and `tests/test_fractal_grab.py` (Detail, Reach and Near change what is drawn, To the top, saved with the look). A restart after pulling (new fields on `ViewState`).
+
+Setup for all: the sections menu → **fractal**, VIEW's shape a fractal.
+
+**699. The section.** *Pass:* it says the shape, how many levels in, inside or outside, and the zoom, changing as you dive; Detail, Reach, Near, Additive and To the top are all there without scrolling; on a cube it says how to pick a fractal and shows no controls. *Fail:* a control missing, cut off, or a readout that doesn't follow the dive.
+
+**700. The controls, by eye.** A few levels into the Menger sponge and the 5-cell: drag **Detail** up and down, then **Reach**, then **Near**. *Pass:* Detail makes the cells split finer or coarser; Reach draws further into the shape or less; Near lets cells come closer before they dissolve, or fade sooner; none jumps or flickers, and the frame rate holds at the top of Detail on the rig. Save the look, load another and back: the three are as you left them. Say what ranges you want. *Fail:* a slider that does nothing, a jump, or a value not saved.
+
+**701. To the top.** Deep in, turned: press **To the top**. *Pass:* the whole shape, centred, at zoom 1, still turned as it was; a grabbed fractal comes home. *Fail:* a dive left behind, or the turn lost.
+## FP. The snub icosidodecadodecahedron (row 1113, 2026-11-24)
+
+Headless: `tests/test_catalog.py` (the counts, six faces at every corner, every edge on two faces, the circumradius ½√(ρ⁴ + 2) edges against the plastic number found on its own, a pentagram filled once), `tests/test_render.py::test_only_a_shapes_corners_are_dotted`, `tests/test_shapes4d.py` (its recorded digest). A restart after pulling (a new shape).
+
+**892. The snub icosidodecadodecahedron.** (laptop, VIEW) Open the Shape menu's 3D part, **Star polyhedra**, and pick **Snub icosidodecadodecahedron** (last in the group). Turn Faces on, then XZ and YZ, and let it turn; then Points off and on. *Pass:* the header reads `3D · 60V 180E · | 5/3 3 5`; a ball of crossing faces with twelve five-pointed stars standing out, each filled right into its middle, among triangles and pentagons; red dots only where edges meet — none at the five points inside each star where its edges cross; it turns the same with the W planes on. Say whether it reads as the picture it was asked for (Wikipedia's, the stars red). *Fail:* a star filled only at its tips or brighter in its middle (filled twice), a red dot inside a star, or a header saying 120V.
+
+## GE. A slim GRAPH head (row 1160, 2026-11-24)
+
+Headless: `tests/test_graph_head.py` (a shut menu builds nothing, every verb under its id, the chip's words, every chip and warning inside the page at three widths, no message moving the canvas).
+
+**940. The head with less on it.** (laptop, GRAPH, the window wide and then narrow) Edit for a few minutes: open **areas** and jump; open **canvas**, switch patch only and gpu cost, drag output behind's slider; refuse a cable and read the warning. *Pass:* nothing used every minute is behind a menu; the canvas chip tells you why nodes are missing without opening it; both menus open under their chips and a click on the canvas shuts them. Say whether a control should come back out. *Fail:* a warning cut or not seen, the canvas jumping as a message comes or goes, or a chip past the page's edge.
+## GF. The delay's stack: Read, Trail, Curve, the linear key (rows 1171–1174, 2026-11-26)
+
+Headless: `tests/test_delay_stack.py` (Read at each step back, a fraction blended or nearest, past what it keeps its oldest, the delay's rate kept, a depth driven down kept, a slit-scan's two moments, Trail by age, a stack port refusing anything but a delay), `tests/test_curve_and_ramp.py` (Curve is the old contrast, the linear ramp is peak); `tools/drive_stack.py` (the three examples in the app: nothing unreached, the delay's four knobs on the pane). Speed is the Mac's to say: off it, GL is software.
+
+**959. A deep delay costs what it should.** (Mac, GRAPH, **gpu cost** on) Load `field-examples/stack-trail`, then raise the delay's **depth** to 64 and its rate to every frame. *Pass:* the trail lengthens; `delay(write)` and Trail on SYSTEM stay under a millisecond at the window's size; the frame rate does not move. Lower depth to 4 and back to 16: the trail shortens and comes back at once (a stack only grows). *Fail:* a stall at a depth change, a dropped frame rate, or an empty trail for more than a moment.
+
+**960. An echo and a slit-scan.** (Mac) Load `field-examples/stack-echo`: a ghost of the shape two thirds of a second behind; push the sub band and the ghost falls further back. Load `field-examples/stack-slit`: the shape smeared through time across the frame; lift your right hand and the direction turns. *Pass:* both as their Markdown says, smooth (Between on blend), no seam or flicker at the frame's edges. *Fail:* a ghost that jumps between moments, a slit that tears, or a black frame after a load.
+
+**961. A trail laid over.** (Mac) In `stack-trail`, set Trail's **lay** to over and key the scene (its menu: black is clear, **clear ramp** linear, level 0, softness 1). *Pass:* each copy covers the older ones only where it is bright — the old look-back's tracers. *Fail:* opaque copies (the black covering), or a trail that disappears.
+
+**962. Curve and the linear ramp by eye.** (Mac) Add a Curve after anything bright and sweep **shape** from −1 to 1: lifted, as is at 0, then only the brightest parts. Key a channel on MEDIA with **ramp** linear. *Pass:* Curve never touches pure black or white, and Invert keeps a see-through picture see-through; the linear key fades in evenly where the smooth one eases. *Fail:* a colour shift at Shape 0, or a key that is not see-through on black.
+
+## GG. The look-back retired onto public parts (rows 1175–1180, 2026-11-26)
+
+Headless: `tests/test_lookback_migration.py` (every mapping, rows and their ranges, echo pins, a second look-back, the master switch, the fragment ladder, the corpus whole, an old file through the library's own load and save), `tests/test_lookback_parts_exact.py` (the migrated chain against the old trail pass, to a level), `tests/test_matte_peak.py`, `tests/test_graph_starters.py`; `tools/lookback_proof.py` (each repository look-back through `main`'s code and this one).
+
+**963. A saved look-back by eye.** (Mac) Load `party-tracer` and `party-wake` from the corpus (or your own library's tracer looks, after 967) and `field-examples/stack-lookback`. *Pass:* the strip says the look-back is public parts now; the trail is the one you know — as long, as bright, held back by the shape the same — and the side pane shows a delay, a Trail, a keyed Fade and two Cuts; the hand rows on the trail (height, depth, roll) still move it. *Fail:* no trail, a trail brighter or shorter than before by eye, or a black window.
+
+**964. Matte on peak, linear.** (laptop, GRAPH) Add a Matte on the scene, **from** peak, **ramp** linear, key ⅛, soft ⅛, into a Cut's mask. *Pass:* the mask is white on the shape's lines and fades to black a quarter of the way down its brightness; smooth eases the same edge. A matte saved before (luma, smooth) looks as it did. *Fail:* any matte saved before that looks different.
+
+**965. The tracers starters.** (laptop, GRAPH) Right-click the canvas: starters ▸ tracers, then tracers + dream on a cable. *Pass:* a delay (8, 30 Hz), a Trail (add) and a composite (add) land in one undo step, the trail visible at once; a second tracers is its own three nodes. *Fail:* a refusal, or nothing drawn until a knob is touched.
+
+**966. Golden frames re-recorded.** (Mac) `uv run python tools/golden_frames.py` lists what moved: expect the states of `party-tracer`, `party-wake` (and their `history+hands` wiring), the fixtures `echo-faces`, `kinetic-clay`'s, and the signatures naming `lookback(cover)` (now `scene(cover)`); nothing else. Look at the contact sheet, then `--record --only` those. *Pass:* only those move, and by eye as 963. *Fail:* any other golden moving.
+
+**967. Your library, migrated.** (Mac) `uv run python tools/migrate_library.py` over a copy of `~/Hyperspace` (it backs up first). *Pass:* every file holding a look-back reads "public parts now", no "unknown id"; read the notes for rows on the gap (left out) and on the master switch; open three of them and compare with 963. *Fail:* an unknown id, a file that does not open, or a note you cannot follow.
+
+**968. The look-back is one group.** (Mac) Load `party-tracer`, then on GRAPH add starters ▸ tracers on a picture cable. *Pass:* each is one folded box, **look-back**, picture in and the wake out (the old file's also takes the occluder and the cover); `+` opens it to the delay, the Trail and the rest, and folding it again hides them; one undo takes the starter's group away with its nodes. *Fail:* the parts loose on the canvas, a second group, or a cable that goes nowhere when folded.
+
+## GH. The dream as an effect (rows 1181–1185, 2026-11-27)
+
+Headless: `tests/test_dream_effect.py` (the effect and its hook through the real renderer, a numpy worker), `tests/test_dream_migration.py` (every mapping, rows, ports, the master switch, the ladders, party-wake whole, old dream presets), `tests/test_graph_starters.py`; `tools/dream_proof.py` (each repository dream through the base's code and this one, a numpy worker in each recipe). torch is not in the cloud: everything with the real worker is here.
+
+**969. Dream on a picture.** (Mac, `[dream] enabled = true`) On GRAPH: starters ▸ dream on a picture. *Pass:* one folded box, **dream**, picture in and out; `+` opens Resize (keyed), Dream, Fade, Composite; the dream's node says its size and "a job or two late"; its knobs are on the FX pane's dream strip (no LOOKBACK page anywhere); at Hold 1 each frame is dreamed anew and follows the picture at once, at 0.05 it deepens and lingers. *Fail:* a black window, the dream over the whole frame where nothing is lit, or the node saying "no dream worker" with the worker on.
+
+**970. The worker's cost and its own tests.** (Mac) `uv run pytest tests/test_dream.py` (it skips without torch in the cloud), then `uv run python tools/dream_shots.py --preset party-wake` and with `--precision fp16`. *Pass:* the tests pass; the table's dream job p50 is what the status line says, the renderer's frame with the worker on within a millisecond of without; a smaller Resize (256) before the dream is faster by about its pixels. *Fail:* a failing worker test, a renderer frame that waits on the worker, or "step clamped" at Hold 1.
+
+**971. party-wake by eye.** (Mac, worker on) Load `party-wake` from the corpus. *Pass:* the strip says the dream is public parts now (and the look-back, as 963); the dream sits on the trail as before — a little sharper (512 against 408 × 256), its region fading with its picture (the linger merged into Hold, said); the hand rows that moved the dream (its brightness, the hue) still move it. *Fail:* no dream, a dream over the whole frame, or a row that no longer moves anything.
+
+**972. Golden frames re-recorded.** (Mac) `uv run python tools/golden_frames.py` lists what moved: expect `party-wake`'s states and the fixture `acid-scene` (its `present` graph holds a dream), and signatures naming `dream` (now an effect node); nothing else. Look at the contact sheet, then `--record --only` those. *Pass:* only those move, and by eye as 971. *Fail:* any other golden moving.
+
+**973. Your library, migrated.** (Mac) `uv run python tools/migrate_library.py` over a copy of `~/Hyperspace` (it backs up first). *Pass:* every file holding a dream reads "dream is public parts now" (or "was off … left out"), no "unknown id"; the library says once how many old dream presets it left in `patches/dream/`; open three dream looks and compare with how they looked. *Fail:* an unknown id, a file that does not open, a dream preset listed anywhere, or a note you cannot follow.
+
+**974. The starters as groups.** (laptop, GRAPH) starters ▸ tracers, tracers + dream, and dream on a picture twice. *Pass:* **trail** for the tracers, **dream** for the other three, each one undo step, each folded with its picture in and out; the second dream lands as its own parts. *Fail:* loose parts, a refusal of the second dream, or a group named look-back.
+
+**975. One live dream.** (Mac, worker on) With two dreams on (the two starters of 974), look at their nodes. *Pass:* one dreams; the other passes its picture through and says "one live dream at a time … holds it"; delete the first and the second dreams from the next frame. *Fail:* both flicker, or the second stays passing through.
+
+## GI. Time Displace as Read + a field (row 1186, 2026-11-27)
+
+Headless: `tests/test_time_displace_488.py` (#488's own shader as a fixture against `Line → Read.at`, to two levels).
+
+**976. A slit-scan by hand.** (laptop) Load `field-examples/stack-slit` and move: the frame is a smear of moments, the left edge the newest. Swap the Line on Read's At for Rings, then Spokes; turn the wire's depth down to 0 (an echo at At) and up. *Pass:* each is a time displace as #488's was — rings from the centre out, spokes round it — and nothing of #488's is missing that you used. *Fail:* a field that does nothing on At, or a look you could only make with #488.
+
+## GJ. The point cloud as a show's node (rows 1201–1209, 2026-11-28)
+
+Headless: `tests/test_cloud_node.py` (the node wired, posed and copied as the shape), `tests/test_cloud_migration.py` (an old show end to end, a cut wire, the backup), `tests/test_plan36_edges.py` (added, named, wired, deleted on GRAPH).
+
+**977. A cloud added and named by hand.** (Mac, a `kinect` or `cloud` device listed) On GRAPH, scene ▸ point cloud. *Pass:* the node says "no device: pick one on its menu" and draws nothing; device ▸ lists this Mac's cloud devices; picking one and wiring the node into `scene.geometry` draws its points; plugging a device in picks nothing by itself. *Fail:* a cloud drawn with no wire, or a device picked unasked.
+
+**978. A cloud posed and copied.** (Mac, 977's cloud wired) Turn its Yaw and Pitch, move its Pan, raise Instances to 4, then Layout to a 3D lattice. *Pass:* the cloud turns and moves as the shape does under Camera, and its copies lie on the shape's lattice; the shape does not move. *Fail:* a copy off the lattice, or the shape moving with the cloud's knobs.
+
+**979. An old show still draws its cloud.** (Mac, before `tools/migrate_library.py`) Open a show saved before this build with its Kinect listed. *Pass:* the strip says it was migrated to /13, the cloud draws where it drew, a cloud whose wire the show had cut stays undrawn; the first save leaves `<file>.bak-v12-clouds` beside the file. The `cloud/*` goldens pass on the gate Mac. *Fail:* a cloud missing or doubled, or no backup.
+
+## GK. The hand mask (rows 1210–1214, 2026-11-28)
+
+Headless: `tests/test_graph_handmask.py` (the polygon from synthetic hands through either camera, the pass, the node built and wired, its knobs, a cut by it).
+
+**980. A frame made with two hands.** (Mac, the Leap tracking both hands) On GRAPH, masks ▸ hand mask; wire `hands` into its `hands`, the scene into a cut's `image`, the hand mask into the cut's `mask` and the cut into output 1, with the hands layer over it as usual. Make a frame with both thumbs and index fingers. *Pass:* the scene shows only inside the four fingertips, its corners on them as the hands layer draws them, following the hands without lag; taking one hand away cuts everything; crossing or turning the hands never makes a bow-tie; `grow`, `feather` and `invert` do what they say. *Fail:* the polygon off the fingertips, a corner on the wrong finger, or a flicker as a hand fades.
+
+**981. Through the scene's eye.** (Mac, 980's wiring) Wire the hands into `scene.geometry` too, zoom the patch's eye in, and set `handmask.eye` to scene. *Pass:* the polygon's corners sit on the fingertips drawn in the scene; with `eye` layer they sit on the hands layer's instead. *Fail:* either eye off its hands.
+
+## GL. Any number of backdrops (plan 92 phase 1, row 1215, 2026-11-28)
+
+Headless: `tests/test_backdrops_numbered.py` (declared, drawn as the first at its alpha, its param, the picker, a delete, a spawn).
+
+**982. Two backdrops.** (Mac, GRAPH) Add **backdrop** from the picker on a show that has one, wire a channel into `backdrop.2.image`, the scene into `backdrop.2.scene` and `backdrop.2` into output 2; turn **Backdrop 2 alpha**. *Pass:* output 1 is as it was; output 2 shows the scene over the second picture at its own alpha; delete `backdrop.2` and output 2 shows the scene alone; save, reopen, and both are there. *Fail:* the first backdrop's alpha moving the second's, a second refused, or the show changing on reopen.
+
+## GM. The one world and a second camera (plan 92 phase 2, rows 1216–1219, 2026-11-28)
+
+Headless: `tests/test_scenes_numbered.py` (declared, the pins, two targets, the eye's orbit, one tesseract from two angles posed once, the picker, a delete, a spawn).
+
+**983. Two cameras on one tesseract.** (Mac, GRAPH) On a show with the shape in the scene, add **scene** from the picker: `scene.2` appears seeing what the scene sees. Wire `scene.2` into output 2 and turn **Eye 2 yaw** to about 60°, then **Eye 2 pitch**. *Pass:* output 1 is as it was; output 2 shows the same tesseract, turning in step with output 1, seen from the side and then from above; **Eye 2 distance** moves only output 2; hands wired into both scenes are seen from both sides; delete `scene.2` and output 2 goes black; save, reopen, and `scene.2` is there with its eye. *Fail:* the first eye moving with the second's knobs, the two outputs out of step, or the show changing on reopen.
+
+**984. One shape, its work once.** (Mac, SYSTEM / GRAPH's **gpu cost** chip) Over a 600-cell with a pattern on its faces, note the frame time with one scene, then add `scene.2` into output 2. *Pass:* the second scene costs its draw (about the scene's own GPU line again), not a second shape's CPU: the frame's CPU time barely moves; the faces' picture is the same in both. *Fail:* the CPU time doubling, or output 2's faces showing another picture.
+
+## GN. The body skeleton and the body mask (plan 94, rows 1220–1229, 2026-11-30)
+
+Headless: `tests/devices/test_body_skeleton.py` (synthetic people found, followed, coasted through a missing frame, lost and found; each term alone), `tests/devices/test_body_tracker.py` (recordings with depth, the tracker in a process and on a thread, the Kinect's offers), `tests/graph/test_body_mask.py` (the polygon, the node, its reasons), `tests/panel/test_kinect_pane.py` (the pane's body section). `tools/body_replay.py --synthetic` is the bench.
+
+**985. A recording of a person.** (Mac, the Kinect, Hyperspace quit) `uv run python tools/kinect_record.py person.npz --seconds 60`: walk across, turn round, raise and cross the arms, sit, leave and come back. Then `uv run python tools/body_replay.py person.npz --sheet sheet.png`. *Pass:* about 30 fps recorded with gravity; the sheet's skeletons sit on the person in most frames, tracking (green) while they face the sensor. *Fail:* no frames, no gravity, or the skeleton off the person while they stand facing it.
+
+**986. The fit on the pane.** (Mac, GRAPH, the Kinect's device node) Tick *fit a body* and stand 2–3 m in front. *Pass:* within a second the state is tracking, the front view follows the person, the left hand's ring on the hand they raise as their left; a term set to 0 says off; re-seed places it afresh. *Fail:* no person found, or the figure lags or flips.
+
+**987. What the fit costs.** (Mac, 986's pane, SYSTEM open) Note the frame rate with *fit a body* off, then on. *Pass:* fits a second near the depth's 30, settle under about 25 ms, and the app's frame rate as it was. *Fail:* the frame rate drops, or fits a second far below the depth's.
+
+**988. The person's own left.** (Mac, 986) Raise the left hand, with the entry's `mirror` on and then off (the pane's placement). *Pass:* the ring stays on the raised hand both ways. *Fail:* it moves to the other hand.
+
+**989. Lost and found, and a tilted sensor.** (Mac, 986) Leave the view and come back; turn round slowly; then tilt the sensor 15° and stand again. *Pass:* leaving fades the figure out, coming back finds it within a second; a turn keeps it on the body; tilted, the floor is still dropped and the figure upright. *Fail:* a figure left frozen, never found again, or tilted with the sensor (`skeleton-accel-axes`).
+
+**990. A body mask cuts a picture.** (Mac, GRAPH) Add a cloud node on the Kinect, wire it into `scene.geometry`; masks ▸ body mask, wire the cloud into its `cloud`, the scene into a cut's `image`, the body mask into the cut's `mask`, the cut into output 1. Spread the hands and feet. *Pass:* the scene shows only inside the hands and feet, its corners on them as the cloud draws them, following them; `quad`, `grow`, `feather` and `invert` do what they say; stepping out fades the mask away. *Fail:* the polygon off the joints, or a flicker while tracking.
+
+**991. A recording plays the body mask.** (Mac) List 985's recording as a `kind = "cloud"` device and point 990's cloud node at it. *Pass:* the mask follows the recorded person as it followed the live one. *Fail:* no body on the recording.
+
+**992. The terms one at a time.** (Mac, 986, or `tools/body_replay.py person.npz --weight NAME=0`) Turn each term off alone, then back on. *Pass:* each changes the fit in the way its name says (coverage off: a limb drifts into the air; free space off: an arm in front of the body sinks into it; bones off: the figure stretches) and nothing crashes. *Fail:* a term with no effect, or one that breaks the fit with every other on.
+
+## GO. Crop quads on the Kinect (2026-11-30)
+
+Headless: `tests/devices/test_kinect_crop.py` (the rule on points and on the depth picture alike, turned quads, a cloud node's `crop` read, refused, saved and loaded with the patch, a patch with none unchanged, the on-air patch's crop handed to the device, `set_crop` cutting the cloud, the tracker's offer and the radar's kept profile, a recording's crop, a synthetic person against a couch's arm found only with a quad in front of it), `tests/panel/test_kinect_pane.py` (the crop controls by id as edits of the patch, the radar's red quads and its two colours of dots). `tools/body_replay.py REC.npz --crop QUADS` is the bench; on the owner's recording `b` the two quads below took sitting on the couch from 13 of 110 frames tracked to 109. None of it has met the sensor live.
+
+Setup for all: (Mac, G Hub not running) the Kinect's entry in the device list; a patch with a cloud node whose device is the Kinect (GRAPH: add a cloud, device ▸ the Kinect), loaded on the deck on air; the Kinect's node selected on GRAPH (as FV's setup), the couch in view.
+
+**993. A quad from the pane.** Under **crop**, click **add**. *Pass:* a square appears in the crop view and a red line across the radar's fan about 2.5 m out, drawn as near and far are; standing behind it (farther than 2.5 m, in its square) you vanish from the cloud and the depth picture in MEDIA, and on the radar your dots turn blue while you stay white in front of it; **on** off brings you back where you stand; moving **x** moves it to the sensor's right, which on the mirrored radar and crop view is to your screen's left; the red line follows the slider while it is dragged and the cut lands when you let go. *Fail:* the quad hiding what is in front of it, blue dots that are not behind a quad, or the frame rate dropping while a slider is dragged.
+
+**994. The couch.** Place quads round the couch as on recording `b` (if the sensor stands where it stood, start from `[{"centre": [0.5, 0.2, 2.52], "size": [3.5, 3.0], "turn": [8.5, 0, 0]}, {"centre": [0.5, -1.05, 2.16], "size": [3.5, 0.7], "turn": [6, 0, 0]}]` as the cloud node's `crop`): one behind where you sit, turned with the couch (yaw), hiding its back and the wall, one low in front of its seat. Tick *fit a body*, walk past the couch's arm, then sit on it with your arms along it. *Pass:* the couch is gone from the depth picture and the cloud and is blue on the radar, you are not; the state stays tracking as you brush the arm and while you sit. *Fail:* no person while seated, or part of you cut away while you stand in front of it.
+
+**995. The crop stands in the room, not the cloud.** With 994's quads, change **centre** and **mirror** in the placement. *Pass:* the cloud moves and flips, the couch stays cropped and you are not; the crop view and the radar flip with the mirror. *Fail:* the cropped region moving when the cloud's placement does.
+
+**996. Saved with the patch, and on air.** Save the patch, load another without a crop, then load it again; then load it on the deck off air and crossfade. *Pass:* ⌘Z takes back a crop edit; the patch shows as changed after one; the patch without a crop shows the couch, the saved one brings the quads back exactly; loaded off air the sensor is not cropped until the crossfade puts it on air, then is from that frame; on the other Mac, after Drive syncs, the patch opens with its quads. *Fail:* the crop lost on save, kept after a patch without one loads, or following the deck off air.
+
+**997. A cropped recording.** List recording `b` as a `kind = "cloud"` device, name it as the device of a cloud node holding 994's `crop`, and put a body mask on that cloud as in 991. *Pass:* the couch is gone from the recorded cloud and the mask follows the seated person at the recording's end. *Fail:* the couch still in the cloud, or no body while seated.
+
+## FT. The Kinect (row 1130, 2026-11-24)
+
+Headless: `tests/test_kinect.py` (depth to points, the device over a stand-in sensor).
+
+**910. The Kinect.** (Mac, G Hub not running) Add the entry (config.py's comment) to the device list; stand 1–3 m from the sensor. *Pass:* the DEVICES line says `connected` and 30 fps; you are points in the scene, moving as a mirror does, at about the shape's middle at 2 m; the depth picture is in MEDIA. Pull its USB: the points go and the line says so; put it back: they return. *Fail:* a frozen person, a dropped frame rate, or the app waiting on the sensor at launch or quit.
+
+**911. The Kinect demo patch.** (Mac) Copy `loadable/kinect` (its README), 910's entry with `colors`, nothing within half a metre of the sensor. Load `kinect/kinect-mirror`, step the switch 1–5, then channel B to slot 2. *Pass:* each look as the README's table says, steady over a minute. *Fail:* depth that goes blank on a cycle with a clear view (row 1130's device), or a look that is black with you in front.
+
+## FV. The Kinect's control panel (row 1170, 2026-11-25)
+
+Headless: `tests/test_kinect_control.py` (requests on the device's thread in order, a failed one said, pending ones dropped at close and reconnect, the snapshot, a motor that will not open, nothing sent on open), `tests/test_ui_kinect.py` (the pane at `SIDE_MIN` and `SIDE_W`, every control with an id, the tilt sent only on release / go / level). A restart after pulling (a new module and new fields on `KinectDevice`). All of it ran over a stand-in sensor: **none of it has met a Kinect.**
+
+Setup for all: (Mac, G Hub not running) 910's entry in the device list; its node (`room`, under controllers) is on GRAPH with **patch only** on, and with no cable to it; select it. Stand where the sensor sees you.
+
+**950. The pane and its telemetry.** *Pass:* the status says `connected`; model reads `1414` (with any other reading the pane says the motor is left closed: the audio is never opened); depth about 30 fps and the frame count climbing; the share of pixels read, nearest and median depth change as you step towards the sensor; points follows; tilt reads about the angle the sensor sits at (1.0° on the owner's unit) with `stopped`; accel is about 9.8 m/s² in total and its axes change when the sensor is tipped by hand. *Fail:* a model that reads `unknown` or a wrong number, an accelerometer that never moves, a stalled frame rate while the pane is open (the tilt poll is a blocking transfer, a few times a second).
+
+**951. Nothing moves by itself.** Quit, unplug and replug the Kinect, launch the app with the pane closed and then open it. *Pass:* the sensor does not tilt, the LED does not change, at launch, on reconnect, or by opening the pane. *Fail:* any motion or light change that was not a click.
+
+**952. Tilt.** Drag the tilt slider across its range and hold it. *Pass:* the sensor does not move while you drag; on release it tilts to the target, `moving` then `stopped` (or `limit` at the end); **go** sends again, **level** returns to 0°; a target past ±31° lands on ±31°. *Fail:* motion while dragging, no motion on release, a stalled depth stream during a tilt.
+
+**953. LED and infrared.** Step the LED through all six. *Pass:* off, green, red, yellow, blinking green, blinking red/yellow, as named. Move the infrared brightness (starts at 30) and release. *Pass:* it reads back what the sensor took; the depth picture's noise changes with it. *Fail:* a colour that is another's, or a brightness that does not read back.
+
+**954. Video.** Choose colour, then infrared, then off. *Pass:* each starts within a few seconds, `/color` or `/ir` appears in MEDIA, depth keeps streaming (note whether depth and infrared together hold: they share the IR camera, and this is the control most likely to misbehave); with colour on, switch auto exposure off and the exposure slider enables; set an exposure and the colour picture darkens or brightens; auto white balance and auto flicker toggle without error. *Fail:* depth that stops after a video change, a stream that never comes up (**restart** should bring it), controls that stay disabled with colour up.
+
+**955. Restart and reconnect.** Press **restart**, then **reconnect**, then pull the USB with a tilt pending (queue one with **go** and pull immediately), and replug. *Pass:* restart counts up by one and streams resume; reconnect closes and reopens within a few seconds, the cloud returns, the reconnect count rises; after a replug the sensor does not then tilt to the old target. *Fail:* a pending request sent to the new connection, a hang on quit with requests queued.
+
+**956. The motor missing, and placement.** Set `motor = false` on the entry (or open the Kinect with the motor part unreachable). *Pass:* the camera streams as before, the pane says why the motor is not open, tilt and LED are greyed with that word, infrared and video still work. Then move near / far / centre / step / mirror: the cloud follows at once; the pane says they are for this run; reopen the device and they are the entry's again. *Fail:* a lost camera, or a placement that is still changed after a reopen.
+
+**958. A route drives the infrared.** (ROUTING ▸ sinks) Add a sink row from an LFO (or a param) to the Kinect's channel 0. *Pass:* the infrared slider greys with "driven by a sink row", the depth picture's noise follows the LFO without a stall, and the slider is yours again once the row is deleted; a row on channel 1 changes the colour picture's exposure only with colour up and auto exposure off (the pane says why otherwise). *Fail:* the sensor stalling, a USB error under a fast LFO, or the tilt or LED moving.
+
+**957. The radar.** (the pane's first block) Stand in the middle of the sensor's view, then move to its left edge, then hold a hand a metre away. *Pass:* a grey fan from the bottom centre with arcs at 0.8 and 4 m; white dots where the sensor reads something, your outline at about your range (a wall at 3 m is a line 3 m out) and on your side, mirrored as the cloud is, following you at about 4 Hz and gone when you step out of the view; move **near**, **far** and **centre** and a red wireframe moves over it at once, and is there with nothing connected; close the pane and the CPU use of the app does not change with it open. *Fail:* dots on the wrong side or at the wrong range, a wall that is curved (the focal is wrong), a floor or ceiling drawn as a wall, or the block drawn past the pane's edge at either width. Not checked by eye anywhere yet: the colours, the labels' places, how the dots read.
+
 ## What no test covers
 
 Only a person can settle these:
+- the Kinect's control panel on a real sensor (950–957): the tests use a stand-in sensor and a stand-in libfreenect; the motor, the LED, the camera's flags and exposure, infrared with depth, the libusb model read and the accelerometer have never met hardware;
 - what macOS does to screens across a real replug, and to two of one model (600, 601): the tests list stand-in screens in either order;
 - the dream's look (9) and the default hand feel (16);
 - a spawned dream patch's picture with a worker running (497): the tests read
@@ -9023,3 +9414,7 @@ Only a person can settle these:
 - NanoVG in the control window on the Mac's GL (417): the tests draw the
   lab's drawings through a stand-in NanoVG, and the shots were rendered
   on Mesa's software rasteriser; one look on Dillon's Mac so far.
+
+## GC. Thumbnails at 25 Hz (row 1150, 2026-11-24)
+
+**930. Thumbnails at 25 Hz.** (Mac, GRAPH at full frame rate) Open a light patch that moves, and one with a matte, a segment or a field node, GRAPH in view. *Pass:* the thumbnails move smoothly enough; none flickers dark, goes black or stays frozen while its node runs; the card chip and a knob turned on a carded effect show at once (within a frame or three); switching an input off dims its node about a tenth of a second later and lights it the moment it is back; scrolling a node into view shows its picture at once; output 1's picture and the backdrop move at the full frame rate. With the **panel:graph** source on a channel, the projected canvas looks the same. With **tint cables** and **gpu cost** lit, the hues and the numbers read as before.

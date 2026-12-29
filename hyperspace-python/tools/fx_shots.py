@@ -4,8 +4,7 @@
 Renders a rotating 24-cell with face patterns through the real pipeline
 (render.py → fx.py), each factory effect alone at its defaults, and
 writes them to docs/plans/assets/09-fx/ with a contact sheet. Then times
-the chain under Noita's heaviest trip stage (`HEAVY`). (Plan 40 T5: the
-fx module presets it also shot are retired outright, D6.)
+the chain under Noita's heaviest trip stage (`HEAVY`).
 
     uv run python tools/fx_shots.py [--frames 60] [--only warp,acid]
 """
@@ -26,22 +25,22 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from hyperspace.fx import FxState
-from hyperspace.graphmigrate import wiring_of
 from hyperspace.render import Renderer
-from hyperspace.view import ViewState
+from hyperspace.view import SHAPE, ShapeState, ViewState, orientation_of
+from tools.migration.graphmigrate import wiring_of
 
 OUT = ROOT / "docs" / "plans" / "assets" / "09-fx"
 W, H = 960, 600
 # the chain's cost is timed under Noita's trip stages 0–3, "tripping balls"
-# (the values of the retired fx module preset of that name, plan 40 T5)
+# (the values of the fx module preset of that name)
 HEAVY = {"warp": {"on": True, "amount": 1.1}, "tripcolour": {"on": True, "amount": 2.0},
          "fractals": {"on": True, "amount": 2.9, "size": 1.0}}
 
 
 def view() -> ViewState:
-    s = ViewState(shape=10, faces=True, pattern=2, bright=1.3, speed=0.6)
+    s = ViewState(pattern=2, nodes={SHAPE: ShapeState(form=10, faces=True, bright=1.3, speed=0.6)})
     s.ang = [0.3, 0.7, 1.1, 0.5, 0.9, 1.3]
-    s.yaw, s.pitch = 0.4, 0.25
+    s.orientation = orientation_of(0.4, 0.25)
     return s
 
 
@@ -52,9 +51,9 @@ def shot(ctx, fbo, values: dict, frames: int, scene: bool = True) -> np.ndarray:
         if name in ("on", "mix"):
             setattr(fx, name, v)
         else:
-            fx.values[name].update(v)
+            fx.values[f"{name}.1"].update(v)
     r = Renderer(ctx, fx=fx)
-    r.wiring = wiring_of(fx)  # plan 33 R23: its run as a load lands it
+    r.wiring = wiring_of(fx)  # its run as a load lands it
     s = view()
     if not scene:
         s.lines = s.points = s.faces = False
@@ -96,7 +95,7 @@ def main() -> None:
     p = OUT / "off.png"
     Image.fromarray(shot(ctx, fbo, {}, a.frames)).save(p)
     tiles.append(("off", p))
-    for name in FxState().names():
+    for name in sorted(FxState().files):
         if only and name not in only:
             continue
         p = OUT / f"effect-{name}.png"
@@ -109,10 +108,10 @@ def main() -> None:
     # the chain's cost: the heavy trip stack, render drained
     fx = FxState()
     for name, v in HEAVY.items():
-        fx.values[name].update(v)
+        fx.values[f"{name}.1"].update(v)
     for label, st in (("off", FxState()), ("tripping balls", fx)):
         r = Renderer(ctx, fx=st)
-        r.wiring = wiring_of(st)  # plan 33 R23: its run as a load lands it
+        r.wiring = wiring_of(st)  # its run as a load lands it
         s = view()
         ts = []
         for k in range(40):

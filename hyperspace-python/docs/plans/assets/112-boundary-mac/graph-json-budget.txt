@@ -1,0 +1,13 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.14.4, pytest-9.1.1, pluggy-1.6.0
+rootdir: /Users/dallman/antigrav_repos/hyperspace/.claude/worktrees/mask-upload-fix/hyperspace-python
+configfile: pyproject.toml
+plugins: platformdirs-4.14.10, xdist-3.8.0, timeout-2.4.0
+timeout: 120.0s
+timeout method: signal
+timeout func_only: False
+collected 62 items / 61 deselected / 1 selected
+
+tests/surface/test_graph_json.py .                                       [100%]
+
+======================= 1 passed, 61 deselected in 1.39s =======================

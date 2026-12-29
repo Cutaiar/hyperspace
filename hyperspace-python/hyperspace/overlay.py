@@ -20,20 +20,19 @@ window-system state is three settings and the params that drive them:
   output.dim          0–1      master dim of the finished frame, in every
                                mode: 0 black … 1 full (the desk's MASTER fader)
 
-and, per opened render output N (plan 21 WP4, `register_switches`; the
+and, per opened render output N (`register_switches`; the
 config's ``[[output.screens]]``, one output with no list):
 
-  output.N.scene      toggle   "picture": the mute on what is wired into its
-                               image (plan 35 O: off, its ground)
-  output.N.hands      toggle   the mute on the hands and the guide wired into it
-  output.N.flip_x/_y  toggle   its mirror (plan 23 WP1)
+  output.N.picture    toggle   the mute on the picture wired into it (off,
+                               its ground)
+  output.N.flip_x/_y  toggle   its mirror
   output.N.dim        0–1      that output's own dim, times the master —
                                only when the config lists two or more outputs
 
-("hands through the effects" is the loadable patch's wiring, plan 35 O: no switch)
+(the hands over a picture are the loadable patch's own nodes: no switch)
 
 The monitor / fullscreen / overlay params above are output 1's; a later
-output's screen and fullscreen are its config entry's (plan 21 fork F10).
+output's screen and fullscreen are its config entry's.
 
 Fullscreen asks GLFW for the monitor's current video mode, so a projector
 never re-syncs; the window is created with AUTO_ICONIFY off (app.py) so
@@ -43,19 +42,14 @@ orbit and zoom stop reaching it (keys, the gamepad and MIDI still do via
 the control window) — G, or the pan button on the APC40, takes clicks
 back.
 
-Rig-specific settings (monitor, fullscreen, overlay, passthrough, dim,
+Window settings (monitor, fullscreen, overlay, passthrough, dim,
 and every output.N.*) never persist in a loadable patch. No ``output.*`` param can be
-modulated (row 775); ground and opacity are still saved until the migration moves them. The dim (plan 15 WP3, decision 28) is the operator's: it
+modulated; the ground and the opacity are saved with a loadable patch. The dim is the operator's: it
 is not a window-system setting — the renderer multiplies the finished
 frame by it (render.Renderer.dim_pass; app.frame hands it over beside
-the ground) — it has no config key, so a launch always starts at full,
-and no ``overlay.*`` alias. The ``overlay.*`` ids from before the split stay registered as
-aliases of the ``output.*`` params; the factory table (routing.py) and
-the APC40 profile bind the alias ids, so they are the live names for
-those rows, not a shim.
+the ground) — it has no config key, so a launch always starts at full.
 
-Overlay is there only when the config asks (decision 21 (a), plan 14
-WP2): ``[output] overlay = true``. Otherwise the render window is created
+Overlay is there only when the config asks: ``"overlay": true`` in machine.json's ``output``. Otherwise the render window is created
 without a transparent framebuffer (app._windows) and ``output.overlay``
 refuses to switch on — the ``T`` key, the APC40's MASTER select, the
 panel and a loadable patch all land on the one param, so one gate covers every
@@ -73,8 +67,9 @@ injectable so the state machine tests headlessly.
 from __future__ import annotations
 
 import sys
+from typing import Any
 
-from .params import Param, Registry
+from .params import Registry
 
 # macOS: NSWindow collection behaviour bits and the level that beats a
 # fullscreen Space. GLFW's FLOATING is NSFloatingWindowLevel (3), which
@@ -83,7 +78,7 @@ _JOIN_ALL_SPACES = 1 << 0
 _STATIONARY = 1 << 4
 _FULLSCREEN_AUX = 1 << 8
 _OVERLAY_LEVEL = 1000        # NSScreenSaverWindowLevel
-_OVER_A_RENDER = _OVERLAY_LEVEL + 1   # the control window, over a fullscreen render (SC3b)
+_OVER_A_RENDER = _OVERLAY_LEVEL + 1   # the control window, over a fullscreen render
 
 # the render cap (output.render): the box the frame must fit inside, its
 # aspect kept (outputs.capped); "full" is output 1's framebuffer, uncapped.
@@ -112,8 +107,8 @@ class GlfwBackend:
         return list(self.glfw.get_monitors())
 
     def monitor_name(self, m) -> str:
-        return self.glfw.get_monitor_name(m).decode() if isinstance(
-            self.glfw.get_monitor_name(m), bytes) else str(self.glfw.get_monitor_name(m))
+        name = self.glfw.get_monitor_name(m)
+        return name.decode() if isinstance(name, bytes) else str(name)
 
     def monitor_rect(self, m) -> tuple[int, int, int, int]:
         x, y = self.glfw.get_monitor_pos(m)
@@ -199,7 +194,7 @@ class GlfwBackend:
 
     def float_over_renders(self, win, on: bool) -> None:
         """The control window over a render on its display, a fullscreen one too, which is at
-        `_OVERLAY_LEVEL` (SC3b: it had nowhere free to go). Back to a normal window with off."""
+        `_OVERLAY_LEVEL`. Back to a normal window with off."""
         self.set_attrib(win, "FLOATING", on)
         ns = self._nswindow(win)
         if ns is not None:
@@ -209,12 +204,12 @@ class GlfwBackend:
 class Output:
     """The render window's output state, its params, and the once-per-frame apply."""
 
-    GATED = "off in the config: set [output] overlay = true in config.toml"
+    GATED = "off in the config: set output.overlay true in machine.json"
 
     def __init__(self, win, backend=None, *, allowed: bool = False):
         self.win = win
         self.backend = backend
-        # decision 21 (a): the config's [output] overlay; False (the
+        # the config's ``output.overlay``; False (the
         # default) means overlay can never switch on (_set_overlay)
         self.allowed = bool(allowed)
         self.fullscreen = False
@@ -234,9 +229,9 @@ class Output:
 
     def register(self, reg: Registry) -> None:
         g = "output"
-        settings = {"persist": False}
+        settings: dict[str, Any] = {"persist": False}
         # index 0 is "follow window" (monitor −1: the screen holding the
-        # window, resolved by _target_monitor); the screens follow (audit P3)
+        # window, resolved by _target_monitor); the screens follow
         reg.enum("output.monitor", "Screen", lambda: self.monitor + 1,
                  lambda i: setattr(self, "monitor", int(i) - 1), self.screen_names, group=g,
                  tip="Which screen fullscreen and overlay cover: the one the window is "
@@ -250,7 +245,7 @@ class Output:
                  RENDER_NAMES, group=g,
                  tip="The most pixels a frame is drawn at; every output shows it scaled. "
                      "1080p (the default) keeps a HiDPI screen from rendering at 4K. "
-                     "full: output 1's whole framebuffer. Launch value: [output] render.",
+                     "full: output 1's whole framebuffer. Launch value: render in machine.json's output.",
                  **settings)
         reg.toggle("output.overlay", "Overlay", lambda: self.overlay,
                    self._set_overlay, group=g,
@@ -280,15 +275,6 @@ class Output:
                            "and the ghost hands alike: 0 black, 1 full. The APC40's "
                            "MASTER fader. Never saved; a launch starts "
                            "at full and a patch load never moves it.", **settings)
-        # the pre-split ids: views onto the params above, never saved or
-        # driven. The factory table and apc40.py bind these (overlay.on /
-        # .passthrough), so they are what the rows name
-        for old, new in (("on", "overlay"), ("passthrough", "passthrough"),
-                         ("bg", "bg"), ("alpha", "alpha"), ("monitor", "monitor")):
-            p = reg[f"output.{new}"]
-            reg.add(Param(f"overlay.{old}", p.label, p.kind, p.get, p.put, group=g,
-                          tip=p.tip, lo=p.lo, hi=p.hi, fmt=p.fmt, choices=p.choices,
-                          alias=True))
 
     @staticmethod
     def _dim_text(v: float) -> str:
@@ -318,7 +304,7 @@ class Output:
         """The enum's choices: "follow window" (monitor −1), then every screen."""
         return [self.FOLLOW, *self.monitor_names()]
 
-    # ---- a window coming and going (SC3b) ----
+    # ---- a window coming and going ----
 
     def swap_window(self, other: Output) -> None:
         """Trade windows with `other`, and all that goes with one: its backend (which caches
@@ -473,27 +459,28 @@ def _cap(s: str) -> str:
 
 
 def register_switches(reg: Registry, slots) -> list[str]:
-    """The per-output switches (plan 21 WP4): for each render output
+    """The per-output switches: for each render output
     N (an `outputs.Slot`, numbered by its place in the config's list),
-    ``output.N.scene`` (labelled "picture") and ``output.N.hands`` — the
-    window's two mutes (plan 35 O, row 374: off, it ignores what is wired
-    into that port; never the loadable patch's structure, never a rebuild) —,
-    ``output.N.flip_x`` / ``.flip_y`` (plan 23 WP1: the output's mirror) and
+    ``output.N.picture`` — the window's mute (off, it ignores the picture
+    wired into it and shows its ground; never the loadable patch's
+    structure, never a rebuild) —,
+    ``output.N.flip_x`` / ``.flip_y`` (the output's mirror), ``output.N.cut_through``
+    (overlay mode's faces cutting the window's alpha: output 1's window) and
     — only when the config lists two or more outputs — ``output.N.dim``.
-    No ``.through``: "hands through the effects" is the loadable patch's wiring. They
+    The hands over a picture are the loadable patch's own nodes: no switch here. They
     write the slot's `outputs.Switches`, which `app._draw_render` hands the
     renderer each frame in that output's `View`; the renderer only reads
     them (ARCHITECTURE §3).
 
-    Meta settings, like ``output.fullscreen`` beside them (fork F4): group
+    Meta settings, like ``output.fullscreen`` beside them: group
     ``output``, never persisted — no loadable patch, show or undo step holds them
     — and not modulatable; a launch (and ⌘R) takes them from the config's
     ``[[output.screens]]`` entry, so a switch flipped at the party lasts
     until the restart. They can be learned onto a desk button like any
-    toggle. Every slot gets them, whether or not a display shows it (SC2): a display
-    can take an output up while the app runs (SC3b), and params turning up then would
+    toggle. Every slot gets them, whether or not a display shows it: a display
+    can take an output up while the app runs, and params turning up then would
     move ids and bindings. Returns the ids."""
-    settings = {"persist": False, "modulatable": False}
+    settings: dict[str, Any] = {"persist": False, "modulatable": False}
     several = len(slots) > 1
     ids: list[str] = []
     for sl in slots:
@@ -501,7 +488,7 @@ def register_switches(reg: Registry, slots) -> list[str]:
         who = _cap(sl.name or f"output {sl.n}")
 
         def label(what: str, who=who) -> str:
-            # one output: "Scene"; several: "Glass scene" (the desk and Learn name it)
+            # one output: "Picture"; several: "Glass picture" (the desk and Learn name it)
             return f"{who} {what}" if several else _cap(what)
 
         def flag(attr: str, sw=sw):
@@ -509,20 +496,15 @@ def register_switches(reg: Registry, slots) -> list[str]:
                     lambda v: setattr(sw, attr, bool(v)))
 
         whose = f" on {sl.label}" if several else ""
-        # plan 35 O (row 374): the window's mutes — the id `scene` kept for
-        # the bindings, the label what it mutes
-        reg.toggle(f"{pre}.scene", label("picture"), *flag("scene"), group="output",
+        # the window's mute
+        reg.toggle(f"{pre}.picture", label("picture"), *flag("picture"), group="output",
                    tip=f"The picture wired into this window{whose} (GRAPH, OUTPUT). Off: "
                        "this window ignores the picture wired into it and shows its "
-                       "ground, the hands over. A mute, not the patch: a meta controller setting, "
+                       "ground. A mute, not the patch: a meta controller setting, "
                        "the config's launch value comes back at a restart.", **settings)
-        reg.toggle(f"{pre}.hands", label("hands"), *flag("hands"), group="output",
-                   tip=f"The hands and the guide wired into this window{whose}. Off: "
-                       "a mute — this window ignores them. Ghost hands (HANDS section) is "
-                       "the switch for every output at once.", **settings)
-        # plan 23 WP1: this output's mirror, its last step — the scene, the
+        # this output's mirror, its last step — the scene, the
         # hands and the readout together, to undo a Pepper's Ghost glass
-        mirror = ("Ghost mirror (HANDS section) flips the hands only: with this on, "
+        mirror = ("Hands mirror (HANDS section) flips the hands only: with this on, "
                   "leave it off or the hands flip twice. Launch value: the "
                   "config's flip_x / flip_y.")
         reg.toggle(f"{pre}.flip_x", label("flip X"), *flag("flip_x"), group="output",
@@ -532,9 +514,17 @@ def register_switches(reg: Registry, slots) -> list[str]:
         reg.toggle(f"{pre}.flip_y", label("flip Y"), *flag("flip_y"), group="output",
                    tip=f"Mirror the whole picture top-bottom{whose} — for a screen lying "
                        f"flat under a 45° glass. {mirror}", **settings)
-        ids += [f"{pre}.scene", f"{pre}.hands", f"{pre}.flip_x", f"{pre}.flip_y"]
+        reg.toggle(f"{pre}.cut_through", label("cut-through"), *flag("cut_through"),
+                   group="output",
+                   tip="Overlay mode only: on, the translucent faces (and faint lines) cut "
+                       "the window's alpha, so the screen behind the render window shows "
+                       "through them; off, they draw over the ground and whatever layer is "
+                       "under them. In window and fullscreen the picture is always opaque, "
+                       "on or off.", **settings)
+        ids += [f"{pre}.picture", f"{pre}.flip_x", f"{pre}.flip_y",
+                f"{pre}.cut_through"]
         # one output: the master dim is its dim — unless the config gave it a
-        # launch dim of its own, which must then have a fader (review of #124)
+        # launch dim of its own, which must then have a fader
         if several or float(sw.dim) < 1.0:
             reg.continuous(f"{pre}.dim", label("dim"), lambda sw=sw: float(sw.dim),
                            lambda v, sw=sw: setattr(sw, "dim", min(1.0, max(0.0, float(v)))),

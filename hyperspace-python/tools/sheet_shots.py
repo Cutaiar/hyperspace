@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The control panel as it opens, and after one press of `/` (plan 16 WP1).
+"""The control panel as it opens, and after one press of `/`.
 
 Not the app: a **hidden** GLFW window with the panel drawn over the same
 headless objects `tools/undo_demo.py` builds — no render window, no MIDI
@@ -28,6 +28,7 @@ from imgui_bundle import imgui, implot
 from imgui_bundle.python_backends.glfw_backend import GlfwRenderer
 from OpenGL import GL
 from PIL import Image
+from support.local_client import local_client
 
 from hyperspace.app import CONTROL_SIZE
 from hyperspace.ui import Panel, apply_style, load_fonts
@@ -55,11 +56,12 @@ def main() -> None:
     impl = GlfwRenderer(win)
 
     r = demo.boot()
-    panel = Panel(r.control, r.audio, r.view, bank=r.lib.install, registry=r.reg,
+    panel = Panel(r.control, r.audio, bank=r.lib.meta_state, registry=r.reg,
                   library=r.lib)
-    panel.clock, panel.lfos, panel.router, panel.learn = r.clock, r.lfos, r.router, r.learn
+    panel.clock, panel.router, panel.learn, panel.view = r.clock, r.router, r.learn, r.view
     panel.hands, panel.hand_settings, panel.output = r.hands_io, r.settings, r.output
-    panel.midi, panel.undo = r.midi, r.undo
+    panel.midi = r.midi
+    local_client(panel)
 
     def draw(n: int = 12) -> None:
         for _ in range(n):

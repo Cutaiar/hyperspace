@@ -1,0 +1,39 @@
+{
+ "frames": {
+  "count": 6194,
+  "mean_ms": 9.685,
+  "p50_ms": 9.555,
+  "p99_ms": 12.97,
+  "max_ms": 22.932,
+  "over": {
+   "16.7": 4,
+   "25": 0,
+   "33.4": 0,
+   "50": 0,
+   "100": 0
+  }
+ },
+ "trace_ms": 25.0,
+ "long_frames": 0,
+ "dumps": 0,
+ "stacks": [],
+ "guard": {},
+ "gc": {
+  "count": 1,
+  "max_ms": 0.0,
+  "total_ms": 0.0
+ },
+ "settings": {
+  "load": null,
+  "warmup_s": 35.0,
+  "seconds": 60.0,
+  "guard": false,
+  "set": [],
+  "no_pass_timer": false,
+  "app": [
+   "--engine",
+   "--panel",
+   "process"
+  ]
+ }
+}

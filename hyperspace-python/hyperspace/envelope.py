@@ -1,4 +1,4 @@
-"""Envelope generators — event-driven AHDSR voices (plan 31 §E, decisions 2–3).
+"""Envelope generators — event-driven AHDSR voices.
 
 An envelope is a source like an LFO: something fires it, it rises to a
 peak, falls to a sustain and lets go on release, and the router reads its
@@ -24,10 +24,12 @@ modulatable, Learnable and saved in the loadable patch like an LFO's):
   sustain   0–1, a fraction of the peak
   release   the same as attack (the voice's attribute is `rel`: `release`
             is the method that closes the gate)
-  curve     −1…1, one curve shared by every stage: a stage x ∈ [0, 1] of
+  curve     −1…1, the curve every stage starts from: a stage x ∈ [0, 1] of
             the way through has travelled ``x ** CURVE_POW ** curve`` of
             its distance — the modifiers' curve — so −1 is the snappy
             analog shape (fast out of every corner) and +1 the slow start
+  attack_curve, decay_curve, release_curve
+            −2…2, one stage's bend, added to `curve` (the sum is held to −1…1)
   sync      s · beats — in beats the times are beats, ``× 60 / bpm``,
             the bpm read every step, so a tempo change mid-stage changes
             the stage's rate from there, never its place
@@ -64,15 +66,15 @@ The level is in note units (0 → 1 is rest → peak) and the output is that
 times the note's peak, read live, so `amount` moved mid-note scales the
 envelope the way an LFO's depth does instead of waiting for the next fire.
 
-**The bank** (plan 31 W1, decision 3): `Envelopes` always holds the five
+**The bank**: `Envelopes` always holds the five
 lane envelopes, 1–5 — the sequencer's lanes fire them, so every lane works
 the moment a pad is pressed — and `remove` refuses them. Extras, 6 up to
 the cap of 16, come and go by stable id like the LFOs. Its loadable patch key,
 ``"envs"``, is written only when there are extras (`loadable.LoadedPatch.document`
 compares with `DEFAULT`), so a file saved without any is the file it was.
 
-Nothing here imports from the host but the leaf `modbank`: the clock and
-the registry are duck-typed arguments (tests/test_envelope_boundary.py).
+Nothing here imports from the host but the leaves `adsr`, `modbank` and `modspec`: the clock and
+the registry are duck-typed arguments (tests/modulators/test_boundary.py).
 """
 
 from __future__ import annotations
@@ -80,39 +82,45 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import ClassVar
 
+from .adsr import shape
 from .modbank import Bank
+from .modspec import (
+    ATTACK,
+    DECAY,
+    ENV_GROUP,
+    ENV_MODES,
+    GATE,
+    HOLD,
+    IDLE,
+    LANE_ENVS,
+    ONE_SHOT,
+    RELEASE,
+    STAGES,
+    SUSTAIN,
+    T_HI,
+    T_LO,
+)
+from .writes import Observed
+from .writes import cell as cell_of
 
-MODES = ["gate", "one-shot"]
+MODES = ENV_MODES
 SYNCS = ["s", "beats"]
 RETRIGS = ["legato", "reset"]
-GATE, ONE_SHOT = 0, 1
 SECONDS, BEATS = 0, 1
 LEGATO, RESET = 0, 1
-STAGES = ("idle", "attack", "hold", "decay", "sustain", "release")
-IDLE, ATTACK, HOLD, DECAY, SUSTAIN, RELEASE = range(6)
-T_LO, T_HI = 0.001, 8.0      # every stage time's log range, s (or beats)
-# the modifiers' curve exponent (modifiers.CURVE_POW) — copied, not
-# imported: a leaf imports nothing from the host
-CURVE_POW = 4.0
 REST = 0.0
-GROUP = "env"                # the registry group and the id prefix ``env.<n>``
+BEND_HI = 2.0                # a bend reaches either end of the curve from any `curve`
+GROUP = ENV_GROUP            # the registry group and the id prefix ``env.<n>``
 KNOBS = ("mode", "attack", "hold", "decay", "sustain", "release", "curve", "sync",
-         "retrig", "amount", "velocity")
+         "retrig", "amount", "velocity", "attack_curve", "decay_curve", "release_curve")
 # a knob's attribute on the voice, where it differs from its param key
 ATTR = {"release": "rel"}
 _FIRE, _RELEASE = 0, 1
 _RUNNING = (ATTACK, HOLD, DECAY, RELEASE)   # the stages that end on their own
 
 
-def shape(x: float, curve: float) -> float:
-    """How far a stage x ∈ [0, 1] of the way through has travelled."""
-    x = 0.0 if x < 0.0 else min(x, 1.0)
-    c = -1.0 if curve < -1.0 else min(curve, 1.0)
-    return x ** (CURVE_POW ** c)
-
-
 @dataclass
-class Envelope:
+class Envelope(Observed):
     """One AHDSR voice: its knobs (the params) and its running state."""
 
     mode: int = GATE
@@ -126,6 +134,9 @@ class Envelope:
     retrig: int = LEGATO
     amount: float = 1.0
     velocity: float = 0.0        # the sensitivity; the note's own velocity is `vel`
+    attack_curve: float = 0.0    # one stage's bend, added to `curve`
+    decay_curve: float = 0.0
+    release_curve: float = 0.0
     # runtime, never saved
     stage: int = field(default=IDLE, repr=False)
     p: float = field(default=0.0, repr=False)            # progress through the stage, 0–1
@@ -181,7 +192,10 @@ class Envelope:
 
     def level(self) -> float:
         """The level in note units (1 is the peak) at the current progress."""
-        s, g = self.stage, shape(self.p, self.curve)
+        s = self.stage
+        bend = {ATTACK: self.attack_curve, DECAY: self.decay_curve,
+                RELEASE: self.release_curve}.get(s, 0.0)
+        g = shape(self.p, self.curve + bend)
         if s == ATTACK:
             return self.y0 + (1.0 - self.y0) * g
         if s == HOLD:
@@ -322,45 +336,47 @@ def declare(reg, n: int, env: Envelope) -> None:
     if f"{p}.fire" in reg:
         return
 
-    def put(attr, cast):
-        return lambda v: setattr(env, attr, cast(v))
+    def cell(attr, cast):
+        return cell_of(env, attr, cast)
 
     def time(k, tip, zero=False):
         a = ATTR.get(k, k)
-        reg.continuous(f"{p}.{k}", f"{name} {k}", lambda: getattr(env, a), put(a, float),
+        reg.continuous(f"{p}.{k}", f"{name} {k}", *cell(a, float),
                        lo=T_LO, hi=T_HI, log=True, fmt=_fmt_time(env, zero), group=GROUP,
                        tip=tip + " Seconds, or beats when Sync is beats.")
 
-    reg.enum(f"{p}.mode", f"{name} mode", lambda: env.mode, put("mode", int), MODES,
+    reg.enum(f"{p}.mode", f"{name} mode", *cell("mode", int), MODES,
              group=GROUP,
              tip="Gate holds the sustain until the gate closes; one-shot runs attack, "
                  "hold and decay, then releases on its own.")
     time("attack", "The rise to the peak.")
     time("hold", "How long it stays at the peak; at the bottom it is 0, an ADSR.", zero=True)
     time("decay", "The fall from the peak to the sustain.")
-    reg.continuous(f"{p}.sustain", f"{name} sustain", lambda: env.sustain,
-                   put("sustain", float), lo=0.0, hi=1.0,
+    reg.continuous(f"{p}.sustain", f"{name} sustain", *cell("sustain", float), lo=0.0, hi=1.0,
                    fmt=lambda v: f"sustain {v:.2f}", group=GROUP,
                    tip="The level held while the gate is open, a fraction of the peak.")
     time("release", "The fall to rest once the gate closes.")
-    reg.continuous(f"{p}.curve", f"{name} curve", lambda: env.curve, put("curve", float),
+    reg.continuous(f"{p}.curve", f"{name} curve", *cell("curve", float),
                    lo=-1.0, hi=1.0, fmt=lambda v: f"curve {v:+.2f}", group=GROUP,
                    tip="One shape for every stage: below 0 snaps out of each corner, "
                        "above 0 starts slow; 0 is straight.")
-    reg.enum(f"{p}.sync", f"{name} sync", lambda: env.sync, put("sync", int), SYNCS,
+    for stage in ("attack", "decay", "release"):
+        key = f"{stage}_curve"
+        reg.continuous(f"{p}.{key}", f"{name} {stage} bend", *cell(key, float),
+                       lo=-BEND_HI, hi=BEND_HI, fmt=lambda v: f"bend {v:+.2f}", group=GROUP,
+                       tip=f"Bends the {stage} alone: added to the envelope's curve.")
+    reg.enum(f"{p}.sync", f"{name} sync", *cell("sync", int), SYNCS,
              group=GROUP,
              tip="The times in seconds, or in beats of the clock — a tempo change "
                  "mid-stage changes its rate from there.")
-    reg.enum(f"{p}.retrig", f"{name} retrig", lambda: env.retrig, put("retrig", int),
+    reg.enum(f"{p}.retrig", f"{name} retrig", *cell("retrig", int),
              RETRIGS, group=GROUP,
              tip="A fire while it sounds: legato re-attacks from where it is, reset "
                  "starts again from 0.")
-    reg.continuous(f"{p}.amount", f"{name} amount", lambda: env.amount,
-                   put("amount", float), lo=0.0, hi=1.0,
+    reg.continuous(f"{p}.amount", f"{name} amount", *cell("amount", float), lo=0.0, hi=1.0,
                    fmt=lambda v: f"amount {v:.2f}", group=GROUP,
                    tip="The peak at full velocity; 0 is silent.")
-    reg.continuous(f"{p}.velocity", f"{name} velocity", lambda: env.velocity,
-                   put("velocity", float), lo=0.0, hi=1.0,
+    reg.continuous(f"{p}.velocity", f"{name} velocity", *cell("velocity", float), lo=0.0, hi=1.0,
                    fmt=lambda v: f"vel {v:.2f}", group=GROUP,
                    tip="How much a fire's velocity scales the peak; 0 ignores it.")
     reg.trigger(f"{p}.fire", f"{name} fire", lambda: env.fire(), group=GROUP,
@@ -370,9 +386,6 @@ def declare(reg, n: int, env: Envelope) -> None:
                group=GROUP, persist=False,
                tip="High fires with the gate open, low releases: hold a pad, or let "
                    "a performer own it.")
-
-
-LANE_ENVS = (1, 2, 3, 4, 5)   # the sequencer's lane envelopes: always there (decision 3)
 
 
 class Envelopes(Bank):

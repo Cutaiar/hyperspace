@@ -1,4 +1,4 @@
-"""Effect previews (plan 65): every effect file put through the test card,
+"""Effect previews: every effect file put through the test card,
 as a still and a short loop, for GRAPH's effect picker.
 
 The picker (`ui_effect_picker`) shows a tile per effect file: what the
@@ -85,10 +85,9 @@ PASSES_PER_FRAME = 3
 # (the edges drew nothing). The card is drawn at it too
 WORK_W, WORK_H = 960, 540
 
-# the families by `@order` band (plan 33: `@order` draws nothing; it is the
-# stack position an old loadable patch had, so it already groups the files
-# by what they do). The one table to change, until the files say
-# `@family` themselves
+# the families by `@order` band (`@order` draws nothing; it is a
+# stack position, so it already groups the files by what they do).
+# DEBT: family-from-order-band
 ORDER_FAMILIES: tuple[tuple[int, str], ...] = (
     (10, "generators"),         # 0–9: draw a picture of their own (plasma, the test card)
     (30, "distort"),            # 10–29: move the picture (warp, wave, kaleidoscope …)
@@ -349,7 +348,7 @@ class EffectPreviews:
         own.specs = {n: s for n, s in files.items() if "." not in n}
         for n, s in own.specs.items():
             if n not in own.values:
-                own._adopt(s)
+                own._adopt(s, n)
         chain = self._chain
         if chain is None:
             chain = self._chain = FxChain(ctx, own)
@@ -370,7 +369,7 @@ class EffectPreviews:
             if self.key.get(name) != src:
                 self.key[name] = src
                 self.made[name] = set()
-                own._adopt(spec)
+                own._adopt(spec, name)
                 if name == CARD_EFFECT:
                     self._card_key = None
         return own, chain, ctx
@@ -397,7 +396,7 @@ class EffectPreviews:
         if spec is None:
             fbo.clear(0.5, 0.5, 0.5, 1.0)
         else:
-            own.values[CARD_EFFECT] = card_values(spec)
+            own.set_values(CARD_EFFECT, card_values(spec))
             self._at(own, spec, CARD_EFFECT, 0.0)
             blank = self._blank
             if blank is None:
@@ -468,7 +467,7 @@ class EffectPreviews:
             w.repeat_x = w.repeat_y = False
             work_fb = self._work = (w, ctx.framebuffer(color_attachments=[w]))
         spec = own.specs[name]
-        own.values[name] = card_values(spec) if name == CARD_EFFECT else preview_values(spec)
+        own.set_values(name, card_values(spec) if name == CARD_EFFECT else preview_values(spec))
         t = STILL_T if k == 0 else loop_t(k - 1)
         self._at(own, spec, name, t)
         work, wfbo = work_fb

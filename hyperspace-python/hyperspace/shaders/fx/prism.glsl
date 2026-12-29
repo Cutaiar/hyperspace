@@ -2,12 +2,14 @@
 // @order 41
 // @blend mix
 // @speed 0.1
+// @cycle tau
 // @tip Chromatic aberration the way a lens makes it: the frame resampled once per
 // @tip wavelength across the visible band, each colour pulled a little further out
 // @tip than the last, so an edge opens into a smeared rainbow — red outside, violet
 // @tip in — that widens toward the rim. Deconverge splits three hard channels;
 // @tip this one sweeps the whole spectrum, so the fringe is a gradient, not three ghosts.
 // @tip Tilt adds a straight split on top, its direction turning with the speed.
+// @pair u_cx u_cy "Centre"
 
 uniform float u_amount; // @param 0 0.4 0.02 amount "Amount" How far the ends of the spectrum part at the edge of the frame, in frame heights.
 uniform float u_rim;    // @param 0 3 1 "Rim" How the split grows out from the centre: 0 the same everywhere, 1 a lens, 3 only the outer ring.
@@ -27,11 +29,11 @@ vec3 spectrum(float t) {
 }
 
 vec4 effect(vec2 uv) {
-    vec2 c = vec2(u_cx * 0.5 * u_res.x / u_res.y, u_cy * 0.5);
     vec2 p = centred(uv);
-    vec2 d = p - c;
-    float r = length(d);
-    vec2 dir = r > 1e-5 ? d / r : vec2(0.0);
+    // radial from the point: _lib.glsl's field pieces
+    Measure m = measure_rings(from_point(uv, u_cx, u_cy));
+    float r = m.x;
+    vec2 dir = m.g;
     // the dispersion at this pixel: out along the radius, grown by the rim
     // (r / 0.5 is 1 at the top and bottom edges), plus the straight tilt
     vec2 split = dir * (u_amount * pow(clamp(r / 0.5, 0.0, 1.0), u_rim))

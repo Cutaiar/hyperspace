@@ -1,0 +1,18 @@
+objc[18505]: Class GLFWHelper is implemented in both /opt/homebrew/Cellar/glfw/3.5.1/lib/libglfw.3.5.dylib (0x107a49150) and ~/antigrav_repos/hyperspace/hyperspace-python/.venv/lib/python3.14/site-packages/imgui_bundle/libglfw.3.dylib (0x108409260). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[18505]: Class GLFWApplicationDelegate is implemented in both /opt/homebrew/Cellar/glfw/3.5.1/lib/libglfw.3.5.dylib (0x107a491a0) and ~/antigrav_repos/hyperspace/hyperspace-python/.venv/lib/python3.14/site-packages/imgui_bundle/libglfw.3.dylib (0x1084092b0). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[18505]: Class GLFWWindowDelegate is implemented in both /opt/homebrew/Cellar/glfw/3.5.1/lib/libglfw.3.5.dylib (0x107a491c8) and ~/antigrav_repos/hyperspace/hyperspace-python/.venv/lib/python3.14/site-packages/imgui_bundle/libglfw.3.dylib (0x1084092d8). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[18505]: Class GLFWContentView is implemented in both /opt/homebrew/Cellar/glfw/3.5.1/lib/libglfw.3.5.dylib (0x107a49218) and ~/antigrav_repos/hyperspace/hyperspace-python/.venv/lib/python3.14/site-packages/imgui_bundle/libglfw.3.dylib (0x108409328). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[18505]: Class GLFWWindow is implemented in both /opt/homebrew/Cellar/glfw/3.5.1/lib/libglfw.3.5.dylib (0x107a49290) and ~/antigrav_repos/hyperspace/hyperspace-python/.venv/lib/python3.14/site-packages/imgui_bundle/libglfw.3.dylib (0x1084093a0). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+2026-12-23 19:48:40.758 Python[18505:246851] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to <tmp>
+mandel: searching in Python, slower: hs_mandel is not built (run tools/build_mandel.sh)
+panel: started, pid 18542
+first frame 2.0 s after launch
+2026-12-23 19:48:42.551 Python[18542:247237] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to <tmp>
+UNSUPPORTED (log once): POSSIBLE ISSUE: unit 2 GLD_TEXTURE_INDEX_2D_ARRAY is unloadable and bound to sampler type (Float) - using zero texture because texture unloadable
+frames 6194: mean 9.685 p50 9.555 p99 12.97 max 22.932 ms; over {'16.7': 4, '25': 0, '33.4': 0, '50': 0, '100': 0}
+dumps 0 for 0 frames over 25 ms; gc {'count': 1, 'max_ms': 0.0, 'total_ms': 0.0}
+settings {'load': None, 'warmup_s': 35.0, 'seconds': 60.0, 'guard': False, 'set': [], 'no_pass_timer': False, 'app': ['--engine', '--panel', 'process']}
+
+stacks (dumps, share, frame p50 / max ms):
+
+hitchtrace: wrote ~/antigrav_repos/hyperspace/hyperspace-python/docs/plans/assets/113-frame-time/runs/20261223-194839

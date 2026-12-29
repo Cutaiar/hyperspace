@@ -1,10 +1,10 @@
-"""The Joy-Con (and Pro Controller) report format (plan 43), bytes ↔ values.
+"""The Joy-Con (and Pro Controller) report format, bytes ↔ values.
 
 Written from the community's reverse engineering (dekuNukem's
 ``Nintendo_Switch_Reverse_Engineering``: ``bluetooth_hid_notes.md``,
 ``spi_flash_notes.md``, ``imu_sensor_notes.md``, ``rumble_data_table.md``),
 Linux's ``hid-nintendo.c`` and SDL's ``SDL_hidapi_switch.c`` — and checked
-against a real Joy-Con (L) over Bluetooth on macOS (2026-11-02): silent
+against a real Joy-Con (L) over Bluetooth on macOS: silent
 until asked, then report 0x30 at about 62 a second, the sensors on once
 subcommand 0x40 says so. Where only hardware can say, the constant is
 named and the probe (``tools/hid_probe.py``) settles it.
@@ -50,7 +50,7 @@ import time
 from dataclasses import dataclass
 
 from .gesture import AxisMap
-from .models import CANON, N_CANON
+from .models import CANON, N_CANON, nintendo_kind
 from .sony import BT_IN, BT_SIMPLE, Effects, Frame
 
 IN_LEN = 64                   # a read's room: 0x30 and 0x21 are 49 bytes
@@ -95,8 +95,8 @@ RECENTRE_SPREAD = 0.1         # …if it moved less than this meanwhile (else a 
 # the long axis toward the shoulder (L / ZL, R / ZR) end, y across it, z up
 # out of the face. Held like a Wii Remote the shoulder end points away, so
 # the pad's x (right) is −y, its y (up out of the face) z, its z (toward the
-# player) −x — **checked on a Joy-Con (L)** (the probe's tilt step,
-# 2026-11-02: the proposed map equalled this one). The (R)'s chip sits the
+# player) −x — **checked on a Joy-Con (L)** (the probe's tilt step
+# found the proposed map equal to this one). The (R)'s chip sits the
 # other way up on its board: Linux's hid-nintendo negates its y and z, so its
 # map is the (L)'s with those two signs flipped — **unverified**, no (R) in
 # hand. The Pro Controller's axes are the (L)'s (no flip in Linux or SDL) —
@@ -127,7 +127,7 @@ _R_BUTTONS = (
     (3, 0x10, "RP"), (3, 0x20, "LP"), (3, 0x40, "RB"),                   # SR SL R
     (4, 0x02, "MENU"), (4, 0x10, "GUIDE"), (4, 0x04, "LSTICK"),          # + HOME R3 (the one stick)
 )
-# the Pro's face by position too (review of #435): byte 3's bits are the (R)'s,
+# the Pro's face by position too: byte 3's bits are the (R)'s,
 # Y X B A, so Y is the left button, X the top, B the bottom, A the right
 _PRO_BUTTONS = (
     (3, 0x01, "W"), (3, 0x02, "N"), (3, 0x04, "S"), (3, 0x08, "E"), (3, 0x40, "RB"),
@@ -151,15 +151,6 @@ _SIMPLE_L = ((1, 0x01, "W"), (1, 0x02, "S"), (1, 0x04, "N"), (1, 0x08, "E"),
 _SIMPLE_R = ((1, 0x01, "E"), (1, 0x02, "N"), (1, 0x04, "S"), (1, 0x08, "W"),
              (1, 0x10, "LP"), (1, 0x20, "RP"), (2, 0x01, "MENU"), (2, 0x08, "LSTICK"),
              (2, 0x10, "GUIDE"), (2, 0x40, "RB"))
-
-
-def kind_of(model_id: str) -> str:
-    """"l", "r" or "pro" for a Nintendo model id."""
-    if model_id == "joycon-r":
-        return "r"
-    if model_id == "procon":
-        return "pro"
-    return "l"
 
 
 # per kind of pad: its button table, its digital triggers, which raw stick
@@ -362,7 +353,7 @@ def decode(report, kind: str = "l", calibration: Calibration | None = None,
            bluetooth: bool | None = None) -> Frame | None:
     """One input report (as hidapi's `read` returns it, id first) as a
     `Frame` in the pad's vocabulary, or None for anything else — a
-    subcommand's reply, a short read. `kind` is which pad (`kind_of`);
+    subcommand's reply, a short read. `kind` is which pad (`models.nintendo_kind`);
     `calibration` turns the sticks' counts into ±1 (nominal without)."""
     r = bytes(report)
     if not r:
@@ -593,7 +584,7 @@ def setup(dev, reader, clock=time.monotonic) -> None:
     `note` the results; what never acked is said in the note (a pad
     still in the simple report reads buttons only). Runs on the reader's
     thread."""
-    kind = kind_of(reader.model.id)
+    kind = nintendo_kind(reader.model.id)
 
     def send(cmd: int, args: bytes = b"") -> None:
         dev.write(subcommand(reader._next_seq(), cmd, args))

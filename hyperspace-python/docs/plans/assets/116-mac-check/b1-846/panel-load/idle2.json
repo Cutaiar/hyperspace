@@ -1,0 +1,49 @@
+{
+  "of": "engine",
+  "current_ms": 17.605,
+  "mean_ms": 16.668,
+  "p50_ms": 16.725,
+  "p99_ms": 18.548,
+  "max_ms": 19.98,
+  "count": 600,
+  "over": {
+    "16.7": 303,
+    "20": 0,
+    "33.4": 0
+  },
+  "window_s": 10.001,
+  "loop_hz": 59.99,
+  "note": "the ring keeps the last 10 s; asked 15",
+  "panels": [
+    {
+      "of": "panel",
+      "panel": "panel.2",
+      "pid": 16015,
+      "heard_s": 0.3,
+      "said": [],
+      "frames": 3618,
+      "current_ms": 14.56,
+      "mean_ms": 16.636,
+      "p50_ms": 16.634,
+      "p99_ms": 19.8,
+      "max_ms": 21.314,
+      "count": 602,
+      "over": {
+        "16.7": 289,
+        "20": 4,
+        "33.4": 0
+      },
+      "window_s": 10.015,
+      "loop_hz": 60.11,
+      "stalest": {
+        "read": "key_chords",
+        "age_s": 0.0
+      },
+      "worst_hitch": {
+        "ms": 126.5,
+        "ago_s": 35.1,
+        "part": "wire"
+      }
+    }
+  ]
+}

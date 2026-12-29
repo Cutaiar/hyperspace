@@ -407,7 +407,7 @@ than the state of one frame. A bug that needs time to appear needs a test
 that spends time.
 
 ```bash
-uv run python -m pytest hyperspace/dkit/dev/ -q          # 277 with tests/test_ui_shell.py
+uv run python -m pytest hyperspace/dkit/dev/ -q          # and tests/panel/ with it
 ```
 
 `test_components.py` pins the measured geometry laws — the slider's two
@@ -500,7 +500,7 @@ border ever lands a pixel off on a different machine.
 Every figure in this file was measured on Mesa/llvmpipe under Xvfb. The Mac
 rasterizes through Metal and **will not match them** — the project already
 gates its render goldens on `GL_RENDERER` for the same reason
-(`tests/test_golden_frames.py:336`). The straight edges and fills should
+(`tests/render/test_golden_frames.py:85`). The straight edges and fills should
 still be exact, because those are geometry; the corner displacement figure
 is the one to expect to move. Record a Mac baseline and compare against that
 rather than against this container's.
@@ -513,7 +513,7 @@ comes back at 2x and `gallery.py`'s size check trips.
 
 - **Baselines are machine-class specific.** GL here is Mesa/llvmpipe under
   Xvfb; the Mac is Metal. The project already gates its render goldens on
-  `GL_RENDERER` (`tests/test_golden_frames.py:336`) for the same reason —
+  `GL_RENDERER` (`tests/render/test_golden_frames.py:85`) for the same reason —
   expect to re-baseline on the Mac rather than to match this container's.
 - The diff is a tool, not a CI gate, until the kit stabilizes.
 - `--tess` on `gallery.py` exists only to document that tessellation is not the

@@ -1,4 +1,4 @@
-"""The media channels' textures (plan 32 R): one GL texture per channel,
+"""The media channels' textures: one GL texture per channel,
 and the fit pass's shader that lays one into a frame.
 
 `MediaTextures.texture(c, f)` is the one place a channel's picture
@@ -29,9 +29,9 @@ and GL puts the first row at v = 0, so the texture holds the picture
 upside down in GL's terms and whoever samples it flips v (`flipped`); a
 GPU frame is in GL's own row order (row 0 at the bottom) and is drawn as
 it is. Uploading the rows reversed would be a copy of every frame on the
-frame thread, which the plan forbids.
+frame thread.
 
-The MEDIA page's previews (final review B-I2): a channel the page shows
+The MEDIA page's previews: a channel the page shows
 that nothing in the frame reads gets a small texture of its own
 (`preview`), at most `PREVIEW_W` wide, written from every k-th row and
 column of the frame — a copy of at most 320 × 180 pixels, against the
@@ -39,10 +39,10 @@ column of the frame — a copy of at most 320 × 180 pixels, against the
 (`Renderer._for_the_panel`); a GPU frame is not copied at all, it goes
 through `texture` as a consumer's would.
 
-Plan 32 T6 found the Syphon spike's "read as 2D" wrong: binding the
-client's texture as 2D is GL_INVALID_OPERATION and reads whatever 2D
-texture was bound before (`test_a_syphon_frame_samples_through_the_fit_pass`
-samples the real thing).
+A rectangle texture cannot be read as 2D: binding the client's texture as
+2D is GL_INVALID_OPERATION and reads whatever 2D texture was bound before
+(`test_a_real_syphon_frame_samples_through_the_fit_pass` samples the real
+thing).
 
 Render stack (ARCHITECTURE §3): moderngl and numpy only; the frame is
 duck-typed (`pixels`, `texture`, `tex_size`, `frame`, `t`, `size`)."""
@@ -56,12 +56,15 @@ from typing import Any
 import moderngl
 import numpy as np
 
+from . import gpu
+from .glsl import KEY_RAMP
+
 TEX_2D, TEX_RECT = 0x0DE1, 0x84F5      # = media.frame's (a GPU frame's `tex_target`)
 PREVIEW_W = 320                        # the widest a MEDIA page preview is uploaded
 WRAPPERS = 32                          # GPU frames' wrappers kept, every channel's together
 
 # how a channel's picture fills a frame of another shape: `channels.FITS`,
-# by index (`media.<c>.fit`); a test holds the two equal
+# by index (`channel.<c>.fit`); a test holds the two equal
 FITS = ("cover", "contain", "stretch")
 COVER, CONTAIN, STRETCH = range(len(FITS))
 
@@ -79,9 +82,20 @@ def fit_scale(fit: int, src: tuple[int, int], dst: tuple[int, int]) -> tuple[flo
     return (dw / (sw * k), dh / (sh * k))
 
 
+# the fit pass's key modes (`u_key`): off (no keying), keyed here, keyed by a feathered
+# ramp (`u_keymask`, read 1:1), and the ramp alone out (into a one-channel
+# target, for the feather)
+KEY_OFF, KEY_HERE, KEY_MASK, KEY_RAMP_OUT = range(4)
+
 # the fit pass (`Renderer._media_fit`): the channel's texture into a frame-
 # sized target, fitted, premultiplied — by its own alpha (a PNG's) and by
-# `u_alpha` (the backdrop's fader) — with the letterbox transparent black
+# `u_alpha` (a composite's under alpha) — with the letterbox transparent black.
+# A keyed channel (black is clear): the shared ramp `k`
+# (`glsl.KEY_RAMP`, on the source's straight colour) multiplies the alpha;
+# keep colour leaves the premultiplied colour as it was (not inverted: a
+# bright pixel kept at alpha 0 would be added), else colour goes with
+# alpha. `KEY_RAMP_OUT` writes `k` alone, sampled clamped into the picture (so
+# a feather does not eat its edge at the letterbox)
 FIT_FS = """
 #version 330
 in vec2 v_uv;
@@ -89,18 +103,63 @@ uniform sampler2D u_src;
 uniform vec2 u_scale;      // frame uv → picture uv, about the centre (fit_scale)
 uniform int u_flip;        // the texture's first row is the picture's top (an upload)
 uniform float u_alpha;
+uniform int u_key;         // KEY_OFF, KEY_HERE, KEY_MASK, KEY_RAMP_OUT
+uniform sampler2D u_keymask;   // KEY_MASK: the feathered ramp, at the target's size
 out vec4 f_color;
+""" + KEY_RAMP + """
 void main() {
     vec2 uv = 0.5 + (v_uv - 0.5) * u_scale;
+    if (u_key == 3) {
+        uv = clamp(uv, vec2(0.0), vec2(1.0));
+        if (u_flip != 0) uv.y = 1.0 - uv.y;
+        f_color = vec4(key_ramp(texture(u_src, uv).rgb), 0.0, 0.0, 1.0);
+        return;
+    }
     if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) {
         f_color = vec4(0.0);
         return;
     }
     if (u_flip != 0) uv.y = 1.0 - uv.y;
     vec4 c = texture(u_src, uv);
-    f_color = vec4(c.rgb * c.a, c.a) * u_alpha;
+    if (u_key == 0) {
+        f_color = vec4(c.rgb * c.a, c.a) * u_alpha;
+        return;
+    }
+    float k = u_key == 2 ? texelFetch(u_keymask, ivec2(gl_FragCoord.xy), 0).r
+                         : key_ramp(c.rgb);
+    float cover = c.a * k;
+    vec3 rgb = c.rgb * ((u_keep != 0 && u_invert == 0) ? c.a : cover);
+    f_color = vec4(rgb, cover) * u_alpha;
 }
 """
+
+
+@dataclass(frozen=True)
+class Key:
+    """A keyed node's black is clear (`<node>.key.*`,
+    `view.KeyState`) as a key pass reads it, held to its ranges: `measure`
+    an index into `view.KEY_MEASURES`, `level` and `soft` the ramp, `keep`
+    keep colour, `feather` px, `invert`, `ramp` (smooth or linear). Hashable: part of a frame cache key."""
+
+    measure: int = 0
+    level: float = 0.02
+    soft: float = 0.1
+    keep: bool = True
+    feather: float = 0.0
+    invert: bool = False
+    ramp: int = 0                   # an index into `view.KEY_RAMPS`
+
+
+def key_of(state: Any) -> Key:
+    """`state` (a `view.KeyState`, or None for the defaults) as a `Key`, read
+    by `getattr` so a state from before a hot reload still reads."""
+    return Key(measure=int(getattr(state, "measure", 0) or 0),
+               level=min(max(float(getattr(state, "level", 0.02)), 0.0), 1.0),
+               soft=min(max(float(getattr(state, "soft", 0.1)), 0.0), 1.0),
+               keep=bool(getattr(state, "keep", True)),
+               feather=max(float(getattr(state, "feather", 0.0)), 0.0),
+               invert=bool(getattr(state, "invert", False)),
+               ramp=int(getattr(state, "ramp", 0) or 0))
 
 
 @dataclass
@@ -112,6 +171,7 @@ class _Slot:
     key: tuple | None = None                 # the (frame, t) written into it
     flipped: bool = True                     # what `texture` last returned is an upload
     fbo: moderngl.Framebuffer | None = None  # on `tex`: a rectangle frame's blit lands here
+    buf: moderngl.Buffer | None = None       # the upload's staging buffer: pixels are copied from it on the GPU
 
 
 class MediaTextures:
@@ -154,7 +214,7 @@ class MediaTextures:
         tex = self._owned(slot, tuple(f.size))
         key = (f.frame, f.t)
         if slot.key != key:
-            tex.write(f.pixels)
+            self._upload(slot, tex, f.pixels)
             tex.build_mipmaps()
             slot.key = key
             self.uploads += 1
@@ -186,15 +246,19 @@ class MediaTextures:
             wrappers.popitem(last=False)[1].release()     # the wrapper only: not the source's texture
         return tex
 
+    def _upload(self, slot: _Slot, tex: moderngl.Texture, pixels: np.ndarray) -> None:
+        """`pixels` into `tex` by way of the slot's staging buffer (`gpu.upload`)."""
+        slot.buf = gpu.upload(self.ctx, tex, pixels, slot.buf)
+
     def _owned(self, slot: _Slot, size: tuple[int, int]) -> moderngl.Texture:
         """The channel's own texture at `size`: made again (empty) when the
         size changed."""
         tex = slot.tex
         if tex is None or tuple(tex.size) != size:
-            for res in (slot.fbo, tex):
+            for res in (slot.fbo, tex, slot.buf):
                 if res is not None:
                     res.release()
-            slot.fbo = None
+            slot.fbo = slot.buf = None
             tex = slot.tex = self.ctx.texture(size, 4)
             tex.filter = (moderngl.LINEAR_MIPMAP_LINEAR, moderngl.LINEAR)
             tex.repeat_x = tex.repeat_y = False
@@ -290,11 +354,25 @@ class MediaTextures:
         slot = self._slots.get(c)
         return True if slot is None else slot.flipped
 
+    def keep(self, letters) -> None:
+        """Only channels `letters`' textures kept: each other channel's own
+        texture, framebuffer and preview released (a wrapper is the source's
+        and stays until its turn in `_wrappers`)."""
+        keep = set(letters)
+        for slots in (self._slots, getattr(self, "_previews", {})):
+            for c in [c for c in slots if c not in keep]:
+                slot = slots.pop(c)
+                for res in (slot.fbo, slot.tex, slot.buf):
+                    if res is not None:
+                        res.release()
+        for c in [c for c in self._shown if c not in keep]:
+            del self._shown[c]
+
     def release(self) -> None:
         """Every texture made here, and every wrapper, released; the next
         `texture` uploads afresh."""
         for slot in [*self._slots.values(), *getattr(self, "_previews", {}).values()]:
-            for res in (slot.fbo, slot.tex):
+            for res in (slot.fbo, slot.tex, slot.buf):
                 if res is not None:
                     res.release()
         for tex in getattr(self, "_wrappers", {}).values():
@@ -317,7 +395,7 @@ UI_UPLOADS = 4          # thumbnails uploaded a frame at most; the rest wait the
 
 class UiTextures:
     """Small pictures the control panel draws — the MEDIA page's library
-    thumbnails (plan 32 T10) — as textures of the render context. The page
+    thumbnails — as textures of the render context. The page
     decodes a thumbnail's PNG on the media pool and hands the pixels here
     (`put`); the renderer makes the texture in its own frame (`upload`),
     with its context current, so the panel never makes a GL object on the

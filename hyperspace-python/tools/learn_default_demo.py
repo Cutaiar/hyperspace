@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Plan 18 WP3 — what a hand Learn lands with, shown headless.
+"""What a hand Learn lands with, shown headless.
 
 SYNTHETIC HANDS: no tracker and no window. The app's objects are built
 the way `tools/undo_demo.py` builds them (its `boot`: library, registry,
@@ -11,8 +11,8 @@ the right-click menu arms it ("Learn hand ▸ right") and completed by the
 axis that moved, through `HandsIO._learn` → `Learn.learn_source`.
 
 For each learned row a table: hand reading → the param's value, with the
-row a learn landed **before** this package (`position`, depth 1) beside
-the row it lands now. Both are measured, on a second set of the same
+older row (`position`, depth 1) beside
+the row a learn lands now. Both are measured, on a second set of the same
 objects holding only that one row, the hand held at each reading for a
 second and a half.
 
@@ -125,11 +125,11 @@ def table(m, b: Binding, readings, unit: str) -> None:
 
 
 def main() -> None:
-    bases = {"rot.rate.XY": 1.0, "view.bright": 2.0, "view.speed": 0.35}
+    bases = {"shape.1.rate.XY": 1.0, "shape.1.bright": 2.0, "shape.1.speed": 0.35}
     m = stage(bases)                 # the measuring rig, booted first: `r`'s undo is the live one
     r = stage(bases)
     reg = r.reg
-    say("Hyperspace — a learn's default, headless (tools/learn_default_demo.py; plan 18 WP3)")
+    say("Hyperspace — a learn's default, headless (tools/learn_default_demo.py)")
     say("SYNTHETIC HANDS through the real HandsIO chain (default ranges, default feel, no box):")
     say("nothing here was seen by a tracker, and nobody has felt these depths (hand checks N4–N6).")
     say(f"home: {demo.HOME}  (a temp folder made by this script)")
@@ -147,28 +147,28 @@ def main() -> None:
     pitch[2] = ("pitch 0# (level)", pitch[2][1])
 
     say()
-    say("1. Learn hand ▸ right on rot.rate.XY, then roll the right hand "
+    say("1. Learn hand ▸ right on shape.1.rate.XY, then roll the right hand "
         "(a centred axis, a range centred on zero)")
-    learn(r, "rot.rate.XY", "right", lambda k: palm(roll=min(60.0, 2.0 * k)))
+    learn(r, "shape.1.rate.XY", "right", lambda k: palm(roll=min(60.0, 2.0 * k)))
     rows(r)
-    table(m, r.router.table.owner("rot.rate.XY"), roll, "°")
+    table(m, r.router.table.owner("shape.1.rate.XY"), roll, "°")
 
     say()
-    say("2. Learn hand ▸ right on view.bright, then raise the right hand "
+    say("2. Learn hand ▸ right on shape.1.bright, then raise the right hand "
         "(a one-sided axis, a one-sided param: still the fader)")
-    learn(r, "view.bright", "right", lambda k: palm(y=min(340.0, 200.0 + 4.0 * k)))
+    learn(r, "shape.1.bright", "right", lambda k: palm(y=min(340.0, 200.0 + 4.0 * k)))
     rows(r)
     hi = high("right")
     hi[0] = ("height 100# (the bottom)", hi[0][1])
-    table(m, r.router.table.owner("view.bright"), hi, " mm")
+    table(m, r.router.table.owner("shape.1.bright"), hi, " mm")
 
     say()
-    say("3. Learn hand ▸ left on rot.rate.XY, then raise the left hand "
+    say("3. Learn hand ▸ left on shape.1.rate.XY, then raise the left hand "
         "(a one-sided axis, a range centred on zero)")
-    say("   The right roll already performs rot.rate.XY: one performer per parameter, "
+    say("   The right roll already performs shape.1.rate.XY: one performer per parameter, "
         "so the learn is held for the prompt.")
     still = (palm("right"),)
-    learn(r, "rot.rate.XY", "left", lambda k: palm("left", y=min(340.0, 200.0 + 4.0 * k)),
+    learn(r, "shape.1.rate.XY", "left", lambda k: palm("left", y=min(340.0, 200.0 + 4.0 * k)),
           also=still)
     new, cur = r.learn.pending
     say(f"    held: {new.source} {new.op} {new.value:+.3g}  against  {cur.source} — "
@@ -179,24 +179,24 @@ def main() -> None:
     rows(r)
     hi = high("left")
     hi[0] = ("height 100# (the bottom)", hi[0][1])
-    table(m, r.router.table.owner("rot.rate.XY"), hi, " mm")
+    table(m, r.router.table.owner("shape.1.rate.XY"), hi, " mm")
     demo.settle(r)
 
     say()
     say("4. hands.learn_depth set to 0.1 (HANDS ▸ feel & calibration ▸ Learn depth), "
-        "then Learn hand ▸ right on view.speed and tilt the fingers up")
+        "then Learn hand ▸ right on shape.1.speed and tilt the fingers up")
     reg["hands.learn_depth"].set_value(0.1)
-    learn(r, "view.speed", "right", lambda k: palm(pitch=min(50.0, 2.0 * k)))
+    learn(r, "shape.1.speed", "right", lambda k: palm(pitch=min(50.0, 2.0 * k)))
     rows(r)
     say("    (the rows learned at 0.25 and at position 1 keep theirs: "
         "the depth is what the next learn lands with)")
-    table(m, r.router.table.owner("view.speed"), pitch, "°")
+    table(m, r.router.table.owner("shape.1.speed"), pitch, "°")
     demo.settle(r)
 
     say()
-    say("5. The same axis learned onto a second param: Learn hand ▸ right on camera.yaw, "
+    say("5. The same axis learned onto a second param: Learn hand ▸ right on shape.1.yaw, "
         "tilt the fingers up again")
-    learn(r, "camera.yaw", "right", lambda k: palm(pitch=min(50.0, 2.0 * k)))
+    learn(r, "shape.1.yaw", "right", lambda k: palm(pitch=min(50.0, 2.0 * k)))
     rows(r)
     demo.settle(r)
     demo.stack(r)

@@ -1,5 +1,4 @@
-"""The segment worker — a person matte off the frame thread (plan 39 T4,
-W4; decisions 3, 4, 5; the spike is docs/plans/assets/39-vision/).
+"""The segment worker — a person matte off the frame thread.
 
 The `segment` node (graph.SegmentNode) cuts any picture into its
 foreground and its background by a matte. In `person` mode the matte is a
@@ -21,7 +20,7 @@ model's, and a model is too slow for the frame thread, so it runs here: one
 
 Backends are classes with `open()`, `run(frame, quality) -> mask` and
 `close()`; `open` runs inside the worker's first job, so the libraries are
-imported there and never on `import hyperspace.app` (tests/test_app_boundary.py):
+imported there and never on `import hyperspace.app` (tests/host/test_boundary.py):
 
 - `VisionBackend`: Apple Vision's `VNGeneratePersonSegmentationRequest`
   through pyobjc, on the Neural Engine — the request built once per
@@ -32,7 +31,7 @@ imported there and never on `import hyperspace.app` (tests/test_app_boundary.py)
   thread is Python's, with no pool of its own, and without one every
   autoreleased object of a run (the frame's NSData copy first of all)
   leaked for the life of the process — ~1 MB a job, 140 GB over a
-  half-hour set (2026-11-01). Vision's mask has a fixed size per level (256×192, 512×384,
+  half-hour set. Vision's mask has a fixed size per level (256×192, 512×384,
   2016×1512) stretched over the whole image, so it is resampled here to
   the frame's aspect at its own width: a consumer fits it by cover, as it
   fits every mask.
@@ -43,14 +42,15 @@ imported there and never on `import hyperspace.app` (tests/test_app_boundary.py)
   `<library home>/weights`, then torch's own hub cache, and otherwise
   downloaded on first use with a line on stderr, as the dream's are.
 
-`pick_backend(cfg)` reads `[segment] backend` — "auto" (Vision on macOS,
+`pick_backend(cfg)` reads the ``segment`` namespace's ``backend`` — "auto" (Vision on macOS,
 else torch), "vision" or "torch" — and returns the backend, or a reason
 string when its library is missing (said on the node; never an
 exception).
 
-    [segment]
-    backend = "auto"        # "auto" (Vision on macOS, else torch), "vision", "torch"
-    weights_dir = ""        # the torch backend's weights; "" = <library home>/weights
+    "segment": {
+      "backend": "auto"     "auto" (Vision on macOS, else torch), "vision", "torch"
+      "weights_dir": ""     the torch backend's weights; "" = <library home>/weights
+    }
 """
 
 from __future__ import annotations
@@ -65,7 +65,7 @@ from typing import Any
 
 import numpy as np
 
-# the model's own levels (`segment.quality`, view.SEGMENT_QUALITY's order)
+# the model's own levels (`segment.<n>.quality`, view.SEGMENT_QUALITY's order)
 QUALITIES = ("fast", "balanced", "accurate")
 SLOTS = 3               # input slots: consuming, pending, being written
 RATE_SPAN = 2.0         # seconds of results the said rate covers
@@ -87,7 +87,7 @@ IMAGENET_STD = (0.229, 0.224, 0.225)
 
 def quality_of(q: Any) -> str:
     """`q` as one of `QUALITIES`: a name, or an index into them (a
-    `segment.quality` param's value) — "fast" for anything else."""
+    `segment.<n>.quality` param's value) — "fast" for anything else."""
     if isinstance(q, str) and q in QUALITIES:
         return q
     try:
@@ -195,7 +195,7 @@ class VisionBackend(Backend):
             q.CVPixelBufferUnlockBaseAddress(pb, 1)
 
     def run(self, frame: np.ndarray, quality: str = "fast") -> np.ndarray:
-        # Every run under its own autorelease pool (2026-11-01): the worker is
+        # Every run under its own autorelease pool: the worker is
         # a plain Python thread, which has none, and without one each
         # autoreleased object — the NSData holding the frame's copy, the
         # results array, the matte's pixel buffer — lives for ever: ~1 MB a
@@ -254,9 +254,8 @@ def find_weights(weights_dir: Path) -> Path | None:
 
 
 def _shared_model(device, dtype, weights_dir: Path):
-    """The one LR-ASPP model per device and precision, every worker's
-    (decision 4's "the torch backend shares one model"): built on the first
-    ask, weights found or downloaded (announced on stderr), frozen, in eval."""
+    """The one LR-ASPP model per device and precision, every worker's,
+    built on the first ask, weights found or downloaded (announced on stderr), frozen, in eval."""
     key = (str(device), str(dtype))
     with _SHARED_LOCK:
         got = _SHARED.get(key)
@@ -350,12 +349,12 @@ def _have(module: str) -> bool:
 
 
 VISION_MISSING = ("Vision is not installed (pyobjc-framework-vision): run `uv sync`, or set "
-                  "[segment] backend = \"torch\"")
+                  "segment.backend = \"torch\" in machine.json")
 TORCH_MISSING = "torch is not installed: run `uv sync`"
 
 
 def pick_backend(cfg: dict | None) -> Backend | str:
-    """The backend `[segment] backend` names — auto (Vision on macOS, else
+    """The backend the ``segment`` namespace's ``backend`` names — auto (Vision on macOS, else
     torch), vision, torch — or, when its library is missing or the name is
     none of those, the reason in words (the node says it). Imports nothing:
     the libraries are found, not loaded (`open` loads them)."""
@@ -368,7 +367,7 @@ def pick_backend(cfg: dict | None) -> Backend | str:
     if name == "torch":
         return (TorchBackend(c) if _have("torch") and _have("torchvision")
                 else TORCH_MISSING)
-    return f"[segment] backend = {name!r}: one of \"auto\", \"vision\", \"torch\""
+    return f"segment.backend = {name!r}: one of \"auto\", \"vision\", \"torch\""
 
 
 # ------------------------------------------------------------------ the worker

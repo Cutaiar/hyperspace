@@ -1,33 +1,50 @@
 #!/usr/bin/env python3
-"""Copy an existing library into a shared folder, once (plan 25 D8).
+"""Copy an existing library into a shared folder, once.
 
     uv run python tools/move_library.py DEST [--from HOME] [--dry-run]
 
-Copies the library — ``presets/`` every folder down (plan 48: hidden
-folders skipped), ``projects/`` and every module-preset group folder
-(``fx/``, ``dream/``, ``band/`` …) — from HOME (default:
+Copies the library — ``loadable/`` and ``patches/`` every folder down
+(hidden folders skipped), and the ``*.json`` of every other folder one level down
+(``playlists/``, ``desk/``) — from HOME (default:
 ``$HYPERSPACE_HOME``, else ``~/Hyperspace``) into DEST, which it creates if
-missing. Then add the two lines it prints to HOME's config.toml
+missing. Then set the library path it prints in HOME's machine.json
 and start Hyperspace: the library is read and written in DEST from then on.
 
 It never overwrites: a file DEST already has is left alone — identical is
-``have``, different is ``KEPT THEIRS`` (yours stays in HOME, at the path it
-prints). The machine files (config.toml, bindings.json and its backups, hands.json,
-windows.json, last_show, logs, weights/), the trash, the legacy bindings/
-folder, backups, dot-files and ``.git`` stay behind — and so does a
-``hidden.json`` from before 2026-10-28 (the library has no hidden loadable patches
-any more). Nothing in HOME is deleted or edited, and config.toml is never
-touched.
+``have``, different is ``KEPT THEIRS`` (yours is kept, at the path it
+prints). The machine's files (machine.json, logs, weights/, media/,
+media-cache/), the trash,
+backups, dot-files and ``.git`` stay behind. A home still in an older build's
+folders (``presets/``, ``projects/``) is refused: tools/migrate_library.py goes
+first.
+
+Then it clears HOME of the library (the shared folder is the one
+place patches live): every folder it copied from is moved, whole, into
+``HOME/old-local-library-<date>-<time>/``, so nothing in HOME looks like a library and
+the app stops saying it holds one. Nothing is deleted — a ``KEPT THEIRS`` file is in
+there, at the path printed — and machine.json is never touched. ``--keep`` leaves HOME
+as it was. Quit Hyperspace on every Mac first.
 """
 from __future__ import annotations
 
 import argparse
+import json
 import sys
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
-# folders of the home that are not the library (D3), or not to be copied
-SKIP_DIRS = {"weights", "trash", "bindings"}
+# folders of the home that are not the library, or not to be copied
+SKIP_DIRS = {"weights", "trash", "bindings", "media", "media-cache"}
+# the folders copied every folder down, as the app lists them
+DEEP_DIRS = ("loadable", "patches", "presets")   # (presets/: walked to be refused whole)
+# an older build's folders: tools/migrate_library.py moves them first
+OLD_DIRS = ("presets", "projects")
+# where `clear` puts what was copied: HOME/old-local-library-<YYYYMMDD-HHMMSS>/
+ARCHIVE = "old-local-library-"
+# folders of copies, never the library: `clear`'s archive, migrate_library.py's backup of
+# the whole home (machine files among them) and a hand-made presets backup
+SKIP_PREFIXES = (ARCHIVE, "library-backup-", "presets-backup-")
 
 
 def _library():
@@ -45,22 +62,24 @@ def _home() -> Path:
 
 def _walk(folder: Path) -> list[Path]:
     """`library._walk`: every ``*.json`` under `folder`, every folder down,
-    less hidden folders and never through a link to a folder (plan 48)."""
+    less hidden folders and never through a link to a folder."""
     return _library()._walk(folder)
 
 
 def files(root: Path) -> list[Path]:
     """The library documents under `root`, relative: every ``<folder>/*.json``
-    one level down, and ``presets/`` every folder down as the library lists
-    it (plan 48 stage 2: hidden folders skipped) — backups, dot-files and
+    one level down, and ``loadable/`` and ``patches/`` every folder down as the library lists
+    it (hidden folders skipped) — backups, dot-files and
     the machine's folders left out."""
     out: list[Path] = []
     if not root.is_dir():
         return out
     for folder in sorted(p for p in root.iterdir() if p.is_dir()):
-        if folder.name in SKIP_DIRS or folder.name.startswith("."):
+        if folder.name in SKIP_DIRS or folder.name.startswith((".", *SKIP_PREFIXES)):
             continue
-        found = _walk(folder) if folder.name in ("loadable", "presets") else sorted(folder.glob("*.json"))
+        # every folder down where the app reads every folder down: the loadable patches
+        # and the patches, whose groups' are in ``patches/<group>/``
+        found = _walk(folder) if folder.name in DEEP_DIRS else sorted(folder.glob("*.json"))
         for f in found:
             if f.name.startswith(".") or ".bak-" in f.name or not f.is_file():
                 continue
@@ -76,6 +95,15 @@ def move(dest: Path, home: Path, *, dry_run: bool = False,
         raise SystemExit(f"move_library: {home} is not a folder")
     if dest.resolve() == home.resolve():
         raise SystemExit("move_library: DEST is HOME — nothing to move")
+    # files still in an older build's folders: copied as they are, they would sit
+    # where the app never reads — so the one migration goes first. Counted as
+    # `files` copies them (hidden folders, backups and dot-files are not patches)
+    old = sorted({rel.parts[0] for rel in files(home) if rel.parts[0] in OLD_DIRS})
+    if old:
+        raise SystemExit(f"move_library: {home} still has files in {' and '.join(old)}/ (an "
+                         "older build's layout): quit Hyperspace, run "
+                         f'tools/migrate_library.py --library "{home}" --apply, then run this '
+                         "again. Nothing was copied")
     done: list[tuple[str, Path]] = []
     if not dry_run:
         dest.mkdir(parents=True, exist_ok=True)
@@ -99,25 +127,53 @@ def move(dest: Path, home: Path, *, dry_run: bool = False,
     return done
 
 
+def clear(home: Path, done: list[tuple[str, Path]], *, out=print) -> Path | None:
+    """Move every top-level folder `done` drew from out of `home`, whole, into one
+    ``ARCHIVE<stamp>/`` beside them; returns that folder (None: nothing to move).
+    Moves, never deletes; the folders' other files go with them."""
+    tops = sorted({rel.parts[0] for _, rel in done if len(rel.parts) > 1})
+    if not tops:
+        return None
+    archive = home / (ARCHIVE + time.strftime("%Y%m%d-%H%M%S"))
+    n = 1
+    while archive.exists():
+        n += 1
+        archive = home / (ARCHIVE + time.strftime("%Y%m%d-%H%M%S") + f"-{n}")
+    archive.mkdir()
+    for top in tops:
+        (home / top).rename(archive / top)
+        out(f"moved       {top}/ → {archive / top}")
+    for what, rel in done:
+        if what == "KEPT THEIRS":
+            out(f"KEPT THEIRS {rel} — yours is now at {archive / rel}")
+    return archive
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("dest", type=Path, help="the shared folder (created if missing)")
     ap.add_argument("--from", dest="home", type=Path, default=None,
                     help="the home to copy from (default: $HYPERSPACE_HOME, else ~/Hyperspace)")
     ap.add_argument("--dry-run", action="store_true", help="say what would happen, write nothing")
+    ap.add_argument("--keep", action="store_true",
+                    help="leave HOME's copy where it is (default: moved into "
+                         f"HOME/{ARCHIVE}<date>-<time>/)")
     a = ap.parse_args(argv)
     home = (a.home if a.home is not None else _home()).expanduser()
     dest = a.dest.expanduser().resolve()
     done = move(dest, home, dry_run=a.dry_run)
+    if not a.dry_run and not a.keep:
+        clear(home, done)
+    elif a.dry_run and not a.keep and done:
+        print(f"(then each folder above would be moved into {home / ARCHIVE}<date>-<time>/)")
     counts: dict[str, int] = {}
     for what, _ in done:
         counts[what] = counts.get(what, 0) + 1
     print(("dry run: " if a.dry_run else "") + ", ".join(f"{n} {k}" for k, n in counts.items())
           if counts else "nothing to copy")
-    print(f"\n{'Then' if a.dry_run else 'Now'} add these lines to {home / 'config.toml'} "
-          "and start Hyperspace:\n")
-    print("[library]")
-    print(f'path = "{dest}"')
+    print(f"\n{'Then' if a.dry_run else 'Now'} set the library path in {home / 'machine.json'} "
+          "(quit Hyperspace first) and start it:\n")
+    print(json.dumps({"library": {"path": str(dest)}}))
     return 0
 
 

@@ -1,0 +1,76 @@
+{
+ "schema": "hyperspace.patch/18",
+ "name": "flow stretch",
+ "note": "No feedback: the picture displaced by its own motion, Flow Gain 3 into Displace, so anything that moves is smeared back along its path for a frame. Gain below 0 pulls it ahead instead.",
+ "nodes": [
+  {
+   "kind": "composite"
+  },
+  {
+   "kind": "effect",
+   "file": "flow"
+  },
+  {
+   "kind": "effect",
+   "file": "displace"
+  }
+ ],
+ "wires": [
+  {
+   "from": "composite.1",
+   "to": "flow.1.slot.1.image"
+  },
+  {
+   "from": "composite.1",
+   "to": "displace.1.slot.1.image"
+  },
+  {
+   "from": "flow.1.slot.1",
+   "to": "displace.1.slot.1.field"
+  }
+ ],
+ "values": {
+  "flow.1.on": true,
+  "flow.1.gain": 3.0,
+  "displace.1.on": true,
+  "displace.1.amount": 0.5,
+  "displace.1.mix": 1.0
+ },
+ "modifiers": [],
+ "routes": [],
+ "desk": [],
+ "macros": {},
+ "lfos": [],
+ "envs": [],
+ "ports": [
+  {
+   "id": "in",
+   "type": "image",
+   "to": "composite.1.under",
+   "was": "scene"
+  },
+  {
+   "id": "out",
+   "type": "image",
+   "from": "displace.1.slot.1",
+   "was": "output.all.image"
+  }
+ ],
+ "layout": {
+  "render:composite.1": [
+   0,
+   0
+  ],
+  "render:flow.1": [
+   240,
+   -120
+  ],
+  "render:displace.1": [
+   480,
+   0
+  ]
+ },
+ "units": {
+  "fx.depth": "taper"
+ }
+}

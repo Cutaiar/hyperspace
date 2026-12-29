@@ -1,0 +1,90 @@
+{
+ "schema": "hyperspace.patch/18",
+ "name": "force gravity",
+ "note": "A vector field with gravity added: a downward push (Line, Scale ×) that builds up in an Accumulate, so the speed it adds grows every 1/60 s and Combine adds it to the field that comes in. Accumulate Keep 0.98 settles at a top speed about 50 times the push; 1 falls faster for ever. Its Mode empty starts the fall again (wire a pad to it). Turn the Line's Angle for a wind that picks up. Drop it on the field wire into a Mosh or a Displace.",
+ "nodes": [
+  {
+   "kind": "effect",
+   "file": "line"
+  },
+  {
+   "kind": "effect",
+   "file": "scale"
+  },
+  {
+   "kind": "effect",
+   "file": "accumulate"
+  },
+  {
+   "kind": "effect",
+   "file": "combine"
+  }
+ ],
+ "wires": [
+  {
+   "from": "line.1.slot.1",
+   "to": "scale.1.slot.1.image"
+  },
+  {
+   "from": "scale.1.slot.1",
+   "to": "accumulate.1.slot.1.image"
+  },
+  {
+   "from": "accumulate.1.slot.1",
+   "to": "combine.1.slot.1.field"
+  }
+ ],
+ "values": {
+  "line.1.on": true,
+  "line.1.out": 1,
+  "line.1.angle": 4.7124,
+  "scale.1.on": true,
+  "scale.1.mul": 0.0003,
+  "scale.1.offset": 0.0,
+  "accumulate.1.on": true,
+  "accumulate.1.keep": 0.98,
+  "combine.1.on": true,
+  "combine.1.how": 0
+ },
+ "modifiers": [],
+ "routes": [],
+ "desk": [],
+ "macros": {},
+ "lfos": [],
+ "envs": [],
+ "ports": [
+  {
+   "id": "in",
+   "type": "field",
+   "to": "combine.1.slot.1.image",
+   "was": "flow.1.slot.1"
+  },
+  {
+   "id": "out",
+   "type": "field",
+   "from": "combine.1.slot.1",
+   "was": "mosh.1.slot.1.field"
+  }
+ ],
+ "layout": {
+  "render:line.1": [
+   0,
+   -160
+  ],
+  "render:scale.1": [
+   240,
+   -160
+  ],
+  "render:accumulate.1": [
+   480,
+   -160
+  ],
+  "render:combine.1": [
+   720,
+   0
+  ]
+ },
+ "units": {
+  "fx.depth": "taper"
+ }
+}

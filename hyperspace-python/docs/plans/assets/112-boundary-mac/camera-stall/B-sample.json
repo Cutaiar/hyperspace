@@ -1,0 +1,123 @@
+{
+  "pid": 77950,
+  "seconds": 8.0,
+  "interval_ms": 10,
+  "thread": "Thread_259629860: Hyperspace",
+  "samples": 678,
+  "buckets": [
+    {
+      "bucket": "Python",
+      "samples": 293,
+      "pct": 43.2
+    },
+    {
+      "bucket": "GL: glReadPixels_Exec",
+      "samples": 108,
+      "pct": 15.9
+    },
+    {
+      "bucket": "waiting in glDrawArraysInstanced_ACC_GL3Exec",
+      "samples": 56,
+      "pct": 8.3
+    },
+    {
+      "bucket": "GL: glDrawArraysInstanced_ACC_GL3Exec",
+      "samples": 48,
+      "pct": 7.1
+    },
+    {
+      "bucket": "imgui",
+      "samples": 43,
+      "pct": 6.3
+    },
+    {
+      "bucket": "cond_wait",
+      "samples": 24,
+      "pct": 3.5
+    },
+    {
+      "bucket": "waiting in glSwap_Exec",
+      "samples": 21,
+      "pct": 3.1
+    },
+    {
+      "bucket": "os.stat",
+      "samples": 17,
+      "pct": 2.5
+    }
+  ],
+  "categories": [
+    {
+      "bucket": "python",
+      "samples": 293,
+      "pct": 43.2
+    },
+    {
+      "bucket": "gl_driver",
+      "samples": 183,
+      "pct": 27.0
+    },
+    {
+      "bucket": "wait",
+      "samples": 126,
+      "pct": 18.6
+    },
+    {
+      "bucket": "imgui",
+      "samples": 43,
+      "pct": 6.3
+    },
+    {
+      "bucket": "stat",
+      "samples": 17,
+      "pct": 2.5
+    },
+    {
+      "bucket": "other",
+      "samples": 16,
+      "pct": 2.4
+    }
+  ],
+  "top_leaves": [
+    {
+      "frame": "iokit_user_client_trap (IOKit)",
+      "samples": 131,
+      "pct": 19.3
+    },
+    {
+      "frame": "_PyEval_EvalFrameDefault (Python)",
+      "samples": 116,
+      "pct": 17.1
+    },
+    {
+      "frame": "semaphore_wait_trap (libsystem_kernel.dylib)",
+      "samples": 52,
+      "pct": 7.7
+    },
+    {
+      "frame": "mach_msg2_trap (libsystem_kernel.dylib)",
+      "samples": 39,
+      "pct": 5.8
+    },
+    {
+      "frame": "??? (_imgui_bundle.cpython-314-darwin.so)",
+      "samples": 29,
+      "pct": 4.3
+    },
+    {
+      "frame": "__psynch_cvwait (libsystem_kernel.dylib)",
+      "samples": 28,
+      "pct": 4.1
+    },
+    {
+      "frame": "stat (libsystem_kernel.dylib)",
+      "samples": 17,
+      "pct": 2.5
+    },
+    {
+      "frame": "_PyFrame_ClearExceptCode (Python)",
+      "samples": 10,
+      "pct": 1.5
+    }
+  ]
+}

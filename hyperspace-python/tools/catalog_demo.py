@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Plan 28's demo: the catalog, the scenes and the 3D switch, drawn
+"""The catalog demo: the catalog, the scenes and the 3D switch, drawn
 offscreen by the real renderer.
 
   uv run python tools/catalog_demo.py            # video, stills and the sheet
@@ -27,11 +27,11 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 from hyperspace import geometry as G
-from hyperspace.graph import Wiring
-from hyperspace.graphmigrate import wired_wiring
 from hyperspace.patterns import NAMES as PATTERN_NAMES
 from hyperspace.render import Renderer
-from hyperspace.view import ViewState
+from hyperspace.view import SHAPE, ShapeState, ViewState, orientation_of
+from tools.migration.graphmigrate import wired_wiring
+from tools.migration.oldsection import OldWiring
 
 OUT = Path(__file__).resolve().parents[1] / "docs" / "plans" / "assets" / "28-catalog"
 W, H, FPS = 1280, 720, 30
@@ -114,7 +114,7 @@ def segments() -> list[Segment]:
     ]
     for i in range(len(G.SHAPES)):
         s = G.SHAPES[i]
-        if i < 26 or s.family == "Scenes":       # the tour: what plan 28 added
+        if i < 26 or s.family == "Scenes":       # the tour: the shapes the catalog adds
             continue
         segs.append(Segment(f"{s.name}", f"{s.alias} · {s.sym}", 1.6,
                             {"shape": i, "faces": True, "bright": 1.3, "speed": 0.7}))
@@ -131,9 +131,9 @@ class Stage:
         self.fbo.use()
         self.ctx.viewport = (0, 0, w, h)
         self.r = Renderer(self.ctx)
-        # plan 36 T3: a bare renderer draws the app's empty frame; the
-        # tool's own wiring is today's frame (render.render_offscreen's)
-        self.r.wiring = wired_wiring(Wiring())
+        # a bare renderer draws the app's empty frame; the tool sets the
+        # wiring `render.render_offscreen` uses
+        self.r.wiring = wired_wiring(OldWiring())
 
     def shot(self, v: ViewState, t: float) -> Image.Image:
         self.fbo.use()
@@ -180,7 +180,7 @@ def run(video: bool) -> None:
         v = ViewState(**seg.view)
         v.planes = list(seg.planes)
         v.ang = [0.3, 0.2, 0.1, 0.0, 0.0, 0.0]
-        v.pitch = 0.18
+        v.orientation = orientation_of(0.0, 0.18)
         frames = int(seg.seconds * FPS) if video else 1
         still_frame = int(seg.still_at * (frames - 1)) if video else 0
         for f in range(frames):
@@ -215,8 +215,8 @@ def sheet() -> None:
     rows = math.ceil(len(ids) / cols)
     out = Image.new("RGB", (tw * cols, th * rows))
     for k, i in enumerate(ids):
-        v = ViewState(shape=i, ang=list(G.GENERIC_POSE), yaw=0.4, pitch=0.25, faces=True,
-                      bright=1.3)
+        v = ViewState(nodes={SHAPE: ShapeState.at(form=i, ang=list(G.GENERIC_POSE), yaw=0.4,
+                                                  pitch=0.25, faces=True, bright=1.3)})
         im = stage.shot(v, 1.0)
         d = ImageDraw.Draw(im)
         d.text((10, 8), f"{i + 1} {G.SHAPES[i].name}", font=font(15), fill=(230, 230, 230))

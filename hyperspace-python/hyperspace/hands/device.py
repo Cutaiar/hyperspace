@@ -1,30 +1,31 @@
-"""The hands as a device on this host's registry (plan 27 B2).
+"""The hands as a device on this host's registry.
 
 A thin wrapper that owns a `HandsIO` and satisfies the device protocol
-(devices.py): it opens the instrument behind its `[[devices]]` entry,
+(devices.py): it opens the instrument behind its device entry,
 makes the instrument's one call — ``HandsIO.poll(dt, learn, router)``,
 which reads the tracker, makes the frame's DAW MIDI, feeds ``hand`` and
 ``hands`` and completes a hand Learn at once — from the registry's feed
 slot (the DAW MIDI goes out through the `hands-daw` sink, a `midi-out`
-device that carries it after ``reg.apply``: plan 27 B3), and
+device that carries it after ``reg.apply``), and
 describes the instrument's lanes as ports for the SYSTEM page and the node
-editor (plan 28).
+editor.
 
 Like panel.py, this file knows the host: it is the adapter to *this*
 registry, and extracting the package means replacing it. core.py,
 signal.py and tape.py import nothing from it, nor from the host
-(tests/test_hands_boundary.py). The lane layout is `Layout`'s — this
-wrapper reads every count from it and pins none (plan 24 C4 and C5 grew
-it; the dance lanes are the port group ``dance``, the pinches and the
+(tests/devices/test_import_walls.py). The lane layout is `Layout`'s — this
+wrapper reads every count from it and pins none (the dance lanes are the port group ``dance``, the pinches and the
 grabs the group ``switches``). The ghost renderer reads the same
-`HandsIO` through ``renderer.ghost.source``: the registry's listener in
-app.main hands it over whenever the device list changes.
+`HandsIO` from the registry by role (``Renderer.hands_tracker``,
+`DeviceRegistry.hands_tracker`): a hands node names its device, else
+follows the one listed.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
 
+from .. import devicesettings
 from ..devices import Base, Context, Port
 
 
@@ -50,11 +51,15 @@ class HandsDevice(Base):
 
     def open(self) -> None:
         if self.ctx.hand_settings is None:
-            raise RuntimeError("no hands setup ([hands] would not read)")
+            raise RuntimeError("no hands setup (the hands device's entry would not read)")
         from . import HandsIO
         e = self.entry
         cal = e.get("calibration")
-        self.io = HandsIO(self.ctx.hand_settings, e, cal_path=Path(cal) if cal else None)
+        home = getattr(self.ctx, "home", None)
+        place = (Path(cal) if cal else
+                 devicesettings.Place(home, devicesettings.LEAP, devicesettings.CALIBRATION)
+                 if home is not None else None)
+        self.io = HandsIO(self.ctx.hand_settings, e, cal_path=place)
 
     @property
     def status(self) -> str:
@@ -79,14 +84,14 @@ class HandsDevice(Base):
         (group ``axes``, with their rests and whether they are centred),
         the switches (``switches``: the pinches and the grabs, the layout's
         `gates`), the presence lanes (``presence``), the dance sources
-        (``dance``), the room lanes (``room``, plan 51) — all under ``hand`` — then the pair's lanes under
+        (``dance``), the room lanes (``room``) — all under ``hand`` — then the pair's lanes under
         ``hands`` (gap, twist; group ``dance``). Counts are the layout's."""
         io = self.io
         if io is None:
             return ()
         lay, axes, rests = io.layout, io.axes, io.rests()
         gates = dict(lay.gates)
-        room = set((getattr(lay, "room", None) or {}).values())   # hot reload: a layout from before
+        room = set(lay.room.values())
         out = []
         for i, (addr, label) in enumerate(zip(lay.addresses, lay.names, strict=True)):
             if i < lay.n_axes:
@@ -99,7 +104,7 @@ class HandsDevice(Base):
             elif i in room:
                 out.append(Port(addr, label, rest=rests[i], bipolar=True, group="room",
                                 scheme="hand"))
-            else:   # plan 24 C4's dance sources (curl, spread, energy, flick)
+            else:   # the dance sources (curl, spread, energy, flick)
                 out.append(Port(addr, label, rest=rests[i], group="dance", scheme="hand"))
         pair = getattr(lay, "pair_addresses", None) or []
         names = getattr(lay, "pair_names", None) or pair

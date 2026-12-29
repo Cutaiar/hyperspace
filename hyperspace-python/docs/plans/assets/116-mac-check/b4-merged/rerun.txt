@@ -1,0 +1,372 @@
+..FFFF.FFFFF.F.                                                          [100%]
+=================================== FAILURES ===================================
+____ test_a_frames_reads_of_keys_mouse_and_windows_never_let_go_of_the_lock ____
+
+window = <ctypes.LP__GLFWwindow object at 0x10f9c54a0>
+lib = <CDLL '~/antigrav_repos/hyperspace/hyperspace-python/.venv/lib/python3.14/site-packages/imgui_bundle/libglfw.3.dylib', handle 80cdc060 at 0x1093ca850>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10936f680>
+
+    @pytest.mark.live
+    def test_a_frames_reads_of_keys_mouse_and_windows_never_let_go_of_the_lock(window, lib, monkeypatch):
+        glfw = app.glfw
+        glfwreads.hold(glfw)
+        called: list[str] = []
+    
+        class Heard:
+            def __getattr__(self, name):
+                fn = getattr(lib, name)
+                called.append(name)
+                return fn
+    
+        from imgui_bundle import imgui
+    
+        from hyperspace.imgui_gl import ControlRenderer
+    
+        ctx = imgui.create_context()
+        try:
+            monkeypatch.setattr(glfw, "_glfw", Heard())
+            keys = app.Keys(window, window, more=(window,))
+            keys.begin()
+            for k in (glfw.KEY_R, glfw.KEY_F1, glfw.KEY_UP):
+                assert not keys.pressed(k) and not keys.shift() and keys.held(k, 1.0) == 0.0
+            backend = GlfwBackend(glfw)
+            out = Output(window, backend, allowed=True)
+            out.apply()
+            called.clear()
+            out.apply()
+            assert backend.window_state(window)["framebuffer"][0] > 0
+            ControlRenderer.process_inputs(SimpleNamespace(window=window, io=imgui.get_io(), _gui_time=None))
+            for k in (glfw.KEY_R, glfw.KEY_F1, glfw.KEY_UP):
+                keys.pressed(k)
+            assert {"glfwGetKey", "glfwGetWindowSize", "glfwGetFramebufferSize"} <= set(called)
+>           assert [n for n in called if isinstance(getattr(lib, n), ctypes._CFuncPtr)
+                    and not glfwreads.held(getattr(lib, n))] == []
+E                   AssertionError: assert ['glfwGetCocoaWindow'] == []
+E                     
+E                     Left contains one more item: 'glfwGetCocoaWindow'
+E                     Use -v to get more diff
+
+tests/host/test_glfw_reads.py:123: AssertionError
+---------------------------- Captured stderr setup -----------------------------
+2026-12-23 19:11:43.590 Python[13981:173876] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to <tmp>
+_ test_every_fixture_patch_draws_its_golden_frame_byte_for_byte[segment-motion|present] _
+
+tool_ctx = <moderngl.Context object at 0x11f27a900>
+job_id = 'segment-motion|present'
+tmp_path = PosixPath('<tmp>')
+
+    @pytest.mark.slow
+    @pytest.mark.parametrize("job_id", _job_ids())
+    def test_every_fixture_patch_draws_its_golden_frame_byte_for_byte(tool_ctx, job_id, tmp_path):
+        """A frame drawn twice through `render_offscreen` is the same picture,
+        on any renderer. Then each fixture in each state, one job per test, on
+        the goldens' renderer: every full-resolution frame's SHA-256 is its
+        golden's, and the job drew exactly its golden entries."""
+        exact = tool_ctx
+        exact.__enter__()
+        s = faces_view(mode=1, nodes={SHAPE: ShapeState.at(form=3, ang=list(VIEW["ang"]), faces=True)})
+        once = render_offscreen(s, 320, 200, ctx=exact)
+        assert once.max() > 0
+        assert np.array_equal(once, render_offscreen(s, 320, 200, ctx=exact))
+        doc = _on_the_gate(exact)
+        tool = _tool()
+        job = next(j for j in tool.jobs() if j.id == job_id)
+        want = {f"{e['preset']}|{e['hands']}|{e['state']}": e for e in doc["goldens"]
+                if f"{e['preset']}|{e['hands']}" == job_id}
+        shots, said = tool.run_job(job, keep=tool.moved_only(doc))
+        assert [s.key for s in shots if s.key not in want] == [], "frames with no golden"
+>       assert sorted(s.key for s in shots) == sorted(want), "goldens not drawn"
+E       AssertionError: goldens not drawn
+E       assert ['segment-mot...|scene+hands'] == ['segment-mot...through', ...]
+E         
+E         At index 0 diff: 'segment-motion|present|none' != 'segment-motion|present|hands'
+E         Right contains 6 more items, first extra item: 'segment-motion|present|none'
+E         Use -v to get more diff
+
+tests/render/test_golden_frames.py:112: AssertionError
+----------------------------- Captured stderr call -----------------------------
+UNSUPPORTED (log once): POSSIBLE ISSUE: unit 3 GLD_TEXTURE_INDEX_2D is unloadable and bound to sampler type (Float) - using zero texture because texture unloadable
+mandel: searching in Python, slower: hs_mandel is not built (run tools/build_mandel.sh)
+_ test_every_fixture_patch_draws_its_golden_frame_byte_for_byte[through-one-output|present] _
+
+tool_ctx = <moderngl.Context object at 0x11f27a900>
+job_id = 'through-one-output|present'
+tmp_path = PosixPath('<tmp>')
+
+    @pytest.mark.slow
+    @pytest.mark.parametrize("job_id", _job_ids())
+    def test_every_fixture_patch_draws_its_golden_frame_byte_for_byte(tool_ctx, job_id, tmp_path):
+        """A frame drawn twice through `render_offscreen` is the same picture,
+        on any renderer. Then each fixture in each state, one job per test, on
+        the goldens' renderer: every full-resolution frame's SHA-256 is its
+        golden's, and the job drew exactly its golden entries."""
+        exact = tool_ctx
+        exact.__enter__()
+        s = faces_view(mode=1, nodes={SHAPE: ShapeState.at(form=3, ang=list(VIEW["ang"]), faces=True)})
+        once = render_offscreen(s, 320, 200, ctx=exact)
+        assert once.max() > 0
+        assert np.array_equal(once, render_offscreen(s, 320, 200, ctx=exact))
+        doc = _on_the_gate(exact)
+        tool = _tool()
+        job = next(j for j in tool.jobs() if j.id == job_id)
+        want = {f"{e['preset']}|{e['hands']}|{e['state']}": e for e in doc["goldens"]
+                if f"{e['preset']}|{e['hands']}" == job_id}
+        shots, said = tool.run_job(job, keep=tool.moved_only(doc))
+        assert [s.key for s in shots if s.key not in want] == [], "frames with no golden"
+>       assert sorted(s.key for s in shots) == sorted(want), "goldens not drawn"
+E       AssertionError: goldens not drawn
+E       assert ['through-one...|scene+hands'] == ['through-one...through', ...]
+E         
+E         At index 0 diff: 'through-one-output|present|none' != 'through-one-output|present|hands'
+E         Right contains 6 more items, first extra item: 'through-one-output|present|none'
+E         Use -v to get more diff
+
+tests/render/test_golden_frames.py:112: AssertionError
+_ test_every_fixture_patch_draws_its_golden_frame_byte_for_byte[resize-faces|present] _
+
+tool_ctx = <moderngl.Context object at 0x11f27a900>
+job_id = 'resize-faces|present'
+tmp_path = PosixPath('<tmp>')
+
+    @pytest.mark.slow
+    @pytest.mark.parametrize("job_id", _job_ids())
+    def test_every_fixture_patch_draws_its_golden_frame_byte_for_byte(tool_ctx, job_id, tmp_path):
+        """A frame drawn twice through `render_offscreen` is the same picture,
+        on any renderer. Then each fixture in each state, one job per test, on
+        the goldens' renderer: every full-resolution frame's SHA-256 is its
+        golden's, and the job drew exactly its golden entries."""
+        exact = tool_ctx
+        exact.__enter__()
+        s = faces_view(mode=1, nodes={SHAPE: ShapeState.at(form=3, ang=list(VIEW["ang"]), faces=True)})
+        once = render_offscreen(s, 320, 200, ctx=exact)
+        assert once.max() > 0
+        assert np.array_equal(once, render_offscreen(s, 320, 200, ctx=exact))
+        doc = _on_the_gate(exact)
+        tool = _tool()
+        job = next(j for j in tool.jobs() if j.id == job_id)
+        want = {f"{e['preset']}|{e['hands']}|{e['state']}": e for e in doc["goldens"]
+                if f"{e['preset']}|{e['hands']}" == job_id}
+        shots, said = tool.run_job(job, keep=tool.moved_only(doc))
+        assert [s.key for s in shots if s.key not in want] == [], "frames with no golden"
+>       assert sorted(s.key for s in shots) == sorted(want), "goldens not drawn"
+E       AssertionError: goldens not drawn
+E       assert ['resize-face...|scene+hands'] == ['resize-face...through', ...]
+E         
+E         At index 0 diff: 'resize-faces|present|none' != 'resize-faces|present|hands'
+E         Right contains 6 more items, first extra item: 'resize-faces|present|none'
+E         Use -v to get more diff
+
+tests/render/test_golden_frames.py:112: AssertionError
+_ test_every_fixture_patch_draws_its_golden_frame_byte_for_byte[hands-glass-only|present] _
+
+tool_ctx = <moderngl.Context object at 0x11f27a900>
+job_id = 'hands-glass-only|present'
+tmp_path = PosixPath('<tmp>')
+
+    @pytest.mark.slow
+    @pytest.mark.parametrize("job_id", _job_ids())
+    def test_every_fixture_patch_draws_its_golden_frame_byte_for_byte(tool_ctx, job_id, tmp_path):
+        """A frame drawn twice through `render_offscreen` is the same picture,
+        on any renderer. Then each fixture in each state, one job per test, on
+        the goldens' renderer: every full-resolution frame's SHA-256 is its
+        golden's, and the job drew exactly its golden entries."""
+        exact = tool_ctx
+        exact.__enter__()
+        s = faces_view(mode=1, nodes={SHAPE: ShapeState.at(form=3, ang=list(VIEW["ang"]), faces=True)})
+        once = render_offscreen(s, 320, 200, ctx=exact)
+        assert once.max() > 0
+        assert np.array_equal(once, render_offscreen(s, 320, 200, ctx=exact))
+        doc = _on_the_gate(exact)
+        tool = _tool()
+        job = next(j for j in tool.jobs() if j.id == job_id)
+        want = {f"{e['preset']}|{e['hands']}|{e['state']}": e for e in doc["goldens"]
+                if f"{e['preset']}|{e['hands']}" == job_id}
+        shots, said = tool.run_job(job, keep=tool.moved_only(doc))
+        assert [s.key for s in shots if s.key not in want] == [], "frames with no golden"
+>       assert sorted(s.key for s in shots) == sorted(want), "goldens not drawn"
+E       AssertionError: goldens not drawn
+E       assert ['hands-glass...|scene+hands'] == ['hands-glass...through', ...]
+E         
+E         At index 0 diff: 'hands-glass-only|present|none' != 'hands-glass-only|present|hands'
+E         Right contains 6 more items, first extra item: 'hands-glass-only|present|none'
+E         Use -v to get more diff
+
+tests/render/test_golden_frames.py:112: AssertionError
+_ test_every_fixture_patch_draws_its_golden_frame_byte_for_byte[channel-out-only|present] _
+
+tool_ctx = <moderngl.Context object at 0x11f27a900>
+job_id = 'channel-out-only|present'
+tmp_path = PosixPath('<tmp>')
+
+    @pytest.mark.slow
+    @pytest.mark.parametrize("job_id", _job_ids())
+    def test_every_fixture_patch_draws_its_golden_frame_byte_for_byte(tool_ctx, job_id, tmp_path):
+        """A frame drawn twice through `render_offscreen` is the same picture,
+        on any renderer. Then each fixture in each state, one job per test, on
+        the goldens' renderer: every full-resolution frame's SHA-256 is its
+        golden's, and the job drew exactly its golden entries."""
+        exact = tool_ctx
+        exact.__enter__()
+        s = faces_view(mode=1, nodes={SHAPE: ShapeState.at(form=3, ang=list(VIEW["ang"]), faces=True)})
+        once = render_offscreen(s, 320, 200, ctx=exact)
+        assert once.max() > 0
+        assert np.array_equal(once, render_offscreen(s, 320, 200, ctx=exact))
+        doc = _on_the_gate(exact)
+        tool = _tool()
+        job = next(j for j in tool.jobs() if j.id == job_id)
+        want = {f"{e['preset']}|{e['hands']}|{e['state']}": e for e in doc["goldens"]
+                if f"{e['preset']}|{e['hands']}" == job_id}
+        shots, said = tool.run_job(job, keep=tool.moved_only(doc))
+        assert [s.key for s in shots if s.key not in want] == [], "frames with no golden"
+>       assert sorted(s.key for s in shots) == sorted(want), "goldens not drawn"
+E       AssertionError: goldens not drawn
+E       assert ['channel-out...|scene+hands'] == ['channel-out...through', ...]
+E         
+E         At index 0 diff: 'channel-out-only|present|none' != 'channel-out-only|present|hands'
+E         Right contains 6 more items, first extra item: 'channel-out-only|present|none'
+E         Use -v to get more diff
+
+tests/render/test_golden_frames.py:112: AssertionError
+_ test_every_fixture_patch_draws_its_golden_frame_byte_for_byte[resize-crop|present] _
+
+tool_ctx = <moderngl.Context object at 0x11f27a900>
+job_id = 'resize-crop|present'
+tmp_path = PosixPath('<tmp>')
+
+    @pytest.mark.slow
+    @pytest.mark.parametrize("job_id", _job_ids())
+    def test_every_fixture_patch_draws_its_golden_frame_byte_for_byte(tool_ctx, job_id, tmp_path):
+        """A frame drawn twice through `render_offscreen` is the same picture,
+        on any renderer. Then each fixture in each state, one job per test, on
+        the goldens' renderer: every full-resolution frame's SHA-256 is its
+        golden's, and the job drew exactly its golden entries."""
+        exact = tool_ctx
+        exact.__enter__()
+        s = faces_view(mode=1, nodes={SHAPE: ShapeState.at(form=3, ang=list(VIEW["ang"]), faces=True)})
+        once = render_offscreen(s, 320, 200, ctx=exact)
+        assert once.max() > 0
+        assert np.array_equal(once, render_offscreen(s, 320, 200, ctx=exact))
+        doc = _on_the_gate(exact)
+        tool = _tool()
+        job = next(j for j in tool.jobs() if j.id == job_id)
+        want = {f"{e['preset']}|{e['hands']}|{e['state']}": e for e in doc["goldens"]
+                if f"{e['preset']}|{e['hands']}" == job_id}
+        shots, said = tool.run_job(job, keep=tool.moved_only(doc))
+        assert [s.key for s in shots if s.key not in want] == [], "frames with no golden"
+>       assert sorted(s.key for s in shots) == sorted(want), "goldens not drawn"
+E       AssertionError: goldens not drawn
+E       assert ['resize-crop...|scene+hands'] == ['resize-crop...through', ...]
+E         
+E         At index 0 diff: 'resize-crop|present|none' != 'resize-crop|present|hands'
+E         Right contains 6 more items, first extra item: 'resize-crop|present|none'
+E         Use -v to get more diff
+
+tests/render/test_golden_frames.py:112: AssertionError
+_ test_every_fixture_patch_draws_its_golden_frame_byte_for_byte[mask-as-picture|present] _
+
+tool_ctx = <moderngl.Context object at 0x11f27a900>
+job_id = 'mask-as-picture|present'
+tmp_path = PosixPath('<tmp>')
+
+    @pytest.mark.slow
+    @pytest.mark.parametrize("job_id", _job_ids())
+    def test_every_fixture_patch_draws_its_golden_frame_byte_for_byte(tool_ctx, job_id, tmp_path):
+        """A frame drawn twice through `render_offscreen` is the same picture,
+        on any renderer. Then each fixture in each state, one job per test, on
+        the goldens' renderer: every full-resolution frame's SHA-256 is its
+        golden's, and the job drew exactly its golden entries."""
+        exact = tool_ctx
+        exact.__enter__()
+        s = faces_view(mode=1, nodes={SHAPE: ShapeState.at(form=3, ang=list(VIEW["ang"]), faces=True)})
+        once = render_offscreen(s, 320, 200, ctx=exact)
+        assert once.max() > 0
+        assert np.array_equal(once, render_offscreen(s, 320, 200, ctx=exact))
+        doc = _on_the_gate(exact)
+        tool = _tool()
+        job = next(j for j in tool.jobs() if j.id == job_id)
+        want = {f"{e['preset']}|{e['hands']}|{e['state']}": e for e in doc["goldens"]
+                if f"{e['preset']}|{e['hands']}" == job_id}
+        shots, said = tool.run_job(job, keep=tool.moved_only(doc))
+        assert [s.key for s in shots if s.key not in want] == [], "frames with no golden"
+>       assert sorted(s.key for s in shots) == sorted(want), "goldens not drawn"
+E       AssertionError: goldens not drawn
+E       assert ['mask-as-pic...|scene+hands'] == ['mask-as-pic...through', ...]
+E         
+E         At index 0 diff: 'mask-as-picture|present|none' != 'mask-as-picture|present|hands'
+E         Right contains 6 more items, first extra item: 'mask-as-picture|present|none'
+E         Use -v to get more diff
+
+tests/render/test_golden_frames.py:112: AssertionError
+_ test_every_fixture_patch_draws_its_golden_frame_byte_for_byte[cut-out|present] _
+
+tool_ctx = <moderngl.Context object at 0x11f27a900>, job_id = 'cut-out|present'
+tmp_path = PosixPath('<tmp>')
+
+    @pytest.mark.slow
+    @pytest.mark.parametrize("job_id", _job_ids())
+    def test_every_fixture_patch_draws_its_golden_frame_byte_for_byte(tool_ctx, job_id, tmp_path):
+        """A frame drawn twice through `render_offscreen` is the same picture,
+        on any renderer. Then each fixture in each state, one job per test, on
+        the goldens' renderer: every full-resolution frame's SHA-256 is its
+        golden's, and the job drew exactly its golden entries."""
+        exact = tool_ctx
+        exact.__enter__()
+        s = faces_view(mode=1, nodes={SHAPE: ShapeState.at(form=3, ang=list(VIEW["ang"]), faces=True)})
+        once = render_offscreen(s, 320, 200, ctx=exact)
+        assert once.max() > 0
+        assert np.array_equal(once, render_offscreen(s, 320, 200, ctx=exact))
+        doc = _on_the_gate(exact)
+        tool = _tool()
+        job = next(j for j in tool.jobs() if j.id == job_id)
+        want = {f"{e['preset']}|{e['hands']}|{e['state']}": e for e in doc["goldens"]
+                if f"{e['preset']}|{e['hands']}" == job_id}
+        shots, said = tool.run_job(job, keep=tool.moved_only(doc))
+        assert [s.key for s in shots if s.key not in want] == [], "frames with no golden"
+>       assert sorted(s.key for s in shots) == sorted(want), "goldens not drawn"
+E       AssertionError: goldens not drawn
+E       assert ['cut-out|pre...|scene+hands'] == ['cut-out|pre...through', ...]
+E         
+E         At index 0 diff: 'cut-out|present|none' != 'cut-out|present|hands'
+E         Right contains 6 more items, first extra item: 'cut-out|present|none'
+E         Use -v to get more diff
+
+tests/render/test_golden_frames.py:112: AssertionError
+_______________________ test_no_new_complaint_in_the_app _______________________
+
+    @pytest.mark.slow
+    @pytest.mark.timeout(300)
+    def test_no_new_complaint_in_the_app():
+        """The rule itself. 12-22 s of one worker on the Mac, under the fast tier's other workers."""
+        sync = ratchet.sync_of()
+        if sync == "mixed":
+            pytest.skip("a mixed sync can't be judged: see the tool's sync_of")
+        try:
+            report = ratchet.run_pyright()
+        except ratchet.Unjudged as e:
+            if os.environ.get("CI"):        # CI is where the rule holds: never skip it away there
+                raise
+            pytest.skip(f"pyright can't run here: {e}")
+        pin, baseline = ratchet.read(ratchet.BASELINE)
+        assert report.version == pin, "the pin and the baseline disagree: see the tool's docstring"
+        grown, gone = ratchet.compare(ratchet.limits(baseline, sync), report.counts())
+>       assert not grown, "new type complaints:\n" + "\n".join(ratchet.describe_new(grown, report))
+E       AssertionError: new type complaints:
+E         hyperspace/pinch.py: reportAttributeAccessIssue: 3, baseline 2
+E           hyperspace/pinch.py:74: "NSEvent" is unknown import symbol
+E           hyperspace/pinch.py:74: "NSEventMaskMagnify" is unknown import symbol
+E           hyperspace/pinch.py:74: "NSEventMaskScrollWheel" is unknown import symbol
+E       assert not [('hyperspace/pinch.py', 'reportAttributeAccessIssue', 2, 3)]
+
+tests/contracts/test_type_ratchet.py:148: AssertionError
+=========================== short test summary info ============================
+FAILED tests/host/test_glfw_reads.py::test_a_frames_reads_of_keys_mouse_and_windows_never_let_go_of_the_lock
+FAILED tests/render/test_golden_frames.py::test_every_fixture_patch_draws_its_golden_frame_byte_for_byte[segment-motion|present]
+FAILED tests/render/test_golden_frames.py::test_every_fixture_patch_draws_its_golden_frame_byte_for_byte[through-one-output|present]
+FAILED tests/render/test_golden_frames.py::test_every_fixture_patch_draws_its_golden_frame_byte_for_byte[resize-faces|present]
+FAILED tests/render/test_golden_frames.py::test_every_fixture_patch_draws_its_golden_frame_byte_for_byte[hands-glass-only|present]
+FAILED tests/render/test_golden_frames.py::test_every_fixture_patch_draws_its_golden_frame_byte_for_byte[channel-out-only|present]
+FAILED tests/render/test_golden_frames.py::test_every_fixture_patch_draws_its_golden_frame_byte_for_byte[resize-crop|present]
+FAILED tests/render/test_golden_frames.py::test_every_fixture_patch_draws_its_golden_frame_byte_for_byte[mask-as-picture|present]
+FAILED tests/render/test_golden_frames.py::test_every_fixture_patch_draws_its_golden_frame_byte_for_byte[cut-out|present]
+FAILED tests/contracts/test_type_ratchet.py::test_no_new_complaint_in_the_app
+10 failed, 5 passed in 62.56s (0:01:02)

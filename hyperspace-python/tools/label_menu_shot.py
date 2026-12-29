@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The right-click menu opened from a row's label, as a PNG (plan 17 WP3).
+"""The right-click menu opened from a row's label, as a PNG.
 
 Not the app: a **hidden** GLFW window with the panel drawn over the same
 headless objects `tools/undo_demo.py` builds — no render window, no MIDI
@@ -33,6 +33,7 @@ from imgui_bundle import imgui, implot
 from imgui_bundle.python_backends.glfw_backend import GlfwRenderer
 from OpenGL import GL
 from PIL import Image
+from support.local_client import local_client
 
 from hyperspace.app import CONTROL_SIZE
 from hyperspace.ui import PAGE_KEYS, Panel, apply_style, load_fonts
@@ -62,16 +63,20 @@ class Hidden:
         load_fonts()
         self.impl = GlfwRenderer(self.win)
         self.r = r = demo.boot()
-        self.panel = panel = Panel(r.control, r.audio, r.view, bank=r.lib.install,
+        self.panel = panel = Panel(r.control, r.audio, bank=r.lib.meta_state,
                                    registry=r.reg, library=r.lib)
-        panel.clock, panel.lfos, panel.router, panel.learn = r.clock, r.lfos, r.router, r.learn
+        panel.clock, panel.router, panel.learn, panel.view = r.clock, r.router, r.learn, r.view
         panel.hands, panel.hand_settings, panel.output = r.hands_io, r.settings, r.output
-        panel.midi, panel.undo = r.midi, r.undo
+        panel.midi = r.midi
+        local_client(panel)
         self.mouse: tuple[float, float] | None = None
         self.cross = False          # draw a red cross where the fed mouse is
 
     def page(self, key: str) -> None:
-        self.panel.reg["ui.page"].set(PAGE_KEYS.index(key))
+        if key == "shape":                  # the shape's panel: its node selected
+            self.panel.select_graph_node("render:shape.1")
+        else:
+            self.panel.go_page(PAGE_KEYS.index(key))
 
     def draw(self, n: int = 4, button: tuple[int, bool] | None = None) -> None:
         """`n` frames; `button` (which, down) is fed on the first."""
@@ -121,7 +126,7 @@ class Hidden:
 
 
 def main() -> None:
-    pid, page = "camera.zoom", "camera"
+    pid, page = "shape.1.bright", "shape"
     h = Hidden("label menu shot")
     h.page(page)
     where: dict[str, tuple[float, float]] = {}

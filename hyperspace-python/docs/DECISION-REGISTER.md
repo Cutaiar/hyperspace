@@ -1,4 +1,8 @@
-# Decision register — the open decisions
+# Decision register
+
+A record of decisions as they were registered: each row as it was asked, recommended and answered at the time, kept unrewritten. It is history, not the rules: the decisions in force are in [`DECISIONS.md`](DECISIONS.md), and where a row here and DECISIONS or the code disagree, they win.
+
+**Still open**: the rows whose answer reads pending or open — 310, 687, 704, 712–714, 757, 770, 772, 774–777, 780, 783–785, 788–789, 791, 809, 818–822, 833–836, 901, 1001–1002, 1004, 1007, 1018, 1020–1029, 1040–1044, 1060–1061, 1105, 1178 and 1202–1229 (1215, 1216 and 1220 built on the owner's design with their details pending). Every other row is answered, most of them by the bulk acceptance below.
 
 **Bulk acceptance, 2026-11-06.** The owner accepted every row still marked pending, in one nod and without reading each: "these were bulk accepted by Dan and not really reviewed that heavily". Such a row says so in the table, and the table overrules an `Answer` line in its section. Rows 417, 609 and 751 were kept out for the owner to see. A bulk-accepted row should be easy to reopen. **Rows 417, 609 and 751 were answered the same day: for them too the table overrules the section.**
 
@@ -66,8 +70,9 @@ plain words, by hardware, are in [`TESTING-GUIDE.md`](TESTING-GUIDE.md)
 
 Decisions already settled, and these rows once kept, are in
 [`DECISIONS.md`](DECISIONS.md); a row there marked "row N" points here.
-When you answer a row: keep → mark it "owner" in DECISIONS and delete it
-here; overturn → the change, then the same.
+When an open row is answered, its answer goes in its last column here
+and DECISIONS is made to say what is in force: keep → its DECISIONS row
+says "owner"; overturn → the change, and DECISIONS rewritten to it.
 
 ## Answer sheet
 
@@ -694,10 +699,10 @@ here; overturn → the change, then the same.
 | 658 | Wave 3 P1: a patch's single-instance node the host already has (`patches.ONE_PER_FRAME`: scene, shape, backdrop, pattern, dream) refuses the whole spawn in words, nothing landed, no sheet — the dream's is now "replace the host's dream" (row 661); hands 1 lands as the next hands, a look-back as the next look-back | 498 | **bulk accepted by Dan, 2026-11-06, not heavily reviewed**; was: (rec) — pending the owner; built as recommended |
 | 659 | Wave 3 P1: what a frame kind carries is its own params, the canvas's owners (`patches._param_rows`): `rot.*`, most of `view.*` and `fx.face_map` the shape's; `pattern.*`, `view.pattern*`, `view.media_*` the pattern's; `dream.*` split by key between a look-back (`LOOKBACK_KEYS`) and the dream; `scene.*` no node's. The spin's pose stays the host's. A hands' layer or guide needs its hands at a **save**, in words; a file an older build saved with `hands.2.layer` alone still reads and spawns as it did. A second dream (`dream.2`) is refused at a save and at a read, and never renumbered onto `dream`. An inlet into `scene.geometry` keeps its draw order (the port's optional `before`) | 497, 499 | **bulk accepted by Dan, 2026-11-06, not heavily reviewed**; was: (rec) — pending the owner; built as recommended |
 | 660 | Wave 3 P1: the "empty frame" row 641 left open — a whole preset lifted and spawned into an empty frame is that frame (proved over the corpus, hands one number on), but `Presets.load_doc` stays the replace landing, and no preset file is spawned directly (save it as a patch). A new preset holds the scene chain, so a whole-frame patch is refused there in words | — | **bulk accepted by Dan, 2026-11-06, not heavily reviewed**; was: (rec) — pending the owner; the literal merge not built |
-| 661 | Wave 3 P2: a spawn holding a dream into a host with one is a row of the conflict sheet, "replace the host's dream": one press (**Replace and spawn**), one undo step, what the host's loses in words. No two-way row, Cancel being what keeps the preset's; **keep all existing** answers only the controls. Scope: the dream alone (`patches.REPLACEABLE`), the same door open to the other single-instance kinds. A dream only the output hold keeps stays refused in the hold's words | 500 | **bulk accepted by Dan, 2026-11-06, not heavily reviewed**; was: (rec) — pending the owner; built as recommended |
-| 662 | Wave 3 P2: what a replaced dream loses and keeps — its entry, every wire touching it and its place in a group go, as a delete takes them, and nothing is attached by itself (D2; **wire as saved** puts it on the host's picture); its values are the patch's over fresh; a macro's **base** subscribers on those params let go, said, since they would overwrite them at the next re-landing; routes, desk rows and depth subscribers on its params stay and drive the patch's dream, the sheet's own rows answering any that collide. A sheet whose preset changed under it refuses, nothing landed | 500, 501 | **bulk accepted by Dan, 2026-11-06, not heavily reviewed**; was: (rec) — pending the owner; built as recommended |
+| 661 | *Retired by row 1200 (2026-11-28).* Wave 3 P2: a spawn holding a dream into a host with one is a row of the conflict sheet, "replace the host's dream": one press (**Replace and spawn**), one undo step, what the host's loses in words. No two-way row, Cancel being what keeps the preset's; **keep all existing** answers only the controls. Scope: the dream alone (`patches.REPLACEABLE`), the same door open to the other single-instance kinds. A dream only the output hold keeps stays refused in the hold's words | 500 | **bulk accepted by Dan, 2026-11-06, not heavily reviewed**; was: (rec) — pending the owner; built as recommended |
+| 662 | *Retired by row 1200 (2026-11-28).* Wave 3 P2: what a replaced dream loses and keeps — its entry, every wire touching it and its place in a group go, as a delete takes them, and nothing is attached by itself (D2; **wire as saved** puts it on the host's picture); its values are the patch's over fresh; a macro's **base** subscribers on those params let go, said, since they would overwrite them at the next re-landing; routes, desk rows and depth subscribers on its params stay and drive the patch's dream, the sheet's own rows answering any that collide. A sheet whose preset changed under it refuses, nothing landed | 500, 501 | **bulk accepted by Dan, 2026-11-06, not heavily reviewed**; was: (rec) — pending the owner; built as recommended |
 | 663 | Wave 3 P2: the dream owns its params — `graphview.OWNERS` splits `dream.*` by key as `patches._param_rows` does, a look-back's `LOOKBACK_KEYS` on that look-back (`dream.2.fade` on `lookback.2`) and the rest on the dream, and `ui_graph.node_params` the same. A section with no such node leaves them on `group:dream`, as any param of a node the section lacks. No param renamed, no schema moved, no saved value touched | 502 | **bulk accepted by Dan, 2026-11-06, not heavily reviewed**; was: (rec) — pending the owner; built as recommended |
-| 664 | Wave 3 P2: a splice onto a cable of the dream being replaced is refused in words before the sheet (the cable goes with the dream, so the patch would be wired to what it took out); a splice onto any other cable replaces and splices in one step. The dream buffer is not cleared by a replace: the old picture fades under the new dream's speed | 500 | **bulk accepted by Dan, 2026-11-06, not heavily reviewed**; was: (rec) — pending the owner; built as recommended |
+| 664 | *Retired by row 1200 (2026-11-28).* Wave 3 P2: a splice onto a cable of the dream being replaced is refused in words before the sheet (the cable goes with the dream, so the patch would be wired to what it took out); a splice onto any other cable replaces and splices in one step. The dream buffer is not cleared by a replace: the old picture fades under the new dream's speed | 500 | **bulk accepted by Dan, 2026-11-06, not heavily reviewed**; was: (rec) — pending the owner; built as recommended |
 | 665 | Wave 3 P3: the take-over chip under **wire as saved**, drawn only while a press of the plain chip would refuse a taken port this one could take; its label names each cut, a line each, up to three, then the count; one press, one undo step, its result drawn, the cut said after; the cut's source stays on the canvas, not re-wired | 503 | **bulk accepted by Dan, 2026-11-06, not heavily reviewed**; was: (rec) — pending the owner; the chip is row 524's answer, the details built as recommended |
 | 666 | Wave 3 P3: what the chip does not take — a taken inlet is no open pin, so a hand's wire stays; `scene.geometry` takes many, so nothing is cut and `before` holds the draw order; a pin refused for another reason ("no node tripcolour") stays refused beside a take-over; the rig's bus cable is not a cut; a cut the read would refuse draws no chip | 504 | **bulk accepted by Dan, 2026-11-06, not heavily reviewed**; was: (rec) — pending the owner; built as recommended |
 | 667 | Wave 3 P3: a press is judged against what the chip said as the mouse went down; if the section or the plan has moved since, it refuses in words and nothing is cut | 505 | **bulk accepted by Dan, 2026-11-06, not heavily reviewed**; was: (rec) — pending the owner; built as recommended |
@@ -873,7 +878,7 @@ here; overturn → the change, then the same.
 | 871 | T is GRAPH's tidy and 0 its fit, neither a row: T lays the canvas out again and 0 brings every node into view (`ui_graph.KEY`, `FIT_KEY`, the panel's own keys, as the player board's O). T leaves the overlay (the panel's toggle and the APC40's MASTER select keep it) and 0 the track restart (the AUDIO section keeps it); the old factory rows are dropped from a file that holds them (`routing.RETIRED_KEY_ROWS`). The tidy no longer frames every node: the zoom and the place being looked at stay as they are, and 0 is what frames | — | owner — 2026-11-11: T and 0, over the overlay's and the track restart's claim on them |
 | 882 | Plan 64: a fractal's frame is walked from the top each frame (`fractal.walk`), nothing about its cells kept between frames; the view re-roots into the cell under the middle of the screen as the zoom passes a level (`fractal.step`), `Dive.path` the only state, so the zoom stays in about [1.7, 4) and float32 never runs out | 682 | owner — 2026-11-18, decision 1: "Stateless and re-rooting stay" |
 | 883 | Plan 64: a fractal's cells are world geometry like every other shape's — placed through the shape's model matrix (camera.zoom and pan, the world's offset) and seen through the one eye — never screen-space copies; `field.py`'s instances (a 2D offset, a scale and an alpha after the projection) are not the model for them and are not used. The field's copies of a fractal are copies of the whole drawn shape, as of any shape | 684 | owner — 2026-11-18, decision 2: "World space is a hard requirement" |
-| 884 | Plan 64: `view.frac_additive` switches a fractal between sorted (off, the default: the CPU path, painter sorted as every shape) and additive (on: the GPU path, unsorted, colour `SRC_ALPHA, ONE`, alpha the pass's own blend). Not saved (`persist=False`) and not modulatable; in VIEW only on a fractal. The owner looked at the comparison and kept sorted as the default | 679, 680, 681 | owner — 2026-11-18, decision 3: "render it and let the owner look before anything depends on it"; 2026-11-19: "sorted as the default is the right move" |
+| 884 | Plan 64: `view.frac_additive` switches a fractal between sorted (off: the CPU path, painter sorted as every shape) and additive (on, the default since 2026-11-24: the GPU path, unsorted, colour `SRC_ALPHA, ONE`, alpha the pass's own blend). Not saved (`persist=False`) and not modulatable; in VIEW only on a fractal. The owner looked at the comparison and kept sorted as the default; after field-wave-slow's scene node measured ~21 ms sorted against ~8 ms additive (a 4D Vicsek cross, 25,728 edges, at 1686×1080), made additive the default | 679, 680, 681 | owner — 2026-11-18, decision 3: "render it and let the owner look before anything depends on it"; 2026-11-19: "sorted as the default is the right move"; 2026-11-24: "make the default to turn on additive fractals" |
 | 885 | Plan 64: `render.draw_scene` draws every shape through `shapeframe.frame(view, w, h, offset)` → `ShapeFrame`; a fixed shape, a scene and a fractal each have a provider. The fractal's four special cases are fields: the cue's fixed ends (`cue`), the stroke density's count (`dens_m`), whether a legacy stroke scales with camera.zoom (`zoom_strokes`), the frame's own triangles, uvs and weights (`faces()`). A pure refactor for every non-fractal shape: 240 offscreen frames over every shape, faces, copies, Fit, screen strokes and a world offset are byte-identical to before it | — | (rec) — the brief's "one shape interface" |
 | 886 | Plan 64: the GPU path uploads each fractal's meshes once and one row of six floats a cell a frame: its centre already in the view (zoom · (o @ M) + p, 4D, before the divide), its radius in the view and its alpha (`fractal.instances`). The big numbers cancel there, in float64, so the vertex shader only adds a cell-sized turn: within 5 × 10⁻⁶ of a cell's size of the CPU about 22 halvings in. The cull and the split stay on the CPU (`fractal.walk`), the one walk both paths draw. The field's copies are one draw each, the copy a uniform; the depth pass and the look-back's cover draw the same cells | 683, 688 | (rec) — the brief: "(4D centre, scale, alpha)", the cull and split on the CPU |
 | 887 | Plan 64, part 2 (`plans/64-depth-dependent-grab.md`). The cull and the depth cue read the offset drawn after the shape (`shapeframe.drawn_offset`), so a grabbed fractal culls where it is drawn. **Outside** (the shape fits the rig's box and the view has gone into no cell) the fist holds an object: the world's offset on the shape, drawn home ∘ offset, as plan 59. **Inside** (`fractal.wants_inside`: a projected corner of the whole shape past the box, or the view in a cell; back out within 90% of the box) it holds the space: the object's offset becomes the view's own (`Dive.turn`, a turn about the middle of the screen before the 4D divide, and `Dive.shift`, its room placement in world units), and the grip's flight of the space (the shape object's offset, home the identity) is folded into the view each frame (`fractal.fold_flight`): it turns about the middle of the screen and travels through the fractal's own space, before the 4D divide. Crossing in or out redraws nothing; a body's motion and a joint's hold are re-expressed (`World.to_space`, `to_object`); inside, the rig neither boxes the space nor shapes its inertia. Only ever inside does the view re-root, so an object is never re-rooted and nothing makes up for an offset across a re-root: the compensation first pushed for this row (a pan-and-depth solve, an offset rebase, a 4D drift) is gone. The off-air deck re-roots with no offset and draws the world's only while it is an object | 684, 685 | owner — 2026-11-19: a depth-dependent grab; "sane default behavior"; "dragging inside the fractal … is traveling through the 4D space of the fractal"; the margins and the grip's inside behaviour defaults, "subject to change" once played with |
@@ -891,6 +896,16 @@ here; overturn → the change, then the same.
 | 899 | Plan 65: the search keeps a tile when every word of it is in the label, the tip, the file name or the family, in any case; Enter takes the first tile whose label answers, else the first | 694 | (rec) — plan 65 §2 |
 | 900 | Plan 65: an unwired effect or copy (unreached, faint) gets a thumbnail beside the graph: its input when the frame made it, else the test card, through it at a thumbnail's size at the frame's end, at most 4 a frame round robin. The node stays unbuilt: row 349 stands | 691 | (rec) — plan 65 §3 |
 | 901 | Plan 65, open: about a quarter of the effects barely change the card at their defaults (Fade is level 1, Double vision, Deconverge, Trip colour, Grain and Shake at first-stage amounts, Palette an identity). Whether each file gets a line of showcase values for its preview (`@preview`) with the roundup, or the previews stay at the defaults | 689 | **pending the owner** |
+| 1040 | Plan 84: GRAPH's head has a **gpu cost** chip, off by default, page state only (never saved, never an undo step). Lit, every render node is marked by its GPU time: its border and ground up a black-to-white hot ramp, a badge on its top edge ("#1 · 2.10 ms" for the three costliest), and a line under the head with the frame's total over its timed nodes and its three costliest | 840, 841 | (rec) — pending the owner |
+| 1041 | Plan 84: a node's heat is its share of the frame's costliest node's time (the costliest white), not its percentile rank, so one 10 ms node among 0.1 ms ones draws one white node, not a gradient; ranks break ties by name | 841 | (rec) — pending the owner |
+| 1042 | Plan 84: the marks are `PassTimer`'s 60-frame medians eased with a 1 s time constant, the same at any frame rate; a node new to the timer starts at its own time | 842 | (rec) — pending the owner |
+| 1043 | Plan 84: a render node that made nothing this frame — not built (unreached, faint), or built and run for nothing (an effect switched off, a branch behind a switch's unpicked input) — says **made nothing**, not 0 ms; a node with no pass of its own (a switch, a delay's read, the pattern, a see-through geometry) has no mark, its time being its consumer's. What ran is what asked the timer for a query this frame, not what the timer lists (so a segment switched off made nothing); a delay's write and a look-back's capture count as their node's. A node timed inside another's query (an effect in a delay's write) reads 0: GL's one query at a time | 843 | (rec) — pending the owner |
+| 1044 | Plan 84: it costs nothing off. The page asks the renderer a frame at a time (`Renderer.gpu_watch`, cleared each frame, as `media_watch`); only then does the frame add what each node made (`render.gpu_made`, read from what the frame already settled). Nothing more is timed, drawn or read back on the GPU; off, the page pushes no style and draws no badge | 844 | (rec) — pending the owner |
+| 1045 | Plan 84's stretch, not built: thumbnails for unreached picture nodes other than effects. A switch could show its picked input for free; a composite, resize, delay, look-back or echo would each need a pass of its own beside the graph (or a history it does not hold), in `render.thumb_source`, outside the item's files. Options: (a) the switch only; (b) the switch and the composite (one lay pass at a thumbnail's size, under `UNWIRED_PER_FRAME`); (c) leave them as they are. Every option keeps them unbuilt (row 349) | — | **(c), the owner, 2026-11-23**: "I don't really mind if nodes outside of the hot render graph are not heatmapped" |
+| 902 | Plan 64: a side-pane section `fractal` (appended to `ui.PAGE_KEYS`, every saved slot kept) holds what controls a fractal: what it is and where the view is (levels in, inside or outside, the zoom), **Detail** (`view.frac_detail`, 0.35–3×: the split size's reciprocal), **Reach** (`view.frac_far`, −1.5 to +2 octaves on how far cells are drawn) and **Near** (`view.frac_near`, ±1 octave on how near the eye a cell dissolves), **Additive** (moved out of VIEW) and **To the top**. On another shape it says how to pick one. Detail, Reach and Near are the look's own and routable, saved under an optional loadable-patch key `"fractal": {"detail", "far", "near"}` (`loadable.FRACTAL_KEY`) written only while the look's shape is a fractal — every other look saves byte for byte as before — and read on load (the fractal's own, 1, 0 and 0, when absent; a value that is not a number refused, one out of range held to it, each said); in the dirty signature | 699, 700 | owner — 2026-11-20: "build the fractal section" (the recommendation of the day before: a section, a detail slider, the depth of field, a readout, a way back to the top) |
+| 903 | Plan 64: the reach a fractal is drawn to is never under 0.2 octaves and the near end never under 0.3, whatever the fractal's own plus the slider, so the cue's ends never cross and the fade never inverts | — | (rec) |
+| 904 | Plan 64: **To the top** (`view.frac_top`) leaves every cell at once — zoom 1, pan 0, the dive reset — as Reset view does for those, but leaves the shape's turn, the camera's yaw and pitch and the rotation phases alone: it answers "where am I in the fractal", not "reset everything". Inside, it brings the space home, as Reset view does (row 887) | 701 | (rec) |
+| 905 | Plan 64: `view.frac_additive` is drawn in the FRACTAL section, no longer in VIEW, where it sat below the fold and was missed. Its id and behaviour are unchanged; still not saved | 699 | (rec) — the owner, 2026-11-20: "i cannot find any of the controls used to control the recursive geometry" |
 | 872 | Plan 63: the Mandelbrot is an effect file, `shaders/fx/mandel.glsl`, with a Python half, `hyperspace/mandel.py`, named by a new header line `// @hook <name>` (`fx.HOOKS`): `FxChain.run_one` hands it the pass once every uniform is set, `FxState.advance` its values while it draws. Not a picture node: an effect's params, strip, routes, saves, GRAPH picker and hot reload come with the file, and a new effect file bumps no schema | — | owner (2026-11-19, as recommended) |
 | 873 | Plan 63: every term a param (owner decision 1). Slice s lays the pixel's point q into the terms as c = mix(q, c, s), z₀ = mix(z₀, q, s): 0 the Mandelbrot set, 1 a Julia set. Power a whole number 2–8, an int param; a fractional p not built | 671 | owner (2026-11-18) — the mapping (rec) |
 | 874 | Plan 63: the zoom-scaled sensitivity (owner decision 4) lives in the node as drives — Pan x/y, Dive, c and z₀ drives — rates in view heights a second (Dive in doublings, four at full throw) integrated in float64 into the terms while the effect draws; not a route modifier, which cannot read the view, nor a route's `scale`, since the width is not a param. Velocity, not displacement: a displacement fold jumps back when a clutch lets go | 669, 670 | owner (2026-11-19, as recommended): velocity, not displacement |
@@ -901,6 +916,154 @@ here; overturn → the change, then the same.
 | 879 | Plan 63: colour by steps (owner decision 5): the smooth count n + 1 − log_p log abs(z) with abs(z)² > 10⁴ the bail-out; Output steps is grey that rises over Cycle steps and falls over the next, so Palette's gradient wraps with no seam; Output ramp a built-in colour ramp; Inside coloured shows the periodicity time and turns the cardioid test and the skip off | 675, 676 | owner (2026-11-18) — the rise and fall (rec) |
 | 880 | Plan 63: Steps is a float log knob rounded to a whole cap (an integer log param cannot move one detent at a time); Zoom runs 0.5–10¹³, the float64 reference's reach, and a log param over six orders reads in three figures ("4.2e+07×") | — | (rec) |
 | 881 | Plan 63's stage 5 is not built: the deep tier past ~10¹³× (an arbitrary-precision reference, which needs `mpmath` as a direct dependency — it is only transitive in `uv.lock`), floatexp δ past 10³⁸×, and the endless loop at a Misiurewicz point with Newton tracking as p changes | — | owner (2026-11-19, as recommended): `mpmath` becomes a direct dependency when the deep tier is built, not before |
+| 1010 | Plan 81, decision D4: inside a fractal, whatever changed camera.zoom or the turn since the last step (the view as it was left, `Dive.seen`) is applied about the middle of the screen (`fractal.centre`, `centred`), not about the rooted cell's middle; a pan made since is kept as a move on top — and, diving, as the performer's framing (`Dive.frame`), which the settle leaves alone — and with an offset drawn after the shape the middle is the point drawn there. An undo or redo of the camera drops the reference (`deck._unseen`). Outside (an object, plan 64 part 2) nothing changes. A re-root still moves nothing, 3D and 4D, grabbed or not | 810, 813 | (rec) — D4, plan 66 §2's recommendation, written into the prompt: "zoom about the screen centre" |
+| 1011 | Plan 81: a fractal's dive rate, `view.frac_dive`, levels a second (× 1 / ratio each), −2 to +2, signed: a velocity on the zoom integrated in float64 by `fractal.step` (`dive_zoom`) and kept in its band by the re-root, so it never ends going in; going out it stops at the whole shape (zoom 1, path empty) and pulls no further. A fractal's own param in the `view` group (a level means nothing to any other shape, so not `camera.*`), persisted and modulatable, and saved as the FRACTAL section's others are (row 902): `"dive"` under the loadable patch's optional `fractal` key, written only for a fractal, so no other look's file changes (a file with none, or a key from before plan 81, loads it at 0) | 810, 811, 814 | (rec) — the brief: "decide where it lives … record it as a register row" |
+| 1012 | Plan 81: what a dive settles onto (`fractal.SETTLE_ON`). Built: **"cell"**, the rooted cell's middle — the screen stays full and centred (as full as before or fuller: 0.82–1.00 of the screen's tiles drawn on), the view steering to each new cell's middle as it goes in. The alternative, **"point"**, the letter of D4: the fractal's point the eye sees at the middle, held there for good — the point stays put, but a point of a fractal has holes of every size beside it, and the screen is 0.05–0.67 drawn on (the sponge 0.54–0.67, the dust 0.05–0.24). Both re-root without a jump. Plan 81 §2.2 has the table and the videos | 812 | owner — 2026-11-23: "go with cell" |
+| 1013 | Plan 81: a re-root goes into the child that holds the fractal's point nearest the middle of the screen (`fractal.nearest`, a search of the cells), not the child whose centre is nearest: a dive holding a point then keeps it in the rooted cell, and its nudge back onto the fractal reads the same cells every frame | — | (rec) |
+| 1014 | Plan 81: past `MAX_PATH` (4096) levels an endless dive lets its outermost go: they are never drawn (`ABOVE`) and the rooted cell is a copy of the whole shape, so no picture changes and a save still loads; climbing out stops at the whole shape 4096 levels up | — | (rec) |
+| 1015 | Plan 81: the dive rate is **Dive**, the first slider of the FRACTAL section (`ui_fractal.spec`, `SLIDERS`; the section merged from #466 while plan 81 was built), above Detail; nothing duplicates the section's Detail, Reach, Near or To the top | 810 | (rec) |
+| 1016 | Plan 81: a restart after pulling — new fields on live objects (`ViewState.frac_dive`, `Dive.seen`, `Dive.settled`), a new param, and `ViewState.reroot` / `app._reroot` take the frame's seconds. After it `fractal.py` hot-reloads as before; `SETTLE_ON` and `SETTLE` take effect on a reload | — | (rec) — REVIEW.md, "Every frame, and hot reload" |
+| 1017 | Plan 81: `tools/fractal_dive_demo.py` renders a fractal dive offscreen with a cross at the middle and how much of the screen is drawn on (an 8 × 8 grid of tiles): `--mode zoom` (camera.zoom grown, runs on `main` for a before) or `--mode rate` (the dive rate, either settle). The before/after pair and the alternative are in `plans/assets/81-fractal-dive/`. The settle's cost a frame is new: hand check 815 times it on the rig | 812, 815 | (rec) |
+| 1018 | Plan 81 follow-up: a running dive and undo. Built: option (a) — `Param.follow` adds how far it moved a base to `_drift` (normalized), and undo reads a base less that (`undo._base_of`, `_same_own`), so the dive's frame-by-frame writes of camera.zoom and camera.pan (a re-root, the rate, the settle) neither open a step nor keep one open: two slider edits a second apart during a dive are two steps. A restore writes what the user set with the follows made since put on (`undo.own`), so an undo never yanks the dive back to where it stood — but only while those follows were the dive's own motion (`deck.DiveFrame.continues`): within one dive (`Dive.lives`, bumped by every reset: a load, another shape, the top) and while it is running or has re-rooted since; a load's undo, or an undo in a paused dive in the same cell, puts the camera back exactly. A step also holds the dive's framing (`Dive.frame`) beside the camera (`deck.DiveFrame`, `Undo(beside=)`), put back only when the restore writes camera.zoom or camera.pan, so an undone pan takes its framing with it and an unrelated undo leaves it; a restored zoom within a running dive is then taken about the middle of the screen, as the edit was (the dive's reference keeps its zoom, and takes the pan at the next step, once a route on it has landed), and otherwise the camera as it is. A step takes the camera's bases and drift on the same quiet frame as the framing (`Undo._quiet_take`), so a restore to them is to one frame of the dive (undoing a pause resumes from the paused view); an action (`push`) takes them as they are when it is pushed, before its writes. Not built: (b), the dive driving the zoom as a modulation rather than a base write — it would change what a save of a dive holds (the zoom it was at) and every route on camera.zoom | — | (rec) — pending the owner |
+| 1019 | Plan 81 follow-up: the framing (`Dive.frame`) is the performer's for one dive. A flight moves it rigidly (`fold_flight`: frame[:3] = R · frame[:3] + u, w left), so a grab that only turns the space adds no pan to it. It goes once the view has climbed out and eased home (`fractal.step`: path empty, zoom ≤ `Z_HOME`), on air and off air alike (off air nothing runs `go_outside`). A loadable patch keeps it under the dive's key as an optional `"frame"` (four finite numbers, refused whole as `shift` is; written only when there is one, so a dive with none saves as before and an older file reads none) — no schema bump, plan 64's optional-key precedent (row 889) | — | (rec) |
+| 1060 | Plan 86: a loadable patch with no depth-units marker (`"units": {"fx.depth": "taper"}`) is still read as a file from before the effect tapers and its depths onto the effects' speed and amount params rescaled (`params.retaper_depths`, unchanged: old files depend on it), and the load now says so in one note naming every row with its old and new depth and the marker a hand-written file wants | 855 | (rec) — pending the owner |
+| 1061 | Plan 86: node mode on a desk fills a node's dropdowns (enum params with a fixed list of two choices or more) after every continuous param, each an `abs` knob row whose throw is the choices in order (`Param.set_norm`), its ring the choice. A map made before is the same map; a dropdown takes only a knob the continuous params left. No schema, no saved row | 856, 857 | (rec) — pending the owner |
+| 1062 | Plan 86: a pad in node mode puts a node's dropdowns on its buttons. Its continuous params keep the sticks, triggers and pairs (pushes); each dropdown then takes one free button, bumpers, stick clicks, View, Menu, Share, back and Fn, the D-pad, the face (never Guide, a button a row reads, or one the model's layout holds), a `toggle` row: a press the next choice, wrapping, kept | 858 | **owner (2026-11-23)**: "pads should just use their toggle buttons (bumpers, stick clicks, maybe even the middle buttons, or even the dpad or other button cluster) to toggle/ cycle between dropdown options"; faders before dropdowns on the bumpers, owner (2026-11-23); the rest of the order and the buttons left out (rec) |
+| 1063 | Plan 87: black is clear on **any picture node**, switched from the node's menu (and MEDIA for a channel) into the graph section's `"keys"`, its knobs then on the selection; channels on the same model. Not a toggle param on every node. A picture's own transparency, not a mask: row 440 kept | 859, 867 | **owner — 2026-11-22**: "this is supposed to apply to all bitmap outputting nodes, not just media nodes"; "Node menu, then knobs"; channels "Same model as every node" |
+| 1064 | Plan 87: the knobs `key.<node>.level` 0.02, `soft` 0.1, `measure` (peak, luma), `feather` 0–32 px, `keep` on, `invert` off: declared while the node is keyed (group `key`), not under the node's own prefix; the panel's words "black is clear" | 859, 860 | (rec) |
+| 1065 | Plan 87: one-sided ramp `smoothstep(level, level + soft, m)` on the straight colour (`glsl.KEY_RAMP`, one for both passes): pure black always clear; the matte's symmetric edge left as it is | 860 | (rec) |
+| 1066 | Plan 87: keep colour on: premultiplied colour untouched, alpha from the ramp; off: colour goes with alpha. Inverted, keep colour does not apply | 861 | (rec) |
+| 1067 | Plan 87: a keyed node is read through a `KeyNode` (one pass); a channel is keyed in its fit pass (no pass more); the feather is the ramp alone blurred by `MaskPasses.feather`, two passes more only above 0 | 862 | (rec) |
+| 1068 | Plan 87: nothing keyed is the graph, the bytes and the save it was; `"keys"` is written only when there are any; no schema bump — a build from before refuses a section with `"keys"` or a `screen` composite in words (that patch black) | 866 | (rec) |
+| 1069 | Plan 87: not keyed: the faces' raw channel, the segment's CPU frame, the MEDIA previews | 863 | (rec) |
+| 1070 | Plan 87: `screen` appended to `graph.BLENDS`: premultiplied `src + dst·(1 − src)`, one blend function; the composite's and a hands node's laid; "screened" | 864 | (rec) |
+| 1071 | Plan 87: generators: the Test card and the Mandelbrot are keyed like any node; Plasma, Fractals and Glimmer need nothing (alpha = peak) | 865 | (rec) |
+| 1072 | Plan 87: a node is never keyed when it is added (a channel included): keying is always asked for, from the node's menu or MEDIA | 859 | **owner — 2026-11-23: "it doesnt have to spawn nodes with keying on" — a node is never keyed when added** |
+| 1073 | Plan 87: the one-step matte + cut "black is clear" starter is not built: the key reaches every picture | — | (rec) |
+| 1074 | Plan 87: a restart after pulling: `ViewState.keys`, `Wiring.keys`, `GraphSpec.keys` and `MediaNode.keyed` do not reach live objects by hot reload | — | (rec) |
+| 1075 | Plan 88: **save as** on GRAPH's deck row gets a ▾ joined to its right (`ui_loadable.MORE_ID`) opening **save as name…** and **save to location…**; the chip itself is unchanged: one press is `preset.save_new`, and its right-click is still that param's menu, so Learn is unchanged | 868 | owner (2026-11-23, as recommended) |
+| 1076 | Plan 88: **save as name…** puts a name field in the chip's place on the deck row, holding the name one press would give (moo 2), selected; the name typed is saved in the loaded patch's folder by `Install.save_named`, which is `save_new` under that name: it becomes the loaded patch and takes the next empty pad | 869 | owner (2026-11-23, as recommended) |
+| 1077 | Plan 88: a name already taken (any file stem, listed name or pad, compared as the library folds names) or one that could name no file is refused, on the footer, and the field stays open to type another; nothing is ever written over, from the field or the dialog | 870, 872 | owner (2026-11-23, as recommended) |
+| 1078 | Plan 88: **save to location…** opens **load…**'s file dialog (ImFileDialog, else the native one) in save mode, on the loaded patch's folder, else the library's patches folder. On the owner's Mac the library is in Google Drive by `config.toml`, so that is `My Drive/Hyperspace/loadable`; no Drive path is in the code | 871 | owner (2026-11-23, as recommended) |
+| 1079 | Plan 88: the dialog's place must be under the library's patches folder (any subfolder, a new one made in the dialog too); anywhere else is refused in words, since no load, pad or list would find a patch there. No export copy | 872 | owner (2026-11-23, as recommended) |
+| 1080 | Plan 88: in the dialog, the file name typed (less `.json`) is the patch's name and the folder its folder; the file is written under that name's slug, as every save is (`Closing Look` → `closing-look.json`) | 871 | owner (2026-11-23, as recommended) |
+| 1096 | Plan 67 P2: the shared field pieces in `_lib.glsl` — `point_at`, `from_point`, `Measure` with `measure_line` / `rings` / `spokes` / `cells`, `read_signed`, `quantise`, `threshold_soft`, `remap`, `combine`; units frame heights and turns. Wave, Blocks, Displace, Blend, Prism, Zoom burst, Time Displace and Oil slick moved onto them byte for byte | — | (rec) — plan 67 roundup §7 |
+| 1097 | Plan 67 F1: the field wire — float32 RGBA at the frame's size (33 MB a field held at 1080p; RG32F would halve it), .a 0 scalar / 1 vector; `@makes field` and `@takes <port> field` (or `none`); a field maker a `FieldEffect` made once a frame, raw (`FIELD_TAIL`); an effect that reads one has a third port, `field`, on texture unit 3; the aux stays a picture | 881, 885 | owner (2026-11-22): its own wire; the rest (rec) — plan 67 roundup §8 |
+| 1098 | Plan 67 F1: a field into a picture port is promoted to grey (`FieldPicture`: a scalar grey about mid-grey, a vector x red, y green); a field pass into any target that is no float32 one shows the same grey (previews, the card, thumbnails); a picture into a field port is refused naming To field; a field is no mask | 882, 883 | (rec) — plan 67 roundup §8 |
+| 1099 | Plan 67 F1: the first field files — Measure (line, rings, spokes, cells, noise; value or direction; no input), To field (luma, peak or red/green; signed about mid-grey or unsigned) — and Displace's field port (a vector field by its pair, a scalar along Angle; with one wired its aux is not read), byte for byte without one; three field examples | 884 | (rec) — plan 67 roundup §8 |
+| 1100 | Plan 67: Waveform (`wave()` over a field: Waves, Shape, Round free or whole, Drift a `@clock`, Steps) and Combine (add, multiply, min, max; a vector with a scalar takes it in each component) as field ops; Measure's Out gains across; Displace gains Split; a Measure's field carries its other half (the direction, or the value) in its spare channels | 889 | (rec) — plan 67 §12 |
+| 1101 | Plan 67: Wave as a patch (`measure → waveform`, `measure.2 → combine`, `combine → displace`), equal to `wave.glsl` up to the compiler's rounding — every field bit for bit; a smooth wave's picture byte for byte on every saved look, at most one level on one pixel in a thousand elsewhere; a hard wave (square, saw, Steps) at most one pixel in a hundred, on its edges. `wave.glsl` stays and draws every saved look as before | 886 | (rec) — plan 67 §12 |
+| 1102 | Plan 67: a field stays float32 RGBA (33 MB at 1080p), not RG32F (16.6 MB: the scalar-or-vector flag and the spare half go) nor half floats (16.6 MB as RGBA16F: an offset off by up to a quarter pixel, a count past 32 stepping in 1/32 of a wave) — until memory bites; a per-field precision choice later | 885 | owner (2026-11-24): four channels at 1080p are fine for now; fields at 0.75k and 0.5k, upscaled, are a follow-up session |
+| 1103 | Plan 67: Blocks as a patch (`measure (cells) → waveform → cell action ← measure.2 (cells, direction) → displace`), equal to `blocks.glsl` up to rounding at the frame height it is mapped for (Blocks' Cell is px, a Measure counts cells to a frame height): the grid one piece (`cell_of`, `cell_pair`), so every pixel is in the same block; a pixel whose centre lies exactly on a cell's edge may take either cell; elsewhere one level at most — on Mesa 349 of 396 renders byte for byte, the rest one level on at most 26 pixels of 6144; every saved Blocks look through the renderer within the same bound. `blocks.glsl` stays and draws every saved look byte for byte (960 renders) | 887 | (rec) — plan 67 §14 |
+| 1104 | Plan 67: a cell's geometry rides on Measure's cells field instead of being worked out again: Out value carries the cell's size (frame heights) in y and z, Out direction is the pixel's place in its cell (frame heights) with its side of a pair × Group in z; Measure gains Aspect, Group and Pairs (none, across, up) and Scale reaches 512; Waveform passes what rides with its input on. So Cell action (Action, Amount, Angle) has no grid knobs of its own | 889 | (rec) — plan 67 §14; §13 left it to this session |
+| 1105 | Plan 67: Cell action's push is in **half** frame heights, read by Displace at its top Amount (0.5), so the push is exact (×2 then ×½). Widening Displace's Amount to 1 would be cleaner, but saved route depths are measured along the knob's taper (`params.retaper_depths`), so a wider range is a format-lane migration of every route on `fx.displace.amount` (the Drive's `field-wave` among them) | 888 | **pending the owner** (rec: keep half frame heights until a migration has another reason to run) |
+| 1106 | Plan 67: Waveform gains Phase (turns, an LFO's word), saved as `fx.waveform.start`: `u_phase` is every file's clock and `fx.<n>.phase` the position jog of §10.1. 0 leaves Wave's patch as it was (`x − t + 0` is `x − t`) | 889 | (rec) |
+| 1107 | Plan 67 §15: Measure split into Line, Rings, Spokes, Cells and Noise, each with only the knobs it uses; Centre X / Y replaced by a **Point** node, a vector field of each pixel's offset from it, read on each measure's field port (none: the middle). Wired to a Point, every mode is Measure's bit for bit (158 cases); with none, the middle is `centred`, an ulp or so from `from_point(uv, 0, 0)`. Measure was never on `main`; the five field examples move | 889 | owner (2026-11-24) |
+| 1108 | Plan 67 §15: Cells' Out place is the place in the cell in **cell units** (−½ … ½), not frame heights, so it shows on the canvas (the owner's "anything but value does nothing"); Cell action scales it by the cell's size that rides with the number, as before, to the bit | 889 | (rec) |
+| 1109 | Plan 67: the FX pane's "reaches nothing" followed picture wires only, so every field node before a field port said it (the owner's screenshot, 2026-11-24); it follows the field port now, held on every field example. The saved-look proofs of Wave and Blocks looked in `presets/distort`, which `main`'s #482 moved: they skipped in silence and now fail if they find too few. `tools/app_driver.py` gives its app a library (`<home>/library`; #480) | 890 | (rec) — bugs |
+| 1110 | Plan 67: Trip warp as a patch — `noise (flow) × rings → scale`, `point → scale.2`, `combine.2 (add) → displace` — **near, not equal**: warp.glsl counts in fractions of the frame's width and height, the field nodes in frame heights, so the patch's calm middle is round (the file's an oval fitted to the frame) and its swim as long across as up; equal on the frame's axes, up to about a quarter more up and down toward the corners; the zoom is the file's; Amount 0 the picture byte for byte. warp.glsl stays and draws every saved look as before | 891 | owner (2026-11-24): "near patch, keep file" |
+| 1111 | Plan 67: Noise gains Out flow (warp.glsl's two drifting octaves as a vector) and Drift (a `@clock`, drift × scale, as Trip warp's); Drift 0 leaves Out value as it was | 891 | (rec) |
+| 1112 | Plan 67 §3.2: Scale, the lane modifier `scale` as a field op — × then + (−4 … 4, −1 … 1), on a scalar's value or a vector's x and y, what rides along untouched; no clamp (a field is signed) | 891 | (rec) |
+| 1116 | Plan 67 P3: any knob takes a field — `value + depth × field(uv)` at every pixel, through an accessor `fx.py` generates from the `@param` lines: with a knob wired the pass runs a program of its own, the file's `uniform float u_<key>;` renamed to its value and `u_<key>` a `#define` reading the field (`knob_at`), so no file changes; with none wired, the program is the file's string for string and no byte moves (2886 renders of every file, before and after, equal). The result is clamped to the knob's range, or wrapped for a `wrap` knob. The field's x is read (a vector's x) | 895, 897 | owner (2026-11-23, Q3: "yes") |
+| 1117 | Plan 67 P3: a knob's field port is named by its key (`wave.amount`), typed a field by `fx.ports`, so `graph.takes_of` and `patches.wire_type` (the one lookup) know it; no key may be `image`, `aux` or `field`. On GRAPH the port is drawn only once a wire goes in (else every node would grow a port per knob), and a field cable dropped on the knob's own row (its `param:` / `base:` / `mod:` / `depth:` pin) wires that port. A node gains the input only when wired, so an unwired effect node is as it was | 895, 896 | (rec) |
+| 1118 | Plan 67 P3: a choice, a whole number (a count), a knob in a `@clock`'s rate and every knob of a file with a Python half (Mandelbrot) refuse a field, in words ("Wave's Along is a choice: a choice takes no field"); one effect takes a field on at most 12 knobs at once (GL 3.3 promises 16 texture units; 0–3 are taken), the 13th refused in words | 896 | owner (2026-11-23: "choices, loop counts and `@clock` rates refuse one in words"); (rec) for counts as every int and the 12 |
+| 1119 | Plan 67 P3: the depth is a key on the wire, `{"from", "to", "depth"}`, written only when not 1, so every other wire saves as it did; any finite number, signed; a depth on a wire into anything but a knob is refused in words. Not part of what the wire is (two wires between the same ports are one). A patch's own wire and an inlet across its edge keep it through a lift and a spawn. No schema bump (DECISIONS) | 895, 897 | owner (2026-11-24: "a depth key on the wire", over a Scale node in front and a depth param per knob) |
+| 1120 | Plan 67 P3: GRAPH sets the depth from the field cable's menu, **depth ▸**: 1 (the field as it is, in the knob's units) and ±⅛, ¼, ½ and the whole of the knob's range, one undo step each; the cable's hover says the depth, as a route's does. No free number entry yet (the menu holds items only) | 895 | (rec) |
+| 1121 | Plan 67 P3: a field wired only into a knob reaches what that effect reaches — on GRAPH and on the FX pane (`ui_fx.groups` follows a knob's field port as it follows `field`) | 896 | (rec) |
+| 1150 | A GRAPH node's thumbnail is copied 25 times a second at most (`outputs.THUMB_HZ`), each name on a beat of its own so a frame copies a share of them. First wanted, its chip clicked, or making a picture again: at once. Stopped is said `THUMB_LATE_S` (three beats) after the last copy, as a mask only another node's repaint makes is copied on that node's beat. The output previews and the backdrop stay at the frame rate | 930 | owner — 2026-11-24: 25 Hz; the spread and the three beats (rec) |
+| 1122 | Plan 67: Hue cycle is retired into **Hue turn** (`hueturn.glsl`: Turn, degrees, wraps, takes a field; Paint; Saturation 0 … 2; the clock is the effect's Speed, as Hue cycle's) and its bands as field nodes — Line (45°, Scale √2), Rings (Scale 2), a Scale each (1 − Rings, Rings), Combine (add), a Scale (Spread) — wired into Turn at depth 360. Proven against Hue cycle's own shader (kept as a test fixture) over the saved looks' settings and a sweep, three times each: at most 2 levels on fewer than 1 % of pixels | 898 | owner (2026-11-25: "migrate exactly, new ops"; "new op: Hue turn") |
+| 1123 | Plan 67: the rewrite is keyed on the retired file, not a schema: the ladder's last step (`graphmigrate.hue_turns`, a fragment's `patches.forward`) runs at every version, and the steps before it place a Hue cycle where an old stack ran it (`RETIRED_SPECS` in `specs_of` and `forward`). No schema bump (DECISIONS) | 898, 900 | (rec) |
+| 1124 | Plan 67: rows on Spread land on the bands' × — a push's depth halved (twice the range; a push with no depth, 1, written 0.5), a set's norm moved (Spread 0 … 4 is × 0 … 4 of −4 … 4); a macro's base subscriber's from / to moved the same way; a row that places the knob (abs, position) is kept as it is, so it spans −4 … 4 (its middle still, below it the bands turn the other way) — a row holds no offset — and the load says so. A row on Rings is left out, said. A field wired into Spread goes to the bands' ×; into Rings, to its two weights (± its depth). Black is clear's `keys` and `key.<node>.*` follow the rename. An old file's depth onto Hue cycle's Speed is retapered against the retired file's spec, shipped in `shaders/fx/retired/` | 899 | owner (2026-11-25: "accept, and say so") |
+| 1125 | Plan 67: a Hue cycle named only by its knobs (off, out of an old stack's run) is renamed with its knobs and gets no bands: nothing draws it | 898 | (rec) |
+| 1126 | Plan 67: the six saved looks naming Hue cycle are rewritten — `loadable/kinetic/kinetic-comet` and `kinetic-tunnel`, and the corpus's `dial`, `hands-pinch`, `party-acid`, `party-trip` (each through the app's own resave, so it round-trips byte for byte). The older test fixtures stay as they were written, read through the ladder | 898 | (rec) |
+| 1127 | Plan 67: a slot reads its effect's knob fields, as it reads its knobs, unless a field is wired into the slot's own port — off its effect's wires, built or not (a reached slot reaches what feeds them); one the slot itself feeds is dormant, said: a loop (OUTPUT's "hands through the effects" makes `hueturn.slot.2`, which turns by the same bands) | 898 | (rec) |
+| 1128 | Plan 67: the frame signatures of the 17 cases holding Hue cycle are re-recorded (Hue turn and its bands' nodes in place of Hue cycle's; every other case unchanged); the golden frames of the looks holding it move by the GPU's rounding and are re-recorded on the rig they were recorded on (the Mac) | 900 | (rec) |
+| 1114 | R15 has one rule for running with no input, `graph.runs_unfed`: the field generators (`@takes image none`) and plan 80's (`GENERATOR`, the Mandelbrot) run fed by nothing, every other effect is never built. The builder, `Effect.generates`, `graph.unfed`, GRAPH and the FX pane read it; an unfed effect wired onward (`graph.hungry`, which replaces `hungry_fields`) is "fed by nothing — wire its input" on GRAPH (its hover says a picture or a field) and grouped "fed by nothing" on the FX pane, a picture effect as a field op — not under its path's end as if it ran. The test card stays a filter here: it draws over its picture, so with none it is fed by nothing | 893 | (rec) |
+| 1115 | A generator of one flat colour, **Colour** (`shaders/fx/colour.glsl`), its own file rather than a mode of Palette (Palette maps its input's luma through a gradient; a colour reads nothing): Hue (turns, wraps), Saturation, Value — a place on the HSV cylinder — on one XYZ volume, plus Spin, a clock (turns a second) so a step never jumps the hue. `@takes image none`, so the one rule (row 1114) runs it fed by nothing, wired straight into an output | 894 | owner asked for it (2026-11-25); the shape (rec) |
+| 1081 | Plan 89: an effect node has discrete slots — several pictures wired into one effect node, each slot its own `image` / `aux` in and its own picture out, each processed separately with the one shared set of knobs; the separate `copy` node is gone, and clicking the effect shows its one set of controls | 873 | owner (2026-11-23) |
+| 1082 | Plan 89: slot 1 is the effect's own name; slot k is `<effect>.slot.<k>` (`acid.slot.2`, `acid.2.slot.3`), declared by the effect's entry `"slots": n` (written above 1 only), 1 … 8 (`graph.MAX_SLOTS`, a switch's eight); a wire naming an undeclared slot is a note | 873 | (rec) |
+| 1083 | Plan 89: the migration — a section's copies of one effect, lowest copy instance first, become its next slots; wire ends and `keys` renamed; an entry added for an instance only wires named; a copy of no effect the section holds, or past the eighth slot, dropped with its wires and said; a copy's GRAPH place and group membership dropped (its effect's node has its own) | 875 | (rec) |
+| 1084 | Plan 89: the schema moves — every save is `hyperspace.loadable/12` and `hyperspace.patch/3`, an older build refusing either as newer; the checked-in `/11` corpus, presets and fixtures and the `patch/2` band scenes, none holding a copy, bumped in place | 875 | (rec) |
+| 1085 | Plan 89: the edits — the picker's **slot on ▸** (was **copy of ▸**), an effect's menu **add slot** and **remove slot k**, ⌘V after ⌘C on an effect adds a slot to it (was: a copy under it); removing a slot lifts it (the chain closes over it) and numbers the later slots down, their wires with them | 874 | (rec) |
+| 1086 | Plan 89: a slot is a pin of its effect on the canvas (`graphview.canvas_node`) but not to the graph's reach and loop analysis (`graph.pin_node` unchanged): it depends on its own input only, so `acid → acid.slot.2.image` is a chain, as a copy after its original was | 873 | (rec) |
+| 1000 | Plan 80: an effect whose Python half says `GENERATOR` (the Mandelbrot) draws with nothing wired into its `image`, over transparent black; `graph.Effect.generates`. Every other effect with no input still reads nothing. A change to `graph.py`, outside plan 80's files, kept to `Effect.reads`, `paint` and `_pass` | 800 | owner — 2026-11-22: accepted, the `graph.py` change included |
+| 1001 | Plan 80: Inside coloured is how fast a point settles onto its cycle — L·ln K / ln abs(λ_L) from the sum of ln abs(f′(z)) over a lag L the periodicity check found, K = what 5 % of a pixel is at zoom 1 and 810 lines — not the step the check caught it at. That step hung on a pixel-sized tolerance (deep in, most of the inside never settled before the cap: flat grey), Brent's window (bands, discs) and float32's last bit after a rebase (blocks). The inside/outside decision is unchanged | 801 | (rec) — pending the owner |
+| 1002 | Plan 80: a c or z₀ drive moves its term by the view height × min(1, TERM_RATE × R), R the term's measured sensitivity (how much a pan changes the picture over how much the term does, per plane unit, on a 16×9 grid of the view), measured every 0.25 s a drive runs, a faster rate eased in over 0.5 s and a slower one taken at once. TERM_RATE 0.1, to be tuned on the rig. Pan and Dive unchanged; an unused term keeps plan 63's rate | 802, 803 | (rec) — pending the owner |
+| 1003 | Plan 80: the perturbation loop fetches the reference once a step (Zₘ carried), p = 2 takes (2Z + δ)·δ and other powers walk Z's powers up with no array, texel coordinates by mask and shift; the skip's border pass is packed, 64 slots a tile along x, so every pixel of it iterates a border pixel | 804, 807 | (rec) |
+| 1004 | Plan 80: Skip black turns itself off where under 30 % of tiles are flagged (counted by a samples query on the tiles pass, read three passes late), probing again every 30 passes or at once when the zoom has moved a doubling. On by the old rule where it may run | 805 | (rec) — pending the owner |
+| 1005 | Plan 80: series approximation (skip the first iterations for the whole screen) is not built: a stretch, left for a later plan | — | (rec) |
+| 1006 | Plan 80: `tools/mandel_bench.py --owner` runs the owner's rig cases (the seahorse, Size 810, Steps 2000: direct and perturbation at 1.5e4, 4e5, 1e7, the skip on and off at 3e6, the coloured inside at 1e6 and 9e6), each line a steady state with the skip's gate reset and settled | 804 | (rec) |
+| 1007 | Plan 80, open: the Test card is also a generator (it draws a card whatever comes in), so it could say so too and draw with no wire in. Not done: its file and its Python are not plan 80's | — | **pending the owner** |
+| 1020 | Plan 82: one abstraction (`ui_fields.Shape`, `shape_of`) draws every continuous fader — unipolar (fill from the left), bipolar (from 0, a detent there), unity (a multiplier: from 1, a detent there), and steps as ticks; the kit slider, the stock fallback (`Panel._origin`) and the pad's knobs read it | 820, 821 | (rec) — pending the owner |
+| 1021 | Plan 82: bipolar is inferred for a range across 0 with a 0 default — or no default to read (a param that is not an effect's: VIEW's rates, the camera), as they filled from 0 before. A range across 0 with another default is unipolar: the Mandelbrot's c, z₀ and centre now fill from the left. An effect line can say `bipolar` or `unipolar` | 820 | (rec) — pending the owner |
+| 1022 | Plan 82: unity (detent at 1) is inferred for a default of 1 in the middle of its range, linear (lo + hi = 2) or log (lo · hi = 1): Kaleidoscope's zoom, Blocks' aspect, Hue cycle's saturation. Prism's rim, Deconverge's amount, the drifts are not. No `unity` marker on `@param` | 821 | (rec) — pending the owner |
+| 1023 | Plan 82: a drag within 6 px (`ui.DETENT_PX`) of a bipolar or unity detent lands on it; a typed value and a ⇧ fine drag are never moved; a taper's unity notch (speed 1×) is drawn, not snapped | 820 | (rec) — pending the owner |
+| 1024 | Plan 82: ticks on an integer param with no taper, one a step down to 6 px apart (`ui.TICK_GAP`), then every 2nd, 4th, 5th, 10th … whole value, both ends always | 822 | (rec) — pending the owner |
+| 1025 | Plan 82: `// @pair u_x u_y "Label"` and `// @volume u_x u_y u_z "Label"` name the file's own continuous params, each on one pad at most; drawing only, not in `EffectSpec.signature`; no param renamed or re-keyed | 823 | (rec) — pending the owner |
+| 1026 | Plan 82, D3 as built: Prism and Wave a Centre pair, Wave Table an Offset pair, Zoom burst a Burst volume (cx, cy, amount) and no pair beside it, since a param is on one pad | 823, 824 | (rec) — pending the owner |
+| 1027 | Plan 82: the pad sets X and Y where it is pressed (Y up), ⇧ a tenth from where they were, and once ⇧ joins a drag it stays relative until let go (no jump); each knob a vertical drag, 200 px a throw, ⇧ a tenth, a double-click to its detent; Z by its knob only (no scroll over the pad); no typing into a knob | 823, 824 | (rec) — pending the owner |
+| 1028 | Plan 82: a lane on a pad shows as a white dot (and halo) where the lanes have it, a line from the bases' dot, and a white tick on each knob; the pad's head is its label alone, each knob's base under it and its effective value on a second line, both inside its column | 825 | (rec) — pending the owner |
+| 1029 | Plan 82: `ui_fx.strip` (outside the row's files) draws a pad at its first param's place instead of its sliders, pads resolved before the strip packs its rows (`ui_fx.pad_rows`); without the kit the sliders stay | 823 | (rec) — pending the owner |
+| 1050 | Plan 85: the show look in code is on, BONES, PLAIN, 50% (`ghost.SHOW_LOOK`; #459 had BONES in GLASS at 35%, the 2026-11-15 look). The app sets the on-air renderer's hands state to it at startup, deck 2's sibling gets one, and every extra hands node's state starts from it (`GraphSection.land`), so New patch carries it. `GhostState()` stays the neutral draw (off, HANDS, PLAIN, 60%) the ghost and render tests and the goldens measure | 850 | owner — 2026-11-18 |
+| 1051 | Plan 85: `tools/set_hands_look.py` sets the library's patches to the show look: every loadable patch under `loadable/` and `presets/`, every folder down (the era folders), as `migrate_library.loadable_files` lists them; `ghost.*` and each extra hands node's `ghost.<n>.*` `on`, `alpha`, `style`, `material` set, `guide`, `tethers`, the room's `mirror`, routes and desk rows untouched. A dry run by default; `--apply` refuses while the app is open on this Mac, backs the whole library up to `<home>/library-backup-<stamp>/` first, and writes atomically in the app's layout (`loadable.dumps`). A file that is no loadable patch or does not load is named and left | 851 | owner — 2026-11-23: accepted as built |
+| 1052 | Plan 85: a hands layer that reaches no output (`graph.reaches`) gets the standard wires, each only where missing: `hands → hands.layer.hands`, `hands.layer → output.all.hands`, `hands.layer → output.all.guide` (as #459's 2026-11-15 run did for 20 presets). A layer that reaches an output any other way is left as wired. Each changed patch is loaded again from what would be written; one whose load notes change is named and not written | 851, 852 | owner — 2026-11-23: accepted as built |
+| 1053 | Plan 85: the test corpus (`tests/corpus/loadable`) is not set to the show look: it keeps the neutral hands, so no golden frame moves; the tool is never run on it but on tmp copies in its tests. The golden rig holds an extra hands node a fixture sets no values for (`hands-glass-only`'s `ghost.2`) at `GhostState()`'s look, as it already holds its `on` | — | owner — 2026-11-23: accepted as built |
+| 1030 | Plan 83: **save as** sits on GRAPH's deck row beside **load…** and presses `preset.save_new`, the one action START held on a pad and a learned button press: the deck the panel is on, saved as a new loadable patch named from the loaded one (moo → moo 2) in that patch's folder, never over a file. No new param: the chip's right-click is that param's menu, so Learn puts the same press on a desk or pad button | 830, 831, 832 | owner (2026-11-23, as recommended) |
+| 1031 | Plan 83: the chip's save takes the next empty pad, as `preset.save_new` always has (a full bank saves to the list and says so); a save from the panel that left the pads alone would be a second action with the same words | 830 | owner (2026-11-23, as recommended) |
+| 1032 | Plan 83: with nothing loaded, save as writes at the library's top level, named `PATCH <n>` as the pad's hold names | 833 | owner (2026-11-23, as recommended) |
+| 1033 | Plan 83: after a save the chip reads "saved <name>" (its folder left off, elided), lit, for 4 s (`ui_loadable.SAVED_S`); the full name on its hover and on the footer. A pad's or a learned button's press says it on the footer only | 830 | owner (2026-11-23, as recommended) |
+| 1034 | Plan 83: the playlist's entries are a list of their own that scrolls, as tall as the screen leaves under the popup (never under three rows), with the add list under it always in view; each entry is one row 34 px tall (`ui_playlist.ROW_H`): its place and name, its dwell, a square × | 834 | owner (2026-11-23, as recommended) |
+| 1035 | Plan 83: the entry on air is scrolled to the list's middle when the popup opens and each time it changes; between, a hand's scroll is left where it put the list | 835 | owner (2026-11-23, as recommended) |
+| 1113 | The snub icosidodecadodecahedron is shape index 109, in Star polyhedra, after the fractals: corners from the plastic number (one corner's turns by the icosahedral group), edges the pairs at edge length, faces whole and crossing, each pentagram filled through the five points where its edges cross. Those points are rows of V after its corners (`geom()["corners"]`), dotted nowhere — alone or in a scene — and V in VIEW's header and ENGINEERING's table is the corners. No schema bump: a build from before freezes on a patch saved with it (it has no index 109); both Macs run one build | 892 | owner — 2026-11-11: "can you add this shape to hyperspace as one of our polytopes?" (the shape); (rec) its drawing |
+| 1160 | GRAPH's head is two rows: the deck row as it was, then **patches**, **Turbo Tidy**, an **areas** menu, a **canvas** menu (expand all, patched only, patch only, output behind, tint cables, gpu cost, the counts), the missing devices and what the page says. The canvas chip's words are the toggles that are on; it is lit while tint or gpu cost is | 940 | (rec) the layout; the owner agreed only to "a slimmer GRAPH head" (2026-11-24) |
+| 1130 | A `kinect` device publishes `cloud:<role>` and the pictures `kinect:<role>/depth` and `/color`; its placement (`centre`, `mirror`, `near`, `far`, `step`) is its device entry's, never a param. No schema bump for the `kinect:` media kind: both Macs run one build | 910, 911 | owner — 2026-11-24 (the device); (rec) its shape |
+| 1170 | A Kinect's side pane in GRAPH (`ui_kinect.py`) holds its manual controls (tilt, LED, infrared brightness, video, exposure and the auto flags, stream restart / reconnect, placement for this run) and its telemetry. Every libfreenect call is on the device's thread through `KinectDevice.request`; nothing is sent on open or by itself; placement is not saved back to the device list | 950, 951, 952, 953, 954, 955, 956, 957, 958 | owner — 2026-11-25 |
+| 1171 | A delay keeps the pictures it takes (at its rate) as a stack for a reader, `delay[.n].depth` 1–64, in a half-float texture array beside its pair, copied in at the turn, made on a reader's ask, grown never shrunk, a deck's stacks within 1 GiB (past it, the frames that fit); its own picture unchanged. A `stack` port takes a delay alone | 959, 960 | owner — 2026-11-26 (plan 90 Q20, Q4, Q22) |
+| 1172 | The stack's readers are effect files: Read (At steps back, a field on At a time displace; Between) and Trail (Level, Fade half-life, Lay over / add), `@takes stack stack`, bound on unit 2; only they declare the stack | 960, 961 | owner — 2026-11-26 (plan 90 Q21, Q13) |
+| 1173 | Curve, a picture's remap with the lane modifier `curve`'s name and knobs (Shape 4^shape, Invert); contrast c is Shape log₄ c | 962 | owner — 2026-11-26 (plan 90 Q15) |
+| 1174 | Black is clear's ramp, appended: smooth (the default) or linear — brightness as coverage at level 0, softness 1 on peak | 962 | owner — 2026-11-26 (plan 90 Q19) |
+| 1175 | The look-back is retired onto public parts. A saved look-back (`lookback`, `lookback.<n>`) opens as Curve (where contrast ≠ 1 or a row drives it) → Fade (1 − darken, keyed: peak, linear, level 0, soft 1, keep colour) → Resize (512 long side) → Delay (depth = echoes, Hz = 1 / gap, every frame at gap 0) ═► Trail (level, fade, over) → Cut (inverted, by a Matte of its occluder) → Cut (inverted, by its cover), each at its occlude; an echo pin is a Read at k − 1, nearest, a second delay past the echoes. `graphmigrate.lookbacks`, the ladder's last step, no schema bump, said on load. Rows keep their reach; a row on gap is left out, said; darken, contrast and res stay the dream's until H3, a row on one copied onto the part | 963, 966, 967 | owner — 2026-11-26 (plan 90 Q24–Q27) |
+| 1176 | Matte gains Key's peak measure (`matte.from` 3, appended) and its ramp (`matte.ramp`: smooth, linear); one measure and one ramp for Key and Matte, written once (`glsl.KEY_SHAPE`) | 964 | owner — 2026-11-26 (plan 90 Q23) |
+| 1177 | The tracers starters are a Delay (8, 30 Hz) → Trail (lay add) → Composite (add), tracers + dream the same through the dream; never refused for a second | 965 | owner — 2026-11-26 (plan 90 Q28) |
+| 1178 | A migrated look-back's parts are effects, so `fx.on` and `fx.mix` gate and scale them where the look-back drew regardless: the migration turns `fx.on` on and `fx.mix` to 1 only where needed, the patch's other effects kept as they drew (off where the master was off, their mix × the master's), said; a row on `fx.on` / `fx.mix` now moves the parts too, said | 963 | (rec) — the owner to confirm |
+| 1180 | A look-back's parts land folded in one group, **look-back** (picture in, wake out; the occluder and the cover in) — detail on demand: a migrated one (`graphmigrate.LB_GROUP`, numbered past the file's groups; a group of the file that held the look-back takes the parts instead) and the tracers starter's delay, trail and composite (with the dream, its delay and trail; the dream stays out until H3). The Reads of echo pins stay outside; a fragment's spawn groups what it lands itself | 968 | owner — 2026-11-26 ("detail on demand") |
+| 1179 | `scene.cover` goes into any mask port (a cut's mask), made where a wire takes it; a cut is made in its own run; a delay read as a stack records whether or not its reader is drawn; a composite never paints into the texture its `over` is made in; a wired frame's `keys` save on one line and go with their node. A live graph refuses a look-back or an echo pin in words (`LOOKBACK_RETIRED`); a migration's read still reads one | 963 | (rec) — found building plan 90 H2; follows from 1175 |
+| 1181 | The dream is an effect file with a Python half (`shaders/fx/dream.glsl`, `// @hook dream`, `dreamhook.py`): its picture is the dreamed bitmap at its input's size (`@mix 1`, `@blend mix`; Q30), its alpha the held coverage; knobs `fx.dream.on`, `mix`, `blend`, Hold (`k`, 0.03–1 log, default 1: stateless, Q32), `layer` (the old stored order), `steps`, `step`, `jitter`, `octaves`. It reads back its input only when the worker is free (Q8), hands the knobs with each picture (the worker reads no registry), gates the gradient by its input's alpha; one live dream, a second passing through said by its hook. `DreamNode`, `DreamAt`, `Dreamer`, `DreamState`, `DREAM_FS` and the `dream.*` params are deleted | 969, 970, 975 | owner — 2026-11-26/27 (plan 90 Q21, Q30, Q32) |
+| 1182 | A saved dream (`{"kind": "dream"}`) opens as its chain folded in one group **dream** (Q31): Resize (the old res at 16 : 10 → 256 or 512 on the long side; keyed: peak, linear, level 0, soft ¼, premultiplied — the old mask's 4 × brightness) → Dream → Hue turn (hue, sat) / Palette (tint, its colour) / Curve (contrast), each only where its value is off neutral or a row drives it → Fade (1 − darken, likewise) → Fade (mix) → Composite over the dream's input. `dream.*` → `fx.dream.*` or the parts; `mask_decay` merges into Hold, a tint from the scene keeps its chosen colour, `res` / `mask_decay` / `tint_from` rows left out — each said. A dream that was off with nothing to turn it on drew nothing: left out, said. `graphmigrate.dreams`, the ladder's last step after `lookbacks` (and `split_retired`); `patches._retire_dreams`. No schema bump | 971, 972, 973 | owner — 2026-11-27 (plan 90 Q31, Q16, Q17, Q18) |
+| 1183 | The dream starters land the same chain folded as **dream** — dream on a picture: Resize → Dream → Fade (0.7) → Composite over; tracers + dream: Delay → Trail → Resize → Dream → Composite add (the trail's alpha its coverage: no key, no Fade), one group. A second dream is never refused. The tracers' group, and a migrated look-back's, is named **trail** (was "look-back") | 974 | owner — 2026-11-27 (plan 90 Q29, Q31) |
+| 1184 | Old dream presets (`patches/dream/`, the retired `dream` group's) are retired: left on disk, never listed or opened, said once by the library (`library.RETIRED_MODULES`, `DREAM_RETIRED`) | 973 | owner — 2026-11-27 (plan 90 Q33) |
+| 1185 | The LOOKBACK page is retired into the FX pane: the dream's knobs are its effect strip; what its hook says (no worker, waiting, one live dream, its size) is its node's words on GRAPH | 969 | owner — 2026-11-26 (plan 90 Q21) |
+| 1186 | Time Displace is Read with a field on At (plan 90 §4.8): no node or file of its own. #488's shader, kept as a test fixture over the delay's stack, equals `Line → Read.at` to within 2 levels wherever its age is one the stack holds; younger than the newest frame #488 blended toward the picture now, which a stack holds none of — Read reads its newest, and a slit-scan wanting now composites the picture. #488 closed | 976 | owner — 2026-11-26 (plan 90 Q13) |
+| 1200 | Wave 3 P2's "replace the host's dream" sheet row is retired with its machinery (`patches.REPLACEABLE`, `Landing.replacing`, `Edit.replace_said` and helpers, the sheet's replace rows): no kind is given it. The scene, shape, backdrop and pattern keep refusing a second in words until plan 92 numbers them (the owner: no "only one" rule for these) | — | owner — 2026-11-28 |
+| 1201 | The point cloud is the show's node, a shape with only vertices (plan 93): added from GRAPH, numbered like every node, saved in the frame and in patches, deleted like any; its device named by hand on its node (nothing picked when a device connects; an absent one draws nothing and says so); seen only where `cloud.<n> → scene.geometry` is wired; params numbered as every node's, declared and dropped as the frame names them; the shape's pose and copies by the shape's code; old shows draw as before | 977, 978, 979 | owner — 2026-11-28 (plan 92 §7.1) |
+| 1202 | A cloud's device is a word on its entry (`{"kind": "cloud", "device": "scan"}`, written only when set), picked on its node's menu (device ▸: this Mac's cloud and Kinect roles, and none) — the way an effect's entry carries its `slots` — not a param | 977 | (rec) — pending the owner |
+| 1203 | The loadable patch goes `/12` → `/13`, and the migration (`graphmigrate.thirteen`) uses the cloud devices this Mac lists at load (`tools/migrate_library.py`: the library's device list, else the config's seed): the old standing wire left no trace in a file, so a file with no cloud node could not be told from a new one without a bump. A file opened where no cloud is listed gains none (it drew none), and its shared cloud look, belonging to no node, is dropped | 979 | (rec) — pending the owner |
+| 1204 | A cloud's copies are the shape's rows (`Renderer._copies_of`, field path), one draw of the cloud per copy, its scale the row's (× `cloud.scale`, the shape's zoom) and its brightness × the row's alpha — the points stay opaque, as the solid hands. Fit gives each copy room for the cloud's own reach (its turned box's farthest corner × `field.SHAPE_EXTENT`, `field.field`'s `inst_extent`), as it gives a shape room for any shape's | 978 | (rec) — pending the owner |
+| 1205 | A cloud has the shape's home pose (`yaw`, `pitch`, `pan.*`, `scale`) and no world offset of its own: plan 59's grab and physics move the shape's object only, as before | 978 | (rec) — pending the owner |
+| 1206 | Migrated clouds past the first take the old shared look's values (`cloud.size` … copied to `cloud.<n>.*`); a route or desk row on the shared look stays on the first cloud's id, said in the load's notes (`CLOUD_ROWS_NOTE`) — a row is not duplicated behind the owner | 979 | (rec) — pending the owner |
+| 1207 | No `hyperspace.patch` bump: a patch fragment never held a cloud, so nothing old needs reading; an older build reading a fragment that holds one refuses the entry in words — both Macs run one build | — | (rec) — pending the owner |
+| 1208 | The first save over a loadable patch from before `/13` keeps it beside itself (`<file>.bak-v12-clouds`, `routing.backup`; no backup, no write), on top of the trash copy every overwrite makes. The 61 checked-in `/12` files had their schema line moved and the unused shared cloud look dropped; the Kinect demo (`loadable/kinect/kinect-mirror.json`) got its cloud node naming `room` | 979 | (rec) — pending the owner |
+| 1209 | **Open**: whether a cloud device that connects should be offered on a cloud node that names none (a chip, never a pick). Built: nothing is offered — the owner's "manual configuration is fine for now" | 977 | (rec) — open, for the owner |
+| 1210 | A **hand mask** node (`handmask`, `handmask.2` …): a hands node in on its `hands` port, a mask out — the closed polygon the two thumb tips and two index tips make on screen, at the frame's size. Only a hands node may be wired in (refused in words otherwise); the hands need not be drawn anywhere for the mask to follow them. On GRAPH under masks ▸ | 980 | owner asked for it (2026-11-28); the shape (rec) — pending the owner |
+| 1211 | The four fingertips are joined in order **round their centre**, not in a fixed order (left thumb → left index → right index → right thumb), so the polygon never crosses itself however the hands turn. The pass fills even-odd, so it takes any order and up to `masks.MAX_POLYGON` (8) vertices | 980 | (rec) — pending the owner |
+| 1212 | The fingertips are projected through the **hands layer's camera** by default (`handmask.eye` layer: the reference eye, where hands laid over a picture are drawn), or the scene's (`eye` scene: the patch's eye, for hands wired into the scene) — so the mask lands on the hands as they are seen | 981 | (rec) — pending the owner |
+| 1213 | With **no polygon** (one hand, none, a fingertip behind the eye, nothing wired in) the mask is still made and passes nothing (everything when inverted), so a cut by it cuts its picture away rather than showing it whole; the node says why. The mask fades with the fainter hand. Its knobs: `eye`, `grow` ±64 px, `feather` 0–32 px (a one-pixel anti-aliased edge at 0), `invert` — values on the signed distance, no blur pass | 980, 981 | (rec) — pending the owner |
+| 1214 | No `hyperspace.loadable` bump for the new node kind: an older build reading a patch that holds a hand mask refuses its graph section in words and draws it black (plan 39's precedent) — both Macs run one build | — | (rec) — pending the owner |
+| 1215 | Plan 92 phase 1, any number of backdrops: the first keeps `backdrop.alpha` on `ViewState` (a static param, always there); `backdrop.<n>` (n ≥ 2) is declared by its entry and built by the first's own path (a channel straight in its own keyed channel node, `channel.a(backdrop.2)`; any other picture laid at its alpha), its alpha `backdrop.<n>.alpha` on a `BackdropState` (`declare_backdrops`); the picker, the starter and a spawn take the next number; no schema bump (an older build refuses the entry in words) | 982 | (rec) — the owner's "no only-one rule" (2026-11-28) built; the details pending |
+| 1216 | Plan 92 phase 2, the one world and a second camera: `scene.<n>` declared by its entry, a `render.ScenePass` per scene (its target, cover, per-pass face state, ground and eye; the renderer's old fields the current pass's), the shape posed once a frame (`pose_shape`, kept on the root frame by `Shape.posed`) and drawn through each scene's eye (`draw_posed`, its vertices uploaded once); the hands and clouds through each eye; the picker adds the next scene with the first's geometry wires copied; `scene` leaves `ONCE` and `ONE_PER_FRAME` | 983 | (rec) — the owner's decisions (2026-11-28) built; the details pending |
+| 1217 | A second camera's angle is an orbit of its eye about the world origin, still looking at it: `eye.<n>.yaw` (wraps) and `eye.<n>.pitch` (held to ±1.55 rad, short of straight up or down: the eye orbits with y up), radians as `camera.yaw`. The first eye gains none — `eye.yaw` / `eye.pitch` would be two new saved values on every show's next save — so the first camera stands where it always stood | 983 | (rec) — open: whether the first eye gains an orbit |
+| 1218 | What a second eye shares with the first: the pose is made at the frame's size with the first scene's view state; the painter sort and the depth cue are the shape's own (a 4D shape's `w`, a 3D shape's default-eye depth), so a 3D shape seen from behind keeps the front's see-through order; a fractal's walk is cut for the first eye; the rig's box (`world.box`, the poi) is the first scene's; the faces' picture is painted once and handed to every scene's pass; a hands layer or guide (its own picture) keeps the first eye — laid over a later scene's picture, or depth-composited with its depth, it is from the first camera (Devin on #528; open) | 984 | (rec) — pending the owner |
+| 1219 | No schema bump for `scene.<n>`: an older build refuses a section holding one in words ("scene node: no key 'instance' (it takes nothing)") and draws it black, as any section it cannot read; no saved id moves and no show gains a value. A patch's first scene carries no param (`eye.*` is the look's, as before); a numbered one carries its `eye.<n>.*`, renamed with it on a spawn | — | (rec) — pending the owner |
+| 1220 | The **body skeleton** as the owner designed it (plan 94): fifteen joints, fourteen tubes; the state is the joints' positions (45 numbers) with the bones held by a stiff term and the torso braced, not joint angles; terms `centroids`, `coverage`, `free space`, `bones`, `limits`, `collisions`, `prediction`, `rest`, `speed`, each `(residuals, Jacobian)`, summed with weights; 6 damped Gauss–Newton steps a frame from the prediction; the cloud's floor dropped by gravity, its largest blob kept, 4.5 cm voxel centroids | 985, 986 | (rec) — the owner's design built; these details pending |
+| 1221 | The **body quad** (plan 94 Q1): both hands and both feet by default; `bodymask.quad` also offers the shoulders and hips, the hands and shoulders, and the head, hands and feet (five corners) | 990 | (rec) — pending the owner |
+| 1222 | What the body mask takes (plan 94 Q2): **a cloud node**, whose device fits the body; the joints carried as that cloud is drawn (its turn, its scale, its first copy on screen) and through the view's eye, so the cloud and the mask agree. A cloud drawn by a numbered scene's eye, or in several copies, is followed through the first eye and the first copy only | 990 | (rec) — pending the owner |
+| 1223 | The published joints' left and right (plan 94 Q3) are **the person's own**, mirrored cloud or not; `Body.mirror` says which the cloud was. With the back turned the fit cannot tell them apart; the prediction carries them through a turn and a re-seed may swap them | 988 | (rec) — pending the owner |
+| 1224 | The joints are **not world objects and not lanes** (plan 94 Q4, Q5): the body is the mask's input and the pane's only, for now | — | (rec) — pending the owner |
+| 1225 | The fit runs **in a spawned worker process** per device, only while asked within 2 s (`WANT_S`), forgetting the person after 5 s unasked; a thread would hold the interpreter lock against the frame thread for its thousands of small numpy operations a frame | 987 | (rec) — pending the owner |
+| 1226 | No cloud-file version bump for the recordings' `depth`, `view` and `accel`: optional keys an older build ignores (it plays the points) | — | (rec) — pending the owner |
+| 1227 | How the fit finds a person: seeded upright facing the sensor on the blob, its height tried as the blob's and at 97, 91 and 85 % of it (raised hands make a blob taller) and the closest fit kept; each limb searched over 64 directions for the points no other part explains (at a seed, and when a limb loses its points while tracking); free space pushes only within 25 cm of a measured surface (a tube over the background is beside the body, not in front of it) | 986, 989 | (rec) — pending the owner |
+| 1228 | The Kinect pane's body section sets the tracker's weights, budget and height **for the run**: nothing is saved | 986 | (rec) — pending the owner |
+| 1229 | **Open**: the network term (plan 94 B7: A2J on the depth picture, or a 2D pose model on the infrared picture lifted by depth) is not built; it would be one more term and the re-seed | — | open |
 
 "—": no hand check shows it; tests only.
 
@@ -7478,7 +7641,7 @@ T4–T6 on plan 35's wired frame), on `plan-34-feedback` (PR #236). Rows 359,
   `LOOP_BACKDROP` for the faces and the backdrop, and (T5) `LOOP_PLAIN` for
   a wired frame's other loops
   (`tests/test_graph_edit.py::test_a_plain_loop_drag_points_at_a_delay`,
-  `tests/test_graph_wired.py::{test_loops_in_a_wired_frame_keep_plan_34s_words,test_loop_words_in_a_wired_frame}`).
+  `tests/test_graph_wired.py::{test_loops_in_a_wired_frame_keep_the_loop_words,test_loop_words_in_a_wired_frame}`).
 - **Other options.** Refuse every wire on the loop, as `wire_loops` does.
 - **To reverse.** `sink_loops`, `loop_words`, `_read_wires`.
 - **Rough edge.** The check is conservative on an old section: a wire
@@ -7617,7 +7780,7 @@ T4–T6 on plan 35's wired frame), on `plan-34-feedback` (PR #236). Rows 359,
   asks an input for its own size; an `Effect` after one runs at it
   (`Effect.own_size`, its pool keyed by that size); a consumer of another
   shape gets cover. Nothing earlier has an own size, so no earlier golden
-  runs the new path (`tests/test_graph_delay.py::test_nothing_of_plan_33_has_an_own_size`;
+  runs the new path (`tests/test_graph_delay.py::test_no_earlier_fixture_has_an_own_size`;
   `tests/test_graph_resize.py::{test_an_effect_after_a_resize_runs_at_its_size,test_a_delay_through_a_resize_holds_a_small_buffer,test_two_consumers_of_one_resize_refit_from_the_one_small_picture}`).
 - **Other options.** The effect at its consumer's size (the saving lost
   after the resize).
@@ -8085,7 +8248,7 @@ the wires `frame_wires` writes for an old preset. Plan 34's row 359 names
   `graph.HIDDEN_EDGES = (("shape", "pattern"), ("lookback", "scene"))`.
   `LOOP_FACES` and `LOOP_BACKDROP` keep their words and now also name
   explicit loops through `scene.geometry` and `backdrop.scene`
-  (`tests/test_graph_wired.py::{test_loops_in_a_wired_frame_keep_plan_34s_words,test_loop_words_in_a_wired_frame}`).
+  (`tests/test_graph_wired.py::{test_loops_in_a_wired_frame_keep_the_loop_words,test_loop_words_in_a_wired_frame}`).
   This supersedes the `FRAME_EDGES` of plan 34's row 359; plan 34's own
   `delay`, `resize`, `echo.k` and `dream` ids do not clash with V2.
 - **Other options.** Keep `frame` as a hidden node for the loop check.
@@ -9061,7 +9224,7 @@ Plan 40's rows (501–536) follow, in their own section at the end.
 ### 487. `segment.fg` and `.bg` are cut at the frame's size; the input is read through `OWN_FIT`
 
 - **Answer.** controller with the reviewer — 2026-10-27 (T4 review). W4 says "at the input's size".
-- **Built.** `SegmentPin.made` makes `<name>#cut` at `frame.size` (or a sized frame's, e.g. the faces' `FACE_PIC`), reading its input as `picture(frame, src)` (an own-sized input fitted by `OWN_FIT`), the matte fitted by cover. `SegmentPin` and `SegmentNode` have no `own_size` (an override broke `test_nothing_of_plan_33_has_an_own_size`, and no mask consumer reads one; the matte's own size is `native`).
+- **Built.** `SegmentPin.made` makes `<name>#cut` at `frame.size` (or a sized frame's, e.g. the faces' `FACE_PIC`), reading its input as `picture(frame, src)` (an own-sized input fitted by `OWN_FIT`), the matte fitted by cover. `SegmentPin` and `SegmentNode` have no `own_size` (an override broke `test_no_earlier_fixture_has_an_own_size`, and no mask consumer reads one; the matte's own size is `native`).
 - **Other options.** Port `CutNode`'s own-size path (cut at the input's size, then refit).
 - **To reverse.** That port.
 - **Rough edge.** An own-sized input (a resize, a delay) loses its own resolution past the segment.
@@ -11733,7 +11896,7 @@ Built on `wave1/l1`; tests in `tests/test_preset_folders.py` and
 - **Answer.** (rec) — pending the owner; built as recommended.
 - **Recommended.** Checked with the panel driver at `SIDE_MIN` (240 px)
   and `SIDE_W` (320 px), every control's rect inside the pane
-  (`test_each_stage2_section_draws_in_the_pane_and_nothing_passes_its_edge`).
+  (`test_each_later_section_draws_in_the_pane_and_nothing_passes_its_edge`).
   `ui.beside(w)` stands where `same_line()` stood in a row that can
   spill: it keeps the line when the next item ends by the region's edge,
   else starts a row. A section note is cut to what its title leaves
@@ -15213,7 +15376,7 @@ PR #426 wrote the row and no section. These are that PR's own words, from its bo
 
 - **What.** The picker wants its tiles each frame; the renderer makes at most three passes at its frame's end (`_for_the_panel`, after the thumbnails), the card and the stills before any loop. Every file's atlas is kept once made (2.07 MB each, 58.1 MB for the 28 files; 65.0 MB with the card, the aux disc and the work picture). Never saved; a reload of the renderer lets them go and they are made again on the next ask.
 - **Answer.** (rec) — the builder's, plan 65 (2026-11-19).
-- **Built.** `previews.PASSES_PER_FRAME`, `EffectPreviews.make`, `bytes_kept`, `Renderer.effect_previews`, `Renderer._make_previews`, `Renderer.on_reload`; `tests/test_effect_previews.py::test_never_more_than_the_budget_a_frame_and_the_stills_first`, `::test_every_file_fits_in_the_memory_the_plan_states`, `::test_a_reload_of_the_renderer_lets_the_previews_go`.
+- **Built.** `previews.PASSES_PER_FRAME`, `EffectPreviews.make`, `bytes_kept`, `Renderer.effect_previews`, `Renderer._make_previews`, `Renderer.on_reload`; `tests/test_effect_previews.py::test_never_more_than_the_budget_a_frame_and_the_stills_first`, `::test_every_file_fits_in_the_memory_budget`, `::test_a_reload_of_the_renderer_lets_the_previews_go`.
 - **Judge it.** 690, 696.
 
 ### 897. A changed file is made again
@@ -15227,7 +15390,7 @@ PR #426 wrote the row and no section. These are that PR's own words, from its bo
 
 - **What.** The picker groups by `previews.family_of`: a file's `@family` line, else the band its `@order` is in (`ORDER_FAMILIES`, one table). No file says `@family` yet; the shader roundup writes them. A family declares nothing, so it is outside `EffectSpec.signature`. The aux port is read from the files the same way: every effect node (and copy) had an `aux` port, and only Blend and Displace read it. GRAPH now draws it only when the file's code calls `aux(` or `aux_luma(` outside a comment (`fx.reads_aux`, `EffectSpec.aux`), or when a saved wire goes into it — that wire loads, is drawn and can be deleted. Nothing about the file format changes: the port still exists, it is only not offered where it does nothing.
 - **Answer.** (rec) — the builder's, plan 65 (2026-11-19); the aux port's, the owner's ask of 2026-11-19 ("for a lot of the effects, the auxiliary input doesn't really do anything").
-- **Built.** `fx.EffectSpec.family`, `fx.EffectSpec.aux`, `fx.reads_aux`, `fx._DIRECTIVE`, `graphview.aux_shown`, `previews.family_of`, `previews.families`, `previews.ORDER_FAMILIES`; `tests/test_effect_previews.py::test_a_files_family_is_its_at_family_else_its_order_band`, `::test_the_groups_come_from_the_files_in_family_order`, `::test_every_shipped_file_has_a_family_and_the_test_card_is_a_generator`, `::test_a_file_reads_aux_when_its_code_calls_it_and_not_in_a_comment`, `::test_on_this_build_only_blend_and_displace_read_their_aux`, `tests/test_aux_ports.py`.
+- **Built.** `fx.EffectSpec.family`, `fx.EffectSpec.aux`, `fx.reads_aux`, `fx._DIRECTIVE`, `graphview.aux_shown`, `previews.family_of`, `previews.families`, `previews.ORDER_FAMILIES`; `tests/test_effect_previews.py::test_a_files_family_is_its_at_family_else_its_order_band`, `::test_the_groups_come_from_the_files_in_family_order`, `::test_every_shipped_file_has_a_family_and_the_test_card_is_a_generator`, `::test_a_file_reads_aux_when_its_code_calls_it_and_not_in_a_comment`, `::test_on_this_build_the_files_that_read_their_aux`, `tests/test_aux_ports.py`.
 - **Judge it.** 693 (the aux port); the roundup's families will be judged with it.
 
 ### 899. The search, and Enter
@@ -15250,6 +15413,238 @@ PR #426 wrote the row and no section. These are that PR's own words, from its bo
 - **Answer.** pending the owner.
 - **Built.** Nothing: a question. The options are in `docs/plans/65-effect-previews.md`, "What the previews show at the defaults".
 - **Judge it.** 689, by eye on the contact sheet and in the picker.
+### 1097. The field wire
+
+- **What.** Plan 67 F1, on the owner's "Field is its own wire": a fifth port type, `graph.FIELD`, drawn green. A field is float32 RGBA at the frame's size, signed, never premultiplied; its .a says scalar (0) or vector (1) (`as_scalar`, `as_vector` in `_lib.glsl`). Effect files declare it: `// @makes field` (the file's pass writes the field raw through `fx.FIELD_TAIL`: no blend, no mix, no clamp, no alpha rule) and `// @takes <port> <type>` (`image` or the new `field` port; `image`, `field` or `none`). `fx.ports_of` reads a file's ports (kept by every `FxState` of the shipped folder, so a reload keeps it); `graph.effect_ports` types an effect's wires by them, on the canvas too (`graphview._takes` / `_makes` with a name). A field maker is a `graph.FieldEffect`: made once a frame, when asked, into a float32 frame target every consumer reads; off, it is its input field, else 0. An effect that reads a field has a third port, `field`, bound on unit 3 (`field_port(uv)`). Memory: 33 MB a field held at 1920 × 1080 (RGBA; RG32F would halve it, a later step).
+- **Answer.** owner (2026-11-22): its own wire; the representation (rec) — the builder's, plan 67 (2026-11-23).
+- **Built.** `graph.FIELD`, `FIELD_PORT`, `effect_ports`, `FieldEffect`, `Effect` (its field port), `_Build._fields`, `fx.ports`, `ports_of`, `FIELD_TAIL`, `run_one(field=)`, `_lib.glsl` "the field wire"; `tests/test_field_wire.py`.
+- **Judge it.** 881, 885.
+
+### 1098. A field shown, and refused
+
+- **What.** A field wired into a picture port reads as grey — a scalar grey about mid-grey (−1 black, +1 white), a vector its x in red and y in green — through one `graph.FieldPicture` per field node, as a mask's promotion (row 441). A field maker's pass into any target that is no float32 one shows the same grey (`u_field_show`), so the effect previews, the test card on its thumbnail and an unwired thumbnail show it with no code of their own; a built field node's thumbnail is the field the frame made, grey (`render._field_thumb`), never made for the thumbnail. A picture into a field port is refused: "scene makes a picture, displace.field takes a field — put a To field (tofield) between". A field into a mask port is refused as any other type.
+- **Answer.** (rec) — the builder's, plan 67 (2026-11-23).
+- **Built.** `graph.FieldPicture`, `PICTURE_INTO_FIELD`, `FxChain.show_field`, `render._field_thumb`; `tests/test_field_wire.py::test_the_promoted_field_is_grey_about_the_middle`, `::test_into_a_target_that_is_no_field_it_shows_grey`, `::test_a_wire_a_field_cannot_take_is_refused_in_words`, `::test_a_field_nodes_thumbnail_is_its_grey`.
+- **Judge it.** 882, 883.
+
+### 1099. Measure, To field, Displace's field port, the examples
+
+- **What.** The first field files. **Measure** (`measure.glsl`, no input): along a line, rings, spokes, cells by rule or noise, from a point (Centre X/Y), at a Scale; Out value (a scalar) or direction (the unit way it grows, a vector). **To field** (`tofield.glsl`): a picture's luma, peak or red/green, signed about mid-grey (Displace's old reading) or unsigned. **Displace** takes a field on its new `field` port: a vector field by its pair, a scalar along its Angle, × Amount in frame heights; with a field wired its aux is not read; without one it is the same bytes as before (1041 renders). Three field examples in `loadable/field-examples/` (rings lens, line shear, self bend), each a patch and a Markdown, opened by the library's own load in `tests/test_field_examples.py`. Known: the FX page still shows Mix and Blend on a field maker, which do nothing there (a field has no blend) — to go with the motion work's strip changes.
+- **Answer.** (rec) — the builder's, plan 67 (2026-11-23).
+- **Built.** `shaders/fx/measure.glsl`, `tofield.glsl`, `displace.glsl`; `loadable/field-examples/`; `tests/test_field_wire.py`, `tests/test_field_examples.py`.
+- **Judge it.** 884.
+
+### 1100. Waveform and Combine
+
+- **What.** Two field ops. **Waveform** (`waveform.glsl`): a field in, `wave(shape, x × Waves − drift)` out, quantised by Steps — DISTORTION.md's second question as a node; Round whole rounds Waves to a whole number and repeats noise after it, for spokes. **Combine** (`combine.glsl`): two fields (input and the field port) added, multiplied, the lesser or the greater; scalar with vector scales or offsets each component. Measure's Out gains **across** (its direction a quarter turn on: Wave's slide). Displace gains **Split** (`pushed`'s colour split, 0 by default: no saved look moves). A Measure's field carries the other half of what it measured in its spare channels (a value its direction, a direction its value) — nothing reads them yet; it makes a shader work out the two together, as Wave does.
+- **Answer.** (rec) — the builder's, plan 67 (2026-11-24), on the owner's "go ahead with Wave as a patch".
+- **Built.** `shaders/fx/waveform.glsl`, `combine.glsl`, `measure.glsl`, `displace.glsl`.
+- **Judge it.** 889.
+
+### 1101. Wave as a patch, and how equal
+
+- **What.** `tests/wavepatch.py` maps any Wave look onto five nodes: Measure (Along, value), Waveform (Waves, Shape, Round whole for spokes, Drift, Steps, its speed), Measure.2 (Along, Out direction for squeeze or across for slide), Combine (multiply), Displace (Amount, Split, Mix, Blend). Every field of the patch is bit for bit what `wave.glsl` computes inside itself. The picture is not always: Wave multiplies direction × wave × Amount × aspect in one expression, and a GLSL compiler may reorder that chain (Mesa's does; GLSL 3.30 has no `precise`), where Displace multiplies a stored field — a sample one ulp apart. Measured on Mesa: 184 of 198 looks (every choice, every pair, three times) byte for byte, the rest one level on one or two pixels; through the real renderer, every saved smooth Wave look in `presets/distort/` byte for byte; a hard waveform (square, saw, Steps) puts a pixel exactly on a slab's edge on the other side — at most 1 % of pixels (31 of 6144 at worst, spokes × square). `wave.glsl` stays and draws every saved look as it did; the patch is for composing. The Mac's compiler is the hand check.
+- **Answer.** (rec) — the builder's, plan 67 (2026-11-24).
+- **Built.** `tests/wavepatch.py`, `tests/test_wave_patch.py`, `loadable/field-examples/field-wave.json` + `.md`.
+- **Judge it.** 886.
+
+### 1102. A field's storage: four float32 channels, for now
+
+- **What.** The owner asked (2026-11-24) what two channels instead of four would cost, and why not 16-bit floats. Four float32 (RGBA32F): 33 MB a field held at 1920 × 1080. Two (RG32F): 16.6 MB, but the fourth channel is the scalar-or-vector flag (it would travel beside the texture, a uniform every consumer is handed) and the third the spare half a Measure carries (row 1100). Half floats (RGBA16F, also 16.6 MB; RG16F 8.3 MB): 11 bits of precision — an offset of 0.3 rounds to the nearest 1/8192 (a quarter pixel at 1080p: no byte-for-byte patch), and a count above 32 steps by 1/32 (Wave at 64 waves: its phase in 32 visible steps a wavelength). Recommended: four float32 until memory bites (three or four fields held: 100–130 MB on unified memory); later a per-field precision choice for smooth, small fields.
+- **Answer.** owner (2026-11-24): "four channels at 1080p is fine for now, we can add .75k and .5k fields and upscale them later on as a follow up work session." So: RGBA32F stays; a field made at 810 or 540 lines and upscaled to its consumer (as the Mandelbrot's Size does, `mandel.SIZES`) is its own later session.
+- **Built.** Nothing new: row 1097's storage.
+- **Judge it.** 885 (what the fields cost on the Mac).
+
+### 1103. Blocks as a patch, and how equal
+
+- **What.** `tests/blockspatch.py` maps any Blocks look onto five nodes: Measure (cells, value: Scale = the frame's height ÷ Cell, Aspect, Group, Rule, Spread, Pairs), Measure.2 (the same grid, Out direction), Waveform (Shape, Drift, Waves 1, Phase ¼), Cell action (Action, Amount, Angle), Displace (Amount 0.5, Split, Mix, Blend). The grid is one piece (`_lib.glsl`'s `cell_of`, `cell_pair`; `blocks.glsl` moved onto it byte for byte, 960 renders). Blocks counts its grid in pixels and the Measure in frame heights, so the patch is Blocks at the frame height it is mapped for, and a pixel whose centre lies exactly on a cell's edge may round into either cell (`blockspatch.on_edges`). Off the edges, measured on Mesa: 349 of 396 renders (every choice, every pair, three times) byte for byte, the rest one level on at most 26 pixels of 6144; every saved Blocks look through the renderer within one level on one pixel in 200 off the edges.
+- **Answer.** (rec) — the builder's, plan 67 §14 (2026-11-24), the handoff's item 1.
+- **Built.** `shaders/fx/cellaction.glsl`, `measure.glsl`, `waveform.glsl`, `blocks.glsl`, `_lib.glsl`; `tests/blockspatch.py`, `tests/test_blocks_patch.py`; `loadable/field-examples/field-blocks.json` + `.md`.
+- **Judge it.** 887.
+
+### 1104. A cell's geometry rides on the Measure's fields
+
+- **What.** Cell action needs the cell's number through a waveform, the place in the cell, the cell's size and the side of a pair. Rather than give it Cell, Aspect and Group knobs of its own (a second grid to keep in step), a cells Measure carries them: Out value the cell's size (frame heights) in y and z beside the number; Out direction the pixel's place in its cell (frame heights) with its side of a pair × Group in z. Waveform passes on what rides with its input. Measure gains Aspect, Group and Pairs (none, across, up); Scale reaches 512. Measure's cells direction and across, empty before, change meaning (6 renders of the sweep); nothing else of Measure's moves.
+- **Answer.** (rec) — plan 67 §14; §13 left the choice to this session.
+- **Built.** `measure.glsl`, `waveform.glsl`, `cellaction.glsl`.
+- **Judge it.** 889.
+
+### 1105. Cell action's push is in half frame heights
+
+- **What.** A field that is already the push wants Displace at Amount 1, past its top (0.5). Saved route depths are measured along a knob's taper (`params.retaper_depths`), so a wider range would move every saved route on `fx.displace.amount` (the Drive's `field-wave` among them): a format-lane migration. So Cell action writes its push × 2 and the patch's Displace sits at 0.5 — exact, since ×2 then ×½ is.
+- **Answer.** **pending the owner** — rec: keep it until a migration runs for another reason, then widen Displace and drop the factor.
+- **Built.** `cellaction.glsl`, `tests/blockspatch.py`.
+- **Judge it.** 888.
+
+### 1106. Waveform's Phase
+
+- **What.** Blocks' wave starts a quarter cycle on, so Waveform gains Phase (turns, 0 … 1, wrap — an LFO's word), saved as `fx.waveform.start`: `u_phase` is every file's clock and `fx.<n>.phase` the position jog of plan 67 §10.1. At 0 the arithmetic is Wave's patch's as before (`x − t + 0` is `x − t`).
+- **Answer.** (rec).
+- **Built.** `waveform.glsl`.
+- **Judge it.** 889.
+
+### 1107. One measure per node, and a Point
+
+- **What.** The owner on the rig (2026-11-24): Measure's knobs only did something in some combinations of Along and Out (Rule, Spread, Aspect, Group and Pairs for cells; Angle for the line; direction for noise) — "a pretty significant anti-pattern" — and Centre X / Y "should be our primitive". Measure becomes five nodes, each with only its knobs: **Line** (Scale, Angle, Out), **Rings** (Scale, Out), **Spokes** (Scale, Out), **Cells** (Scale, Aspect, Group, Rule, Spread, Pairs, Out value or place), **Noise** (Scale). **Point** (X, Y) makes a vector field, each pixel's offset from it in frame heights; every measure reads one on its `field` port (`_lib.glsl`'s `from_field_point`; none wired: the frame's middle). Proof: Measure's float output over 316 settings saved before, each new node after — every setting with a Point wired bit for bit; at the middle with none, within 5e-6 (`centred` against `from_point(uv, 0, 0)`, which a compiler fuses differently). Wave's patch always wires a Point (`tests/wavepatch.py`), so it stays as equal to `wave.glsl` as before.
+- **Answer.** owner (2026-11-24): "split into nodes", "Point makes a field", sharp edges before Trip warp.
+- **Built.** `shaders/fx/point.glsl`, `line.glsl`, `rings.glsl`, `spokes.glsl`, `cells.glsl`, `noise.glsl`; `measure.glsl` removed; the field examples.
+- **Judge it.** 889.
+
+### 1108. Cells' place in cell units
+
+- **What.** Out place was the place in the cell in frame heights — a cell of 48 px at 1080p is ±0.02, grey on the canvas and nothing through Displace at its default Amount. It is −½ … ½ now; Cell action multiplies it by the cell's size, which rides with the number. Same arithmetic as before, moved: Blocks' patch is unchanged.
+- **Answer.** (rec).
+- **Built.** `cells.glsl`, `cellaction.glsl`.
+- **Judge it.** 889.
+
+### 1109. Three silent failures
+
+- **What.** (1) `ui_fx.groups` followed picture wires only, so any node whose path ends in a field port was "reaches nothing — wire it on graph" on the FX pane while lit on the canvas; it follows the field port. (2) `main`'s #482 moved the distort patches to `loadable/distort/`; the saved-look proofs of Wave and Blocks then found none and skipped; they look there and fail if they find fewer than five. (3) `main`'s #480 made no `[library] path` no library, so `tools/app_driver.py` drove an app that could load nothing; its corpus goes into `<home>/library`, which its config names.
+- **Answer.** (rec) — bugs.
+- **Built.** `ui_fx.py`, `tests/test_field_examples.py`, `tests/test_wave_patch.py`, `tests/test_blocks_patch.py`, `tools/app_driver.py`.
+- **Judge it.** 890.
+
+### 1110. Trip warp as a patch, near
+
+- **What.** `tests/trippatch.py` maps any Trip warp look onto eight nodes: Noise (Out flow, Scale, Drift, its speed), Rings (the distance from the middle), Combine (multiply), Scale (× 0.4 Amount), Point and Scale.2 (× −0.2 min(1, 1.5 Amount): the zoom), Combine.2 (add), Displace (Amount 0.5, the Scales doubled for it). An exact patch needs the field nodes to count in fractions of the frame's width and height as warp.glsl does; they count in frame heights (plan 67 rule 3). So the patch is near: `tests/test_trip_patch.py` holds that its push is, to float32, `(uv − ½)(s − 1) + flow × 0.2 Amount × r × (H/W, 1)` (r in frame heights; the file's r is `length(uv − ½)`), that Amount 0 is the picture in both, and that a smooth picture is within `2 × Amount + 0.1` levels on average (1.7 at Amount 1).
+- **Answer.** owner (2026-11-24), asked between a near patch, changing warp.glsl to frame heights (every saved look shifts), and a frame-fraction unit on Rings and Displace: "near patch, keep file".
+- **Built.** `tests/trippatch.py`, `tests/test_trip_patch.py`, `loadable/field-examples/field-trip.json` + `.md`.
+- **Judge it.** 891.
+
+### 1111. Noise's flow and Drift
+
+- **What.** Out flow: `perlin2(p × Scale + t × 0.1) + perlin2(p × 3 Scale + t × 0.05 + 7)`, a vector, warp.glsl's; Out value one octave as before, now drifting too. Drift is a `@clock` at drift × scale (Trip warp's), 0 by default, so a Noise saved before draws the same.
+- **Answer.** (rec).
+- **Built.** `shaders/fx/noise.glsl`.
+- **Judge it.** 891.
+
+### 1112. Scale, a field op
+
+- **What.** Plan 67 §3.2 names the field ops after the lane modifiers: `scale` multiplies then adds (× −4 … 4, + −1 … 1). On a field it acts on a scalar's value or a vector's x and y, leaving what rides along (a cell's size) as it is; no clamp, a field being signed.
+- **Answer.** (rec).
+- **Built.** `shaders/fx/scale.glsl`.
+- **Judge it.** 891.
+
+### 1116. Any knob takes a field: the accessor
+
+- **What.** `value + depth × field(uv)` at every pixel, plan 67 §3.9. The file is not edited: with knobs wired, `fx.py` builds a program of its own whose `u_<key>` is a `#define` reading the field (`fx.knob_declarations`, `with_knob_fields`), clamped to the knob's range or wrapped; with none, the program is the file's, string for string, so no byte moves (`tools/fx_sweep.py`: 2886 renders of every file, equal).
+- **Answer.** Owner, 2026-11-23 (Q3): yes.
+- **Built.** `fx.field_knobs`, `fx.knob_declarations`, `fx.with_knob_fields`, `FxChain._program`, `FxChain.run_one(knobs=)`, `graph.Effect._knobs`; `tests/test_knob_fields.py`.
+- **Judge it.** 895, 897.
+
+### 1117. A knob's field port
+
+- **What.** The port is the knob's key (`wave.amount`), typed a field in `fx.ports`, so `graph.takes_of` and `patches.wire_type` read it from the one lookup. GRAPH draws it only once wired; a field cable dropped on the knob's row wires it. A node gains the input only when a wire lands.
+- **Answer.** (rec).
+- **Built.** `fx.ports`, `fx.PORT_NAMES`, `graph.is_knob_port`, `graph._Build._fields`, `graphview.knob_pin`.
+- **Judge it.** 895, 896.
+
+### 1118. What refuses a field
+
+- **What.** A choice, a count (every `int` knob), a `@clock`'s rate and every knob of a hooked file (Mandelbrot), each in words; at most 12 knobs of one effect at once (GL 3.3's 16 texture units, less the four taken).
+- **Answer.** Owner, 2026-11-23, for choices, counts and rates; (rec) for every `int` as a count and the 12.
+- **Built.** `fx.knob_refusal`, `graph.knob_refusal`, `graph.KNOB_FIELDS_MOST`.
+- **Judge it.** 896.
+
+### 1119. The depth, a key on the wire
+
+- **What.** `{"from", "to", "depth"}`, written only when not 1; any finite number; refused on a wire into anything but a knob; kept through a patch's lift (its own wire, or an inlet across its edge) and spawn. No schema bump: both Macs run one build.
+- **Answer.** Owner, 2026-11-24: "a depth key on the wire" (over a Scale node in front, or a depth param per knob).
+- **Built.** `graph.WIRE_DEPTH`, `graph.Wire.depth`, `graph.Wire.of`, `patches._Renamer.wire`, `patches.lift`'s inlets, `graphview` spawn.
+- **Judge it.** 895, 897.
+
+### 1120. Setting the depth on GRAPH
+
+- **What.** The field cable's menu, **depth ▸**: 1, then ±⅛, ¼, ½ and the whole of the knob's range; one undo step; the hover says the depth.
+- **Answer.** (rec).
+- **Built.** `graphview.depth_choices`, `graphview.set_wire_depth`, `Edit.set_depth`, `ui_graph._cable_menu`.
+- **Judge it.** 895.
+
+### 1121. A field into a knob reaches
+
+- **What.** A field node wired only into a knob reaches what the knob's effect reaches, on GRAPH and on the FX pane.
+- **Answer.** (rec).
+- **Built.** `ui_fx.groups`.
+### 1150. Thumbnails at 25 Hz
+
+- **What.** GRAPH's node thumbnails were copied every frame: the copies, the repaints of nodes that paint into their consumer and the field nodes' range read-backs, at whatever rate the loop ran. Now each is copied `outputs.THUMB_HZ` (25) times a second at most. Follows rows 422–426.
+- **Answer.** owner — 2026-11-24: 25 Hz. The rest (rec): a beat a name, spread over the frames (`PreviewTextures.due`); at once when first wanted, when its chip or a wire changes how it is found, or when it makes a picture again; stopped said three beats (`THUMB_LATE_S`) after the last copy.
+- **Other options.** All of them on one frame in each 40 ms: measured beside the spread, a little less work in the mean (a shared repaint is shared, one flush), and the 95th percentile no better on main (field-wave-2: 17.4 ms against the spread's 16.3). The field nodes on one beat of their own: no difference shown.
+- **Built.** `outputs.PreviewTextures.due`, `defer`, `tried`, `shade`; `Renderer._thumbnails`; `tests/test_thumb_rate.py`.
+- **Judge it.** 930.
+
+### 1114. One rule for running with no input
+
+- **What.** Two rules said what happens to an effect with nothing wired into its `image`. R15 (`graph.unfed`) knew the field generators only, so a Mandelbrot wired onward with nothing in was drawn faint on GRAPH though the builder ran it; and the FX pane listed a picture effect fed by nothing under where its path leads ("→ output 2") as if it ran, though the builder left it dormant. Now `graph.runs_unfed(name)` is the one rule, read off the shipped file (`fx.ports_of`, and `fx.hook_of` beside it) so every asker gets the same answer: no input port, or a Python half that says `GENERATOR`. `_Build._effect` builds by it, `Effect.generates` draws by it, `generators_of` (the built graph's key) lists by it and `unfed` leaves its generators out. `graph.hungry` — the unfed wired onward, picture or field — is what GRAPH says "fed by nothing — wire its input" of (the hover: "wire a picture/field into it on the canvas"; the thumbnail: "fed by nothing: the test card through it here") and what the FX pane groups "fed by nothing", its first reason, before "reaches nothing" (one wired to nothing at all still reaches nothing). The words are one phrase, `graph.FED_BY_NOTHING` and `WIRE_ITS_INPUT`, the builder's dormant line's.
+- **Answer.** (rec).
+- **Other options.** Keep `& reaches` from `hungry_fields` (only what a path takes to a sink): then a picture effect fed by nothing behind a switch into the pattern stayed "→ pattern media" on the FX pane and "reaches nothing" on GRAPH. Making the test card (and Plasma, the "generators" family) generators too: a behaviour change to what is built, its own decision.
+- **Built.** `graph.runs_unfed`, `graph.hungry`, `fx.hook_of`, `graphview.FED_BY_NOTHING`, `UNFED_WORDS`; `tests/test_field_wire.py::test_one_rule_for_running_with_no_input`, `tests/test_fx.py::BROWSED_GROUPS`.
+- **Judge it.** 893.
+
+### 1115. Colour, a generator
+
+- **What.** The owner, 2026-11-25: "we should be very easily able to create a node that is just a color and be able to move that color around on the HSV cylinder … Palette might be a good thing to do that, or we could have it as a separate thing." Built separate: `colour.glsl` is `hsv(fract(Hue + spin), Saturation, Value)`, opaque, whatever comes in. Hue is in turns and wraps (0 red, ⅓ green, ⅔ blue); Saturation and Value are 0 … 1; the three are one `@volume` ("HSV": x Hue, y Saturation, z Value), so a drag moves the colour round and out at once and each knob keeps its id, routes and learn. Spin is `@clock u_spin_t spin 1`: the hue turns on its own at Spin turns a second, and a Spin step changes the rate, never where the hue is (the shader-time rule). It has no input port (`@takes image none`), so `graph.runs_unfed` runs it with nothing wired in: wired into an output, a composite or an aux it draws.
+- **Answer.** owner asked; the shape (rec).
+- **Other options.** A mode of Palette: Palette is a filter of its input's luma, and a mode that ignores its input would need its input port hidden by mode. A polar pad (a disc: angle the hue, radius the saturation) — the pads are squares (plan 82); a disc is a widget of its own, a follow-up if the square does not feel like the cylinder. Its knobs read x / y / z as every pad's do; their hover names them.
+- **Built.** `shaders/fx/colour.glsl`; `tests/test_fx_colour.py`. The two tests that chain every picture effect through `image` (`test_graph_effects`, `test_graph_areas`) take those that have one.
+- **Judge it.** 894.
+
+### 1122. Hue turn, and Hue cycle's bands as fields
+
+- **What.** Hue cycle hid a field: its bands, `mix(p.x + p.y, 2 |p|, Rings) × Spread`, in turns. They are Line, Rings, two Scales, Combine and a Scale now, into Hue turn's Turn at depth 360; Hue turn keeps the turn in YIQ by the clock, Paint and Saturation — one op, since Paint mixes two results of one input.
+- **Answer.** Owner, 2026-11-25: "migrate exactly, new ops"; "new op: Hue turn".
+- **Built.** `shaders/fx/hueturn.glsl`; `tests/fixtures/retired-fx/huecycle.glsl` (the oracle); `tests/test_hue_turn.py`.
+- **Judge it.** 898.
+
+### 1123. Keyed on the file, not a schema
+
+- **What.** The ladder's last step rewrites any Hue cycle at any version; the steps before it still place one where an old stack ran it.
+- **Answer.** (rec).
+- **Built.** `graphmigrate.hue_turns`, `graphmigrate.retire_hue_cycle`, `graphmigrate.RETIRED_SPECS`, `graphmigrate.specs_of`, `patches._retire_hue_cycle`.
+- **Judge it.** 898, 900.
+
+### 1124. Rows on Spread and Rings
+
+- **What.** Onto the bands' ×: a push's depth halved, a set's norm moved, a macro subscriber's ends moved; an abs desk row kept, said; a row on Rings left out, said.
+- **Answer.** Owner, 2026-11-25: "accept, and say so" (for the abs row).
+- **Built.** `graphmigrate.retire_hue_cycle`, `graphmigrate.HUE_ABS_NOTE`, `graphmigrate.HUE_RINGS_NOTE`.
+- **Judge it.** 899.
+
+### 1125. A Hue cycle named by its knobs alone
+
+- **What.** Renamed with its knobs, no bands.
+- **Answer.** (rec).
+- **Built.** `graphmigrate.retire_hue_cycle`.
+- **Judge it.** 898.
+
+### 1126. The six saved looks rewritten
+
+- **What.** The two kinetic looks and the corpus's four, through the app's resave.
+- **Answer.** (rec).
+- **Built.** `loadable/kinetic/`, `tests/corpus/loadable/`.
+- **Judge it.** 898.
+
+### 1127. A slot reads its effect's knob fields
+
+- **What.** Where a slot has none of its own wired.
+- **Answer.** (rec).
+- **Built.** `graph._Build._fields`; `tests/test_knob_fields.py::test_a_slot_reads_its_effects_knob_fields`.
+- **Judge it.** 898.
+
+### 1128. Signatures and goldens
+
+- **What.** 17 frame signatures re-recorded; the goldens of the Hue cycle looks re-recorded on the Mac.
+- **Answer.** (rec).
+- **Built.** `tests/fixtures/frame-signatures.json`.
+- **Judge it.** 900.
+
+### 1096. The shared field pieces
+
+- **What.** Plan 67 P2's first step: one section of `_lib.glsl` holds the field primitives every effect and every field node to come uses — a point (`point_at`, `from_point`), the measures (`measure_line`, `measure_rings`, `measure_spokes`, `measure_cells`, each returning the measure and the direction it grows), a picture read signed about mid-grey (`read_signed`), and the ops named as the modifiers are (`quantise`, `threshold_soft`, `remap`, `combine`). Eight files that carried a private copy now call them, byte for byte (1041 renders before and after). Not moved: the gradients (they need a texture), Bloom's knee and Edges' threshold (other curves: a change of look), Hue cycle (to be retired).
+- **Answer.** (rec) — the builder's, plan 67 (2026-11-23), on the owner's "start the build with the shared field pieces".
+- **Built.** `shaders/fx/_lib.glsl`; `tests/test_field_lib.py`.
+- **Judge it.** No hand check: no picture changed.
+
 ### 872. The Mandelbrot is an effect file with a Python half
 
 - **What.** Plan 63: the Mandelbrot is an effect file, `shaders/fx/mandel.glsl`, with a Python half, `hyperspace/mandel.py`, named by a new header line `// @hook <name>` (`fx.HOOKS`): `FxChain.run_one` hands it the pass once every uniform is set, `FxState.advance` its values while it draws. Not a picture node: an effect's params, strip, routes, saves, GRAPH picker and hot reload come with the file, and a new effect file bumps no schema.
@@ -15319,3 +15714,877 @@ PR #426 wrote the row and no section. These are that PR's own words, from its bo
 - **Answer.** owner (2026-11-19, as recommended): `mpmath` becomes a direct dependency when the deep tier is built, not before.
 - **Built.** Nothing.
 - **Judge it.** No hand check.
+
+### 1010. The zoom and the turn about the middle of the screen
+
+- **What.** Plan 81, decision D4: inside a fractal, whatever changed camera.zoom or the turn since the last step (the view as it was left, `Dive.seen`) is applied about the middle of the screen (`fractal.centre`, `centred`), not about the rooted cell's middle; a pan made since is kept as a move on top — and, diving, as the performer's framing (`Dive.frame`), which the settle leaves alone — and with an offset drawn after the shape the middle is the point drawn there. An undo or redo of the camera drops the reference (`deck._unseen`). Outside (an object, plan 64 part 2) nothing changes. A re-root still moves nothing, 3D and 4D, grabbed or not.
+- **Answer.** (rec) — D4, plan 66 §2's recommendation, written into the prompt: "zoom about the screen centre".
+- **Built.** `fractal.centre`, `centred`, `_middle`, `Dive.seen`, `step`; `tests/test_fractal_dive.py::test_a_dive_stays_centred_and_never_jumps`, `::test_a_zoom_inside_is_about_the_middle`, `::test_a_pan_made_inside_is_kept`, `::test_a_drawn_offset_keeps_the_middle_where_it_is_drawn`, `::test_a_grabbed_view_dives_and_reroots_without_a_jump`; `tests/test_fractal_grab.py::test_nothing_jumps_going_in_down_and_out` and `tests/test_fractal.py::test_a_reroot_moves_nothing_in_the_world` (the zoom about the middle taken before "before").
+- **Judge it.** Hand checks 810, 813.
+
+### 1011. The dive rate, a fractal's own param
+
+- **What.** Plan 81: a fractal's dive rate, `view.frac_dive`, levels a second (× 1 / ratio each), −2 to +2, signed: a velocity on the zoom integrated in float64 by `fractal.step` (`dive_zoom`) and kept in its band by the re-root, so it never ends going in; going out it stops at the whole shape (zoom 1, path empty) and pulls no further. A fractal's own param in the `view` group (a level means nothing to any other shape, so not `camera.*`), persisted and modulatable, and saved as the FRACTAL section's others are (row 902): `"dive"` under the loadable patch's optional `fractal` key, written only for a fractal, so no other look's file changes (a file with none, or a key from before plan 81, loads it at 0).
+- **Answer.** (rec) — the brief: "decide where it lives … record it as a register row".
+- **Built.** `params` (`view.frac_dive`), `ViewState.frac_dive`, `ViewState.reroot(dt)`, `app._reroot`, `fractal.dive_zoom`, `loadable.FRACTAL_IDS`; `tests/test_fractal_dive.py::test_the_dive_runs_at_its_rate`, `::test_a_negative_rate_climbs_back_out_to_the_whole_shape`, `::test_a_rate_of_zero_holds_still`, `::test_the_dive_rate_is_a_param_a_route_drives`, `::test_the_dive_rate_saves_in_a_loadable_patch`, `::test_another_shape_ignores_the_rate`.
+- **Judge it.** Hand checks 810, 811, 814.
+
+### 1012. What a dive settles onto: the cell's middle, or one point
+
+- **What.** Plan 81: what a dive settles onto (`fractal.SETTLE_ON`). Built: **"cell"**, the rooted cell's middle — the screen stays full and centred (as full as before or fuller: 0.82–1.00 of the screen's tiles drawn on), the view steering to each new cell's middle as it goes in. The alternative, **"point"**, the letter of D4: the fractal's point the eye sees at the middle, held there for good — the point stays put, but a point of a fractal has holes of every size beside it, and the screen is 0.05–0.67 drawn on (the sponge 0.54–0.67, the dust 0.05–0.24). Both re-root without a jump. Plan 81 §2.2 has the table and the videos.
+- **Answer.** owner — 2026-11-23: "go with cell". "point" stays in the code as the alternative.
+- **Built.** `fractal.SETTLE_ON`, `settle`, `seen_at_middle`, `nearest`, `Dive.settled`; `tests/test_fractal_dive.py::test_a_dive_holding_a_point_never_lets_it_leave_the_middle`, `::test_a_long_dive_of_hundreds_of_levels`, `::test_either_settle_dives_without_a_jump`; `tools/fractal_dive_demo.py`.
+- **Judge it.** Hand check 812.
+
+### 1013. A re-root goes into the cell that holds the nearest point
+
+- **What.** Plan 81: a re-root goes into the child that holds the fractal's point nearest the middle of the screen (`fractal.nearest`, a search of the cells), not the child whose centre is nearest: a dive holding a point then keeps it in the rooted cell, and its nudge back onto the fractal reads the same cells every frame.
+- **Answer.** (rec).
+- **Built.** `fractal.step` (`into`), `fractal.nearest`; `tests/test_fractal_dive.py::test_a_dive_holding_a_point_never_lets_it_leave_the_middle`.
+- **Judge it.** No hand check.
+
+### 1014. An endless dive keeps its path to the longest a file takes
+
+- **What.** Plan 81: past `MAX_PATH` (4096) levels an endless dive lets its outermost go: they are never drawn (`ABOVE`) and the rooted cell is a copy of the whole shape, so no picture changes and a save still loads; climbing out stops at the whole shape 4096 levels up.
+- **Answer.** (rec).
+- **Built.** `fractal.step`; `tests/test_fractal_dive.py::test_an_endless_dive_keeps_its_path_to_the_longest_a_file_takes`.
+- **Judge it.** No hand check.
+
+### 1015. Dive in the FRACTAL section
+
+- **What.** Plan 81: the dive rate is **Dive**, the first slider of the FRACTAL section (`ui_fractal.spec`, `SLIDERS`; the section merged from #466 while plan 81 was built), above Detail; nothing duplicates the section's Detail, Reach, Near or To the top.
+- **Answer.** (rec).
+- **Built.** `ui_fractal.spec`, `ui_fractal.SLIDERS`.
+- **Judge it.** Hand check 810.
+
+### 1016. Restart
+
+- **What.** Plan 81: a restart after pulling — new fields on live objects (`ViewState.frac_dive`, `Dive.seen`, `Dive.settled`), a new param, and `ViewState.reroot` / `app._reroot` take the frame's seconds. After it `fractal.py` hot-reloads as before; `SETTLE_ON` and `SETTLE` take effect on a reload.
+- **Answer.** (rec) — REVIEW.md, "Every frame, and hot reload".
+- **Built.** —
+- **Judge it.** No hand check.
+
+### 1017. The dive demo and its coverage
+
+- **What.** Plan 81: `tools/fractal_dive_demo.py` renders a fractal dive offscreen with a cross at the middle and how much of the screen is drawn on (an 8 × 8 grid of tiles): `--mode zoom` (camera.zoom grown, runs on `main` for a before) or `--mode rate` (the dive rate, either settle). The before/after pair and the alternative are in `plans/assets/81-fractal-dive/`. The settle's cost a frame is new: hand check 815 times it on the rig.
+- **Answer.** (rec).
+- **Built.** `tools/fractal_dive_demo.py`, `plans/assets/81-fractal-dive/`.
+- **Judge it.** Hand checks 812, 815.
+
+### 1018. A running dive and undo
+
+- **What.** Plan 81 follow-up: while Dive is non-zero, `fractal.step` writes camera.zoom's and camera.pan's bases every frame (`Param.follow`), so undo's watcher never saw `SETTLE_S` of quiet and two slider edits a second apart became one step. Two ways out: (a) undo ignores base changes made only by `follow` and keeps the dive's progress on a restore; (b) the dive drives the zoom as a modulation, not a base write.
+- **Answer.** (rec) — pending the owner: (a). (b) would change what a saved dive holds (the zoom it was at) and how every route on camera.zoom rides.
+- **Built.** `Param.follow` adds how far it moved a base to `_drift` (normalized); undo reads a base less that (`undo._base_of`, `_same_own`) and a restore writes what the user set with the follows since put on (`undo.own`), so an undo never yanks the dive back. A step also holds the dive's framing beside the camera (`deck.DiveFrame`, `Undo(beside=)`), put back only when a restore writes camera.zoom or camera.pan. `tests/test_fractal_dive.py::test_two_edits_during_a_dive_are_two_steps`, `::test_a_running_dive_makes_no_step`, `::test_undoing_a_pan_takes_its_framing_back`, `::test_an_unrelated_undo_leaves_the_framing`, `::test_undoing_a_load_puts_the_camera_back_as_it_was`, `::test_undoing_a_zoom_in_a_paused_dive_puts_the_cell_back`, `::test_undoing_a_pause_resumes_from_the_paused_view`, `::test_undoing_a_pan_with_a_route_on_it_leaves_no_framing`.
+- **Judge it.** On the rig: Dive at +1, two slider edits a second apart, ⌘Z twice.
+
+### 1019. The framing is one dive's
+
+- **What.** Plan 81 follow-up: `Dive.frame` was moved by a grab's whole displacement (a turn alone read as a pan), kept off air after a climb out (nothing ran `go_outside`), and lost by a save.
+- **Answer.** (rec).
+- **Built.** `fold_flight` moves the framing rigidly (`frame[:3] = R · frame[:3] + u`, w left); `fractal.step` drops it once the path is empty and the zoom is at or below `Z_HOME`; `Dive.to_json` writes an optional `"frame"` (four finite numbers) when there is one and `from_json` checks it as `shift` — no schema bump, row 889's optional-key precedent. Inside a dive the wheel leaves the zoom's pivot to `centre` and adds only the move from the middle to the cursor (`fractal.about_middle`, `app._zoom_about`), so a wheel at the middle makes no framing, and on a frame that crosses out (previewed, `app._crosses_out`) `app._space` takes that pivot (`fractal.centre`) first, so the notch that brings the view out is about the middle too, while a frame that stays inside takes its zoom once, with the dive rate's, in the step; a deck off air re-roots with the room placement its dive draws (`app._reroot_off_air`). `tests/test_fractal_dive.py` (plan 81 §7).
+- **Judge it.** On the rig: a grab that only turns the space mid-dive adds no pan; a framed dive saved and loaded resumes framed.
+### 1060. A load says when it rescales a file with no units marker
+
+- **What.** Plan 86. A loadable patch whose `units` has no `"fx.depth": "taper"` is read as a file from before wave 0 T1: every route, desk row and macro base subscriber onto an effect's `speed` or `amount` param has its depth moved from the linear range onto the taper, about its base (`params.retaper_depths`). That is right for an old file and wrong for one written by hand today: two agents writing patches on 2026-11-19 wrote a push of 0.12 and got 0.28, and 0.25 became 0.8, with nothing said. The rescale is unchanged, since every old file depends on it. The load now adds one note, `loadable.RETAPER_NOTE`: how many depths moved, each row as `params.retaper_depths` already listed it (`routes lfo:1 → fx.acid.speed: push 0.12 → 0.28 about 0.5`), and the marker a hand-written file wants. The strip shows the first note with "(+n more)" as for every load; the panel's notes list shows it whole. A save writes the marker, so the saved file loads with nothing to say. **On an old library file** (one `tools/retaper_routes.py` has not rewritten) the strip now shows this note where it showed "migrated … save to keep it", since `_warn` puts a load's first note before the migration line; the note also says a save writes the marker. Three tests that loaded pre-taper fixtures and expected no notes now set this one aside (`test_graph_placement.py`, `test_graph_wires.py`, `test_plan36_seven.py`).
+- **Answer.** (rec) — the builder's, plan 86 (2026-11-22); pending the owner.
+- **Built.** `loadable.retaper_note`, `loadable.RETAPER_NOTE`, `LoadedPatch.load_doc`; `tests/test_retaper.py::test_a_file_written_without_the_marker_says_which_depths_it_rescaled`, `::test_an_old_loadable_loads_as_the_tool_rewrites_it` (now expects the note).
+- **Judge it.** 855.
+
+### 1061. Node mode on a desk fills dropdowns
+
+- **What.** Plan 86. Why node mode filled no dropdown: `nodemode.fillable` kept `Kind.CONTINUOUS` only, a filter carried over from plan 53's latch page (§2, "Filter"), which named no reason for leaving enums out. Nothing on a desk's road needs it: an `abs` row on an enum already lands a choice by position (`Param.set_norm`: `round(u × (n − 1))`), its ring is the choice's norm, soft pickup and the ring's re-base work on that norm, and FINE and the knob slew already skip a discrete param (`MidiIO._apply`). A desk knob learned onto a dropdown is this row today (`Learn.learn_control` writes `abs` whatever the kind). So a desk now fills, after every continuous param of the node, each dropdown with a fixed list of two choices or more: a choice per stretch of the knob's throw. Not one whose list is asked each time (`choices` a callable: a list that changes moves every choice under the knob; all three such params are meta and never filled anyway), and not one with a single choice. Order: `graphview.param_ids` already lists continuous params first; `fillable` keeps that order itself, so the dropdowns take only the knobs the continuous params leave and every map made before is the same map. **What changes for a saved patch:** a knob node mode left empty may now hold a dropdown, and a patch-layer desk row on that knob is then shadowed while node mode points there, as for any filled knob (`NodeDesk._free`). A dropdown already on any row stays out of the fill, as any mapped param does. The continuous params fill first against exactly the knobs they had before (a patch-layer row on a dropdown reserves none of them: review of #468, which found a saved dropdown row on K1 moving every fader a knob along); the dropdowns then take the knobs left, where a knob still holding a dropdown's own row stays that row's. No schema, no saved row, no graph change: a node-mode cable to a dropdown is drawn as to any param.
+- **What doesn't line up underneath** (the owner asked). The program holds two ideas of a dropdown. The panel, a desk's knob and its ring read it as a position on a line, a fader with detents (`set_norm`, `norm`). The modulation layer reads it as a state: a route lands it through `_snap` with a deadband, and the base chase's ledger (`Param._commit`) is kept for continuous params only, so a route can move a dropdown but nothing can leave one moved. A desk edits the base, so it sits on the first idea and is clean. A pad's node-mode rows were all routes, so they sat on the second; the owner's answer puts a pad's dropdowns on its buttons, as edits, on the first (row 1062). Also: a knob makes a list ordinal. For an ordered list (an LFO's sync, a size, Wave Table's profile) a sweep reads; for `view.shape`'s 109 shapes it is a walk through unrelated shapes, about one per knob detent.
+- **Answer.** (rec) — the builder's, plan 86 (2026-11-22); pending the owner.
+- **Built.** `nodemode.fillable`, `nodemode._knob_enum`, `nodemode.ENUM_MIN_CHOICES`; `tests/test_nodemode.py::test_a_desk_fills_continuous_params_then_dropdowns_and_a_pad_only_continuous`, `::test_a_dropdown_with_one_choice_or_a_list_asked_each_time_is_not_filled`; `tests/test_node_desk.py::test_a_knob_on_a_dropdown_picks_a_choice_per_stretch_and_its_ring_says_which`, `::test_a_node_whose_continuous_params_fill_the_desk_leaves_its_dropdown_over`, `::test_a_saved_row_on_a_dropdown_moves_no_continuous_param_off_its_knob`, `::test_a_knob_left_free_that_holds_a_dropdowns_row_stays_that_rows`.
+- **Judge it.** 856, 857.
+
+### 1062. A pad in node mode cycles dropdowns on its buttons
+
+- **What.** Plan 86, asked and answered. A pad's node-mode rows were all `push` routes about the base at `PAD_DEPTH` (plan 53 NQ5): a stick at rest moves nothing and the look comes back on release; the base chase (plan 52) keeps a move. A dropdown fits that badly: a push lands it (`Param.apply` snaps with `MOD_DEADBAND`), but the chase never commits one (`_commit` runs in the continuous branch only), so a stick could flick a dropdown while held and never leave it. The options put to the owner were A, no dropdowns on a pad; B, a pair steps one, an edit; C, teach the chase to commit a dropdown.
+- **Answer.** owner (2026-11-23): "pads should just use their toggle buttons (bumpers, stick clicks, maybe even the middle buttons, or even the dpad or other button cluster) to toggle/ cycle between dropdown options". So B's kind of row, an edit, on lone buttons. The order, and what is left out, are the builder's (rec).
+- **Built.** The continuous params fill as before: the sticks and triggers, then the natural pairs, as pushes. The node's dropdowns (`nodemode.dropdowns`: a fixed list of two choices or more, no alias, no meta param; a route need not move it, since a press is no route) then fill the buttons left, one dropdown a button, in `node_desk.PAD_BUTTONS`' order: LB, RB, the stick clicks, View, Menu, Share, the back buttons and Fn buttons where the model has them, the touchpad's click, the D-pad (N, E, S, W), then the face (N, E, S, W). A pair the continuous params left is two buttons here; a pair they took is not, so on a node with many faders (Wave's ten, on an Xbox pad) RB/LB hold a fader pair and the dropdowns start at the stick clicks. Faders first keeps every map made before; the owner, 2026-11-23: "bumpers for faders is okay". Never Guide (the system's button), a button an enabled row reads, gates on or a modifier reads, or one the model's own layout holds (`NodeDesk._pad_held`, the rule the sticks already had). Each is a `toggle` row (`node_desk.CYCLE_OP`): `routing.act` cycles an enum, so a press is the next choice and the last wraps to the first. A press is an edit of the base, kept, as a desk knob's is; the modulators on that dropdown rest while the pad points, as for any filled param (row 711). The rows are in no file and no `bindings`: `NodeDesk.pressed` lists them, `Bindings.node_buttons` hands them to `Router.pad`, which fires them beside the table's own rows; `routed` (the pushes `Router` runs) leaves them out. A dropdown with no free button is listed as over (`Fit.too_many`), and a node of only dropdowns now lets a pad in. GRAPH draws each as a node-mode cable that shows its param's value, as a desk knob's does; the pad window outlines the button.
+- **Also.** `routing.py` (`NodeRows.pressed`, `Bindings.node_buttons`, two lines in `Router.pad`) and `node_desk.py` are outside plan 86's row; the change in each is the least that carries it.
+- **Built in.** `node_desk.PAD_BUTTONS`, `CYCLE_OP`, `pad_buttons`, `NodeDesk._pad_held`, `_button_rows`, `pressed`; `nodemode.dropdowns`; `routing.Bindings.node_buttons`, `Router.pad`; `tests/test_node_mode_pad.py::test_a_pads_dropdowns_go_on_its_bumpers_then_its_stick_clicks`, `::test_a_press_cycles_the_dropdown_and_the_choice_stays`, `::test_when_the_pairs_hold_continuous_params_the_dropdowns_go_to_the_stick_clicks`, `::test_no_dropdown_takes_a_button_a_row_reads_or_guide`, `::test_a_joycon_cycles_on_the_buttons_it_has`; `tests/test_nodemode.py::test_a_node_of_only_dropdowns_lets_a_desk_and_a_pad_in`.
+- **Judge it.** 858.
+
+### 1000. A generator draws with nothing wired in
+
+- **What.** Plan 80: the owner's report — with nothing wired into `mandel.image` the frame was black, with no note, though the node paints the whole frame and ignores its input. `graph.Effect.reads` and `paint` returned at once with no input. Now an effect whose Python half says `GENERATOR = True` (`mandel.py`) reads and paints with no input: `_pass` clears its input texture to transparent black and runs the pass. With a wire in, nothing changes; an ordinary effect with no input still reads nothing.
+- **Answer.** owner (2026-11-22): accepted, the `graph.py` change included. `graph.py` is outside plan 80's files; the change is these three methods and `generates`.
+- **Built.** `mandel.GENERATOR`, `graph.is_generator`, `generators_of`, `Effect.generates`, and `build_graph(generators=…)`: the graph builder keeps a generator with no wire in, where it made every such effect dormant (Devin's review of #471 found the first build fixed only drawing, and its test met the old frame's migration, which wires `scene` in; the test is a wired frame now). The renderer passes the set and keys its cached graph on it (`render.py`, four lines, also outside plan 80's files); `tests/test_mandel.py::test_with_nothing_wired_in_it_draws_the_whole_frame`, `::test_with_nothing_wired_in_and_switched_off_it_draws_nothing`.
+- **Judge it.** 800.
+
+### 1001. The coloured inside is how fast a point settles
+
+- **What.** Plan 80: at the seahorse, 9e6×, Steps 6000, the inside was flat grey with rectangular blocks; at 1e6×, odd flat bands and discs. The cause was the colour rule, mixed with float32 after a rebase. The colour was the step at which the periodicity check caught a point, with a tolerance of 5 % of a pixel. Deep in, that tolerance is so small that even the float64 oracle leaves 81 % of the inside at the cap at 9e6× (the flat grey), with eight values in all. What it does catch is quantised by Brent's doubling window (the bands and discs). In float32, after a rebase, a catch needs the last bit to repeat (the blocks: 19 % of catch steps off the oracle). The fix colours by the cycle's multiplier: the sum of ln abs(f′(z)) = ln p + (p − 1) ln abs(z) since the last save gives ln abs(λ_L) wherever z is back within 10⁻³ of the saved z. L·ln K / ln abs(λ_L) is then the steps to come K times nearer, the same whatever multiple of the period L is. It is smooth, the same at any depth or tolerance, and barely moved by float32. Each later lag overwrites the last; no lag, or no contraction, leaves the cap. Whether a point is inside is decided as before.
+- **Answer.** (rec) — pending the owner.
+- **Built.** `mandel.Settle`, `SETTLE_K`, `SETTLE_NEAR`, `escape_counts(settle=True)`, `perturbed_counts(settle=True)`, `mandel.glsl`'s `settled`; `tests/test_mandel.py::test_the_coloured_inside_under_perturbation_is_the_float64_oracle`, `::test_settling_is_the_multiplier_not_the_tolerance`, `::test_the_gpu_coloured_inside_is_its_float32_twin_deep_in`, `::test_the_coloured_inside_in_the_direct_tier_is_the_oracle`, `::test_the_shader_holds_the_settle_constants`.
+- **Judge it.** 801.
+
+### 1002. An off-screen term's drive answers the picture
+
+- **What.** Plan 80: on a Julia slice at zoom 1.7, a view height is 1.8 units of c, and 0.03 of c tears the set apart, so routes on the c drive needed depths near 0.01. A term's effect on the picture does not follow the zoom. Across eight Julia views, the step of c that changes the picture as much as a pan was 3·10⁻⁵ to 20 view heights. So a term's drive is measured: R = Σ abs(∂z/∂q)·g / Σ abs(∂z/∂term)·g over a 16×9 grid of the view, iterated to 192 steps, g = 1/(abs(z) ln abs(z)) at escape (how a point's smooth count, and so its brightness, answers a change of z). R predicted the measured ratio within about ×2 at most views; plain view height was off by up to five orders. The rate is the view height × min(1, 0.1 × R). It is measured on a drive's first frame, then every 0.25 s while one runs (0.05 s after Slice or Power moves). A faster rate is eased in over 0.5 s and a slower one taken at once. At the owner's view, a second at full throw now moves c by 0.067, where plan 63 moved it 1.765. Pan and Dive are unchanged, and a term the picture does not use (c at Slice 0) keeps plan 63's rate.
+- **Answer.** (rec) — pending the owner: TERM_RATE 0.1 is a first value for the rig (check 802).
+- **Built.** `mandel.sensitivity`, `term_scale`, `advance`, `TERM_RATE`, `SENS_*`; `tests/test_mandel.py::test_c_on_a_julia_slice_is_slowed_to_what_the_picture_takes`, `::test_the_measured_scale_follows_the_picture_across_views`, `::test_an_unused_term_and_pan_keep_their_rates_and_the_rate_never_jumps`, `::test_dive_doubles_and_every_drive_moves_by_the_view`.
+- **Judge it.** 802, 803.
+
+### 1003. The perturbation loop and the packed border pass
+
+- **What.** Plan 80: the perturbation loop fetched the reference twice a step, at m and m + 1. Zₘ is now carried from the step before. `binomial_delta` kept Z's powers in a dynamically indexed array; p = 2 now takes its closed form (2Z + δ)·δ (Horner's one step, the same sum), and other powers walk Z's powers up as the coefficients walk down. Texel coordinates use `& 1023` and `>> 10`. The skip's border pass ran at full size and returned off the border. Every SIMD group of a 16×16 tile meets its first or last column, so the pass cost nearly a whole picture, which is why the skip made perturbation slower. It is now packed: 64 slots a tile along x, each pixel iterating one border pixel (`border_px`, `mandel.border_slot`). On this M3 Max, Size 810, Steps 2000, 1080p out: perturbation at 1.5e4 19.7 → 5.1 ms, 4e5 36.9 → 9.3, 1e7 81.1 → 14.9, and the skip at 3e6 75.8 → 12.8 ms on, 60.7 → 27.4 off.
+- **Answer.** (rec).
+- **Built.** `mandel.glsl`'s `orbit`, `binomial_delta`, `ref_at`, `border_px`; `mandel.BORDER`, `border_slot`, `TILES_FS`, `run`; `tests/test_mandel.py::test_the_packed_border_slots_are_a_tiles_border`, `::test_the_skip_with_the_packed_pass_flags_what_the_rule_flags`, `::test_the_binomial_without_an_array_is_the_difference_for_every_power`.
+- **Judge it.** 804, 807.
+
+### 1004. The skip rests where it costs more
+
+- **What.** Plan 80: forced on against off, the skip paid only where at least a third of the tiles were flagged: seahorse 3e6× and 1e7× at 0.7–1.0 flagged, 0.24–0.52× the cost. Elsewhere it cost 1.0–2.3×: the whole set at 7.5 % flagged (the cardioid test already makes its inside cheap), Julia, the elephant valley, filaments. So it rests under `SKIP_MIN` = 30 % flagged. The count is a samples query on the tiles pass, which now discards unflagged tiles over a cleared target, read `SKIP_LAG` = 3 passes late so the CPU never waits. Resting, it probes every 30 passes, and at once when the zoom has moved a doubling since it last looked. A context with no samples queries keeps plan 63's behaviour.
+- **Answer.** (rec) — pending the owner.
+- **Built.** `mandel.SkipGate`, `SKIP_MIN`, `SKIP_PROBE`, `SKIP_LAG`, `State.gate`, one query pool a chain (`Gl.queries`: moderngl 5 cannot free a query), the packed pass only where it fits the context (`Gl.fits`: over about 4096 px across it runs without the skip), the `flagged` and `skip_valid` stats; `tests/test_mandel.py::test_the_skip_rests_where_few_tiles_are_flagged_and_looks_again`, `::test_a_dive_wakes_a_resting_skip_at_once`, `::test_a_context_with_no_queries_keeps_the_skip_on`, `::test_on_the_gpu_the_skip_turns_itself_off_and_the_picture_stays`.
+- **Judge it.** 805.
+
+### 1005. Series approximation not built
+
+- **What.** Plan 80: series approximation, skipping the first iterations for the whole screen with a polynomial in δc, was in scope as a stretch. It is not built. After 1003 the owner's deepest case runs in about 15 ms; the inside running to the cap is what is left, and series approximation would cut the shared early steps of every pixel.
+- **Answer.** (rec).
+- **Built.** Nothing.
+- **Judge it.** No hand check.
+
+### 1006. The bench's owner cases
+
+- **What.** Plan 80: `tools/mandel_bench.py --owner` runs the cases the owner measured after plan 63, one line each with the tier and whether the skip ran, beside plan 63's rig ms. Every line resets the skip's gate and runs it a few passes untimed first, so a line is the steady state at its view and nothing carries from the line before.
+- **Answer.** (rec).
+- **Built.** `tools/mandel_bench.py` (`OWNER`, `owner`, `bench`); `tests/test_mandel.py::test_the_rig_bench_runs_and_prints_a_line_a_size`.
+- **Judge it.** 804.
+
+### 1007. The Test card as a generator
+
+- **What.** Plan 80, open: the Test card also paints a picture whatever comes in. With a Python half, or a header line saying the same, it could draw with no wire in too. Not done: `testcard.glsl` and `fx.py`'s parse are not plan 80's files. The recommendation is an `@generator` header line read by `fx.py`, replacing `GENERATOR` on the module, once plan 82 (which owns `fx.py`'s directive parse) has merged.
+- **Answer.** **pending the owner**.
+- **Built.** Nothing.
+### 1020. One shape for every fader
+
+- **What.** Plan 82: `ui_fields.Shape` (`shape_of`) says how a continuous param's fader is drawn: unipolar (filled from the left), bipolar (from 0, with a detent there), unity (a multiplier, from 1, with a detent there), and an integer range's ticks. The kit slider, the stock fallback (`Panel._origin`) and the pad's knobs and crosshair all read it.
+- **Answer.** (rec) — pending the owner.
+- **Built.** `ui_fields.Shape`, `shape_of`, `marks`; `tests/test_control_widgets.py::test_shapes_of_the_effects_params`.
+- **Judge it.** 820, 821.
+
+### 1021. Bipolar, inferred
+
+- **What.** Plan 82: a range across 0 with a 0 default is bipolar; so is one with no default to read (a param that is not an effect's own: VIEW's rates, the camera's yaw), which filled from 0 before. A range across 0 with another default is unipolar — the Mandelbrot's c, z₀ and centre now fill from the left. An effect's `@param` line can say `bipolar` or `unipolar` (`fx.ParamSpec.polarity`).
+- **Answer.** (rec) — pending the owner. If the Mandelbrot's terms should fill from 0, plan 80 adds `bipolar` to their lines.
+- **Built.** `ui_fields.polarity`, `fx.POLARITIES`; `tests/test_control_widgets.py::test_polarity_is_inferred_from_the_range_and_the_default`, `::test_a_param_line_may_say_its_polarity`.
+- **Judge it.** 820.
+
+### 1022. Unity, inferred
+
+- **What.** Plan 82: a default of 1 in the middle of its range — linear (lo + hi = 2) or log (lo · hi = 1) — is a unity multiplier with a detent at 1: Kaleidoscope's zoom, Blocks' aspect, Hue cycle's saturation. A 1 elsewhere in the range (Prism's rim 0…3, Deconverge's amount, the drifts) is no neutral. There is no `unity` marker.
+- **Answer.** (rec) — pending the owner.
+- **Built.** `ui_fields.polarity`; the same tests.
+- **Judge it.** 821.
+
+### 1023. The detent
+
+- **What.** Plan 82: a drag that lands within `ui.DETENT_PX` (6 px) of a bipolar or unity detent lands on it. A typed value (Ctrl+click) and a ⇧ fine drag are never moved. A taper's unity notch (an effect's speed at 1×) is drawn but not snapped; its stop, in the middle, is the detent.
+- **Answer.** (rec) — pending the owner.
+- **Built.** `ui_fields._snap`; `tests/test_control_widgets.py::test_a_bipolar_fader_rests_centred_and_a_drag_near_centre_lands_on_zero`.
+- **Judge it.** 820.
+
+### 1024. Ticks
+
+- **What.** Plan 82: an integer param with no taper draws a tick under its track a step, down to `ui.TICK_GAP` (6 px) apart; past that every 2nd, 4th, 5th, 10th … whole value (the first stride that leaves the gap), both ends always, an inner tick too near an end left out.
+- **Answer.** (rec) — pending the owner.
+- **Built.** `ui_fields.ticks`; `tests/test_control_widgets.py::test_ticks_one_a_step_while_they_fit`, `::test_ticks_thin_and_never_crowd`, `::test_a_stepped_fader_draws_its_ticks`.
+- **Judge it.** 822.
+
+### 1025. `@pair` and `@volume`
+
+- **What.** Plan 82: `// @pair u_x u_y "Label"` and `// @volume u_x u_y u_z "Label"` in an effect file name two or three of the file's own continuous params (no choice), each on one pad at most. Drawing only: not in `EffectSpec.signature`, no param renamed or re-keyed, so saved patches, routes and learn are as they were.
+- **Answer.** (rec) — pending the owner.
+- **Built.** `fx.PadSpec`, `_parse_pad`, `_check_pads`, `pad_of`; `tests/test_control_widgets.py::test_pair_and_volume_lines_name_the_files_own_params`, `::test_a_bad_pad_line_says_why`.
+- **Judge it.** 823.
+
+### 1026. D3 as built
+
+- **What.** Plan 82: Prism and Wave carry `@pair u_cx u_cy "Centre"`, Wave Table `@pair u_offset_x u_offset_y "Offset"`, Zoom burst `@volume u_cx u_cy u_amount "Burst"` — and no pair beside its volume, since a param is on one pad and the volume is the pair plus Amount.
+- **Answer.** (rec) — pending the owner (D3 as recommended).
+- **Built.** The four files; `tests/test_control_widgets.py::test_the_four_files_carry_their_pads_and_no_param_moved`.
+- **Judge it.** 823, 824.
+
+### 1027. How a pad and a knob move
+
+- **What.** Plan 82: the square sets X and Y where it is pressed and dragged, Y up; ⇧ held moves a tenth as far, from where they were, and once ⇧ has joined a drag it stays relative until the button comes up — letting go of ⇧ makes the move whole again, never a jump to the pointer. A knob's and a pad's drag keeps its own unrounded value, so a slow drag over a taper's detents adds up. A knob turns by a vertical drag, `ui.KNOB_THROW` (200 px) a full throw, ⇧ a tenth; a double-click returns it to its detent. A volume's Z is its knob alone: no scroll over the pad, since a trackpad's scroll would change it while scrolling the pane. No typing into a knob.
+- **Answer.** (rec) — pending the owner.
+- **Built.** `ui_fields._square`, `knob`, `_write_norm`; `tests/test_control_widgets.py::test_a_drag_on_the_pad_sets_both_params`, `::test_a_knob_turns_one_axis_and_a_double_click_centres_it`.
+- **Judge it.** 823, 824.
+
+### 1028. Modulation on a pad
+
+- **What.** Plan 82: while a lane rides an axis, the pad draws a white dot where the lanes have it now, a line to it from the bases' dot, a white halo for a volume's Z, and each knob a white tick with its readout red: its base on one line, `→ effective` on the next, each cut to the knob's column. The pad's head is its label alone; each knob says its value under it.
+- **Answer.** (rec) — pending the owner.
+- **Built.** `ui_fields._square`, `knob`; `tests/test_control_widgets.py::test_the_pad_shows_a_lane_riding_it`.
+- **Judge it.** 825.
+
+### 1029. The strip draws the pad
+
+- **What.** Plan 82: `ui_fx.strip`, outside the row's files, draws a pad at its first param's place in place of its sliders — the one place an effect's params are drawn. Pads are resolved before the strip packs its rows (`pad_rows`), so a pad over keys it would pack (`sat_lo`, `sat_hi`) is still a pad. Without the kit the sliders stay.
+- **Answer.** (rec) — pending the owner.
+- **Built.** `ui_fx.strip`, `ui_fields.inline_pad`; `tests/test_control_widgets.py::test_the_strip_draws_no_slider_for_a_padded_param`.
+- **Judge it.** 823.
+### 1040. The gpu cost chip
+
+- **What.** Hovering every node to find the bottleneck is how Rugged Doctor was found at the 60 FPS floor. A chip that marks every node at once, off by default so the canvas is as it was, and page state like **pictures · tint cables** (plan 37 C2, D3). The badge is drawn over the node, outside its layout, so lighting it moves nothing.
+- **Answer.** (rec) — the builder's, plan 84 (2026-11-22); pending the owner.
+- **Built.** `ui_graph.COST_LABEL`, `_cost_chip`, `_cost_style`, `_cost_badge`, `cost_line`; `tests/test_gpu_cost.py::test_the_chip_is_off_by_default_and_last_on_the_head`, `::test_the_chip_reaches_neither_the_loadable_nor_the_show`, `::test_lit_it_asks_the_renderer_and_marks_the_render_nodes`, `::test_the_head_line_is_the_total_and_the_three_costliest`.
+- **Judge it.** 840, 841.
+
+### 1041. Heat is a share of the costliest
+
+- **What.** "Ranked within the frame": the costliest node is always white. A share keeps the gaps a percentile would hide — what matters on stage is which node to remove. The ramp is black, deep red, orange, yellow, white, every step brighter.
+- **Answer.** (rec) — the builder's, plan 84 (2026-11-22); pending the owner.
+- **Built.** `ui_graph.rank_costs`, `heat_rgb`, `Cost`; `tests/test_gpu_cost.py::test_ranked_within_the_frame_by_share_of_the_costliest`, `::test_a_tie_is_ranked_by_name_so_it_never_swaps`, `::test_the_ramp_runs_black_to_white_always_brighter`.
+- **Judge it.** 841.
+
+### 1042. Eased over a second
+
+- **What.** The timer's median already rejects a spike; the page eases each median by 1 − e^(−dt/τ) a frame, τ = 1 s, so the marks hold still and two nodes of nearly one cost do not swap every frame.
+- **Answer.** (rec) — the builder's, plan 84 (2026-11-22); pending the owner.
+- **Built.** `ui_graph.ease_costs`, `COST_TAU`; `tests/test_gpu_cost.py::test_a_step_settles_in_about_a_second`, `::test_the_easing_does_not_depend_on_the_frame_rate`, `::test_a_new_node_starts_at_its_time_not_from_zero`.
+- **Judge it.** 842.
+
+### 1043. Made nothing is not free
+
+- **What.** The timer counts a timed node that did not run as 0 that frame; an unbuilt node has no line at all. Both would read as cheap. The renderer says what each node made by `Graph.evaluate`'s own rule, and the page marks the rest **made nothing**.
+- **Answer.** (rec) — the builder's, plan 84 (2026-11-22); pending the owner.
+- **Built.** `render.gpu_made`, `ui_graph.node_cost`, `NOTHING`; `tests/test_gpu_cost.py::test_each_kind_of_node_gets_its_mark`, `::test_asked_it_says_what_each_node_made_for_one_frame`, `::test_a_node_that_made_nothing_drops_out_and_comes_back_at_its_time`.
+- **Judge it.** 843.
+
+### 1044. Nothing when off
+
+- **What.** The brief: "it must cost nothing when off". The renderer's extra read runs only in a frame the page asked for; the times are the medians the renderer kept already.
+- **Answer.** (rec) — the builder's, plan 84 (2026-11-22); pending the owner.
+- **Built.** `Renderer.gpu_watch` (read in `_draw_frame`), `ui_graph._costs`; `tests/test_gpu_cost.py::test_unasked_the_renderer_says_nothing_more`, `::test_the_outputs_are_the_same_bytes_asked_or_not`, `::test_off_it_asks_nothing_and_draws_nothing_extra`.
+- **Judge it.** 844.
+
+### 1045. Unwired thumbnails beyond effects: not built
+
+- **What.** Plan 65 made an unreached effect's thumbnail beside the graph. The other unreachable picture nodes need a pass of their own, or a history they do not hold, to be shown faithfully; their input in their place would be a picture the node does not make. The owner picks.
+- **Answer.** (c), the owner, 2026-11-23: "I don't really mind if nodes outside of the hot render graph are not heatmapped." They stay as they are: no thumbnail made for them, no mark beyond **made nothing**.
+- **Built.** Nothing: a question. `docs/plans/84-gpu-cost.md`, "Not built".
+- **Judge it.** —.
+### 1050. The show look in code: BONES, PLAIN, 50%
+
+- **What.** The owner changed the show's ghost hands on 2026-11-18: on, BONES style, PLAIN material, 50% opacity. `ghost.SHOW_LOOK` holds it and `ghost.show_look(state)` applies it. The app applies it to the on-air renderer's hands at startup, to deck 2's sibling, and to every extra hands node's fresh state, so a new patch's values and **New patch** carry it. `GhostState()` keeps its neutral defaults: changing them broke 14 ghost and render tests in #459 and would move the goldens.
+- **Answer.** owner — 2026-11-18 (supersedes #459's GLASS at 35%, 2026-11-15).
+- **Built.** `ghost.SHOW_LOOK`, `ghost.show_look`; `app.main` (two calls), `loadable.GraphSection.land`; `tests/test_ghost.py::test_the_show_look_is_bones_in_plain_on_at_50_and_the_bare_state_stays_neutral`.
+- **Judge it.** 850.
+
+### 1051. A tool sets the library's patches to the show look
+
+- **What.** A patch's hands look is the patch's values (plan 44 D3), so changing the code default changes no saved patch. `tools/set_hands_look.py` walks the library's loadable patches every folder down, sets each hands node's `on`, `alpha`, `style` and `material` to `SHOW_LOOK`, and leaves everything else. A dry run by default; `--apply` backs up the whole library first (`migrate_library.backup`) and refuses while the app is open on this Mac. A second run finds nothing to do.
+- **Answer.** owner — 2026-11-23: accepted as built (the recommendation).
+- **Built.** `tools/set_hands_look.py`; `tests/test_set_hands_look.py`.
+- **Judge it.** 851.
+
+### 1052. An unwired hands layer gets the standard wires
+
+- **What.** The 2026-11-15 run found 20 presets whose hands layer reached no output, so the look did nothing there; it wired them by hand. The tool does the same: a layer outside `graph.reaches` gets `hands → hands.layer.hands`, `hands.layer → output.all.hands` and `hands.layer → output.all.guide`, each only where missing. A layer reaching an output another way is left as it is. Each patch is loaded again from what would be written; one whose load notes change is not written.
+- **Answer.** owner — 2026-11-23: accepted as built (the recommendation).
+- **Built.** `set_hands_look.wire_layer`, `set_hands_look.plan`.
+- **Judge it.** 851, 852.
+
+### 1053. The test corpus keeps the neutral hands
+
+- **What.** The corpus is what the goldens draw. Setting it to the show look would turn the hands on in every corpus golden, and only the M3 Max can re-record those. So the corpus keeps the neutral look and the tool is tested on tmp copies.
+- **Answer.** owner — 2026-11-23: accepted as built (the recommendation).
+- **Built.** Nothing in the corpus; `tests/test_set_hands_look.py` copies it. `tools/golden_frames.py`: the rig sets an extra hands node's `alpha`, `style` and `material` to `GhostState()`'s where the file sets none, so `hands-glass-only` draws its second node as it was recorded.
+- **Judge it.** No hand check.
+### 1030. Save as beside load…, one action
+
+- **What.** Plan 83: **save as** sits on GRAPH's deck row beside **load…** and presses `preset.save_new`, the one action START held on a pad and a learned button press: the deck the panel is on, saved as a new loadable patch named from the loaded one (moo → moo 2) in that patch's folder, never over a file. No new param: the chip's right-click is that param's menu, so Learn puts the same press on a desk or pad button.
+- **Answer.** owner (2026-11-23, as recommended).
+- **Built.** `ui_loadable.save_as_chip`, `save_as`, `ui_graph._deck_row`; `tests/test_save_live.py::test_one_click_saves_a_new_patch_in_its_folder_that_loads_back_equal`, `::test_a_second_click_never_overwrites`, `::test_it_is_the_learnable_action_a_pad_presses`.
+- **Judge it.** 830, 831, 832.
+
+### 1031. Save as takes the next empty pad
+
+- **What.** Plan 83: the chip's save takes the next empty pad, as `preset.save_new` always has (a full bank saves to the list and says so); a save from the panel that left the pads alone would be a second action with the same words.
+- **Answer.** owner (2026-11-23, as recommended).
+- **Built.** `library.Install.save_new` (unchanged); `tests/test_save_live.py::test_one_click_saves_a_new_patch_in_its_folder_that_loads_back_equal`.
+- **Judge it.** 830.
+
+### 1032. Save as with nothing loaded
+
+- **What.** Plan 83: with nothing loaded, save as writes at the library's top level, named `PATCH <n>` as the pad's hold names.
+- **Answer.** owner (2026-11-23, as recommended).
+- **Built.** `library.Install._save_new` (unchanged); `tests/test_save_live.py::test_with_nothing_loaded_it_saves_at_the_top_named_as_the_pads_hold_names`.
+- **Judge it.** 833.
+
+### 1033. The new name, for a moment
+
+- **What.** Plan 83: after a save the chip reads "saved <name>" (its folder left off, elided), lit, for 4 s (`ui_loadable.SAVED_S`); the full name on its hover and on the footer. A pad's or a learned button's press says it on the footer only.
+- **Answer.** owner (2026-11-23, as recommended).
+- **Built.** `ui_loadable.save_as_label`, `SAVED_S`; `tests/test_save_live.py::test_one_click_saves_a_new_patch_in_its_folder_that_loads_back_equal`, `::test_nothing_saved_shows_no_name`.
+- **Judge it.** 830.
+
+### 1034. The playlist's entries scroll
+
+- **What.** Plan 83: the playlist's entries are a list of their own that scrolls, as tall as the screen leaves under the popup (never under three rows), with the add list under it always in view; each entry is one row 34 px tall (`ui_playlist.ROW_H`): its place and name, its dwell, a square ×.
+- **Answer.** owner (2026-11-23, as recommended).
+- **Built.** `ui_playlist._entries`, `_row`, `_room`; `tests/test_save_live.py::test_forty_entries_stay_on_screen_and_the_playing_row_is_in_view`, `::test_a_click_on_a_row_far_down_lands_on_that_row`.
+- **Judge it.** 834.
+
+### 1035. The entry on air stays in view
+
+- **What.** Plan 83: the entry on air is scrolled to the list's middle when the popup opens and each time it changes; between, a hand's scroll is left where it put the list.
+- **Answer.** owner (2026-11-23, as recommended).
+- **Built.** `ui_playlist._entries`, `popup`; `tests/test_save_live.py::test_the_list_scrolls_under_the_wheel_and_follows_the_look_on_air`.
+- **Judge it.** 835.
+### 902. A FRACTAL section, and a fractal's controls are the look's own
+
+- **What.** Plan 64: a side-pane section `fractal` (appended to `ui.PAGE_KEYS`, every saved slot kept) holds what controls a fractal: what it is and where the view is (levels in, inside or outside, the zoom), **Detail** (`view.frac_detail`, 0.35–3×: the split size's reciprocal), **Reach** (`view.frac_far`, −1.5 to +2 octaves on how far cells are drawn) and **Near** (`view.frac_near`, ±1 octave on how near the eye a cell dissolves), **Additive** (moved out of VIEW) and **To the top**. On another shape it says how to pick one. Detail, Reach and Near are the look's own and routable, saved under an optional loadable-patch key `"fractal": {"detail", "far", "near"}` (`loadable.FRACTAL_KEY`) written only while the look's shape is a fractal — every other look saves byte for byte as before — and read on load (the fractal's own, 1, 0 and 0, when absent; a value that is not a number refused, one out of range held to it, each said); in the dirty signature.
+- **Answer.** owner — 2026-11-20: "build the fractal section" (the recommendation of the day before: a section, a detail slider, the depth of field, a readout, a way back to the top).
+- **Built.** `ui_fractal.py`, `ui.PAGE_KEYS`, `ui_pane.SECTIONS`, `Panel._page_fractal`, `loadable.FRACTAL_KEY` (`_fractal_part`, `_land_fractal`), `params` (`view.frac_detail`, `view.frac_far`, `view.frac_near`, `view.frac_top`), `ViewState.frac_detail` / `frac_far` / `frac_near`, `fractal.walk`, `Walk.far` / `near`; `tests/test_ui_pane.py::test_the_fractal_section_draws_its_controls_inside_the_pane`, `tests/test_fractal_grab.py::test_detail_splits_cells_smaller`, `::test_reach_draws_deeper_and_near_lets_cells_come_closer`, `::test_the_gpu_reads_the_same_reach`, `::test_the_fractal_controls_are_the_looks_own`.
+- **Judge it.** Hand checks 699, 700.
+
+### 903. Reach and Near have floors
+
+- **What.** Plan 64: the reach a fractal is drawn to is never under 0.2 octaves and the near end never under 0.3, whatever the fractal's own plus the slider, so the cue's ends never cross and the fade never inverts.
+- **Answer.** (rec).
+- **Built.** `fractal.walk` (`oct_far`, `oct_near`); `tests/test_fractal_grab.py::test_reach_draws_deeper_and_near_lets_cells_come_closer`.
+- **Judge it.** No hand check.
+
+### 904. To the top keeps the turn
+
+- **What.** Plan 64: **To the top** (`view.frac_top`) leaves every cell at once — zoom 1, pan 0, the dive reset — as Reset view does for those, but leaves the shape's turn, the camera's yaw and pitch and the rotation phases alone: it answers "where am I in the fractal", not "reset everything". Inside, it brings the space home, as Reset view does (row 887).
+- **Answer.** (rec).
+- **Built.** `params` `view.frac_top`; `tests/test_fractal_grab.py::test_to_the_top_leaves_every_cell`.
+- **Judge it.** Hand checks 701.
+
+### 905. Additive moved to the FRACTAL section
+
+- **What.** Plan 64: `view.frac_additive` is drawn in the FRACTAL section, no longer in VIEW, where it sat below the fold and was missed. Its id and behaviour are unchanged; still not saved.
+- **Answer.** (rec) — the owner, 2026-11-20: "i cannot find any of the controls used to control the recursive geometry".
+- **Built.** `ui_fractal.py`, `ui_view.spec`, `Panel._view_stock`.
+- **Judge it.** Hand checks 699.
+
+### 1063. Black is clear on any picture node, switched from its menu
+
+- **What.** Plan 87: The owner (2026-11-22), after the first build keyed only the media channels: "this is supposed to apply to all bitmap outputting nodes, not just media nodes". Any node that makes a picture is keyed by naming it in the graph section's `"keys"`, switched from its GRAPH menu (**black is clear**, checked while on) and, for a channel, from MEDIA (the same edit); its knobs are then on its selection. The other option was a toggle param on every picture node (Learnable on/off, but ~7 values per picture node in every save and a wrapper in every graph). Channels are on the same model. A picture's own transparency, not a mask: row 440 kept.
+- **Answer.** owner — 2026-11-22: "Node menu, then knobs"; channels "Same model as every node".
+- **Built.** `GraphSpec.keys`, `Wiring.keys`, `graphview.render_key`, `keyable`, `ui_graph.render_node_menu` (`KEY_ITEM`), `ui_media._key`; `tests/test_black_is_clear.py::test_the_node_menu_keys_a_node_in_one_undo_step`, `::test_black_is_clear_on_the_media_page_by_the_mouse`.
+- **Judge it.** 859, 867.
+
+### 1064. The knobs, and their ids
+
+- **What.** Plan 87: `key.<node>.level` 0.02, `soft` 0.1, `measure` (peak, luma), `feather` 0–32 px, `keep` on, `invert` off, declared while the node is keyed (group `key`, as a matte's are) and dropped with it. Not under the node's own prefix: an effect's `fx.<name>.*` are its file's uniforms. Each id is now a file format.
+- **Answer.** (rec) — the builder's, plan 87 (2026-11-22).
+- **Built.** `params.declare_keys`, `key_ids`, `is_key_id`, `view.KeyState`; `tests/test_black_is_clear.py::test_the_knobs_are_declared_while_a_node_is_keyed`.
+- **Judge it.** 859, 860.
+
+### 1065. A one-sided ramp
+
+- **What.** Plan 87: `k = smoothstep(level, level + soft, m)` on the straight colour (a hard step at soft 0), one GLSL function for both passes, so pure black is always fully clear. The matte's symmetric edge (`key ± soft`) would let 35 % of pure black through at these numbers; it is left as it is for the matte.
+- **Answer.** (rec) — the builder's, plan 87 (2026-11-22).
+- **Built.** `glsl.KEY_RAMP`; `tests/test_black_is_clear.py::test_a_keyed_channel_matches_its_oracle`, `::test_any_picture_keyed_matches_its_oracle`.
+- **Judge it.** 860.
+
+### 1066. Keep colour
+
+- **What.** Plan 87: On (the default): the premultiplied colour is left as it was and only alpha comes from the ramp, so a dim glow stays as bright over what is under it. Off: colour goes with alpha, as matte → cut gives. Inverted, keep colour does not apply. A pixel below the level keeps its colour at alpha 0: added over what is under it.
+- **Answer.** (rec) — the builder's, plan 87 (2026-11-22).
+- **Built.** `masks.KEY_FS`, `media_tex.FIT_FS`; the oracle tests.
+- **Judge it.** 861.
+
+### 1067. Where it runs
+
+- **What.** Plan 87: Any picture but a channel is read by its consumers through a `graph.KeyNode` (one pass, `MaskPasses.key`); a channel is keyed inside its own fit pass (no pass more, into `media.<c>@key`). The feather is the ramp alone into a one-channel target blurred by `MaskPasses.feather`: two passes more, only above 0; a channel's ramp is sampled clamped into the picture, so a letterbox does not eat its edge.
+- **Answer.** (rec) — the builder's, plan 87 (2026-11-22).
+- **Built.** `graph.KeyNode`, `_Build._keyed`, `MediaNode.keyed`, `Renderer._media_fit`, `_key_ramp`; `tests/test_black_is_clear.py::test_a_keyed_node_is_read_through_its_key_by_every_consumer`, `::test_a_keyed_channel_is_keyed_in_its_own_fit_pass`, `::test_the_feather_blurs_the_alpha_alone_and_only_when_asked`, `::test_a_keyed_effect_lets_the_scene_through_its_black`.
+- **Judge it.** 862.
+
+### 1068. Nothing keyed is what it was; no schema
+
+- **What.** Plan 87: A section without `"keys"` keys nothing, declares no knob and saves without the key, so every saved patch and the corpus resave byte for byte; an unkeyed channel is the fit pass's old bytes; a graph keying nothing builds no `KeyNode`. No schema bump: a build from before refuses a section with `"keys"` (or a `screen` composite) in words and loads that patch black; only patches that use them are affected, and both Macs run one build.
+- **Answer.** (rec) — the builder's, plan 87 (2026-11-22).
+- **Built.** `tests/test_black_is_clear.py::test_a_channel_nothing_keys_is_the_plain_pass_byte_for_byte`, `::test_a_patch_from_before_keys_nothing_and_saves_the_same`; the corpus round trips unchanged.
+- **Judge it.** 866.
+
+### 1069. What is not keyed
+
+- **What.** Plan 87: The faces' raw channel texture (sampled outside the fit pass), the segment's CPU frame (a person is found in the picture as shot), the MEDIA page's previews (what the source is).
+- **Answer.** (rec) — the builder's, plan 87 (2026-11-22).
+- **Built.** Nothing: they read what they read.
+- **Judge it.** 863.
+
+### 1070. `screen` on the composite
+
+- **What.** Plan 87: Appended to `graph.BLENDS`: premultiplied `src + dst·(1 − src)` in colour, alpha as over (left alone on an opaque ground), one blend function `(ONE, ONE_MINUS_SRC_COLOR)`. A composite's **laid screen** and a hands node's `laid`, the presenter's hand-off too. Black adds nothing and nothing passes white. "screened" (`graph.blend_words`).
+- **Answer.** (rec) — the builder's, plan 87 (2026-11-22).
+- **Built.** `graph.BLENDS`, `blend_words`, `Renderer.lay`, `outputs`; `tests/test_black_is_clear.py::test_a_screen_lay_is_premultiplied_screen`.
+- **Judge it.** 864.
+
+### 1071. Generators
+
+- **What.** Plan 87: Every effect is a picture node, so the Test card and the Mandelbrot (opaque by design) are keyed like any node; Plasma, Fractals and Glimmer already write alpha = the peak of their colour and need nothing.
+- **Answer.** (rec) — the builder's, plan 87 (2026-11-22).
+- **Built.** `tests/test_black_is_clear.py::test_a_keyed_effect_lets_the_scene_through_its_black`.
+- **Judge it.** 865.
+
+### 1072. No node starts keyed
+
+- **What.** Plan 87: Every existing patch stays as it is whatever is chosen. The question is whether a node starts keyed when it is added — a channel, say, since most VJ footage is made on black. For: one click fewer for the common case. Against: a camera or a photo is opaque by nature, and a picture that turns see-through by itself surprises.
+- **Answer.** owner — 2026-11-23: "it doesnt have to spawn nodes with keying on" — a node is never keyed when added.
+- **Built.** Nothing keyed until asked: a new node, and a new patch, key nothing.
+- **Judge it.** 859.
+
+### 1073. No matte + cut starter
+
+- **What.** Plan 87: The first build left open a one-step starter (a new matte and cut on a cable) for pictures the channel key did not reach. The key now reaches every picture, so it is not built.
+- **Answer.** (rec) — the builder's, plan 87 (2026-11-22).
+- **Built.** Nothing.
+- **Judge it.** No hand check.
+
+### 1074. Restart after pulling
+
+- **What.** Plan 87: `ViewState.keys`, `Wiring.keys`, `GraphSpec.keys` and `MediaNode.keyed` are new fields on live objects; hot reload does not give them to the objects already made.
+- **Answer.** (rec) — the builder's, plan 87 (2026-11-22).
+- **Built.** —
+- **Judge it.** No hand check.
+
+### 1075. Save as gets a ▾
+
+- **What.** Plan 88: **save as** on GRAPH's deck row gets a ▾ joined to its right (`ui_loadable.MORE_ID`) opening **save as name…** and **save to location…**; the chip itself is unchanged: one press is `preset.save_new`, and its right-click is still that param's menu, so Learn is unchanged.
+- **Answer.** owner (2026-11-23, as recommended).
+- **Built.** `ui_loadable.save_as_chip`, `_more`, `save_as_w`, `ui_graph._deck_row`; `tests/test_save_live.py::test_the_more_arrow_sits_on_the_chip_and_opens_two_ways_to_save`, `::test_one_press_still_saves_beside_the_arrow`.
+- **Judge it.** 868.
+
+### 1076. Save as name…
+
+- **What.** Plan 88: **save as name…** puts a name field in the chip's place on the deck row, holding the name one press would give (moo 2), selected; the name typed is saved in the loaded patch's folder by `Install.save_named`, which is `save_new` under that name: it becomes the loaded patch and takes the next empty pad.
+- **Answer.** owner (2026-11-23, as recommended).
+- **Built.** `library.Install.save_named`, `next_save_name`, `_save_new(at, name)`; `ui_loadable.begin_save_by_name`, `save_named`; `tests/test_save_live.py::test_save_as_name_types_a_name_into_the_loaded_patchs_folder`.
+- **Judge it.** 869.
+
+### 1077. A taken name is refused
+
+- **What.** Plan 88: a name already taken (any file stem, listed name or pad, compared as the library folds names) or one that could name no file is refused, on the footer, and the field stays open to type another; nothing is ever written over, from the field or the dialog.
+- **Answer.** owner (2026-11-23, as recommended).
+- **Built.** `library.Install.save_named`, `ui_loadable._name_field` (a commit that returns False keeps it open); `tests/test_save_live.py::test_save_as_name_refuses_a_taken_name_and_stays_open`, `::test_save_to_location_refuses_outside_the_library_and_over_a_file`.
+- **Judge it.** 870, 872.
+
+### 1078. Save to location…
+
+- **What.** Plan 88: **save to location…** opens **load…**'s file dialog (ImFileDialog, else the native one) in save mode, on the loaded patch's folder, else the library's patches folder. On the owner's Mac the library is in Google Drive by `config.toml`, so that is `My Drive/Hyperspace/loadable`; no Drive path is in the code.
+- **Answer.** owner (2026-11-23, as recommended).
+- **Built.** `ui_browse.open_save`, `save_at`, `is_saving`; `tests/test_save_live.py::test_the_save_dialog_opens_on_the_loaded_patchs_folder`.
+- **Judge it.** 871.
+
+### 1079. Only inside the library
+
+- **What.** Plan 88: the dialog's place must be under the library's patches folder (any subfolder, a new one made in the dialog too); anywhere else is refused in words, since no load, pad or list would find a patch there. No export copy.
+- **Answer.** owner (2026-11-23, as recommended).
+- **Built.** `ui_browse.save_name`, `save_at`; `tests/test_save_live.py::test_save_to_location_names_from_the_folder_and_file_picked`, `::test_save_to_location_refuses_outside_the_library_and_over_a_file`.
+- **Judge it.** 872.
+
+### 1080. The file name is the patch's name
+
+- **What.** Plan 88: in the dialog, the file name typed (less `.json`) is the patch's name and the folder its folder; the file is written under that name's slug, as every save is (`Closing Look` → `closing-look.json`).
+- **Answer.** owner (2026-11-23, as recommended).
+- **Built.** `ui_browse.save_name`; `tests/test_save_live.py::test_save_to_location_names_from_the_folder_and_file_picked`.
+- **Judge it.** 871.
+
+### 1081. An effect has slots; no copy node
+
+- **What.** Plan 89: an effect node has discrete processing slots. Several pictures are wired into one effect node (each slot its own `image` / `aux` in and its own picture out); each slot is processed separately with the one shared set of knobs and clock. The `copy` node (plan 35 F, row 377) is gone; selecting the effect shows its one set of controls.
+- **Answer.** owner (2026-11-23).
+- **Built.** `graph.Slot`, `SlotAt`, `EffectAt.slots`; `graphview` slot ports; `tests/test_effect_slots.py::test_two_slots_of_one_effect_draw_what_two_copies_drew`.
+- **Judge it.** 873.
+
+### 1082. A slot's name and declaration
+
+- **What.** Plan 89: slot 1 is the effect's own name; slot k is `<effect>.slot.<k>`, declared by the effect's entry (`"slots": n`, 1 … 8). A wire naming an undeclared slot is a note.
+- **Answer.** (rec).
+- **Built.** `graph.slot_of`, `slot_name`, `SLOT_NOT_DECLARED`, `SLOTS_RANGE`; `tests/test_graph_wired.py::test_a_copy_entry_is_refused_and_a_slot_is_its_effects`.
+- **Judge it.** 873.
+
+### 1083. Copies migrate to slots
+
+- **What.** Plan 89: each copy becomes its effect's next slot, lowest copy instance first; wires and `keys` renamed; a copy of nothing, or past the eighth slot, dropped and said; its GRAPH place and group membership dropped.
+- **Answer.** (rec).
+- **Built.** `graphmigrate.slots_of_copies`, `twelve`; `patches._slots_step`; `tests/test_effect_slots.py`.
+- **Judge it.** 875.
+
+### 1084. `/12` and `patch/3`
+
+- **What.** Plan 89: every save writes `hyperspace.loadable/12` and `hyperspace.patch/3`; the checked-in files at the old schemas, none holding a copy, bumped in place.
+- **Answer.** (rec).
+- **Built.** `graphmigrate.TWELVE_SCHEMA`, `loadable.VERSIONS`, `patches.VERSION`, `tools/migrate_library.NEWEST`; `tests/test_format_lane.py::test_the_kinds_say_one_thing`.
+- **Judge it.** 875.
+
+### 1085. Adding and removing a slot
+
+- **What.** Plan 89: **slot on ▸** in the picker, **add slot** / **remove slot k** on an effect's menu, ⌘V after ⌘C adds a slot; removing one closes the chain over it and numbers the later slots down.
+- **Answer.** (rec).
+- **Built.** `graphview.add_slot`, `drop_slot`, `drop_slots`; `ui_graph.render_node_menu`, `_copy_paste`; `tests/test_graph_edit.py::test_a_slot_comes_off_and_the_later_ones_close_up`, `tests/test_graph_copy_paste.py`.
+- **Judge it.** 874.
+
+### 1086. A slot is no pin to the graph's analysis
+
+- **What.** Plan 89: on the canvas a slot is drawn on its effect's node, but the graph's reach and loop checks see it as its own node, fed only by its own input: `acid → acid.slot.2.image` is a chain, as a copy after its original was.
+- **Answer.** (rec).
+- **Built.** `graphview.canvas_node`; `graph.pin_node` unchanged; `tests/test_effect_slots.py::test_each_copy_is_its_effects_next_slot`.
+- **Judge it.** 873.
+### 1113. The snub icosidodecadodecahedron
+
+- **What.** The uniform star polyhedron U46 (| 5/3 3 5) joins the catalog at index 109, appended after the fractals (the index is the identity), `dims=3`, family Star polyhedra, so it is last in that group of the menu's 3D part. 60 corners, 180 edges, 104 faces: 80 triangles, 12 pentagons, 12 pentagrams, four triangles, a pentagon and a pentagram at each corner. Its corners are one corner's 60 turns by the icosahedral group (dodeca3's), that corner (√(2 − ρ), √(ρ + φρ²), √(ρ − ρ²/φ)) at edge 2 with ρ the plastic number, so its circumradius is ½√(ρ⁴ + 2) edges; the shape was asked for from a page on the plastic number. Its faces are drawn whole and cross, as the see-through shape draws any face. A pentagram is filled once, inner pentagon and all: its outline is its five tips and the five points where its edges cross, a simple decagon the ear clip tiles. Those five points per pentagram are rows of V after the 60 corners (`geom()["corners"]`, new): faces use them, no edge does, the renderer dots only the corners (`Renderer.draw_scene`; in a scene, `_scene_style` gives them no point alpha), and VIEW's header and ENGINEERING's table count the corners as V. Every other shape has no `"corners"` and draws as before, byte for byte. **No schema bump**: a build from before has no index 109 but takes it from a patch saved with the star all the same (`Registry.restore` sets an enum unchecked), and its draw fails every frame: the output holds its last frame and the red banner names the error until another look loads. Both Macs run one build, as for every shape appended before it (the Flow marks, the fractals). (Devin's review of PR #498 traced it.)
+- **Answer.** owner — 2026-11-11: "can you add this shape to hyperspace as one of our polytopes?", with a picture of it (Wikipedia's, in a page on the plastic constant). How it is drawn is the build's recommendation.
+- **Other options.** Draw only what shows of it, as the Kepler stars are (`_pentagram_tips`): its visible surface is many pieces of faces cut by others, and the shape is see-through anyway. Fill a pentagram as five triangles from its centre: the inner pentagon is covered twice, so it draws brighter. Leave the pentagrams as lines, as the 4D star polychora do (`_star`): the stars are what the picture is of. Dot the crossings: ten red dots on each star where the picture has five. Bump the loadable patch's schema so a build from before refuses the patch whole: every save from this build would then be unreadable there, for one shape.
+- **To reverse.** The index is the identity and `SHAPES` is append-only: retiring it means keeping slot 109 (a stand-in shape) or migrating presets. `"corners"` can go when no builder sets it.
+- **Built.** `geometry.PLASTIC`, `_tetra_turns`, `_star_crossings`, `_build_snub_icosidodecadodeca`, `geom` ("corners"), `_scene_style`, `render.Renderer.draw_scene` (the points; `_point_verts`), `ui.Panel._view_hero`; `tests/test_catalog.py::test_the_snub_icosidodecadodecahedron_is_uniform`, `::test_the_snub_icosidodecadodecahedron_is_sized_by_the_plastic_number`, `::test_a_pentagram_face_is_filled_once`, `::test_a_scene_layer_dots_only_its_shapes_corners`, `::test_a_solid_has_its_textbook_counts`, `tests/test_render.py::test_only_a_shapes_corners_are_dotted`, `tests/test_golden.py::test_the_engineering_table_matches_the_code`, `tests/golden/shape_digests.json` (row 109 added, no other row moved).
+- **Judge it.** 892.
+### 1160. A slim GRAPH head
+
+- **What.** The head was three rows and more (seven on a 580 px window with a mark lit, its last chips past the page's edge). Now the deck row, then one row: **patches**, **Turbo Tidy** (its flames), **areas** ▸ the eight jumps, the narrow page's details chip, **canvas** ▸ what the canvas draws, **N devices missing**, then a warning or the last edit's words and the counts. A shut menu builds nothing. The canvas chip reads "canvas: patched only · patch only · output behind": what is on, without opening it; lit while tint or gpu cost is on. The words take a row of their own where less than `SAID_MIN_W` is left beside the chips — by the width, not by the message, so a short message moves no node; a warning too long for its place wraps on rows of its own, never cut. The hint that had a row is the words' hover, and the counts' in the menu. T and 0 are as they were.
+- **Answer.** (rec). The owner agreed to "a slimmer GRAPH head" (2026-11-24) and to nothing more particular.
+- **Other options.** Hover rather than click: no touch, and it opens under a passing pointer. One menu for both: the jump is a place and the rest are switches. Dots or letters on the canvas chip: narrower, but which is which needs remembering. Tidy in the menu: it is used most, and its flames would have nowhere to be.
+- **To reverse.** `_head` draws the menus' bodies in line again; nothing on disk.
+- **Built.** `ui_graph._head`, `_head_words`, `_drop_menu`, `_canvas_menu`, `canvas_words`, `CANVAS_TOGGLES`, `_areas_menu`, `_area_chips`, `SAID_MIN_W`; `ui.fits_beside`; `tests/test_graph_head.py`.
+- **Judge it.** 940.
+
+### 1130. A Kinect is a device that publishes a cloud and pictures
+
+- **What.** A `kinect` entry publishes `cloud:<role>` and the media sources `kinect:<role>/depth` and, with `colors`, `kinect:<role>/color`. Its placement is its entry's, not a param's. libfreenect through ctypes, not a package; the camera is opened, and from row 1170 the motor part beside it; the audio never. It feeds the Router nothing yet.
+- **Answer.** owner asked for the device (2026-11-24); its shape is (rec).
+- **Other options.** Placement as `cloud.x/y/z` params: live on a knob, but a saved patch would then carry a room's geometry.
+- **To reverse.** Remove the kind line in `devices.kinds()`, `graph.CLOUD_DEVICES` and `media/ids.KINDS`.
+- **Built.** `kinect.KinectDevice`; `tests/test_kinect.py`. The demo patch: `loadable/kinect/`, `tests/test_kinect_preset.py`.
+- **Judge it.** 910, 911.
+
+### 1170. A Kinect has a manual control panel and telemetry
+
+- **What.** GRAPH's side pane for a selected `kinect` device node draws `ui_kinect.body`: tilt (a target, ±31°, sent on release, by **go**, or as 0 by **level**; there is no yaw motor), the LED (six colours), the infrared brightness (1–50), the video stream (off / colour / infrared: one), auto exposure, auto white balance, auto flicker, the exposure time (only with auto exposure off), **restart** and **reconnect**, and the entry's `near`, `far`, `centre`, `step` and `mirror` for this run. Telemetry: model (USB bcdDevice 267 is the 1414), status, depth and video rates, frames, stream restarts and reconnects, the share of pixels read, nearest and median depth, points, tilt, motor status, accelerometer (m/s²) and libfreenect's last line. Each control is a `KinectDevice.request` served by the device's thread between two reads; the pane reads `KinectDevice.telemetry`, a frozen snapshot swapped in about four times a second. The motor part opens beside the camera; a motor that will not open (or a model that leaves it closed) is said, disables the tilt and LED with the word why, and costs the camera nothing. The motor is read a few times a second and never driven.
+- **Answer.** owner asked for it (2026-11-25): manual state control and telemetry only. No auto-levelling from the accelerometer, no LED status light, no tracking or aiming, no route sources, nothing that moves the device on launch.
+- **Drawn under patch only.** A Kinect's cloud is no lane, so no cable joins its node to the loadable patch, and the default **patch only** view (`graphview.patch_only`) hid it: the owner saw no Kinect node with the sensor working. A `kinect` device node is now always drawn, as an output and a channel are, because its panel is its node's pane. (A lost one is still an idle node, on the idle line.)
+- **Sinks.** `KinectDevice.sinks` offers `<role>:0` (infrared brightness 1–50) and `<role>:1` (exposure time, µs); a row's reading goes out as a `request` (`send`, after `reg.apply`), at most every `SINK_S` and only when it moved. No row, nothing sent. The numbers are a saved id: append only. Tilt, LED and the streams are the pane's alone.
+- **Kinect point cloud.** A Kinect's cloud node is titled "Kinect point cloud" and its device node "Kinect" (`graphview.KINECT_CLOUD`, `kinect_label`); another cloud device's stays "Point cloud". Considered and refused by the owner: a cloud node that takes any depth bitmap wired from the graph (the sensor's depth cannot be treated as a general picture), and the Kinect as a source of graph cables.
+- **The motor, and the audio.** libfreenect 0.7.5 drops the motor part of a camera whose bcdDevice is not 267 and claims its audio interface to move the motor through it (`usb_libusb10.c`). The audio is never opened, so the motor part is asked for only of a sensor read as a 1414; any other model, or one whose model could not be read, runs camera-only and the pane says why. A sink value counts as sent when the sensor has taken it (a refusal is retried), and again after its row stops and resumes. The radar draws every limit at a depth along the axis, as the cloud crops (`deproject`), not as an arc of distance.
+- **Not saved.** `devicelist` keeps a role's entry as it is ("a role, once in the list, is never rewritten"; the shared entry stands where a role is in both; `_same` takes an entry's identity to be all its keys but the role, so an edited entry would read as another controller). A placement changed here lasts until the device is opened again, and the pane says so.
+- **Not built.** Near mode (libfreenect refuses it on this sensor; the 0x2EF register reads 0). The audio subdevice. Pictures drawn in the pane: `UiTextures` is write-once per key and shares MEDIA's cache, so a live picture would evict its thumbnails; the pictures stay on MEDIA (`kinect:<role>/depth`, `/color`, and `/ir` once infrared is chosen).
+- **Other options.** Placement saved through `devicelist` (breaks its rules); a flicker setting by a register write (libfreenect has `FREENECT_AUTO_FLICKER`, 1<<7).
+- **To reverse.** Remove the `ui_kinect` branch in `ui_graph._node_side` and the module; `KinectDevice.request` and `telemetry` stay harmless.
+- **Built.** `kinect.Sensor.apply` / `poll` / `info`, `kinect.Telemetry`, `KinectDevice.request` / `place`, `ui_kinect.py`; `tests/test_kinect_control.py`, `tests/test_ui_kinect.py`. A build from before reads the same files: no param, no schema.
+- **Radar.** The pane's first block is a top-down view (`ui_kinect.radar_geometry`, `radar_points`): the sensor's own fan (its calibrated focal) with arcs at its 0.8–4 m working range, in grey; what it reads now, as dots and lines, from libfreenect's millimetres (`kinect.radar_profile`: the nearest reading in each of 80 columns, over a band of rows round the axis; about 30 µs, no trigonometry, no cells); and your `near` / `far` / `centre` as a red wireframe on top, drawn with no sensor too. About 40 draw calls a frame. The thread measures for the pane (this, the share, nearest and median) only while the pane has looked in the last 2 s (`KinectDevice.watch`), so an unwatched Kinect pays for none of it. Read-only. There is no angular (horizontal) crop setting: `Options` has none, so none is drawn.
+- **Judge it.** 950, 951, 952, 953, 954, 955, 956, 957, 958.
+
+### 1171. The past is the delay's stack
+
+- **What.** A delay keeps the pictures it takes as a stack for a reader: `delay[.n].depth` (1–64, appended to plan 34 D's `every`, `frames`, `hz`), the newest first. Its own picture is unchanged — the last it took, byte for byte (2916 sweep renders of every effect equal to `main`'s, and every delay test). `stack.DelayStack` sits beside the pair: at the turn a pair that took a picture hands it to the stack, one GPU copy (`copy_layer`) into a layer of a half-float texture array; each entry keeps its age in seconds.
+- **Answer.** owner, 2026-11-26 (plan 90 Q20): "merge, call it Delay" — one maker of the past. Q4 (storage) and Q22 (Depth the one count) as recommended. Main's #514 gave the delay its rate the same day; plan 90's own Gap was dropped for it, so there is one cadence.
+- **Why a texture array.** A reader takes every entry through one sampler: a list of 2D textures would need a unit each (the Mac's GL has sixteen). Not a 3D texture: `GL_MAX_3D_TEXTURE_SIZE` is 2048 (4K would not fit) and filtering in depth would blend the ring's newest into its oldest. moderngl 5.12 cannot attach an array layer; the copy goes through PyOpenGL, binding put back.
+- **Made on a reader's ask.** `Renderer.delay_stack` makes it; a delay nobody reads as a stack costs nothing more. Released after `SIZED_KEEP_FRAMES` unasked; reset by a load (R19). It only grows: a Depth driven down (it is modulatable, so the side pane draws it) reads fewer and keeps what it holds; driven past its room it is made again, clean. Each deck's stacks within `stack.BUDGET` (1 GiB; 32 frames at 1080p are 531 MB, `stack.held` by context and renderer): the decks are siblings on one GL context, and a budget each means a deck that filled its own never leaves the deck faded in with nothing to read (2 GiB at most on the context; Devin on #519), past it the delay keeps the frames that fit and says so (`KEEPS_WHAT_FITS`: the owner on the Mac, hand checks 960–961, saw the picture go black past depths 36 and 53 when an over-budget stack was dropped whole). A load gives back a stack's room, not only what it holds. A keyed delay hands its stack on from under its key; a keyed picture recorded into a read stack keeps its alpha (`_Build._stacked`). A reader fits a stack of another shape by cover, as the delay's own picture is (`fx.stack_uv`) (Devin on #519).
+- **Typed.** `graph.STACK` / `fx.STACK`; a `stack` port takes a delay and nothing else (`STACK_IS_A_DELAYS`). A delay still makes a picture for every other port.
+- **To reverse.** Drop `depth` and the stack port; no saved file but the examples holds them.
+- **Built.** `stack.py`, `Renderer.delay_stack` / `_turn_stack`, `graph.Delay.stack`, `Effect._kw`, `_Build._stacks`; `tests/test_delay_stack.py`. No schema move: `delay[.n].depth` is a new id a build from before drops with a note.
+- **Judge it.** 959, 960.
+
+### 1172. Read and Trail: the stack's readers are effect files
+
+- **What.** `read.glsl` — At (0–63 steps back, a field on it is a time displace), Between (blend, nearest) — and `trail.glsl` — Level, Fade (half-life, seconds), Lay (over by alpha, add) — each `// @takes image none` and `// @takes stack stack`. Only a file that takes a stack declares it (`fx.STACK_HEAD`: `u_stack`, the count, each entry's layer and age, `stack_frame`, `stack_at`), bound on unit 2, the hook's (a stack reader has no hook; parsed so).
+- **Answer.** owner, 2026-11-26 (plan 90 Q21): the readers and the dream are effect files, so they have knobs, mix, blend, previews, fields on knobs and the FX pane for nothing. Q13: Time Displace is Read with a field on At (`stack-slit`).
+- **Trail's arithmetic** is the look-back's trail pass with each frame's alpha as its coverage, which Black is clear makes from brightness (row 1174): H2 proves the look-back's saved looks against it.
+- **Built.** `read.glsl`, `trail.glsl`; `tests/test_delay_stack.py`; examples `stack-echo`, `stack-echoes` (six spaced echoes: the delay's rate is the spacing), `stack-trail`, `stack-slit` (`tests/fixtures/field-examples/`, the Drive's `loadable/field-examples/`).
+- **Judge it.** 960, 961.
+
+### 1173. Curve: a picture's remap
+
+- **What.** `curve.glsl`: Shape −1 … 1 (each straight channel to the power 4^shape, premultiplied again after: black stays black, alpha untouched — Devin on #519), Invert — the lane modifier `curve`'s name and knobs (plan 67 §3.2: one name per operation, in every kind). The look-back's and the dream's contrast `pow(c, contrast)` is Shape log₄(contrast), within one level (`tests/test_curve_and_ramp.py`).
+- **Answer.** owner, 2026-11-26 (plan 90 Q15): a public remap, not the dream's grade. Named Curve, not "Remap", because §3.2 writes the ops to the modifiers' names.
+- **Judge it.** 962.
+
+### 1174. Black is clear's ramp: smooth or linear
+
+- **What.** `key.<node>.ramp` (appended: smooth, plan 87's and the default; linear), on graph keys and channel keys alike (`glsl.KEY_RAMP`, `media_tex.Key.ramp`, MEDIA's key rows). At level 0, softness 1 on peak, linear makes a pixel's brightness its coverage exactly — the look-back's and the dream's private rule (`POST_FS`, `DREAM_FS`), which H2 and H3 retire.
+- **Answer.** owner, 2026-11-26 (plan 90 Q19): the linear shape, appended, general.
+- **Judge it.** 962.
+
+### 1175. The look-back retired onto public parts
+
+- **What.** `lookback`, `History`, `Capture`, `EchoNode`, the atlas, `POST_FS`, `TRAIL_VARIANTS`, `_trail_of` / `lay_onto`, `fit_atlas`, `LOOKBACK_KEYS`, `is_lookback_knob`, `declare_lookbacks`, `ViewState.lookback`, GRAPH's look-back area and echo pins and the LOOKBACK page's look-back half are deleted. A saved look-back is public parts on load (`graphmigrate.lookbacks`, keyed on a look-back node, entry or echo pin; the loadable ladder's last step after `hue_turns`, and the fragment ladder's): X → Curve (shape log₄ contrast; only where contrast ≠ 1 or a row drives it) → Fade (level 1 − darken; keyed black is clear: peak, linear, level 0, soft 1, keep colour) → Resize (512 on the long side, Q24) → Delay (depth = echoes; every Hz at 1 / gap, gap 0 every frame) ═► Trail (level = echo_mix, fade, lay over) → Cut (amount = occlude, inverted; mask a Matte of the occluder: peak, linear, key ⅛, soft ⅛ — `min(4 · peak, 1)`) → Cut (amount = occlude, inverted; mask the cover) → where the look-back's picture went. Each part takes the next free instance of its kind. `lookback.echo.<k>` → a Read (At k − 1, nearest) of that delay; a pin deeper than the echoes reads a second delay at that depth, the same input (Q25).
+- **Values and rows.** echo_mix → `fx.trail.level`, fade → `fx.trail.fade` (the same ranges: exact); echoes → `delay.depth` (a push re-drawn across 1–64, a set's norm moved, an abs row kept and said); darken → `fx.fade.level` (a push flipped, a set turned over); contrast → `fx.curve.shape` (a push about the file's contrast); occlude → each Cut's amount; gap → `delay.hz`, a row on gap left out and said (its inverse is no straight line, Q27). `dream.darken`, `contrast` and `res` stay the dream's until H3 (it reads them); a row on one is copied onto the part too (Q26). The retired knobs of a patch with no look-back drew nothing: their values go quietly, a row on one is left out, said; a dream module preset still naming them lands without them (`lookback_retired`).
+- **Exact where.** `tests/test_lookback_parts_exact.py` draws the migrated chain over changing pictures against a numpy transcription of the old trail pass, at a size where the Resize is the identity: within one level of 255; two where darken ≠ 0 (the faded picture is held at 8 bits before the delay; the old ring darkened each layer in float). The Cuts are inverted: a cut keeps what its mask passes, and the wake was held back where the occluder is bright or a face drawn. The two Cuts equal the old `max(occluder, cover)` wherever the cover is 0 or 1 at occlude 0 or 1; at a partial occlude where both cover, they hold back up to a quarter more.
+- **Whole files.** `tools/lookback_proof.py`: all 17 repository files that hold a look-back once `main`'s ladder has read them (the corpus's party-tracer and party-wake, kinetic-clay, and fourteen fixtures and old saves; echo-faces reads an echo pin) drawn through `main`'s code (a worktree, its import asserted) and through this branch's load, 48 frames at a pinned clock, 480 × 300. kinetic-clay is byte for byte (its trail is fully held back). Every other file's lit area agrees within 1.6 % of the frame; the peaks differ (up to 204 levels, on at most 10 % of pixels at more than 2) for two stated reasons — the delay's Hz grid takes its first picture a frame later than the old `gap` clock did, so the copies of a moving shape sit one frame apart; and the copies are kept at 512 × 320, sharp, where the ring kept 408 × 256 mip-blurred, so thin lines cover their own more. The run found two faults, fixed with a test each: the Cuts must be inverted, and a cut must be made in its own `run` (row 1179). `tools/fx_sweep.py` saved on `main` and checked here: 2916 renders of every effect file in both, 0 differ.
+- **To reverse.** Drop the ladder's last step and the parts' notes; the old code is in `main`'s history.
+- **Built.** `graphmigrate.retire_lookbacks` / `lookbacks` / `lookback_retired`, `patches._retire_lookbacks`, the deletions above; `tests/test_lookback_migration.py`, `tests/test_lookback_parts_exact.py`, `tools/lookback_proof.py`; example `stack-lookback`.
+- **Judge it.** 963, 966, 967.
+
+### 1176. Matte's peak and ramp
+
+- **What.** `matte.from` gains peak (index 3, appended: a saved 0–2 keeps its source); `matte.ramp` (smooth, linear) is Key's ramp. The measure (peak, Rec. 709 luma) and the ramp between two values are written once (`glsl.KEY_SHAPE`: `key_measure`, `key_between`) and read by Key's pass and Matte's (plan 67 §3.11). A matte with the defaults draws as before (`tests/test_matte_peak.py`).
+- **Answer.** owner, 2026-11-26 (plan 90 Q23). The alternative, a mask union op (`max` of two masks), is used by nothing else.
+- **Judge it.** 964.
+
+### 1177. The tracers starters
+
+- **What.** **tracers**: a new delay (depth 8, 30 Hz) read by a new Trail (lay add) and added on the picture by a new composite (blend add), where the picture went; **tracers + dream** the same through the dream. Never refused for a second: each is its own parts. A migrated file gets the whole chain, not a starter.
+- **Answer.** owner, 2026-11-26 (plan 90 Q28).
+- **Judge it.** 965.
+
+### 1178. The master switch over a migrated look-back
+
+- **What.** The look-back drew whatever `fx.on` and `fx.mix` said; its parts are effects, which the master switches and scales. So where a migrated patch has `fx.on` off or `fx.mix` below 1, the migration turns `fx.on` on and `fx.mix` to 1, and keeps every other effect of the patch drawing as it did: switched off where the master was off, its own mix × the master's where the master was below 1. Said on load; a row on `fx.on` or `fx.mix` is said too (it now moves the parts as well). party-tracer and party-wake had `fx.on` off.
+- **Answer.** (rec) The owner to confirm — the alternative is a look-back's parts outside the master (a flag no other effect has).
+- **Judge it.** 963.
+
+### 1179. The faces' cover, any mask port; four graph fixes; no live look-back
+
+- **What.** `scene.cover` goes into any mask port, a cut's first (it went into `lookback.cover` alone); the Cover node is built only where a wire takes it, and drawn then (`render._draw_cover` binds the framebuffer and viewport it found again after). A cut is made in its own `run`, in order, where it is read at the frame's size — as an effect folds in its `run` — never pulled half-way through another node's pass: a trail cut by the cover under Plasma drew black (`tests/test_cover_into_a_cut.py`). A delay a Trail or Read takes as a stack is marked so by the build (`Delay.read_as_stack`), and its write asks for the stack every frame, drawn or not. A composite holds its target's pool texture while its `over` is made, so an effect made on that ask never takes it. A wired frame's `keys` save on one line after its wires; a deleted node leaves them (`tests/test_graph_fixes_h2.py`).
+- **And (H2c).** A live graph refuses a look-back or an echo pin, wire or entry, in words (`graph.LOOKBACK_RETIRED`); a migration's read (`placements=True`, the ladder's earlier steps) still reads them.
+- **Answer.** Found building plan 90's H2 (the look-back's retirement exercises each); recorded here, each on its own.
+- **Judge it.** 963.
+
+### 1180. A look-back is one folded group
+
+- **What.** The owner, 2026-11-26: "the whole point of node groups was to hide complexity when it was not needed, but be a single click away … it's detail on demand"; "a node group that you should be able to spawn and just hook up a bitmap in and get a bitmap out", expanded to tune; old files migrated without a hand, frame-perfect not asked ("maintaining coherence of the data model"). `retire_lookbacks` adds, for a loadable patch (`ports is None`), one `groups` entry per look-back — `look-back`, then `look-back 2` …, folded, numbered past every group the file named — holding its parts in chain order (curve, fade, resize, delay, the deeper delay, trail, matte, cut, the cover's cut). A group of the file that held the look-back (its `render:lookback`, the delay's id now) takes the parts instead; a part another group holds is left there. The tracers starter lands its delay, trail and composite as the same group in its one undo step (`Edit.land_group`); tracers + dream its delay and trail, the dream outside (H3 groups it). Named "look-back", not "dream": the dream node is its own thing until H3.
+- **Not.** No spawnable patch file: the starter is the spawn (picker ▸ starters ▸ tracers, a picture cable's starters ▸). The Reads of echo pins are the patch's (consumers of the delay, outside).
+- **Proof.** `tests/test_lookback_migration.py` (`…_one_group_of_its_parts`, `…_opens_with_its_group`, `…_brings_its_parts_into_it`), `tests/test_graph_starters.py::test_tracers_land_as_one_folded_look_back_group` and the undo test; `tests/test_graph_groups.py` (the corpus's invariants with the migrated group); the app (`tools/drive_lookback.py`): party-tracer and party-wake open with one folded 8-node group.
+- **Judge it.** 968.
+
+### 1181. The dream is an effect file
+
+- **What.** `shaders/fx/dream.glsl` (`// @hook dream`) and its Python half `dreamhook.py` (no torch): in its pass the hook pulls the worker's newest result into the instance's result texture (one of another size skipped), then — once a frame, and only when the worker takes a job (`ready()`, Q8) — copies its input 1:1 into an RGBA8 target at the input's own size, reads it back once and hands it over with the knobs (`params_of`: Hold, layer by name, passes, strength, jitter, scales); the file returns the result on unit 2, or its input until one lands. The effect's own `mix` and `blend` lay it back (Q30: `@mix 1`, `@blend mix` — the dreamed bitmap itself). The worker (`dream.DreamWorker(cfg)`) reads no registry, hangs on `renderer.fx.dream_source` (a deck fade lends it, `deck.dreams`), and dreams RGBA: `D ← D·(1 − k) + f·k` (Hold, on rgba; at 1 nothing held), the gradient gated by `D.a` (alpha is coverage, §7.2), out `D`; the stability clamp only below Hold 1, its ceiling 0.5 where the gate covers everything, 1.5 otherwise. One live dream: the first instance to run holds the worker, another passes through, said, until the holder stops running for a frame. What a hook says is its node's words (`FxChain.said`, `Effect.said`).
+- **Gone.** `graph.DreamNode`, `DreamAt`, the `dream` kind (an old entry reads as the effect, `graph.legacy_dream`), `ONE_DREAM` as a wire refusal; `lookback.Dreamer`, `DreamState`, `DREAM_FS`, `DOWN_FS`, `RES`, `TINT_FROM`, `echo_size`, the mean-colour tint; the `dream.*` registry params and their group; `Renderer.dreamer`; the worker's mask `M`, `mask_decay`, `MASK_BLUR`, `MASK_GAIN`. `LAYERS`, `LAYER_INFO` and `OCTAVES` live in `dreamhook` (the worker imports them there; the bench's names in `dream.py` are kept).
+- **Answer.** owner, 2026-11-26/27 (plan 90 Q21: "Read, Trail and the dream are effect files, the dream with a Python half"; Q30, Q32 below §12.1). The relayed want: "a dream node in the graph that runs at 4 ms or less … dream onto a bitmap and then do whatever I want with that bitmap afterwards".
+- **Proof.** `tests/test_dream_effect.py` (the real renderer, a synchronous numpy worker: passes through with no worker, said; the answer shown a frame later; the knobs with each picture; submit only when free; off submits nothing; mix lays it back; after a Resize at the Resize's size; one live dream; the node's words). The worker's own tests (`tests/test_dream.py`) skip without torch: the Mac runs them (970).
+- **Judge it.** 969, 970, 975.
+
+### 1182. A saved dream opens as its folded chain
+
+- **What.** `graphmigrate.retire_dreams` / `dreams` (the loadable ladder's last step, after `lookbacks`; `split_retired` too, so the golden rig and `wired_of` end as the ladder does) and `patches._retire_dreams` (the fragment ladder's), keyed on an old `{"kind": "dream"}` entry and any `dream.*` id: X → Resize (`DREAM_RESIZE`: res 128 / 192 → 256, 256 / 384 → 512 on the long side; Q18 at 16 : 10) keyed (`DREAM_KEY`: peak, linear, level 0, soft ¼, keep colour off — the old `clamp(4 · blur₉(brightness))`, premultiplied: the copy laid over its own source by its alpha is the source, so a dream with no result leaves its picture as it was, Devin on #523) → Dream (`fx.dream.on` the old on, mix 1, blend mix, Hold the old `k` — 0.05 written where the file left it out — and the worker's ids as they were) → Hue turn (where hue ≠ 0 or sat ≠ 1 or a row drives either: turn = hue mod 360, its sat, paint 0, speed 0) → Palette (where tint ≠ 0 or a row drives the tint: gradient, two anchors black → the tint colour, mix = tint) → Curve (where contrast ≠ 1 or a row drives it: shape log₄ contrast) → Fade (level 1 − darken, where darken ≠ 0 or a row drives it) → Fade (level mix) → Composite over (under X); the darken and the mix each a Fade of their own, so a desk row on either moves one level (Devin on #523) → where the dream's picture went. Each part the next free instance of its kind; folded in one group **dream** (a group of the file that held `render:dream` takes them instead); a fragment's ports split, the inlet feeding the Resize and the Composite's under (a new id, the same `was`). The master switch compensated as the look-back's (`master_switch`, shared). A second dream (`dream.2`) drew nothing: left out, said. A dream off with no row or macro on `dream.on` drew nothing: left out, its consumers wired to its input, said.
+- **Values and rows.** `dream.on`, `k`, `layer`, `steps`, `step`, `jitter`, `octaves` → `fx.<dream>.*` (a row on `k` re-drawn from 0.03–0.3 straight onto 0.03–1 log, said); `mix` → its Fade's level (the same range); `darken` → its Fade's level (a push turned over, a set's norm 1 − x; an absolute row's throw runs the other way, said); `hue` → Hue turn's turn (a set's norm turned half a wheel), `sat` → its sat; `tint` → Palette's mix, `tint_hue` / `tint_sat` → its second anchor; `contrast` → Curve's shape (H2's formulas); `res`, `mask_decay`, `tint_from` → no part: a row left out, said; `mask_decay` off its default and a scene tint said on load. Macros the same. Every `dream.*` id leaves the file.
+- **Not exact, by design.** The owner: frame-perfect sameness "I really don't care about that"; what is kept is the data model's coherence without a hand. `tools/dream_proof.py`: the six repository files holding a dream (party-wake and its saves, acid-scene's, the desk-template fixture) drawn through the base's code and this branch's, a synchronous numpy worker in each version's recipe (no net: a quarter-way push to white where gated), 48 frames at 480 × 300 — every mean difference ≤ 1 level, the lit share within 2 points of the frame, the largest pixel difference 130 at edges (the old dream at 408 × 256, the Resize's at 512 × 320).
+- **Built.** `graphmigrate.retire_dreams`, `dreams`, `master_switch`, `DREAM_*`; `patches._retire_dreams`; `tests/test_dream_migration.py`, `tools/dream_proof.py`.
+- **Judge it.** 971, 972, 973.
+
+### 1183. The dream starters, folded; the trail's group named
+
+- **What.** `graphview.render_starter`: **dream on a picture** lands a Resize (keyed as 1182's, 512), the dream (on, mix 1), a Fade (level 0.7, the old default mix) and a Composite (over) on the picture; **tracers + dream** a Delay (8, 30 Hz) → Trail (add) → a Resize (unkeyed: the trail's alpha is its coverage) → Dream → Composite (add), no Fade — with no dream result the trail is added as it was (Devin on #523). Each in one undo step, folded in one group: **dream**; the tracers alone, **trail** (`graphmigrate.LB_GROUP`, Q29: was "look-back", which no saved file carried — H2 was unmerged). A second dream starter is its own parts (no "in the graph already").
+- **Answer.** owner, 2026-11-27 (plan 90 Q29, Q31).
+- **Judge it.** 974.
+
+### 1184. Old dream presets retired
+
+- **What.** `library.RETIRED_MODULES` holds `dream`: no strip, no listing, nothing opened; a file under `patches/dream/` is left as it was, and the library says once how many there are (`DREAM_RETIRED`). An `fx` group preset in their place would have reset every effect's values on load.
+- **Answer.** owner, 2026-11-27 (plan 90 Q33, "retire them").
+- **Judge it.** 973.
+
+### 1185. The LOOKBACK page retired into the FX pane
+
+- **What.** `ui_lookback.py`, `"lookback"` in `ui.PAGE_KEYS` and `ui_pane.SECTIONS`, and `tools/lookback_page_shots.py` are deleted. The dream's knobs are its effect strip on the FX pane (the layer menu its choice, its tip the file's); what the hook says is its node's line on GRAPH; the worker's reason for being off stays on SYSTEM and the banner.
+- **Answer.** owner, 2026-11-26 (plan 90 Q21: "the LOOKBACK page retires into the FX pane").
+- **Judge it.** 969.
+
+### 1186. Time Displace as Read + a field
+
+- **What.** No node and no file: **Read** (H1) with a field on **At** is a time displace (`field-examples/stack-slit`: Line → `read.at`). #488's knobs are public parts: its Field (line, rings, spokes, flat, aux) is which field is wired (Line, Rings, Spokes, a constant At, To field of any picture); Repeat and Drift are Waveform's; Steps is quantise; Flip is a Scale of −1; Between is Read's own; Centre is a Point; **Look-back** — a knob naming a ring — is the wire. Span is the wire's depth in frames (Read counts entries; a delay's rate makes them seconds).
+- **Proof.** `tests/test_time_displace_488.py`: #488's shader as it was (`tests/fixtures/time-displace-488/timedisplace488.glsl`, from `ccr-956dc2aa-r1kaqe`), one change — the past it reads, the delay's stack for the look-back's atlas — drawn beside `Line → Read.at` over one delay of a moving hue, At = `(Span / 2 − a₀) / g` and the wire's depth `Span / (g · aspect)`: within 2 levels at every column whose age the stack holds (a mapping 10 % off fails it). The one difference: an age younger than the newest frame, where #488 blended toward the picture now; Read reads its newest there (§4.8: "At below 0 reads the newest").
+- **Answer.** owner, 2026-11-26 (plan 90 Q13: "close #488; its slit-scan is … `read.at`").
+- **Judge it.** 976.
+
+### 1200. No spawn replaces a node; the single-instance kinds to be numbered
+
+- **What.** Plan 90 H3 made the dream an effect, so `patches.REPLACEABLE` was `()` and the wave 3 P2 machinery (rows 661, 662, 664) served nothing. Asked whether the scene, shape, backdrop or pattern should become replaceable instead, the owner answered that he wants no "only one" rule for them at all. A numbered second copy needs no replace, so the machinery is removed: `patches.REPLACEABLE`, `replaceable`, `replace_key`, `Landing.replacing`, `loses`, `keeps`, `asked`, `unanswered`; `graphview.Edit._asked`, `replace_said`, `_replaced_values`, `_drop_replaced_macros`, `_replaced_leave_groups`, `_splice_replaced`, `_replacing` and their words (`LOSES_*`, `ROWS_STAY`, `REPLACED_SAID`, `NOTHING_LOST`, `SPLICE_REPLACED`); the sheet's replace rows (`ui_routing.REPLACE_*`, `ui_graph.SHEET_REPLACES`); `tests/test_patches_replace_dream.py` (its one surviving check, the dream not being single-instance, moved to `test_patches_frame_kinds`). `ONE_PER_FRAME`'s refusal (row 658) stays until plan 92 lands.
+- **Answer.** owner, 2026-11-28 ("i do not want to have rules like 'you can only have one' for things like shape/scene/pattern/background"), after the technical reasons and the measured cost per copy (plan 92 §1, §2).
+- **To reverse.** Restore the files from before this change; no file format moved (no saved key ever held a replace).
+- **Judge it.** —.
+
+### 1201. The point cloud is the show's node
+
+- **What.** `graph.CloudAt` (`{"kind": "cloud"}`, a declared kind like a matte), `graph.PointCloud` drawn where a wire puts it into a scene, `params.declare_clouds` (`cloud[.n].*`: the look, then the shape's pose and copies by `_turn_params` and `_copy_params`), `view.CloudState` (the shape's attribute names, so `field.field`, `Renderer._copies_of` and `geometry.turn_matrix` serve it unchanged), GRAPH's picker (scene ▸ point cloud) and node menu (device ▸), patches hold it. The meta controller's standing cloud wire, `Graph.clouds` and the four static `cloud.*` params are gone.
+- **Answer.** owner, 2026-11-28 (plan 92 §7.1: "a point cloud is literally just a list of vertices, the same way a shape would be … a special type of shape that has no edges, only vertices").
+- **Judge it.** 977, 978, 979.
+
+### 1202. A cloud's device is its entry's word
+
+- **What.** `CloudAt.device`, written as `"device"` only when set; `graphview.set_cloud_device` (one undo step) behind the node's device ▸, which lists `graph.cloud_roles` of the renderer's registry and none. A role this Mac does not list is kept, and the node says so.
+- **Other option.** An enum param over the listed roles: its choices would move with the device list, and a saved index would name another device on the other Mac.
+- **Answer.** (rec) — pending the owner.
+
+### 1203. `/13`, migrated with this Mac's clouds
+
+- **What.** `graphmigrate.THIRTEEN_SCHEMA`, `thirteen` in `forward` before `/13`; `LoadedPatch._cloud_roles` (the renderer's registry, else `migrate_clouds`), `headless.resave(clouds=)`, `migrate_library.cloud_roles_of`. Said on load: "/12 migrated to /13 (plan 93): the point cloud the meta controller drew is the patch's own now".
+- **Other option.** Keyed on the file with no bump (plan 90's way): impossible here — no key in an old file says it relied on the standing wire.
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 979.
+
+### 1204. A cloud's copies
+
+- **What.** `PointCloud.draw`: the rows of `Renderer._copies_of(state, …)`, culled by the cloud's bounding box turned, each drawn with `u_model = T(row) · k · R(yaw, pitch)` and `u_bright × alpha`.
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 978.
+
+### 1205. No world offset for a cloud
+
+- **What.** `world.offset_matrix("shape")` stays the shape's; a cloud's pose is its params alone.
+- **Answer.** (rec) — pending the owner.
+
+### 1206. The shared look, split
+
+- **What.** `thirteen` copies `cloud.size`, `.scale`, `.bright`, `.colors` onto each later cloud made; rows stay on `cloud.*`, said (`CLOUD_ROWS_NOTE`).
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 979.
+
+### 1207. No patch fragment bump
+
+- **What.** `patches.MAY_HOLD` gains `cloud`; `FIXTURE_NODES` and `FIXTURE_KINDS` lose it; `hyperspace.patch/3` stays.
+- **Answer.** (rec) — pending the owner.
+
+### 1208. A backup beside a pre-`/13` patch
+
+- **What.** `library.CLOUDS_BACKUP`, `_clouds_owed` in `Library.save_as`: a pre-`/13` file that names a scene or cuts a cloud wire is kept as `<file>.bak-v12-clouds` before its first rewrite, once. `tests/test_cloud_migration.py`.
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 979.
+
+### 1209. Nothing offered when a cloud device connects (open)
+
+- **What.** A cloud node naming no device says "no device: pick one on its menu" and draws nothing; a device that connects is not offered.
+- **Answer.** (rec) — open, for the owner.
+- **Judge it.** 977.
+
+### 1210. The hand mask
+
+- **What.** `graph.HandMaskNode`, `graph.HandMaskAt`, `graph.hand_polygon`, `masks.POLYGON_FS` / `MaskPasses.polygon`; `params.declare_handmasks` (group `handmask`, a patch group); `graphview` LABELS, HOVERS, PICKER_GROUP (masks ▸), ADD_SAID. The tips are `HandPose.joints[0, 4]` (thumb) and `[1, 4]` (index) of each hand (`graph.HANDMASK_TIPS`). `tests/test_graph_handmask.py`.
+- **Answer.** owner asked for it (2026-11-28); the shape (rec) — pending the owner.
+- **Judge it.** 980.
+
+### 1211. Round the centre
+
+- **What.** `hand_polygon` sorts the four pixels by their angle about their mean. A fixed order would make a bow-tie when the hands cross or turn over; the even-odd fill would then pass two triangles.
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 980.
+
+### 1212. The layer's eye by default
+
+- **What.** `handmask.eye` (`view.HANDMASK_EYES`: layer, scene). Layer reads `ghost.Settled.layer`, falling back to the scene's camera when a settle has none.
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 981.
+
+### 1213. No polygon passes nothing
+
+- **What.** `HandMaskNode.made` always makes its mask; `hand_polygon` says why there is none (`HANDMASK_ONE_HAND`, `HANDMASK_NO_HANDS`, `HANDMASK_BEHIND`, `HANDMASK_UNWIRED`), shown on the node. Strength is the fainter hand's fade. Not built: holding the last polygon while a hand drops out.
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 980, 981.
+
+### 1214. No loadable bump for the hand mask
+
+- **What.** `NODE_KINDS["handmask"]` is new; `read_graph` on an older build raises `unknown node kind 'handmask'` and the section is not read.
+- **Answer.** (rec) — pending the owner.
+
+### 1215. Any number of backdrops (plan 92 phase 1)
+
+- **What.** `graph.BackdropAt` takes an instance (`backdrop.<n>` declared by its entry, `entry_declares`, `NUMBERED_FRAME_KINDS`). `_Build._make` builds every backdrop by one path: its own `scene` over its own `image`, a channel straight in as its own `MediaNode` (the first's `channel.a`, a later one's `channel.a(backdrop.2)`: `_back_channel`) keyed and keeping its alpha where the channel is keyed, any other picture laid at the alpha; the first's alpha is `ViewState.backdrop_alpha`, a later one's read by `graph.alpha_of` from `Frame.backdrops`. `params.declare_backdrops` / `is_backdrop_id` declare and sort `backdrop.<n>.alpha`; `graphview.OWNERS["backdrop"]` puts each on its node; `graphview.next_backdrop` numbers an add, a starter and (by the ordinary rename) a spawn; `patches.ONE_PER_FRAME` loses `backdrop`.
+- **Why these details.** The first keeping its ids and its path means no show, binding or golden moves; a later one on the very same path draws as the first does, a keyed channel's holes see-through over what lies under (Devin on #527: the generic composite had filled them with the opaque ground; `tests/test_backdrops_numbered.py`).
+- **One channel under two backdrops** (Devin on #527, second pass). A later backdrop's partial fit of a channel has a target of its own (`Renderer._media_fit`'s `scope`, the backdrop's name — never the raw alpha, so a modulated alpha makes no new target), so two backdrops on one channel at different alphas never overwrite each other's picture; the first's target is as it was.
+- **Node mode** (Devin on #527). `graphview.param_ids` takes `patches._owning_row`'s rule: a number right after a node's prefix is a later instance's, so the first backdrop's rows never take `backdrop.2.alpha` or `key.backdrop.2.*` — nor the first of any numbered kind its later ones' (`fx.acid` / `fx.acid.2`, `matte` / `matte.2`, `ghost` / `ghost.2`), which they did before.
+- **Answer.** (rec) — the owner's decision ("i do not want to have rules like 'you can only have one'", 2026-11-28) built; these details pending.
+- **Judge it.** 982.
+
+### 1216. The one world and a second camera (plan 92 phase 2)
+
+- **What.** `graph.SceneAt` takes an instance (`scene.<n>`, `entry_declares`, `NUMBERED_FRAME_KINDS`); its pins `scene.<n>.cover` / `.depth` (`scene_pin`, `pin_node`), its geometry a many-wire port (`is_many_port`). `render.ScenePass` holds a scene's target, cover, per-pass face state, ground and eye; `Renderer.scene_pass(name)` makes one current, and `scene`, `cover`, `_face_verts`, `_copies`, `_scene_mats`, `_cover_cells`, `_pic`, `_face_layer`, `_face_plain`, `scene_ground` are the current pass's. `Renderer.draw_scene` is `pose_shape` then `draw_posed`; `graph.Shape.posed` makes the pose once a frame and `Shape.prepare` paints the faces' picture once. `ghost.Settled.through` and `graph.eye_of_frame` put the hands and the clouds through the scene's eye. `params.declare_scenes` / `is_eye_id` declare and sort `eye.<n>.*` on a `view.EyeState`; `graphview.next_scene` and `_seen_copied` add the next scene; `patches.ONE_PER_FRAME` and `graphview.ONCE` lose `scene`.
+- **Devin on #528.** A cover knows its scene by name (`Cover.of_scene`), not by its input, which is a `KeyNode` while black is clear keys the scene; a lift or a spawn never makes a numbered scene the first (its eye is its own, the first's the look's); GRAPH draws every scene's `cover` and `depth` pins. Each has its test in `tests/test_scenes_numbered.py`.
+- **Why these details.** The renderer's fields becoming the current pass's means every pass that read `r.scene` or `r._pic` reads the scene being drawn, with no call site changed; the first's pass is the renderer's own, so a one-scene frame is pixel for pixel what it was (the goldens). Copying the first's geometry wires is §7's Q5 answer; the eye on the origin is the owner's.
+- **Answer.** (rec) — the owner's decisions (2026-11-28) built; these details pending.
+- **Judge it.** 983.
+
+### 1217. A second camera's angle; the first eye's orbit
+
+- **What.** `geometry.eye_matrix(…, yaw=, pitch=)`, `eye_turn`, `eye_position`: the eye at its distance from the origin, orbited, looking at it; at 0, 0 the matrix it always was. `eye.<n>.yaw` wraps, `eye.<n>.pitch` stops at ±1.55 rad.
+- **Why.** Two angles on one tesseract need the eye to stand somewhere else; an orbit keeps the owner's "pointing at the world origin". The first eye has no orbit because adding one writes two new values into every show on its next save (the corpus' byte-for-byte round trips caught it), which the owner's "no saved show moves" rules out for this phase.
+- **Answer.** (rec) — open, for the owner: whether the first eye gains `eye.yaw` / `eye.pitch`.
+- **Judge it.** 983.
+
+### 1218. What a second eye shares
+
+- **What.** The CPU half runs once, at the frame's size, from the view state: the sort, the cue and the vertices are not any eye's. The faces' picture is painted once (`Shape.prepare`). The rig's box and a fractal's walk follow the first scene's eye.
+- **Why.** The owner: "its 4D turn, projection and sort run once a frame, and each scene draws that result through its own eye". The cost: a see-through 3D shape seen from behind keeps the front's order.
+- **The hands' own pictures** (Devin on #528). Solid hands inside a scene are drawn through that scene's eye (`Settled.through`); a hands layer and a guide are pictures of their own, made once and laid by any consumer, so they keep the first scene's eye (or the reference eye). Laid over `scene.2`'s picture, or depth-composited with `scene.2.depth`, they are from the other camera. Open: which consumer's eye a shared layer takes — a layer per eye, keyed by the consuming scene, is the likely shape.
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 984.
+
+### 1219. No schema bump for a numbered scene
+
+- **What.** No `hyperspace.patch` or loadable schema moves; a numbered scene's entry is refused in words by an older build.
+- **Why.** No saved id moves and no file gains a value; both Macs run one build (the precedent: rows 1207, 1215).
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** —.
+
+### 1220. The body skeleton
+
+- **What.** `skeleton.py`: `JOINTS`, `TUBES`, `BRACES`, `TERMS`, `settle`, `reduce`, `Skeleton.step`.
+- **Why.** Positions make every Jacobian a few unit vectors and the settle a 45×45 solve; a fixed budget is a fixed cost. Measured on synthetic people (`tools/body_replay.py --synthetic`): about 1 cm mean error standing, waving, walking and kicking; 20–30 ms a frame on a cloud-session core.
+- **Answer.** (rec) — the owner's design built; these details pending.
+- **Judge it.** 985, 986.
+
+### 1221. The body quad
+
+- **What.** `view.BODYMASK_QUADS`, `bodymask.quad`.
+- **Why.** The plan's natural pick, with the other quads offered since the skeleton has every joint.
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 990.
+
+### 1222. What the body mask takes
+
+- **What.** `graph.BodyMaskNode` (port `cloud`), `PointCloud.placement`, `DeviceRegistry.body`.
+- **Why.** The plan's recommendation: the cloud's pose and the mask always agree. The first eye and the first copy are a shortcut (DEBT `bodymask-first-eye-first-copy`).
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 990.
+
+### 1223. The joints' left and right
+
+- **What.** `skeleton.Skeleton` (`mirror`, `body_axes`' handedness), `Body.mirror`.
+- **Why.** A performer's left hand is the same joint whether or not the projection mirrors them.
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 988.
+
+### 1224. Not world objects, not lanes
+
+- **What.** —
+- **Why.** The smallest thing that gives the mask; either can be added on the published `Body`.
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** —.
+
+### 1225. The fit in a worker process
+
+- **What.** `bodytrack.BodyTracker` (`process`, `serve`).
+- **Why.** In the app over a recorded person, on a thread the fit slowed by twenty times and took the frame thread's lock; a process has its own.
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 987.
+
+### 1226. No cloud-file bump
+
+- **What.** `devices.write_clouds`, `read_clouds`, `CloudFile.picture`, `gravity`.
+- **Why.** An older build loses only the free-space term on a new recording.
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** —.
+
+### 1227. How the fit finds a person
+
+- **What.** `Skeleton.seed`, `search_limbs`, `FreeSpace.reach`, `SEED_HEIGHTS`.
+- **Why.** Each was a failure on synthetic people: an arm folded against the body after a seed from rest, legs crossed, an arm overhead sizing the person too tall, an arm over the background pushed back through the wall. Known misses: a forearm pointing straight at the sensor, the far arm in a side view, an arm overhead at the moment of seeding.
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 986, 989.
+
+### 1228. The pane's weights are the run's
+
+- **What.** `ui_kinect._body`.
+- **Why.** Tuning is an experiment; a saved set of weights would be a file format.
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 986.
+
+### 1229. The network term
+
+- **What.** —
+- **Why.** Plan 94 B7, separate by the plan's build order.
+- **Answer.** open.
+- **Judge it.** —.

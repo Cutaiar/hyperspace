@@ -2,8 +2,7 @@
 """The instance count at zero, offscreen: one scene, five frames.
 
 Renders a 24-cell with face patterns through the real pipeline (render.py)
-and writes a strip to docs/plans/assets/16-paper-cuts/instances-zero.png
-(plan 16 WP5):
+and writes a strip to docs/plans/assets/16-paper-cuts/instances-zero.png:
 
   1  instances 1            the scene
   2  instances 0            nothing drawn: the ground
@@ -15,7 +14,7 @@ and writes a strip to docs/plans/assets/16-paper-cuts/instances-zero.png
 Under each tile it prints the picture's mean and how many face vertices
 the scene pass left for the cover pass.
 
-An offscreen render, not the rig: it shows what the passes put in the
+An offscreen render, not the show Mac: it shows what the passes put in the
 framebuffer, not what a projector shows.
 
     uv run python tools/instances_shots.py [--after 3] [--later 12]
@@ -25,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import moderngl
@@ -36,9 +36,12 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from hyperspace.fx import FxState
-from hyperspace.graphmigrate import wiring_of
+from hyperspace.graph import Wire
 from hyperspace.render import Renderer
-from hyperspace.view import ViewState
+from hyperspace.view import SHAPE, InstancesState, ShapeState, ViewState
+from tools.migration.graphmigrate import wired_wiring, wiring_of
+
+COPIES = "instances.1"     # the instancing node between the shape and the scene
 
 OUT = ROOT / "docs" / "plans" / "assets" / "16-paper-cuts"
 W, H = 640, 400
@@ -47,10 +50,10 @@ WARM = 12            # frames at the tile's first count before the shot
 
 
 def view() -> ViewState:
-    s = ViewState(shape=10, faces=True, pattern=2, bright=1.3)
-    s.ang = [0.3, 0.7, 1.1, 0.5, 0.9, 1.3]
-    s.yaw, s.pitch = 0.4, 0.25
-    return s
+    return ViewState(nodes={SHAPE: ShapeState.at(form=10, faces=True, bright=1.3,
+                                                 ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3],
+                                                 yaw=0.4, pitch=0.25),
+                            COPIES: InstancesState()})
 
 
 def shot(ctx, counts: list[int], *, plasma: bool = False,
@@ -58,18 +61,22 @@ def shot(ctx, counts: list[int], *, plasma: bool = False,
     """One frame per entry of `counts` at 60 fps, the scene turning; the
     last as RGB, with the face vertices its scene pass drew."""
     fx = FxState()
-    fx.values["plasma"]["on"] = plasma
+    fx.values["plasma.1"]["on"] = plasma
     r = Renderer(ctx, fx=fx)
-    r.wiring = wiring_of(fx)  # plan 33 R23: its run as a load lands it
+    # its run as a load lands it, the shape copied by an instancing node into the scene
+    wiring = wired_wiring(wiring_of(fx))
+    r.wiring = replace(wiring, wires=tuple(
+        w2 for w in wiring.wires
+        for w2 in ((Wire(SHAPE, f"{COPIES}.geometry"), Wire(COPIES, w.dst))
+                   if w.src == SHAPE and w.port == "geometry" else (w,))))
     if lookback:
-        st = r.lookback.state
-        st.on, st.echoes, st.gap, st.echo_mix, st.tint_from = True, 8, 1 / 30, 0.8, 0
-        r.dreamer.source = None                      # no dream worker: the echoes alone
+        # the look-back is retired: this option draws no wake
+        r.fx.dream_source = None
     fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((W, H), 4)])
     s = view()
     for k, n in enumerate(counts):
-        s.instances = n
-        s.ang = [a + 0.04 for a in s.ang]
+        s.nodes[COPIES].count = n
+        s.nodes[SHAPE].ang = [a + 0.04 for a in s.nodes[SHAPE].ang]
         fbo.use()
         ctx.viewport = (0, 0, W, H)
         r.draw(s, W, H, t_now=4.0 + k / 60)

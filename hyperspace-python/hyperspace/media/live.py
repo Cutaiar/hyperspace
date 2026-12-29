@@ -1,19 +1,16 @@
-"""Live feeds as media sources (plan 32 T8): what NDI, Syphon and the
+"""Live feeds as media sources: what NDI, Syphon and the
 cameras share.
 
-A *kind* (`LiveKind`) is a device-registry entry — ``kind = "ndi"``,
-``"syphon"`` or ``"camera"`` in ``[[devices]]`` — that finds the feeds of
+A *kind* (`LiveKind`) is a device-registry entry — one of the app's own
+devices ``ndi``, ``syphon`` and ``camera`` (`detected.OWN`) — that finds the feeds of
 its kind and publishes them as sources, `media_sources()`: source id →
 `LiveSource`, which the registry gathers (`DeviceRegistry.media_feeds`)
 and the app's media resolver answers `live(sid)` from. It feeds the
 Router nothing (`feeds` stays ``()``: that is the Router's tuple of fed
 schemes, not this) and makes no rows. Finding feeds can block — an NDI
-finder, Syphon's directory spinning a run loop for a second, AVFoundation
-listing cameras — so `poll` never does it: every `SCAN_S` it hands the
+finder, AVFoundation listing cameras, a library's first import — so `poll` never does it: every `SCAN_S` it hands the
 scan to the media pool, and the frame thread only reads the dict the last
-scan published (one reference swap, as `source.Latest`). A kind whose scan
-needs a thread of its own (Syphon's run loop belongs to the thread that
-spins it) says `own_thread` and scans on ``media-discover-<role>``.
+scan published (one reference swap, as `source.Latest`).
 
 A `LiveSource` is shared: every channel that puts the id on reads the one
 object, so `open` and `close` count holders rather than connect and
@@ -26,17 +23,32 @@ join runs on the pool, never on the frame thread.
 
 A feed that stops (the sender quit, the Wi-Fi dropped) keeps its last
 frame for `HOLD_S`, then reads None (black) and says `lost`; the reader
-stays connected, so frames that resume are `ready` again with no reopen
-(review focus 5). A reader that raises is said as the source's
+stays connected, so frames that resume are `ready` again with no reopen. A reader that raises is said as the source's
 ``error: …`` and opened again after `RETRY_S`.
 
 Each adapter library is imported inside the scan or the reader's `open`
 (`need`), so importing `hyperspace.app` imports none of them; a library
-that is not installed is the kind's ``error: <lib> not installed``."""
+that is not installed is the kind's ``error: <lib> not installed``.
+
+**A first import holds the whole process.** Loading a library's native code
+(FFmpeg's for ``av``, pyobjc's frameworks for ``AVFoundation``) and
+compiling its modules happen with the GIL held, and on a Mac's first launch
+after an install (each new file checked by the system, no bytecode cached)
+that takes tens of seconds, during which no other thread of the process runs,
+the frame's among them, wherever the import was asked. So `need`, off the
+main thread, first imports the library in a child process of its own
+(`warm`), which waits on nothing here: what that pays for is then cached by
+the system and on disk, and the import in this process is quick. The app
+warms the adapter libraries at launch (`prewarm`, `WARMED`) on a thread of
+their own, so the scans find them warm."""
 
 from __future__ import annotations
 
+import atexit
 import importlib
+import importlib.util
+import subprocess
+import sys
 import threading
 import time
 
@@ -46,13 +58,16 @@ from .. import devices
 from . import pool
 from .frame import CAP_LIVE, MediaFrame, fit_within, to_rgba
 from .source import FETCHING, LOST, READY, Latest, error
+from .spec import LIVE_HOLD_S
 
-HOLD_S = 1.0       # a feed that stops shows its last frame this long, then black
+HOLD_S = LIVE_HOLD_S   # a feed that stops shows its last frame this long, then black
 SCAN_S = 2.0       # how often a kind looks for feeds again
 RELEASE_S = 5.0    # a source nobody holds lets its connection go after this long
 RETRY_S = 2.0      # a reader that failed is opened again after this long
 IDLE_S = 1 / 120   # a reader with nothing new is asked again after this long
 JOIN_S = 1.0       # app exit: how long a kind waits for its sources' threads, together
+WARM_S = 90.0      # the longest a child process importing a library is waited for (`warm`)
+WARMED = ("av", "AVFoundation", "cyndilib")   # what the launch warms (`prewarm`): the cameras' and NDI's
 
 
 class Fault(Exception):
@@ -60,8 +75,84 @@ class Fault(Exception):
     front): a library not installed, the camera permission."""
 
 
+# kept across a hot reload of this module: a child still importing stays known
+_warm_lock: threading.Lock = globals().get("_warm_lock") or threading.Lock()
+_warming: dict[str, threading.Lock] = globals().get("_warming", {})   # a lock per library, held while its child imports it
+_warmed: set[str] = globals().get("_warmed", set())
+_children: set[subprocess.Popen] = globals().get("_children", set())   # the children importing now, ended with the app
+_ending: threading.Event = globals().get("_ending") or threading.Event()   # set: no child is started any more
+
+
+def installed(lib: str) -> bool:
+    """Is `lib` there to import? Found, never imported."""
+    try:
+        return importlib.util.find_spec(lib) is not None
+    except (ImportError, ValueError):
+        return False
+
+
+def warm(lib: str) -> None:
+    """`lib` imported once in a child process (see the module), unless it is
+    imported here already or was warmed before; waits for the child (at most
+    `WARM_S`), never with the GIL held. A child that fails changes nothing:
+    the import here says why."""
+    if lib in sys.modules or lib in _warmed:
+        return
+    with _warm_lock:
+        mine = _warming.setdefault(lib, threading.Lock())
+    with mine:
+        if lib in _warmed or lib in sys.modules or _ending.is_set():
+            return
+        try:
+            child = subprocess.Popen([sys.executable, "-P", "-c", f"import {lib}"],
+                                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                     stderr=subprocess.DEVNULL)
+        except OSError:
+            _warmed.add(lib)
+            return
+        _children.add(child)
+        try:
+            child.wait(WARM_S)
+        except subprocess.TimeoutExpired:
+            child.kill()
+            child.wait()
+        finally:
+            _children.discard(child)
+        _warmed.add(lib)
+
+
+def prewarm(libs=WARMED) -> threading.Thread:
+    """Each of `libs` that is installed warmed in turn (`warm`), on a daemon
+    thread of its own (``media-warm``), started now."""
+    def run() -> None:
+        for lib in libs:
+            if installed(lib):
+                warm(lib)
+
+    t = threading.Thread(target=run, name="media-warm", daemon=True)
+    t.start()
+    return t
+
+
+def end_warms() -> None:
+    """Every child still warming a library killed and reaped, and none
+    started from now: the app's exit and its restart (``execv``, which runs
+    no exit hook) call it."""
+    _ending.set()
+    for child in list(_children):
+        _quiet(child.kill)
+        _quiet(lambda child=child: child.wait(1.0))
+
+
+if "_ended_at_exit" not in globals():
+    _ended_at_exit = atexit.register(end_warms)
+
+
 def need(lib: str):
-    """Import the adapter library `lib`, or raise `Fault("<lib> not installed")`."""
+    """Import the adapter library `lib`, or raise `Fault("<lib> not installed")`.
+    Off the main thread a first import is warmed in a child first (`warm`)."""
+    if lib not in sys.modules and threading.current_thread() is not threading.main_thread():
+        warm(lib)
     try:
         return importlib.import_module(lib)
     except ImportError as e:
@@ -290,7 +381,6 @@ class LiveKind(devices.Base):
     or ``error: …``; `last` names the feed found most recently."""
 
     lib = ""
-    own_thread = False    # scan on a thread of its own, not the pool
 
     def __init__(self, role: str, entry: dict | None = None, ctx: devices.Context | None = None,
                  *, io=None, clock=time.monotonic):
@@ -305,8 +395,6 @@ class LiveKind(devices.Base):
         self._on = False
         self._scanned: float | None = None
         self._job = None
-        self._scanner: threading.Thread | None = None
-        self._scan_stop = threading.Event()
 
     # -- what a subclass gives -------------------------------------------------
 
@@ -328,15 +416,9 @@ class LiveKind(devices.Base):
     # -- the device --------------------------------------------------------------
 
     def open(self) -> None:
-        """Nothing that can block: the first scan is the next `poll`'s job
-        (or the scanner thread's)."""
+        """Nothing that can block: the first scan is the next `poll`'s job."""
         self._on, self.io = True, self
         self._fault = ""
-        if self.own_thread and self._scanner is None:
-            self._scan_stop = stop = threading.Event()
-            self._scanner = threading.Thread(target=self._scan_loop, args=(stop,),
-                                             name=f"media-discover-{self.role}", daemon=True)
-            self._scanner.start()
 
     @property
     def status(self) -> str:
@@ -364,7 +446,7 @@ class LiveKind(devices.Base):
         waits."""
         if not self._on:
             return
-        if not self.own_thread and (self._job is None or self._job.done()) and (
+        if (self._job is None or self._job.done()) and (
                 self._scanned is None or now - self._scanned >= SCAN_S):
             self._scanned = now
             self._job = pool.submit(self._scan)
@@ -378,36 +460,30 @@ class LiveKind(devices.Base):
                     _quiet(work)
                 else:
                     pool.submit(work)
-            if sid not in self._handles and not src.held and not src.running:
+            if (sid not in self._handles and sid not in getattr(self, "_named", ())
+                    and not src.held and not src.running):
                 with self._lock:
                     if self._sources.get(sid) is src:
                         del self._sources[sid]
 
     def close(self) -> None:
         """Every source shut, their threads joined within `JOIN_S`
-        together; the scanner stopped; the library's objects let go."""
+        together; the library's objects let go."""
         self._on, self.io = False, None
-        self._scan_stop.set()
-        scanner, self._scanner = self._scanner, None
         with self._lock:
             srcs = list(self._sources.values())
             self._sources, self._feeds, self._handles = {}, {}, {}
         end = time.monotonic() + pool.left(JOIN_S)   # within the app's exit (A-m1)
         for s in srcs:
             _quiet(lambda s=s: s.shut(max(end - time.monotonic(), 0.0)))
-        if scanner is not None:
-            scanner.join(max(end - time.monotonic(), 0.0))
         _quiet(self.forget)
 
     # -- off the frame thread ------------------------------------------------------
 
-    def _scan_loop(self, stop: threading.Event) -> None:
-        while not stop.is_set():
-            self._scan()
-            stop.wait(SCAN_S)
-
     def _scan(self) -> None:
         """One look for feeds; its failure is the kind's status."""
+        if not self._on:
+            return
         try:
             found = dict(self.discover())
         except Exception as e:  # noqa: BLE001 — said on the SYSTEM page, tried again

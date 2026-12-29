@@ -1,0 +1,91 @@
+{
+ "schema": "hyperspace.loadable/28",
+ "name": "kinect-body",
+ "note": "A quick test of the body fit. Stand 1.5 to 3 m from the Kinect. Look (switch select) 1 is your cloud cut to the body mask, the polygon your hands and shoulders make: spread your arms and it opens. 2 is the whole cloud, the room with it. 3 is the raw depth. On GRAPH the body mask's quad picks other joints (hands and feet needs your feet in view); grow, feather and invert are its own.",
+ "values": {
+  "switch.1.select": 1,
+  "shape.1.scale": 1.1,
+  "cloud.1.size": 1.5,
+  "cloud.1.scale": 0.8,
+  "cloud.1.bright": 0.9,
+  "cloud.1.colors": false,
+  "bodymask.1.quad": 2,
+  "bodymask.1.grow": 12.0,
+  "bodymask.1.feather": 6.0,
+  "channel.a.fit": 0
+ },
+ "routes": [],
+ "macros": {},
+ "units": {
+  "fx.depth": "taper"
+ },
+ "media": {
+  "channels": {
+   "a": [
+    "kinect:kinect-360/depth"
+   ]
+  }
+ },
+ "graph": {
+  "frame": "wired",
+  "nodes": [
+   {
+    "kind": "hands"
+   },
+   {
+    "kind": "cloud",
+    "device": "kinect-360"
+   },
+   {
+    "kind": "bodymask"
+   },
+   {
+    "kind": "cut"
+   },
+   {
+    "kind": "switch"
+   },
+   {
+    "kind": "camera"
+   }
+  ],
+  "wires": [
+   {
+    "from": "camera.1",
+    "to": "scene.camera"
+   },
+   {
+    "from": "cloud.1",
+    "to": "scene.geometry"
+   },
+   {
+    "from": "cloud.1",
+    "to": "bodymask.1.cloud"
+   },
+   {
+    "from": "scene",
+    "to": "cut.1.image"
+   },
+   {
+    "from": "bodymask.1",
+    "to": "cut.1.mask"
+   },
+   {
+    "from": "cut.1",
+    "to": "switch.1.in1"
+   },
+   {
+    "from": "scene",
+    "to": "switch.1.in2"
+   },
+   {
+    "from": "channel.a",
+    "to": "switch.1.in3"
+   },
+   {
+    "from": "switch.1",
+    "to": "output.all.image"
+   }
+  ]
+ }
+}

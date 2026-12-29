@@ -1,0 +1,65 @@
+{
+  "panels": [
+    {
+      "of": "panel",
+      "panel": "panel.2",
+      "pid": 8929,
+      "heard_s": 0.5,
+      "said": [],
+      "frames": 12267,
+      "current_ms": 15.569,
+      "mean_ms": 11.669,
+      "p50_ms": 11.153,
+      "p99_ms": 18.614,
+      "max_ms": 21.07,
+      "count": 857,
+      "over": {
+        "16.7": 83,
+        "20": 2,
+        "33.4": 0
+      },
+      "window_s": 10.0,
+      "loop_hz": 85.7,
+      "parts": {
+        "pace": {
+          "mean_ms": 5.776,
+          "max_ms": 13.142
+        },
+        "events": {
+          "mean_ms": 0.168,
+          "max_ms": 2.42
+        },
+        "wire": {
+          "mean_ms": 0.562,
+          "max_ms": 0.921
+        },
+        "pictures": {
+          "mean_ms": 0.368,
+          "max_ms": 0.923
+        },
+        "draw": {
+          "mean_ms": 4.132,
+          "max_ms": 5.029
+        },
+        "render": {
+          "mean_ms": 0.175,
+          "max_ms": 0.476
+        },
+        "swap": {
+          "mean_ms": 0.484,
+          "max_ms": 5.966
+        },
+        "other": {
+          "mean_ms": 0.006,
+          "max_ms": 0.015
+        }
+      },
+      "hitches": [],
+      "stalest": {
+        "read": "key_chords",
+        "age_s": 0.0
+      }
+    }
+  ],
+  "process": "its own process, pid 8929, up 2 min 16 s"
+}

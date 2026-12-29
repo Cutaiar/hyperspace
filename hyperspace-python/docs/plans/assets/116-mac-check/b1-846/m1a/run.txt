@@ -1,0 +1,56 @@
+the engine runs (pid 7937); control at ipc:///tmp/hs116a/e/cmd.sock; its log is /tmp/hs116a/e/engine.log
+loaded p235 on deck 1 · on air
+== clean start 18:10:36
+the engine runs: pid 7937
+control: ipc:///tmp/hs116a/e/cmd.sock
+log: /tmp/hs116a/e/engine.log
+clients: 2
+  panel (panel) on deck 1 · on air
+  panel.2 (panel) on deck 1 · on air
+panel: its own process, pid 7943, up 13 s
+killing panel 7943 at 18:10:56.
+panel back as pid 7990 after about 2 quarter seconds (status calls add to it)
+== after kill and restart 18:11:00
+the engine runs: pid 7937
+control: ipc:///tmp/hs116a/e/cmd.sock
+log: /tmp/hs116a/e/engine.log
+clients: 3
+  panel (panel) on deck 1 · on air
+  cli.5 (panel) on deck 1 · on air
+  panel.3 (panel) on deck 1 · on air
+panel: its own process, pid 7990, up 3 s, started again 1 time (it last ended by SIGKILL)
+recording output 1 for 60 s
+saved /private/tmp/hs116a/lib/recordings/hyperspace-hd-20261223-181036.mp4 (01:00)
+file /tmp/hs116a/lib/recordings/hyperspace-hd-20261223-181036.mp4
+3602 frames at 60 fps, 60.03 s
+  repeat at    0.017 s: 9 frames
+  repeat at    0.283 s: 1 frame
+  repeat at    0.317 s: 1 frame
+  repeat at    0.350 s: 2 frames
+  repeat at    0.483 s: 1 frame
+  repeat at    0.517 s: 1 frame
+  repeat at    2.850 s: 1 frame
+  repeat at    2.883 s: 2 frames
+  repeat at    2.983 s: 1 frame
+  repeat at    3.017 s: 45 frames
+  repeat at    3.783 s: 40 frames
+  repeat at    4.517 s: 1 frame
+  repeat at    5.417 s: 2 frames
+  repeat at    7.033 s: 2 frames
+  repeat at    8.367 s: 2 frames
+  repeat at    8.950 s: 2 frames
+  repeat at    9.517 s: 3 frames
+  repeat at    9.583 s: 5 frames
+  repeat at    9.717 s: 1 frame
+  repeat at    9.750 s: 1 frame
+  … and 237 more repeats
+missing 0 frames in 0 gaps, repeated 987 in 257 runs
+== end 18:12:02
+the engine runs: pid 7937
+control: ipc:///tmp/hs116a/e/cmd.sock
+log: /tmp/hs116a/e/engine.log
+clients: 2
+  panel (panel) on deck 1 · on air
+  panel.3 (panel) on deck 1 · on air
+panel: its own process, pid 7990, up 1 min 5 s, started again 1 time (it last ended by SIGKILL)
+the engine (pid 7937) has stopped

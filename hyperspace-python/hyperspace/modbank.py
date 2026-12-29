@@ -1,15 +1,15 @@
-"""A modulator bank — voices with stable ids, declared at runtime (plan 31 B).
+"""A modulator bank — voices with stable ids, declared at runtime.
 
 A bank is a row of like voices (the LFOs; the envelopes next) that the
 router steps inside its modulation pass and publishes as one source
 scheme. Voice `n` (1-based, its params ``<scheme>.<n>.<key>``) is the
 lane ``<scheme>:<n-1>`` — the address every route, Learn row and factory
 loadable patch already names (``lfo:0`` is LFO 1). Membership is loadable patch content
-and undoable, the rule plan 28 N1 set for the modifiers: ids are **one
+and undoable, as for the modifiers: ids are **one
 past the highest held this session** (`next_id`) and **never
 compact**, so removing LFO 2 leaves LFO 3 on ``lfo:2`` and a route left
 on a removed voice's lane — the top one's too — is never silently picked
-up by the next one added. The count is capped at `MAX` (decision 1: 16).
+up by the next one added. The count is capped at `MAX` (16).
 
 What the bank owns, and what a kind supplies:
 
@@ -35,12 +35,12 @@ What the bank owns, and what a kind supplies:
                LFO rule, lfo.py; the envelopes' fire with no `at`)
 
 A kind subclasses `Bank` and sets the class attributes — `SCHEME`,
-`LABEL`, `KEY`, `DEFAULT`, `REST`, `KNOBS`, `SHARED` — and `make`; the
+`LABEL`, `KEY`, `DEFAULT`, `FRESH`, `REST`, `KNOBS`, `SHARED` — and `make`; the
 router learns its scheme from `routing.BANKS` and steps an instance
 handed to `Router.use_bank`.
 
 A leaf: nothing here imports from the package — the registry and the
-router are duck-typed arguments (tests/test_modbank.py holds the rule).
+router are duck-typed arguments (tests/modulators/test_boundary.py holds the rule).
 """
 
 from __future__ import annotations
@@ -49,7 +49,7 @@ import math
 from collections.abc import Callable, Iterable
 from typing import Any, ClassVar
 
-MAX = 16          # voices a bank holds at most (plan 31 decision 1)
+MAX = 16          # voices a bank holds at most
 MAX_ID = 64       # the highest id a file may name: a hand-edited 10⁹ is no feed vector
 NAN = float("nan")
 
@@ -63,6 +63,7 @@ class Bank:
     LABEL = ""                     # a voice's name: "LFO" → "LFO 3"
     KEY = ""                       # the loadable patch's membership key: ``"lfos": [1, 2, 3, 4]``
     DEFAULT: tuple[int, ...] = ()  # the membership a file without `KEY` gets
+    FRESH: tuple[int, ...] | None = None  # a new patch's membership; None: `DEFAULT`
     REST = 0.0                     # where a lane rests (`Router.rests`)
     KNOBS: tuple[str, ...] = ()    # ``<scheme>.<n>.<knob>`` params that feed the voice's node
     SHARED: ClassVar[dict[str, str]] = {}  # bank-wide param id → the port it feeds on every voice
@@ -72,7 +73,7 @@ class Bank:
     stepped_at: float | None = None   # the t of the bank's last step
     high = 0                          # the meta controller's highest id ever held (`next_id`)
     serial = 0                        # moves on every membership change
-    # row 563 (2026-11-02): told on every membership change — the loadable patch
+    # told on every membership change — the loadable patch
     # points it at `LoadedPatch.settle_groups`, so a voice removed by any road
     # leaves its GRAPH group in the same call
     on_change: Callable[[], None] | None = None
@@ -183,6 +184,13 @@ class Bank:
         """The membership as a loadable patch holds it."""
         return self.ids()
 
+    @classmethod
+    def fresh(cls) -> list[int]:
+        """The membership a new patch starts with (`FRESH`, else `DEFAULT`).
+        `DEFAULT` stays what a file without `KEY` means, so a file saved
+        before a kind's fresh membership changed keeps its voices."""
+        return list(cls.DEFAULT if cls.FRESH is None else cls.FRESH)
+
     def set(self, ids: Iterable[int]) -> list[str]:
         """The membership becomes `ids` (a loadable patch load, an undo): voices not
         in it go, missing ones come fresh at their defaults, the ones in
@@ -228,6 +236,21 @@ class Bank:
         """Voice `n`'s param prefix: ``lfo.3.``."""
         return f"{self.SCHEME}.{n}."
 
+    def fresh_values(self, ids) -> dict[str, Any]:
+        """{id: value} for those of `ids` that are a voice's knobs: the values a
+        fresh voice is declared with (`make`), whatever the live voice holds
+        now. Declared onto a registry of their own, never `reg`."""
+        if self.reg is None or self.declare is None:
+            return {}
+        want = set(ids)
+        out: dict[str, Any] = {}
+        for n in sorted({int(k.split(".")[1]) for k in want
+                         if k.startswith(f"{self.SCHEME}.") and k.split(".")[1].isdecimal()}):
+            scratch = type(self.reg)()
+            self.declare(scratch, n, self.make())
+            out.update((k, v) for k, v in scratch.snapshot().items() if k in want)
+        return out
+
     def bind(self, reg, declare: Callable[[Any, int, Any], None]) -> None:
         """The registry voices declare onto, and the kind's `declare(reg, n,
         voice)`: from now on an add declares, a remove drops. Every voice
@@ -262,6 +285,7 @@ class Bank:
         """The frame's start for the bank, before any voice steps:
         `outputs` becomes this frame's list (last frame's values until each
         voice steps). A kind with a held gesture lands it here, then calls this."""
+        self.begun_at = t
         if len(self.outputs) != self.width:
             self._resize()
         self.outputs = list(self.outputs)

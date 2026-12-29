@@ -1,8 +1,7 @@
 """Idle effects: the whole-desk animations `idle_lights` can play.
 
-Dylan's APC40 screensavers (2026-11-16, first as a standalone demo), made
-patterns of the one idle system: each one treats every light of a set as a
-pixel at its place on the device (`Light.x`, `Light.y`), so a ring crosses
+Each one treats every light of a set as a pixel at its place on the device
+(`Light.x`, `Light.y`), so a ring crosses
 the clip grid and the button rows below it together. An effect gives each
 light a level (0..1) and a colour name ("green", "yellow", "red") or None;
 `Light.show` turns that into what the light can show: a light with
@@ -13,7 +12,7 @@ on a one-colour device (the DDJ-FLX4): it reads as shapes, not colours.
 Where an effect is centred comes from the set itself: the middle of the
 lights that show colour (the APC40's clip grid), else of all of them.
 
-What the APC40 can show, measured by Dylan on the desk (2026-11-16): the
+What the APC40 can show, measured on the desk: the
 clip grid is the one colour screen (off, green, yellow, red; no brightness
 levels); every other button is one colour, on or off; it takes ~25 000 LED
 messages a second, so `idle_lights.FPS` is no strain. The knob rings are not

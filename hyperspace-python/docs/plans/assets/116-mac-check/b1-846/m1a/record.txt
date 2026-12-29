@@ -1,0 +1,2 @@
+recording output 1 for 60 s
+saved /private/tmp/hs116a/lib/recordings/hyperspace-hd-20261223-181036.mp4 (01:00)

@@ -23,19 +23,26 @@ In Claude Code, `/deep-review` runs this review on the current branch
 - **A saved id or key is part of a file format.** The same applies to any
   change in a stored value's units. Ids and keys means:
   - a `persist=True` param's id;
-  - a key in a loadable patch, patch, show or `bindings.json`.
+  - a key in a loadable patch or a patch (a group's analyzer ids among them:
+    patches' rows name them, `lane@kick:2`);
+  - a key in one of `machine.json`'s namespaces: the meta controller's
+    (`meta`, its rows `meta.desk` among them) and this Mac's device settings
+    (`devices`).
 
   Renaming or removing one needs three things:
   - a mapping that reads an old file as it was;
   - a backup before the first rewrite, per CHECKPOINT: "a change to a file
     format backs the old file up before the first rewrite". Follow the
-    pattern in `routing.backup` and `Project.write`.
+    pattern in `tools/migrate_library.py:backup` and
+    `tools/migration/bindings.py:backup`.
   - a test that opens an old file end to end, not only a unit test of the
     converter.
 
-  Shows store every persisted shared meta param, so renaming a shared meta param
-  reaches every saved show. PR #289 renamed the stick spring's
-  `desk.pad.hz` to `desk.pad.duration` and was caught here.
+  Each Mac's meta controller (`machine.json`'s `meta.values`) stores every
+  persisted shared meta param, so renaming a shared meta param reaches every
+  Mac's saved state, and the migration must lift it there too. PR #289
+  renamed the stick spring's `desk.pad.hz` to `desk.pad.duration` and was
+  caught here.
 - **What a build from before makes of a file this branch writes.** Either
   bump the schema, or add a DECISIONS row saying why not. The precedent
   for "why not" is that both Macs sharing a library run one build.
@@ -51,6 +58,13 @@ In Claude Code, `/deep-review` runs this review on the current branch
     fine.
   - Leaves import nothing from the package.
 - A new module goes into `hotreload.MODULES` in dependency order.
+- **No retired primitive comes back.** Nothing outside `tools/migrate_library.py`
+  and `tools/migration/` reads, writes or names a retired file (the list is in
+  the root [`CLAUDE.md`](CLAUDE.md) and ARCHITECTURE), and nothing rebuilds
+  one under a new name: a list of devices on disk, a per-Mac on/off, a Save for
+  the meta controller, a document of state beside the patch. New state goes
+  where ARCHITECTURE says: the meta controller, the patch, a device setting, or
+  a group. A new device type is a catalog record from a real probe.
 - A decision the owner made gets a DECISIONS row.
 - ARCHITECTURE's component table names new public functions.
 
@@ -58,6 +72,10 @@ In Claude Code, `/deep-review` runs this review on the current branch
 
 - **Per-frame code** (anything the panel or the frame runs every frame)
   does no scans of a whole history and no cache rebuilds.
+- **A change that can cost time comes with numbers**: `tools/bench.py --ref main`
+  for the engine and the panel, `tools/bench_hw.py --ref main` on the show Mac
+  for the dream, Vision, cameras, Syphon and recording (ENGINEERING §16,
+  "Benchmarks"). Where it could not be run, the PR says so.
 - **Module-level caches** survive their module being reloaded.
 - **New fields on live objects** (a dataclass held across frames) don't
   reach those objects by hot reload. When a branch adds them, the PR says
@@ -68,7 +86,7 @@ In Claude Code, `/deep-review` runs this review on the current branch
 - **A section stays inside the pane; it may scroll down.** There are no
   pages (plan 49): a section scrolls in its body, and no control passes the
   pane's right edge beside the canvas at `SIDE_MIN` and `SIDE_W` or in the
-  narrow band (`tests/test_ui_pane.py::test_every_section_focused_lands_in_view_and_inside_the_pane`,
+  narrow band (`tests/panel/test_pane_fit.py::test_every_section_stays_inside_the_pane_at_every_layout`,
   which checks controls, so look at long text as well).
 - **Widgets fit their narrowest width.** A widget fits the narrowest place
   it is drawn, such as GRAPH's side pane.
@@ -88,6 +106,24 @@ In Claude Code, `/deep-review` runs this review on the current branch
   the code said either number was wrong, because no number said what it was.
   The fix is not better constants; it is not writing constants
   (`hyperspace/dkit/box.py`, `hyperspace/dkit/tokens.py:SPACE`).
+
+## Comments, tests and fixtures
+
+Per the root [`CLAUDE.md`](CLAUDE.md):
+
+- **No history in code.** Comments, docstrings, test names and fixtures
+  carry no plan numbers, register rows, PR numbers, dates, or notes to
+  future agents. `tools/prose_audit.py check` catches the marked ones. Look
+  for unmarked ones too: a paragraph arguing why the code is allowed to be
+  the way it is.
+- **A shortcut goes in `DEBT.md`.** A change that takes a shortcut adds a
+  DEBT entry and at most a `# DEBT: <slug>` pointer at the site. A
+  justification written into the source is a finding.
+- **Plans are not authority.** "Plan N said so" is not a reason a change is
+  right. The reason is ARCHITECTURE, DECISIONS or the behaviour itself. If a
+  plan's intent is still in force, it belongs in DECISIONS.
+- **Fixtures are data, and small.** A large new fixture comes with the tool
+  that generates it, or a reason it can't be generated.
 
 ## The base
 

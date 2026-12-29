@@ -1,6 +1,6 @@
 ---
 name: drive-the-app
-description: See a Hyperspace change working without a person at the rig — render frames offscreen, drive the real panel with the mouse and keys by control id, capture both windows, cut a demo video. Use when asked to demo, screenshot, record or check by eye a change to the renderer or the panel, in a cloud session or on the Mac.
+description: See a Hyperspace change working without a person at the Mac — render frames offscreen, drive the real panel with the mouse and keys by control id, capture both windows, cut a demo video. Use when asked to demo, screenshot, record or check by eye a change to the renderer or the panel, in a cloud session or on the Mac.
 ---
 
 # Drive the app
@@ -35,17 +35,17 @@ yourself, at the video's frame rate.
 
 ## 2. A panel control in a test: `tests/ui_driver.py`
 
-The headless rig (`tests/test_ui_shell.build_rig`) plus a `Driver`:
+The headless rig (`tests/support/ui_shell.build_rig`) plus a `Driver`:
 
 ```python
-d = Driver(step=lambda: frame(r.panel, "view"))
+d = Driver(step=lambda: shape_frame(r.panel))   # the shape node selected: its panel
 d.record(monkeypatch.setattr)            # notes every widget's rect by its id
 d.run(d.click("view.inst_fit"), d.park())
 d.run(d.pick("view.inst_layout", NAMES.index("FCC")))
 d.run(d.enter("view.instances", 12))
 ```
 
-`tests/test_ui_driver.py` is the worked example. Prefer it to a new
+`tests/panel/test_widgets_write_the_base.py` is the worked example. Prefer it to a new
 `_click` helper and a hand-wrapped widget in a test file.
 
 ## 3. The whole app: `tools/app_driver.py`
@@ -54,11 +54,47 @@ d.run(d.enter("view.instances", 12))
 uv run python tools/app_driver.py tools/drive_instances.py --out <scratch>/run
 ```
 
-The real app, a script of the same `Driver` actions stepped once a frame by
-the app's own loop; every 2nd frame of each window lands in
-`<out>/<window>/NNNNN.png`, with `frames.json` (frame, window, mouse — imgui
-draws no cursor, so overlay one from it). `tools/drive_instances.py` is the
-worked example.
+An engine (`--engine --no-panel`, a runtime folder of its own) and a panel
+process, the two as they run for a person. A script `script(d, panel, h)` of
+the same `Driver` actions is stepped once a panel frame; every 2nd frame of
+each window lands in `<out>/<window>/NNNNN.png` (the panel's `controls`, the
+engine's output windows, each numbered by its own process), with `frames.json`
+(frame, window, mouse — imgui draws no cursor, so overlay one from it) and
+`report.json`. `tools/drive_instances.py` is the worked example.
+
+- **Edit as a panel does**: `yield from h.set(pid, value)`, `h.add(kind)`,
+  `h.wire`, `h.unwire`, `h.load(name)`, `h.send(Command(...))`.
+- **What only the engine can do** (a stand-in device, a pilot that writes
+  every frame, a check of engine state) is a function `fn(e, ...)` of the same
+  script file: `got = yield from h.engine("fn", ...)` runs it in the engine's
+  process after a frame (`e.host` is `app.Host`, `e.state` lasts the run), and
+  a generator is stepped once a frame. `h.start` does not wait for it.
+  `tools/drive_node_mode.py` and `drive_flight.py` show it.
+- `uv run python tools/control_shots.py [--mod | --bands | --hands] --out <dir>`
+  pictures each page of the panel.
+- Off macOS there is no Syphon: the panel draws a checkerboard where it shows
+  the engine's pictures (backdrop, thumbnails, inset). The engine's window
+  frames are the real picture.
+
+## 4. A panel on an engine that runs: `tools/panel_harness.py`
+
+```sh
+uv run hyperspace engine start
+uv run python tools/panel_harness.py tools/drive_panel_pages.py --out <scratch>/pages
+uv run hyperspace engine stop
+```
+
+The same harness and `script(d, panel, h)`, joining the engine that runs,
+beside its own panel: `h`'s `section`, `select`, `chord`, `shot` and `watch`
+(what flickers), with timings in `report.json`. Use it for first opens, reads
+that block and pictures that drop out on a running show's engine.
+
+- It joins that engine, with this user's library. Look, don't edit,
+  unless the engine is one you started on a home of your own
+  (`HYPERSPACE_HOME`, `HYPERSPACE_ENGINE`).
+- A real window on the primary screen: ask before opening one on a Mac in use.
+- A chord goes to the panel's key reader, past macOS. A file drop and a native
+  dialog are not driven.
 
 ## Driving rules
 
@@ -67,11 +103,13 @@ worked example.
   view's chip is `pane.<key>`, the sections menu's chip `pane.sections`
   (its rows are `pane.<key>` too, once it is open). A missing id raises with what was
   drawn: read it, it names the right one.
-- **There are no pages** (plan 49): GRAPH is always drawn and the rest are
+- **There are no pages**: GRAPH is always drawn and the rest are
   sections of its side pane, shown one at a time.
-  `panel.reg["ui.page"].set(PAGE_KEYS.index("view"))` shows one (GRAPH's
-  slot is the selection); do that a frame or two before looking for its
-  controls. A body can be taller than the pane: the
+  `panel.go_page(PAGE_KEYS.index("seq"))` shows one (GRAPH's
+  slot is the selection); a node's panel is the selection, so
+  `panel.select_graph_node("render:shape.1")` shows the shape's (its
+  transform, spin, look, fractal and copies). Do that a frame or two
+  before looking for its controls. A body can be taller than the pane: the
   driver's actions scroll a control into view first (`Driver.reveal`).
 - **Menus and exact values by keyboard**: `pick` opens a combo and walks
   it with the arrow keys; `enter` Ctrl+clicks a slider and types (Cmd on a
@@ -84,13 +122,25 @@ worked example.
 
 ## A known start
 
-- `app_driver.py` makes a fresh home seeded with the test corpus (the
-  party show opens) and a config with no devices and no dream. An empty
-  home (`--empty`) opens an unwired preset: the output is black, by design.
-- A show or preset brings its own camera: set `camera.zoom`, `yaw`,
-  `pitch`, `pan` in the script before judging framing (a show left zoom at
-  1.3 once and cropped every fitted field in a demo).
-- Load another preset with `panel.library.loaded_patch.load(name)`.
+- `app_driver.py` makes a fresh home (`--home` keeps one) whose
+  `machine.json` names an empty library, `<home>/library`, and turns the
+  dream off. Its meta controller has no devices of its own (no bridge, OSC,
+  MIDI-out or recorded cloud). Devices are detected, never configured: the
+  app lists whatever the buses report, which is nothing in a cloud session
+  and whatever is plugged in on the Mac. A Leap is never listed, so no hands
+  run.
+- An empty library opens the default patch: a tesseract turning in the
+  scene, no node placed on the canvas. A script loads or builds the patch
+  it shows.
+- To give a run a device the buses don't report, write it into the home
+  before the run, with the app closed: a recorded point cloud is an entry
+  of `meta.clouds` in `<home>/machine.json` (`tools/drive_body.py --home
+  <home>` writes one); a stand-in controller is set up in the engine's
+  process by one of the script's engine functions
+  (`tools/drive_players.py`, `drive_node_mode_pad.py`).
+- A loadable patch brings its own placement: set `shape.1.scale`, `yaw`,
+  `pitch`, `position.x` / `.y` in the script before judging framing.
+- Load a loadable patch with `yield from h.load(name)`.
 
 ## A video
 
@@ -108,7 +158,7 @@ videos out of the repository — send the file to the person.
 ## What a headless run cannot tell you
 
 - **Speed.** Off the Mac, GL is Mesa's software rasteriser: the app's FPS
-  readout (~20) and `PassTimer`'s GPU times say nothing about the rig.
+  readout (~20) and `PassTimer`'s GPU times say nothing about the show Mac.
   Measure CPU-side cost by stubbing the draw calls; leave frame rate to a
   hand check on the Mac (`docs/TESTING-GUIDE.md`).
 - **Golden frames** run on "Apple M3 Max" only and skip elsewhere.
@@ -119,11 +169,9 @@ videos out of the repository — send the file to the person.
   by label — but from Python only under imgui-bundle's own runners
   (HelloImGui, ImmApp): its scripts run on a second thread and need the GIL
   handed over from C++. Started from the app's own GLFW loop it deadlocks
-  in the first `new_frame` (tried 2026-10-30). `ui_driver` is the
-  stand-in.
-- **Coordinates and feedback loops on sliders**, the way demos were driven
-  before `ui_driver`: they miss by a row, overshoot, and break when the
-  layout moves.
+  in the first `new_frame`. `ui_driver` is the stand-in.
+- **Coordinates and feedback loops on sliders**: they miss by a row,
+  overshoot, and break when the layout moves.
 
 ## A demo of an effect
 

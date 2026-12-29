@@ -1,0 +1,57 @@
+[
+ {
+  "cell": "loop:idle",
+  "frames": 299,
+  "interval": "16.7 / 19.9 / 20.4",
+  "late": "0.0 %",
+  "motion": "13.3 / 16.7 / 17.4",
+  "params": "13.3 / 16.7 / 17.4",
+  "cpu": "5.3",
+  "read": "\u2013",
+  "schedule": ""
+ },
+ {
+  "cell": "loop:worker",
+  "frames": 299,
+  "interval": "16.7 / 21.1 / 22.5",
+  "late": "0.0 %",
+  "motion": "13.8 / 18.8 / 19.3",
+  "params": "13.8 / 18.8 / 19.3",
+  "cpu": "5.4",
+  "read": "\u2013",
+  "schedule": ""
+ },
+ {
+  "cell": "loop:hog",
+  "frames": 299,
+  "interval": "16.7 / 20.8 / 22.6",
+  "late": "0.0 %",
+  "motion": "13.6 / 18.4 / 19.2",
+  "params": "13.6 / 18.4 / 19.2",
+  "cpu": "5.3",
+  "read": "\u2013",
+  "schedule": ""
+ },
+ {
+  "cell": "loop:hold",
+  "frames": 299,
+  "interval": "16.6 / 20.6 / 22.2",
+  "late": "0.0 %",
+  "motion": "14.9 / 19.5 / 19.9",
+  "params": "14.9 / 19.5 / 19.9",
+  "cpu": "5.8",
+  "read": "\u2013",
+  "schedule": ""
+ },
+ {
+  "cell": "loop:stall",
+  "frames": 299,
+  "interval": "16.4 / 28.9 / 32.6",
+  "late": "3.0 %",
+  "motion": "14.7 / 27.5 / 29.4",
+  "params": "14.7 / 27.5 / 29.4",
+  "cpu": "5.8",
+  "read": "\u2013",
+  "schedule": ""
+ }
+]

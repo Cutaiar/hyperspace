@@ -1,0 +1,112 @@
+[
+ {
+  "cell": "loop:idle",
+  "frames": 897,
+  "interval": "16.6 / 20.8 / 26.0",
+  "late": "0.1 %",
+  "motion": "14.3 / 19.0 / 23.3",
+  "params": "14.3 / 19.0 / 23.3",
+  "cpu": "5.4",
+  "read": "\u2013",
+  "schedule": ""
+ },
+ {
+  "cell": "carry:idle",
+  "frames": 900,
+  "interval": "16.7 / 18.7 / 20.8",
+  "late": "0.0 %",
+  "motion": "9.1 / 11.0 / 12.5",
+  "params": "23.6 / 25.8 / 26.9",
+  "cpu": "2.2",
+  "read": "\u2013",
+  "schedule": ""
+ },
+ {
+  "cell": "loop:worker",
+  "frames": 837,
+  "interval": "17.6 / 24.6 / 28.1",
+  "late": "0.5 %",
+  "motion": "17.7 / 24.6 / 28.1",
+  "params": "17.7 / 24.6 / 28.1",
+  "cpu": "5.7",
+  "read": "\u2013",
+  "schedule": ""
+ },
+ {
+  "cell": "carry:worker",
+  "frames": 900,
+  "interval": "16.7 / 19.4 / 23.1",
+  "late": "0.0 %",
+  "motion": "8.9 / 11.3 / 14.5",
+  "params": "21.4 / 24.1 / 27.8",
+  "cpu": "2.1",
+  "read": "\u2013",
+  "schedule": ""
+ },
+ {
+  "cell": "loop:hog",
+  "frames": 25,
+  "interval": "553.5 / 664.6 / 664.6",
+  "late": "100.0 %",
+  "motion": "553.5 / 659.4 / 659.4",
+  "params": "553.5 / 659.4 / 659.4",
+  "cpu": "16.4",
+  "read": "\u2013",
+  "schedule": ""
+ },
+ {
+  "cell": "carry:hog",
+  "frames": 901,
+  "interval": "16.7 / 21.4 / 29.4",
+  "late": "0.1 %",
+  "motion": "9.0 / 13.5 / 21.1",
+  "params": "29.5 / 35.9 / 49.5",
+  "cpu": "2.2",
+  "read": "\u2013",
+  "schedule": ""
+ },
+ {
+  "cell": "loop:hold",
+  "frames": 893,
+  "interval": "15.0 / 77.6 / 81.5",
+  "late": "2.7 %",
+  "motion": "14.5 / 76.1 / 79.3",
+  "params": "14.5 / 76.1 / 79.3",
+  "cpu": "5.4",
+  "read": "\u2013",
+  "schedule": ""
+ },
+ {
+  "cell": "carry:hold",
+  "frames": 907,
+  "interval": "16.6 / 18.8 / 20.9",
+  "late": "0.0 %",
+  "motion": "9.0 / 11.2 / 12.6",
+  "params": "19.4 / 69.8 / 83.5",
+  "cpu": "2.2",
+  "read": "\u2013",
+  "schedule": ""
+ },
+ {
+  "cell": "loop:stall",
+  "frames": 897,
+  "interval": "16.3 / 30.4 / 36.2",
+  "late": "3.0 %",
+  "motion": "14.7 / 28.7 / 35.0",
+  "params": "14.7 / 28.7 / 35.0",
+  "cpu": "5.6",
+  "read": "\u2013",
+  "schedule": ""
+ },
+ {
+  "cell": "carry:stall",
+  "frames": 900,
+  "interval": "16.7 / 18.7 / 19.4",
+  "late": "0.0 %",
+  "motion": "9.0 / 10.9 / 12.5",
+  "params": "23.9 / 26.0 / 27.9",
+  "cpu": "2.2",
+  "read": "\u2013",
+  "schedule": ""
+ }
+]

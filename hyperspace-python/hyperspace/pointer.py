@@ -1,4 +1,4 @@
-"""Which `Deck` a holder is on (plan 44 D5a, `deck.MetaController` owns them).
+"""Which `Deck` a holder is on (`deck.MetaController` owns them).
 
 A holder is whatever acts on a look: one controller (a device by its role), the
 keys, the mouse, the panel. Each has its own `Pointer`, so each can be moved on
@@ -6,7 +6,7 @@ its own, and it reads what it needs through it each time, never keeping a
 deck's object: a kept `Param` or table is how a loadable patch comes to affect another.
 
 `Through` is that read as a descriptor, for a holder whose handles tests and
-the app assign before there is anything to point at (`panel.reg = …`,
+the app assign before there is anything to point at (`library.reg = …`,
 `Host(reg=…)`). With no pointer it is a plain attribute; once the holder has
 one it reads the deck's field, and assigning raises, since the value would
 be ignored. It keeps its value in the instance's `__dict__` under its own name,

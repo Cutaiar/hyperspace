@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The pattern-input convention (plan 22 B1), offscreen: contact sheets.
+"""The pattern-input convention, offscreen: contact sheets.
 
 One sheet per mode: a row per input (SCALE … SPREAD), three tiles — the
 input at 0, at 1.0 and at 2.6, every other input at 1.0. Read down a
@@ -16,7 +16,7 @@ average of eight stills across half a second — 0 is sharp, a fast
 pattern smears), and SPREAD shows four faces (0–3) side by side, which
 drift apart above 0.
 
-And a gallery (plan 22 B3): a row per mode, a column per passage —
+And a gallery: a row per mode, a column per passage —
 silence, quiet, medium (every band near nominal), loud, a kick transient
 with bright hats — with the bands as the analyzer would read them
 (`Renderer.bands`, which meter and pulse draw) and the eight inputs as
@@ -49,7 +49,7 @@ from hyperspace.bands import CEIL
 from hyperspace.patterns import INPUTS, MODES, N_INPUTS, SPEED, SPREAD, effect
 from hyperspace.render import Renderer
 from hyperspace.routing import PATTERN_DEPTH
-from hyperspace.view import ViewState
+from hyperspace.view import PATTERN, PatternState, ViewState
 
 OUT = ROOT / "docs" / "plans" / "assets" / "22-face-patterns"
 VALUES = (0.0, 1.0, 2.6)
@@ -62,7 +62,7 @@ def tile(r: Renderer, mode: int, k: int, v: float, t: float, n: int) -> np.ndarr
     """Mode `mode` with input `k` at `v` (the rest at 1.0), as an n² tile."""
     mods = [1.0] * N_INPUTS
     mods[k] = v
-    s = ViewState(pattern=mode, pattern_mod=mods)
+    s = ViewState(nodes={PATTERN: PatternState(mode=mode, mod=mods)})
     if k == SPEED:
         span, count = EXPOSURE
         acc = sum(r.pattern_tile(s, n, t + span * j / (count - 1), FID).astype(np.float32)
@@ -170,7 +170,7 @@ def gallery(r: Renderer, t: float, n: int) -> Image.Image:
         d.text((10, y + n // 2 + 2), MODES[mode].about[:44], fill=DIM, font=small)
         for c, (_, out, depth) in enumerate(PASSAGES):
             r.bands = tuple(o / CEIL for o in out)
-            s = ViewState(pattern=mode, pattern_mod=factory_inputs(out, depth))
+            s = ViewState(nodes={PATTERN: PatternState(mode=mode, mod=factory_inputs(out, depth))})
             img.paste(Image.fromarray(r.pattern_tile(s, n, t, FID)), (lw + c * (n + gap), y))
     r.bands = ()
     return img

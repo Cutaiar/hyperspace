@@ -1,8 +1,7 @@
-"""A display can come and go while the app runs (wave 5 SC3b, audit fault P6). The owner,
-2026-11-06: if a display "gets accidentally unplugged and then plugged back in, we cannot restart
-the app in order to pick up that change. It has to be hot-pluggable."
+"""A display can come and go while the app runs. A display unplugged
+and plugged back in is picked up without a restart.
 
-The picture rests on the root window (SC3a), so no display can take it. This keeps the windows
+The picture rests on the root window, so no display can take it. This keeps the windows
 in step with `displays.wanted(rows, screens)`, between frames. `Hotplug.between_frames` runs
 right after `glfw.poll_events`; the monitor callback, inside that poll, only raises a flag.
 
@@ -13,13 +12,13 @@ window's picture, and it never sets `should_close`. Every other window's `monito
 those are indices into a list that just changed. A slot whose first display went promotes its next
 (`Slot.win` and `switches` are the first display's).
 
-**It comes back within `HOLD_S`** (`[output] unplug_hold_s`): the same window, shown again where
+**It comes back within `HOLD_S`** (`output.unplug_hold_s`): the same window, shown again where
 it was, and everything as it was: a promoted display steps back, so the slot's first, its flips,
 `output.fullscreen`, the mouse and who paces are all what they were, and output 1's frame keeps
 its size meanwhile (`Root.hold_size`). A TV's HDMI re-sync costs a blank TV and no window. **It doesn't:** the window closes, in
 the one order: that window current, `Presenter.release`, destroy, `Pacer.choose`. GL makes a
 vertex array's number per context, so let go with the root current it can take the root's. (Apple's
-driver numbers them across the share group, so it can't here, as `test_hotplug` shows: the order
+driver numbers them across the share group, so it can't here, as `tests/devices/test_display_hotplug.py` shows: the order
 is for what GL says, not for what was measured.)
 **Later,** the job is on its row, by `placement.memory`: a new window, 35–38 ms on the main thread
 on this Mac, which is the hitch a display change costs. Nothing else here takes time.
@@ -37,12 +36,11 @@ up in a `finally`, so nothing holds a destroyed window, and it's tried again a s
 One that drops its link is a display gone, after the hold. A window is never closed for being
 covered or on a sleeping display.
 
-**A row's target acts at once when it's chosen on this Mac** (`DisplayList.chosen`). **What the
-other Mac chose waits** on a display showing something here, with a line and a button on the
-panel: a shared row must not move a window in a show because someone is setting up elsewhere and
-both have a "Built-in Retina Display". A row for a display that isn't here is taken as it comes.
+**A row's target acts at once when it's chosen** (`DisplayList.chosen`). A row for a display
+that isn't here is taken as it comes.
 
-**The control window** goes to one display and can't be hidden: it's the operator's only panel.
+**A control window** (`ctrl_win`; None, as `app.main` passes, is no window and
+none of this: DEBT panel-window-ignores-display-rows) goes to one display and can't be hidden: it's the operator's only panel.
 Its display gone, it stays where macOS put it for the hold, then moves to a display with no render
 on it, or floats over a render if none is free (`GlfwBackend.float_over_renders`, above a fullscreen
 render's level). It comes back when its row's display does. A window dragged by hand is left alone
@@ -84,7 +82,6 @@ REOPEN_S = 5.0      # a window that wouldn't open is tried again after this: eac
 
 TWINS = ("{} numbered by what each showed this run, not by where it sits. A restart numbers them "
          "left to right, and their jobs can swap.")
-OTHER_MAC = "The other Mac chose: "
 
 
 @dataclass
@@ -111,7 +108,7 @@ class Hotplug:
 
     changed = False     # the monitor callback's flag
 
-    def __init__(self, glfw: Any, run: Running, root: Root, ctrl_win: Any, main_output: Output, *,
+    def __init__(self, glfw: Any, run: Running, root: Root, ctrl_win: Any | None, main_output: Output, *,
                  seen: dict | None = None, hold_s: float = HOLD_S,
                  sizes: tuple[tuple[int, int], tuple[int, int]] = ((1280, 820), (2372, 900)),
                  title: str = "Hyperspace", overlay: bool = False,
@@ -178,7 +175,7 @@ class Hotplug:
         return [g.win for g in self.held]
 
     def away_spots(self) -> dict[str, tuple]:
-        """Where each window with none open now was, by its display's memory: for windows.json,
+        """Where each window with none open now was, by its display's memory: for this Mac's kept places (`placement.save`),
         as a display unplugged at a quit keeps its spot."""
         out = dict(self.gone_spots)
         for g in self.held:
@@ -252,7 +249,9 @@ class Hotplug:
             except Exception as e:  # noqa: BLE001
                 self._raised("pointing the keys and the mouse", e)
                 self._touched = True
-        self._try("the context", self.glfw.make_context_current, self.ctrl_win)  # what the loop has current
+        # what the loop has current
+        self._try("the context", self.glfw.make_context_current,
+                  self.root.win if self.ctrl_win is None else self.ctrl_win)
 
     def _keep_size(self) -> None:
         """A window of output 1's that outranks what it has now was its first a moment ago."""
@@ -292,7 +291,7 @@ class Hotplug:
             rect = None if out is None else out.windowed_rect()
             if out is not None and rect is not None:
                 self._rects[id(out.win)] = tuple(rect)
-        if self._ctrl_gone_at is not None or not self.screens:
+        if self.ctrl_win is None or self._ctrl_gone_at is not None or not self.screens:
             return
         g = self.glfw
         rect = (*g.get_window_pos(self.ctrl_win), *g.get_window_size(self.ctrl_win))
@@ -322,7 +321,7 @@ class Hotplug:
             if memory(held.display) in keys:
                 held.since = now        # a flap: its hold starts again from its last going
         self._follow()
-        if self._ctrl_on in keys:
+        if self._ctrl_on in keys or self.ctrl_win is None:
             self._ctrl_gone_at = None
         elif self._ctrl_gone_at is None:
             self._ctrl_gone_at = now
@@ -659,6 +658,8 @@ class Hotplug:
 
     def _control(self, want: Wanted, keys: dict[str, int], now: float, opened: set[str]) -> None:
         """Where it goes, if anywhere, and whether it has to float there."""
+        if self.ctrl_win is None:
+            return
         rendered = {memory(a.display if a is not None else sl.display) for sl, a in self._open_now()}
         free = [k for k in self._across(keys) if k not in rendered]
         row = memory(want.control.display) if want.control else None
@@ -728,21 +729,3 @@ class Hotplug:
         if twins:
             out.append(TWINS.format(" and ".join(twins) + (" is" if len(twins) == 1 else " are")))
         return out
-
-    def others_chose(self) -> list[tuple[str, str]]:
-        """(label, target) of each connected display the other Mac has chosen another target for,
-        which waits for `take_others`. Read while the output section is drawn."""
-        tags = self.run.labels(self.screens)
-        rows = dict(self.run.store.current)
-        for key in self.run.store.chosen:       # this Mac's own, a frame from being acted on
-            if key in self.acting:
-                rows[key] = self.acting[key]
-            else:
-                rows.pop(key, None)
-        now = wanted(rows, self.screens, tags).shown
-        was = wanted(self.acting, self.screens, tags).shown
-        return [(t, v) for t, v in now.items() if was.get(t, "") != v]
-
-    def take_others(self) -> None:
-        """The panel's button: what the other Mac chose, acted on now."""
-        self.run.store.chosen = (*self.run.store.chosen, *self.run.store.current)

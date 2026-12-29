@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CHANGE IN FOUR WORDS</title>
+<meta name="claude:search" content="TWO TO FOUR SENTENCES: what the page is, what it shows, how it looks.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* layout: one narrow column of seven numbered steps; each step is a heading, one caption line, one picture */
+:root{
+  color-scheme: dark;
+  --bg:#101216; --panel:#181b21; --line:#2a2f38; --ink:#eceef1; --muted:#98a1ad;
+  --picture:#35c9b5; --hands:#f0a23a; --gone:#ff7b72; --depth:#9c8cf0;
+  --display:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--display);font-size:17px;line-height:1.5}
+main{max-width:1060px;margin:0 auto;padding:40px 20px 72px;display:flex;flex-direction:column;gap:56px}
+header h1{font-size:clamp(30px,5vw,46px);line-height:1.08;margin:0 0 12px;font-weight:700;letter-spacing:-.01em;text-wrap:balance}
+header p{margin:0;color:var(--muted);max-width:62ch}
+.status{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.pill{font-size:13px;padding:4px 11px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.pill.ok{color:var(--picture);border-color:color-mix(in srgb,var(--picture) 45%,transparent)}
+section{display:flex;flex-direction:column;gap:14px}
+.head{display:flex;gap:14px;align-items:baseline}
+.n{font-family:var(--mono);font-size:14px;color:var(--bg);background:var(--ink);border-radius:6px;padding:1px 8px;flex:none}
+h2{font-size:clamp(21px,3vw,27px);line-height:1.2;margin:0;font-weight:600;text-wrap:balance}
+.cap{margin:0;color:var(--muted);max-width:65ch}
+.cap b{color:var(--ink);font-weight:600}
+code,.id{font-family:var(--mono);font-size:.86em;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:0 5px}
+figure{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.scroll{overflow-x:auto}
+figure svg{display:block;min-width:720px;width:100%;height:auto}
+.pair figure svg{min-width:0}
+figure img{display:block;max-width:100%;height:auto;margin:0 auto}
+figcaption{display:flex;gap:10px;align-items:center;padding:9px 14px;border-top:1px solid var(--line);font-size:13.5px;color:var(--muted)}
+.kind{font-family:var(--mono);font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;padding:1px 7px;border-radius:4px;border:1px solid var(--line);flex:none}
+.kind.real{color:var(--picture);border-color:color-mix(in srgb,var(--picture) 45%,transparent)}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.pair > *{min-width:0}
+.tagline{font-size:13px;font-family:var(--mono);text-transform:uppercase;letter-spacing:.06em;padding:10px 14px 0}
+.tagline.before{color:var(--gone)} .tagline.after{color:var(--picture)}
+.gesture{display:grid;grid-template-columns:250px auto 1fr;gap:16px;align-items:center}
+.gesture > *{min-width:0}
+.arrow{font-size:26px;color:var(--muted)}
+.menu{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.menu .cable{height:3px;background:var(--picture);border-radius:2px;margin:6px 0 14px;position:relative}
+.menu .cable::after{content:"right-click";position:absolute;right:0;top:-22px;font-size:12px;color:var(--muted)}
+.menu ul{list-style:none;margin:0;padding:6px;background:#0c0e11;border:1px solid var(--line);border-radius:8px;font-size:14.5px;display:flex;flex-direction:column;gap:2px}
+.menu li{padding:5px 9px;border-radius:5px;color:var(--muted);display:flex;justify-content:space-between}
+.menu li.on{background:color-mix(in srgb,var(--hands) 22%,transparent);color:var(--ink)}
+.menu li.sub{margin-left:18px}
+.withpane{display:grid;grid-template-columns:minmax(0,300px) 1fr;gap:20px;align-items:start}
+.withpane > *{min-width:0}
+.callouts{display:flex;flex-direction:column;gap:10px;margin:0;padding:0;list-style:none}
+.callouts li{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--hands);border-radius:8px;padding:10px 14px}
+.callouts span{display:block;color:var(--muted);font-size:14.5px}
+.moves{display:flex;flex-direction:column;gap:10px}
+.move{display:grid;grid-template-columns:1fr 28px 1.25fr;gap:12px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.move > *{min-width:0}
+.was{color:var(--gone)} .was s{text-decoration-thickness:2px}
+.was small,.now small{display:block;color:var(--muted);font-size:13.5px;text-decoration:none}
+.to{color:var(--muted);font-size:20px;text-align:center}
+.now{color:var(--ink)} .now b{color:var(--picture);font-weight:600}
+.files{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.files > *{min-width:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+.card h3{margin:0 0 6px;font-size:16px;font-weight:600}
+.card p{margin:0;color:var(--muted);font-size:14.5px}
+.check{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.check li{display:flex;gap:10px;align-items:flex-start;background:var(--panel);border:1px dashed var(--line);border-radius:10px;padding:11px 14px;font-size:15.5px}
+.box{width:16px;height:16px;border:2px solid var(--muted);border-radius:4px;flex:none;margin-top:4px}
+footer{color:var(--muted);font-size:14px;border-top:1px solid var(--line);padding-top:18px}
+@media (max-width:720px){
+  .pair,.files,.check,.withpane{grid-template-columns:1fr}
+  .gesture{grid-template-columns:1fr}.arrow{transform:rotate(90deg);justify-self:center}
+  .move{grid-template-columns:1fr}.to{transform:rotate(90deg)}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>THE CHANGE AS ONE SENTENCE A PERSON WOULD SAY.</h1>
+  <p>HOW MANY PICTURES, AND THE ONE IDEA BEHIND THEM.</p>
+  <div class="status">
+    <span class="pill ok">WHERE IT IS: merged / open / not built</span>
+    <span class="pill">ANYTHING TO DO BEFORE USING IT</span>
+  </div>
+</header>
+
+<!-- before / after: two small diagrams side by side -->
+<section>
+  <div class="head"><span class="n">1</span><h2>What was removed</h2></div>
+  <p class="cap">ONE OR TWO SENTENCES.</p>
+  <div class="pair">
+    <figure><div class="tagline before">Before</div><div class="scroll" id="d-before"></div>
+      <figcaption><span class="kind">diagram</span>THE COUNT THAT CHANGED</figcaption></figure>
+    <figure><div class="tagline after">Now</div><div class="scroll" id="d-after"></div>
+      <figcaption><span class="kind">diagram</span>THE COUNT NOW</figcaption></figure>
+  </div>
+</section>
+
+<!-- a real screenshot, cropped to the part that matters -->
+<section>
+  <div class="head"><span class="n">2</span><h2>What it looks like now</h2></div>
+  <p class="cap">ONE SENTENCE.</p>
+  <figure><img src="shot.png" alt="WHAT THE SCREENSHOT SHOWS" width="1045" height="270">
+    <figcaption><span class="kind real">real app</span>WHERE AND HOW IT WAS CAPTURED</figcaption></figure>
+</section>
+
+<!-- a screenshot of a pane beside callouts that name its parts -->
+<section>
+  <div class="head"><span class="n">3</span><h2>Where the controls are</h2></div>
+  <div class="withpane">
+    <figure><img src="pane.png" alt="" width="300" height="393"><figcaption><span class="kind real">real app</span>Side pane</figcaption></figure>
+    <ul class="callouts"><li><b>CONTROL</b><span>WHAT IT DOES NOW.</span></li></ul>
+  </div>
+</section>
+
+<!-- was → now: one row per thing that moved -->
+<section>
+  <div class="head"><span class="n">4</span><h2>What replaced each old thing</h2></div>
+  <div class="moves">
+    <div class="move"><div class="was"><s>THE OLD THING</s><small><code>its.id</code></small></div><div class="to">→</div><div class="now"><b>THE NEW THING</b><small>THE CONSEQUENCE, IF ANY.</small></div></div>
+  </div>
+</section>
+
+<!-- unnumbered: what the reader must do -->
+<section>
+  <div class="head"><span class="n">+</span><h2>What you need to do</h2></div>
+  <ul class="check"><li><span class="box"></span>A CHECK ONLY A PERSON CAN DO.</li></ul>
+</section>
+
+<footer>WHICH PICTURES ARE DRAWINGS AND WHICH ARE SCREENSHOTS, AND WHAT THE PAGE DOES NOT KNOW.</footer>
+</main>
+
+<script>
+// draw(el, width, height, nodes, cables, texts): one node diagram into #el.
+//   node  {id, x, y, t: title, col: header colour, ins: [[name, type, removed?]], outs: [[name, type]], w?, hot?}
+//   cable ["<id>.o.<port>", "<id>.i.<port>", type, style?]   style: "bus" dashed, "x" dashed red (removed)
+//   text  {x, y, s, fill?, size?, bold?, anchor?}
+// A port with an empty name ("") is an unnamed pin. Types pick the cable colour (C).
+const C={image:"#35c9b5",geo:"#f0a23a",depth:"#9c8cf0",cam:"#6aa8ff"};
+const W=168,H=28,R=24;
+const G="#5a3f17",P="#12403b",O="#2c3644",GR="#6b4a14";
+function draw(el,w,h,nodes,cables,texts){
+  const pos={};let s="",ns="";
+  for(const n of nodes){
+    const rows=Math.max(n.ins.length,n.outs.length,1),hh=H+rows*R+8,w0=n.w||W;
+    ns+=`<g><rect x="${n.x}" y="${n.y}" width="${w0}" height="${hh}" rx="8" fill="#1d2127" stroke="${n.hot?'#f0a23a':'#4a525e'}" stroke-width="${n.hot?2.5:1.2}"/>`+
+      `<path d="M${n.x} ${n.y+H} v-${H-8} a8 8 0 0 1 8 -8 h${w0-16} a8 8 0 0 1 8 8 v${H-8} z" fill="${n.col}"/>`+
+      `<text x="${n.x+10}" y="${n.y+19}" fill="#fff" font-size="14" font-weight="600">${n.t}</text>`;
+    n.ins.forEach((p,i)=>{const[name,typ,x]=p,y=n.y+H+14+i*R;pos[n.id+".i."+name]=[n.x,y];
+      ns+=`<circle cx="${n.x}" cy="${y}" r="5.5" fill="${x?'#1d2127':C[typ]}" stroke="${x?'#ff7b72':'none'}" stroke-width="2"/>`+
+          `<text x="${n.x+12}" y="${y+5}" fill="${x?'#ff7b72':'#c5ccd3'}" font-size="13" ${x?'text-decoration="line-through"':''}>${name}</text>`});
+    n.outs.forEach((p,i)=>{const[name,typ]=p,y=n.y+H+14+i*R;pos[n.id+".o."+name]=[n.x+w0,y];
+      ns+=`<circle cx="${n.x+w0}" cy="${y}" r="5.5" fill="${C[typ]}"/><text x="${n.x+w0-12}" y="${y+5}" fill="#c5ccd3" font-size="13" text-anchor="end">${name}</text>`});
+    ns+="</g>";}
+  for(const c of cables){const a=pos[c[0]],b=pos[c[1]];if(!a||!b)continue;
+    const dx=Math.max(40,Math.abs(b[0]-a[0])*0.5);
+    s+=`<path d="M${a[0]} ${a[1]} C${a[0]+dx} ${a[1]} ${b[0]-dx} ${b[1]} ${b[0]} ${b[1]}" fill="none" stroke="${c[3]=='x'?'#ff7b72':C[c[2]]}" stroke-width="${c[3]?2:3}" ${c[3]?'stroke-dasharray="6 5"':''} opacity="${c[3]=='x'?0.7:0.95}"/>`;}
+  let tx="";for(const t of (texts||[]))tx+=`<text x="${t.x}" y="${t.y}" fill="${t.fill||'#98a1ad'}" font-size="${t.size||14}" ${t.bold?'font-weight="600"':''} ${t.anchor?`text-anchor="${t.anchor}"`:''}>${t.s}</text>`;
+  document.getElementById(el).innerHTML=`<svg viewBox="0 0 ${w} ${h}" role="img" font-family="Figtree,system-ui,sans-serif">${s}${ns}${tx}</svg>`;
+}
+
+const SCENE="#5a3f17", PICTURE="#12403b", OUTPUT="#2c3644";
+draw("d-before",520,200,[
+  {id:"a",x:24,y:30,t:"All outputs",col:OUTPUT,ins:[["image",'image'],["hands",'image',1]],outs:[["image",'image'],["hands",'image']]},
+  {id:"o",x:330,y:30,t:"Output 1",col:OUTPUT,ins:[["image",'image'],["hands",'image',1]],outs:[]}],
+  [["a.o.image","o.i.image","image","bus"],["a.o.hands","o.i.hands","image","x"]]);
+draw("d-after",520,200,[
+  {id:"a",x:24,y:66,t:"All outputs",col:OUTPUT,ins:[["image",'image']],outs:[["image",'image']]},
+  {id:"o",x:330,y:66,t:"Output 1",col:OUTPUT,ins:[["image",'image']],outs:[]}],
+  [["a.o.image","o.i.image","image","bus"]]);
+</script>
+</body>
+</html>

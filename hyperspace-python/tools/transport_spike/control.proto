@@ -1,0 +1,19 @@
+// gRPC carries the protocol's own encoded messages: `body` is one message
+// of hyperspace.control/1 as the codec writes it, so both transports move
+// the same bytes.
+syntax = "proto3";
+
+package hyperspace.control.v1;
+
+message Msg {
+  bytes body = 1;
+}
+
+service Control {
+  // hello, subscribe, batch: one request, one reply.
+  rpc Call(Msg) returns (Msg);
+  // Every event, in order.
+  rpc Events(Msg) returns (stream Msg);
+  // This session's fast feed, latest-wins.
+  rpc Feed(Msg) returns (stream Msg);
+}

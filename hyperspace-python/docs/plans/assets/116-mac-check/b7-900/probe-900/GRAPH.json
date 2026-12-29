@@ -1,0 +1,102 @@
+{
+  "panels": [
+    {
+      "of": "panel",
+      "panel": "panel.2",
+      "pid": 17910,
+      "heard_s": 0.4,
+      "said": [],
+      "frames": 187,
+      "current_ms": 15.821,
+      "mean_ms": 16.137,
+      "p50_ms": 16.598,
+      "p99_ms": 27.96,
+      "max_ms": 56.704,
+      "count": 187,
+      "over": {
+        "16.7": 86,
+        "20": 11,
+        "33.4": 1
+      },
+      "window_s": 3.018,
+      "loop_hz": 61.97,
+      "parts": {
+        "pace": {
+          "mean_ms": 10.468,
+          "max_ms": 18.173
+        },
+        "events": {
+          "mean_ms": 0.503,
+          "max_ms": 49.153
+        },
+        "wire": {
+          "mean_ms": 0.4,
+          "max_ms": 9.677
+        },
+        "pictures": {
+          "mean_ms": 0.315,
+          "max_ms": 5.145
+        },
+        "draw": {
+          "mean_ms": 3.646,
+          "max_ms": 5.931
+        },
+        "render": {
+          "mean_ms": 0.159,
+          "max_ms": 1.696
+        },
+        "swap": {
+          "mean_ms": 0.642,
+          "max_ms": 4.565
+        },
+        "other": {
+          "mean_ms": 0.004,
+          "max_ms": 0.034
+        }
+      },
+      "hitches": [
+        {
+          "ms": 56.7,
+          "ago_s": 3.0,
+          "part": "events",
+          "parts": {
+            "events": 49.2,
+            "draw": 3.5,
+            "wire": 0.2,
+            "render": 1.7,
+            "swap": 2.1
+          },
+          "cpu_ms": 29.1,
+          "preempted": 202,
+          "preempted_of": "process",
+          "frame_cpu_ms": 35.8,
+          "load": 3.2
+        },
+        {
+          "ms": 28.0,
+          "ago_s": 1.7,
+          "part": "wire",
+          "parts": {
+            "pace": 11.1,
+            "events": 0.1,
+            "draw": 5.0,
+            "wire": 9.7,
+            "pictures": 0.4,
+            "render": 0.4,
+            "swap": 1.2
+          },
+          "cpu_ms": 9.5,
+          "preempted": 0,
+          "preempted_of": "process",
+          "frame_cpu_ms": 15.7,
+          "load": 3.2
+        }
+      ],
+      "stalest": {
+        "read": "media_channels",
+        "age_s": 0.0
+      }
+    }
+  ],
+  "process": "none: this engine runs with no panel (--no-panel)"
+}

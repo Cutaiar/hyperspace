@@ -1,5 +1,5 @@
 """Idle lights on a real desk, without the app: the same `IdleLights` the app
-runs for a `[[devices]]` entry's ``idle`` (hyperspace/idle_lights.py), so
+runs for a desk's ``idle`` setting (hyperspace/idle_lights.py), so
 what plays here is what the app plays.
 
     uv run python tools/idle_lights_demo.py                # every pattern; a touch skips

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The right-click menu with a submenu open, as a PNG (plan 17 WP1, WP2).
+"""The right-click menu with a submenu open, as a PNG.
 
 Not the app: a **hidden** GLFW window with the panel drawn over the same
 headless objects `tools/undo_demo.py` builds — no render window, no MIDI
@@ -32,6 +32,7 @@ from imgui_bundle import imgui, implot
 from imgui_bundle.python_backends.glfw_backend import GlfwRenderer
 from OpenGL import GL
 from PIL import Image
+from support.local_client import local_client
 
 from hyperspace.app import CONTROL_SIZE
 from hyperspace.routing import Binding
@@ -41,11 +42,11 @@ OUT = Path(__file__).resolve().parents[1] / "docs" / "plans" / "assets" / "17-le
 
 # which shot: (the param whose menu opens, its page, the submenu to open, the file)
 SHOTS = {
-    "unbind": ("view.speed", "view", "Unbind", "menu-unbind.png"),
-    # plan 17 WP2: Learn desk and Learn hand ▸ left / right…
-    "learn": ("view.speed", "view", "Learn hand", "menu-learn.png"),
+    "unbind": ("shape.1.speed", "shape", "Unbind", "menu-unbind.png"),
+    # Learn desk and Learn hand ▸ left / right…
+    "learn": ("shape.1.speed", "shape", "Learn hand", "menu-learn.png"),
     # …and a learn armed for the left hand: the red frame and the footer's line (no menu)
-    "armed": ("view.speed", "view", None, "learn-armed.png"),
+    "armed": ("shape.1.speed", "shape", None, "learn-armed.png"),
 }
 
 
@@ -71,12 +72,16 @@ def main() -> None:
     impl = GlfwRenderer(win)
 
     r = demo.boot()
-    panel = Panel(r.control, r.audio, r.view, bank=r.lib.install, registry=r.reg,
+    panel = Panel(r.control, r.audio, bank=r.lib.meta_state, registry=r.reg,
                   library=r.lib)
-    panel.clock, panel.lfos, panel.router, panel.learn = r.clock, r.lfos, r.router, r.learn
+    panel.clock, panel.router, panel.learn, panel.view = r.clock, r.router, r.learn, r.view
     panel.hands, panel.hand_settings, panel.output = r.hands_io, r.settings, r.output
-    panel.midi, panel.undo = r.midi, r.undo
-    panel.reg["ui.page"].set(PAGE_KEYS.index(page))
+    panel.midi = r.midi
+    local_client(panel)
+    if page == "shape":                     # the shape's panel: its node selected
+        panel.select_graph_node("render:shape.1")
+    else:
+        panel.go_page(PAGE_KEYS.index(page))
     # Speed in TUMBLE has a knob and a hand route; an LFO route, off, beside them
     r.router.table.add(Binding("lfo:0", pid, "push", 0.3, enabled=False))
 

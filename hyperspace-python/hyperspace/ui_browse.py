@@ -1,227 +1,339 @@
 """Choosing a patch to load — a meta controller verb, so it lives on GRAPH's
-deck row (ui_graph._deck_row: deck · **load…** · copy on air to off air ·
-fade), not in the side pane.
+patch card (ui_graph._patch_block: the save block; **open** · new · playlist), not in
+the side pane.
 
-**load…** opens the patches' folder in Dear ImGui's file dialog
-(ImFileDialog, in imgui-bundle), on the folder the off-air deck's patch
-sits in: folders to step into, the path to step back up, a search field,
-new folder, rename and delete on a right-click, the library's folder
-pinned under Quick Access. A pick loads that patch onto the deck **off
-air**, by the pads' road (`DeckInstall.load_named`: refused while the
-crossfader is between its ends); the fade takes it on air. With no meta
-controller (a test's panel) it loads onto the panel's deck.
+**open** brings up the Mac's own file dialog (portable_file_dialogs, as MEDIA's
+and AUDIO's) on the folder the off-air deck's patch sits in. A pick loads that
+patch onto the deck **off air**, by the pads' road (the library's ``load`` with
+``off_air``, `DeckMetaState.load_named`: refused while the crossfader is between
+its ends); the fade takes it on air. With no meta controller (a test's panel)
+it loads onto the panel's deck.
 
-The dialog lists **files**, by file name (``party-tumble.json``), not
-patches by the name inside (``TUMBLE``): the pick is mapped back to the
-listed name (`Library.name_at`), and a file that is no patch of this
-library is refused in words. A file moved or a folder renamed there (or in
-Finder) is followed by the library (`Library._hand_moves`); its delete is
-the dialog's own, for good, never the app's trash.
+What the page knows of the library is the panel's client's: the folders, the
+name a file is listed by and the name a save would take (`PanelClient.files`,
+read when a dialog opens or answers), and whether a learned row takes the
+chord (`PanelClient.key_fires`); what it does is the library's verbs
+(``load``, ``save_as``), sent through the client. A refusal, and the page's own
+words (no dialog, a file that is no patch here, a place outside the library),
+go on the footer through the client (`PanelClient.warn`). The dialog itself is
+the panel's.
 
-ImFileDialog draws its icons through a texture loader that imgui-bundle
-sets only under its own runners, and has no Python name for. `_setup`
-calls the bundle's own setup function by its symbol, after the GL loader
-its textures need (`hello_imgui.init_gl_loader`, made for a host like this
-one). Where that fails — a wheel that does not export the symbol — the
-native dialog (portable_file_dialogs, as MEDIA's and AUDIO's) opens on the
-same folder and the pick is handled the same way.
+The dialog lists **files**, by file name (``party-tumble.json``), not patches
+by the name inside (``TUMBLE``): the pick is mapped back to the listed name
+(`Library.name_at`), and a file that is no patch of this library is refused in
+words. A file moved or a folder renamed in the dialog (or in Finder) is
+followed by the library (`Library._hand_moves`).
 
-`draw` runs every frame from `Panel._draw`: the dialog is a window of its
-own and must be drawn (and its answer taken) whatever GRAPH shows.
-`scrub` runs before the frame is rendered (app.py), for the reason it
-gives.
+The same dialog saves too: **save to** on the patch card's save rail opens
+it in save mode (`open_save`) on the folder of the patch the panel's deck
+holds, else the patches' folder (on the owner's Mac, the library is in Google
+Drive, so that is ``My Drive/Hyperspace/loadable``). The folder picked is the
+patch's folder (a new one made in the dialog too) and the file name typed its
+name, both read by the engine (`files` with ``at``: ``saves_as``, ``there``); a
+place outside the library's patches folder is refused in words, as a pick is,
+since no load, pad or list would find a patch there. A
+name that is free is `MetaState.save_named`'s new patch (`ui_loadable.save_named`);
+a file already there is the one the dialog asked to replace, so the deck is
+written over that patch and its old text goes to the trash (``save_as``,
+`Library.save_as`).
+
+⌘O (or Ctrl+O, as undo is on both) opens the load dialog from anywhere in
+the panel — the same ask as the chip, which stays the verb you can see.
+
+The pane's **patches** section holds a browser of the same patches as
+pictures (`ui_patch_browser`): a click on a tile sends the load a pick here
+sends (`load_named`).
+
+`draw` runs every frame from `Panel._draw`: the dialog answers on a later
+frame, and its answer must be taken whatever GRAPH shows.
 """
 
 from __future__ import annotations
 
-import ctypes
-import importlib
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 from imgui_bundle import imgui
 
-from .library import LOADABLE, LibraryError, loadable_dir
+from . import ui_client, ui_dialog, ui_nav
+from .libraryspec import LOADABLE
+from .surface import Command
+from .surface.refusal import FAILED
 
-KEY = "hyperspace.patches"            # ImFileDialog's key for this dialog
 TITLE = "Load a patch off air"
-LABEL = "load…"
-FILTER = "Patches (*.json){.json},.*"
-SETUP = "_Z30ImFileDialogSetupTextureLoaderv"    # ImFileDialogSetupTextureLoader()
+LABEL = "open"
+SAVE_TITLE = "Save the deck as a new patch"
+FILTER = ["Patches", "*.json"]
+KEY = "O"                  # ⌘O / Ctrl+O, from anywhere in the panel (`key_pressed`)
 TIP = ("Pick a patch from the library's folders: it loads on the deck off air, and the "
-       "fade takes it on air. Files are listed by file name; right-click in the list for "
-       "new folder, rename and delete (delete is for good)")
-
-_ifd: dict = {}       # {"ok": bool, "why": str} once `_setup` has run
-
-
-def _setup() -> bool:
-    """ImFileDialog's texture loader, set once (the module docstring);
-    False, with why in ``_ifd["why"]``, when it could not be."""
-    if "ok" not in _ifd:
-        try:
-            from imgui_bundle import hello_imgui
-            from imgui_bundle import im_file_dialog as _  # noqa: F401 — it is in this build
-
-            native = importlib.import_module("imgui_bundle._imgui_bundle")   # the one .so
-
-            if not hello_imgui.init_gl_loader():
-                raise RuntimeError("no GL loader in this imgui-bundle")
-            fn = getattr(ctypes.CDLL(native.__file__), SETUP)
-            fn.restype = None
-            fn()
-            _ifd.update(ok=True, why="")
-        except Exception as e:  # noqa: BLE001 — best effort: the native dialog stands in
-            _ifd.update(ok=False, why=f"{type(e).__name__}: {e}")
-    return _ifd["ok"]
+       "fade takes it on air. Files are listed by file name (⌘O or Ctrl+O)")
 
 
 def _state(panel) -> dict:
     st = getattr(panel, "_browse", None)
     if st is None:
-        st = panel._browse = {"open": None, "native": None}
+        st = panel._browse = {"native": None, "saving": False}
     return st
 
 
-def _target(panel):
-    """The library view of the deck a pick lands on: the deck off air's
-    (the meta controller's), else the panel's own."""
-    meta = getattr(panel, "meta", None)
-    where = meta.off_air_project() if meta is not None else None
-    return where.lib if where is not None else panel.library
+def _warn(panel, words: str) -> None:
+    client = ui_client.of(panel)
+    if client is not None:
+        client.warn(words)
 
 
-def start_dir(lib) -> Path:
-    """Where the dialog opens: the folder the deck's patch file is in,
-    else the patches' folder."""
-    base = loadable_dir(lib.home)
-    cur = lib.current(LOADABLE)
-    try:
-        path = lib.path_of(LOADABLE, cur) if cur else None
-    except (LibraryError, OSError):
-        path = None
-    return path.parent if path is not None and path.parent.is_dir() else base
+def _files(panel, *, off_air: bool = False, at: Path | None = None) -> dict | None:
+    """The loadable patches' files as the client reads them (`PanelClient.files`):
+    the deck off air's with `off_air`; None with no client or no library."""
+    client = ui_client.of(panel)
+    if client is None:
+        return None
+    return client.files(LOADABLE, off_air=off_air, at=None if at is None else str(at))
+
+
+def _send(panel, cmd: Command, label: str) -> None:
+    """A library verb through the panel's client: once it has landed, the
+    patches' list is read again; a refusal goes on the footer. What the
+    library refuses as it lands (a full disk, a bad file) it says on its own
+    lines."""
+    from . import ui_loadable
+
+    client = ui_client.of(panel)
+    if client is None:
+        return
+
+    def heard(reply) -> None:
+        ui_loadable.invalidate(panel, LOADABLE)
+        why = reply.refusal
+        if not reply.ok and why is not None and why.code != FAILED:
+            _warn(panel, why.words)
+    client.send(cmd, label=label, heard=heard)
 
 
 def is_open(panel) -> bool:
-    st = _state(panel)
-    return st["open"] is not None or st["native"] is not None
+    """A dialog is up, to load or to save."""
+    return _state(panel)["native"] is not None
+
+
+def is_loading(panel) -> bool:
+    """The dialog that is up is **open**'s (its chip is lit for it)."""
+    return is_open(panel) and not _state(panel).get("saving", False)
+
+
+def is_saving(panel) -> bool:
+    """The dialog that is up is **save to**'s."""
+    return is_open(panel) and _state(panel).get("saving", False)
 
 
 def open_patches(panel) -> None:
-    """Open the explorer on the patches (one at a time: a second ask while
-    one is up does nothing)."""
-    lib, st = panel.library, _state(panel)
-    if lib is None or is_open(panel):
+    """Open the dialog on the folder the off-air deck's patch file is in, else
+    the patches' folder (one at a time: a second ask while one is up does
+    nothing)."""
+    st = _state(panel)
+    if is_open(panel):
         return
-    where = start_dir(_target(panel))
-    if _setup():
-        from imgui_bundle import im_file_dialog as ifd
-
-        fd = ifd.FileDialog.instance()
-        base = str(loadable_dir(lib.home))
-        if base not in [str(f) for f in fd.get_favorites()]:
-            fd.add_favorite(base)
-        try:
-            if fd.open(KEY, TITLE, FILTER, False, str(where)):
-                st["open"] = KEY
-                return
-        except RuntimeError as e:           # an imgui assert, raised: the native one
-            _ifd.update(ok=False, why=str(e))
+    said = _files(panel, off_air=True)
+    if said is None:
+        return
+    st["saving"] = False
     try:
-        from imgui_bundle import portable_file_dialogs as pfd
-
-        st["native"] = pfd.open_file(TITLE, str(where), ["Patches", "*.json"])
+        st["native"] = ui_dialog.open_file(TITLE, said["folder"], FILTER)
     except Exception as e:  # noqa: BLE001 — a dialog is best effort
-        lib.say(warning=f"browse: no file dialog ({e})")
+        _warn(panel, f"browse: no file dialog ({e})")
+
+
+OPENERS = {"darwin": "open", "win32": "explorer"}     # what shows a folder; else xdg-open
+
+
+def reveal(panel, folder: str = "") -> None:
+    """Show the loadable patches' folder `folder` (``party/deep``; "": the
+    top) in the Mac's Finder, or the system's own file browser elsewhere.
+    A folder that is not under the library's own home (one of a shared
+    library's) shows the top. Nothing with no library; a failure is the
+    panel's warning."""
+    said = _files(panel)
+    if said is None:
+        return
+    home = Path(said["home"])
+    path = home / folder if folder else home
+    if not path.is_dir():
+        path = home
+    try:
+        subprocess.Popen([OPENERS.get(sys.platform, "xdg-open"), str(path)])
+    except OSError as e:
+        _warn(panel, f"could not show {path}: {e}")
+
+
+def open_save(panel) -> None:
+    """Open the dialog in save mode (see the module docstring): on the folder
+    of the patch the panel's deck holds, else the patches' folder, with no
+    prefilled name. One at a time, as `open_patches`."""
+    st = _state(panel)
+    if is_open(panel):
+        return
+    said = _files(panel)
+    if said is None:
+        return
+    st["saving"] = True
+    folder = said["folder"]
+    target = os.path.join(folder, "") if folder else ""
+    try:
+        st["native"] = ui_dialog.save_file(SAVE_TITLE, target, FILTER)
+    except Exception as e:  # noqa: BLE001 — a dialog is best effort
+        st["saving"] = False
+        _warn(panel, f"save: no file dialog ({e})")
+
+
+def held_now() -> frozenset[str]:
+    """The modifiers held, named as a key row names them (`routing.MODIFIERS`,
+    GLFW's: SUPER is ⌘). imgui swaps Ctrl and ⌘ at the queue where it is set
+    to a Mac's behaviours (`config_mac_osx_behaviors`), so they are swapped
+    back here — else a row on ⌘O would be read as one on Ctrl+O."""
+    io = imgui.get_io()
+    ctrl, sup = io.key_ctrl, io.key_super
+    if io.config_mac_osx_behaviors:
+        ctrl, sup = sup, ctrl
+    return frozenset(m for m, on in (("SHIFT", io.key_shift), ("SUPER", sup),
+                                     ("CONTROL", ctrl)) if on)
+
+
+def _row_on_key(panel, name: str = KEY) -> bool:
+    """Would the live table fire on this press of the key called `name` — by
+    its own rule, so a row on ⌘O takes ⌘O and leaves Ctrl+O, and a row on
+    bare O takes both (`PanelClient.key_fires`)? Asked only when the chord
+    is pressed: a row the owner learns onto the key is the owner's, and the
+    panel stands down for it, as GRAPH's keys do — and for a row of the
+    panel's own (`ui_nav.fires`), the chord settled over both."""
+    client = ui_client.of(panel)
+    if client is None:
+        return False
+    held = held_now()
+    mine = [m for n, m in ui_nav.key_chords(panel) if n == name]
+    return (client.key_fires(name, held, frozenset().union(*mine))
+            or ui_nav.fires(panel, name, held, client.key_chords()))
+
+
+def chord(panel, key, name: str, shift: bool = False) -> bool:
+    """⌘ or Ctrl with `key` (the key called `name`; with SHIFT too when
+    `shift`) pressed this frame, and nothing else wants it: what
+    `key_pressed` asks of ⌘O."""
+    io = imgui.get_io()
+    return (imgui.is_key_pressed(key, False)
+            and (io.key_super or io.key_ctrl)
+            and not io.key_alt and bool(io.key_shift) == shift
+            and not io.want_text_input
+            and not imgui.is_any_item_active()
+            and not imgui.is_popup_open("", imgui.PopupFlags_.any_popup_id)
+            and not _row_on_key(panel, name))
+
+
+def key_pressed(panel) -> bool:
+    """⌘O or Ctrl+O pressed this frame, and nothing else wants it: no text
+    field being typed in, no control active, no popup open, no other
+    modifier held, and nothing the live table fires on the press
+    (`_row_on_key`)."""
+    io = imgui.get_io()
+    return (imgui.is_key_pressed(imgui.Key.o, False)
+            and (io.key_super or io.key_ctrl)
+            and not (io.key_alt or io.key_shift)
+            and not io.want_text_input
+            and not imgui.is_any_item_active()
+            and not imgui.is_popup_open("", imgui.PopupFlags_.any_popup_id)
+            and not _row_on_key(panel))
 
 
 def draw(panel) -> None:
-    """Each frame: draw the dialog while it is up, and take its answer."""
+    """Each frame: open on ⌘O, and take the dialog's answer once it has one."""
+    if key_pressed(panel):
+        open_patches(panel)
     st = _state(panel)
-    if st["open"] is not None:
-        from imgui_bundle import im_file_dialog as ifd
-
-        fd = ifd.FileDialog.instance()
-        if fd.is_done(st["open"]):
-            picked = fd.get_result().path() if fd.has_result() else None
-            fd.close()
-            st["open"] = None
-            st["shut"] = True           # (`scrub` looks at this frame too)
-            if picked:
-                take(panel, Path(picked))
     native = st["native"]
     if native is not None and native.ready():
         st["native"] = None
-        picked = native.result()
+        picked = native.result()        # a list from open_file, a str from save_file
+        if isinstance(picked, str):
+            picked = [picked] if picked else []
         if picked:
-            take(panel, Path(picked[0]))
+            _answer(panel, Path(picked[0]))
 
 
-def scrub(panel, draw_data) -> int:
-    """Before the frame is rendered, while the dialog is up (and the frame
-    it shut): empty every draw command whose texture is no longer one, and
-    point it at a texture that is. ImFileDialog deletes a folder's icon
-    textures the moment another folder is opened — mid-frame, with rows
-    already drawn with them — and this renderer, unlike the C++ ones,
-    raises on binding a deleted texture (PyOpenGL checks every call, and it
-    binds for an empty command too): the app would stop on a double-click.
-    The icons are missing for that one frame. Returns how many it emptied.
-    Nothing is looked at with no dialog up."""
-    st = _state(panel)
-    if st["open"] is None and not st.pop("shut", False):
-        return 0
-    from OpenGL import GL
-
-    alive: dict[int, bool] = {}
-    good, dead = None, []
-    for cmds in draw_data.cmd_lists:
-        buf = cmds.cmd_buffer
-        for i in range(buf.size()):
-            cmd = buf[i]                # (by index: iterating hands out copies)
-            tex = int(cmd.tex_ref.get_tex_id())
-            if tex not in alive:
-                alive[tex] = bool(GL.glIsTexture(tex))
-            if not alive[tex]:
-                dead.append(cmd)
-            elif good is None:
-                good = cmd.tex_ref
-    for cmd in dead:
-        cmd.elem_count = 0
-        if good is not None:
-            cmd.tex_ref = good
-    return len(dead)
+def _answer(panel, path: Path) -> None:
+    if _state(panel).get("saving", False):
+        save_at(panel, path)
+    else:
+        take(panel, path)
 
 
 def take(panel, path: Path) -> str | None:
-    """Load the patch whose file is `path` and return its name; a file that
-    is no patch of this library is refused on the warning line."""
+    """Send the load of the patch whose file is `path` onto the deck off air
+    (``load`` with ``off_air``, landed or refused in the next frame, a refusal
+    said on the footer) and return the name sent; None for a file that is no
+    patch of this library, refused on the footer."""
+    said = _files(panel, off_air=True, at=path)
+    if said is None:
+        return None
+    name = said["at"]
+    if name is None:
+        _warn(panel, f"{path.name}: not a patch in this library — "
+                     f"its patches are under {said['home']}")
+        return None
+    load_named(panel, name)
+    return name
+
+
+def load_named(panel, name: str) -> None:
+    """Send the load of the patch listed as `name` onto the deck off air
+    (``load`` with ``off_air``, landed or refused in the next frame, a refusal
+    said on the footer): what a pick in the dialog sends, and a click on a
+    tile of the pane's browser (`ui_patch_browser`)."""
+    _send(panel, Command("load", LOADABLE, {"name": name, "off_air": True}), f"load {name}")
+
+
+def save_at(panel, path: Path) -> str | None:
+    """Save the panel's deck at `path`, picked in the save dialog: a new patch
+    where the name is free (`MetaState.save_named`), and over that patch where a
+    file is already there — the dialog asked to replace it, and its old text
+    goes to the trash (``save_as``, landed in the next frame). The name sent,
+    or None with why on the footer; what the library refuses as the save
+    lands (a name taken since) it says on its warning line.
+
+    A file already there is mapped back to the name it is **listed** by
+    (`Library.name_at`), as a pick to load is, never to its file stem: a stem
+    is no name, and `Library.path_of` answers a name inside a file before a
+    file stem, so the stem could name another patch — the one written then
+    would not be the file the dialog asked about, and this one's name would
+    change under every pad and startup entry holding it."""
     from . import ui_loadable
 
-    lib = panel.library
-    name = lib.name_at(path)
-    if name is None:
-        lib.say(warning=f"{path.name}: not a patch in this library — "
-                        f"its patches are under {loadable_dir(lib.home)}")
+    said = _files(panel, at=path)
+    if said is None:
         return None
-    meta = getattr(panel, "meta", None)
-    where = meta.off_air_project() if meta is not None else None
-    if meta is not None:
-        if where is None:
-            lib.say(warning=f"{name}: not loaded — there is no deck off air to load")
-            return None
-        got = where.load_named(name)
-    else:
-        got = name if ui_loadable._guard(panel, lib.load, LOADABLE, name) is not None else None
-    ui_loadable.invalidate(panel, LOADABLE)
-    return got
+    name = said.get("saves_as")
+    if name is None:
+        _warn(panel, f"{path}: not saved — a patch saves under the library's "
+                     f"patches folder, {said['home']}, where open and "
+                     "the pads can find it")
+        return None
+    if not said.get("there"):
+        return ui_loadable.save_named(panel, name)
+    over = said["at"]
+    if over is None:
+        _warn(panel, f"{Path(path).name}: not saved — this library lists no patch at "
+                     "that file, so a save over it could not be found again")
+        return None
+    _send(panel, Command("save_as", LOADABLE, {"name": over}), f"save over {over}")
+    return over
 
 
 def chip(panel) -> bool:
-    """The **load…** chip on GRAPH's deck row; True when pressed (the dialog
-    is then open). Lit while the dialog is up."""
+    """The **open** chip on GRAPH's patch card; True when pressed (the dialog
+    is then open). Lit while the dialog is up. ⌘O asks the same, from
+    anywhere in the panel (`key_pressed`)."""
     from . import ui
 
-    hit = ui.lit_chip(f"{LABEL}##graph.load", is_open(panel))
+    hit = ui.lit_chip(f"{LABEL}##graph.load", is_loading(panel))
     if imgui.is_item_hovered():
         ui.tooltip(TIP)
     if hit:

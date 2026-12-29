@@ -1,131 +1,120 @@
-"""The loadable patch & project library — the Ableton model over the registry.
+"""The loadable patch library and the meta controller — the Ableton model over the registry.
 
-Two kinds of file, both plain JSON you can open in a text editor:
+One kind of file of its own, plain JSON you can open in a text editor, and
+the meta controller beside it:
 
-  module preset   one registry *group* (view, camera, band…) — since
-                  plan 50 a patch of one group, ``<root>/patches/<group>/``,
-                  ``{"schema": "hyperspace.patch/2", "name", "group",
-                  "values": {id: base}}`` (a ``hyperspace.preset/1`` from
-                  before is read through `patches.forward`), produced by ``Registry.snapshot
+  module preset   one registry *group* (view, camera, band…): a patch of one
+                  group, ``<root>/patches/<group>/``,
+                  ``{"schema": "hyperspace.patch/6", "name", "group",
+                  "values": {id: base}}`` (an older patch or a
+                  ``hyperspace.preset/1`` is refused, the tool's to lift),
+                  produced by ``Registry.snapshot
                   (group)`` and applied with ``Registry.restore``. The
-                  analyzer's loadable patches also carry ``layout`` (see the
-                  contract in docs/plans/07-overhaul.md): restore hands the
-                  layout to a hook registered with ``on_layout`` *before*
-                  the values, so a loadable patch can rebuild its params first,
-                  and a save asks the group's ``extra`` hook for it. The
-                  analyzer's *scenes* are their own data, shipped with the
-                  code (hyperspace/scenes/band/, control.py) — a band
-                  loadable patch in the library is the user's own, and a strip
-                  load tells the scene combo through ``on_load``.
-  install file    the meta controller's file, one per install (plan 57 §5):
-                  ``installs/<name>.json``, ``{"schema": "hyperspace.install/1",
-                  "name", "note", "startup", "bank", "plays", "tuning", "modules",
-                  "layout"}``. ``tuning`` is what the show below called ``session``;
-                  ``plays`` is the playlist a launch starts (SM6). A library not
-                  yet moved by tools/migrate_library.py opens as it is and saves
-                  in its old folders, newest schema (`loadable_dir`, `installs_dir`,
-                  `not_moved`); the reader of its old files goes in CL1.
-  project         the show, the file before it — ``{"schema": "hyperspace.project/3",
-                  "name", "note", "startup": <loadable patch name>, "bank": [8–24
-                  × <loadable patch name> | null], "session": <meta controller snapshot>,
-                  "modules": {group: name | {"name", "values", …}}}``, in
-                  a ``*.hyp.json`` file (params.PARTS is the split; plan
-                  13 §2.2). ``session`` lands on a project load and a
-                  loadable patch never touches it; ``modules`` names the meta controller
-                  groups' module presets (the band strip's scene and
-                  layout). The **bank** is twenty-four pointers to loadable patch
-                  files (``SLOTS``; loadable.py) — the desk's pads: the
-                  APC40's clip rows 1, 4 and 5 load one each
-                  (``Install.load_slot``), F1–F8 the first eight
-                  (``F_KEYS``), ⇧F1–F8 save the live state *as* it
-                  (``save_slot``); ``startup`` is the loadable patch Home brings
-                  up (``Install.home``) and a launch opens with, kept in
-                  the file, set by nothing on the panel since 2026-10-28.
-                  The file holds the bank only as far as its last filled
-                  slot, never fewer than eight entries (``bank_doc``, plan
-                  19 WP1), and the first write that makes a file's bank
-                  longer keeps the eight-slot file beside it first
-                  (``<file>.bak-v2-bank8``, ``Install.write``). A module
-                  the project names by a loadable patch that carries a ``layout``
-                  gets that layout back on load, the same road a strip
-                  load takes. A schema-1 project is refused (no old-schema
-                  support, 2026-10-25). Plan 44 D3 (``/3``): the show
-                  is the meta controller, the pads and ``startup`` — the
-                  bus cuts (plan 36 T1's ``rig``) and the hands' and
-                  clouds' looks (``ghost.*`` but ``ghost.mirror``,
-                  ``cloud.*``) are each loadable patch's now. A ``/2`` show is
-                  read as its ``/3`` (`show_without_look`): what it held
-                  of the look is handed to every loadable patch before ``/10``
-                  a load reads while it is open (``Install.old_look``,
-                  ``old_cuts``), and its first write keeps the ``/2``
-                  beside it (``<file>.bak-v2-look``).
+                  analyzer's loadable patches also carry ``layout``:
+                  restore hands the layout to a hook registered with
+                  ``on_layout`` *before* the values, so a loadable patch can
+                  rebuild its params first, and a save asks the group's
+                  ``extra`` hook for it.
+  the meta controller  not a file of the library's: this Mac's, in its
+                  store (`metastore`, ``<machine>/machine.json``, namespace
+                  ``meta``), saving itself. It holds the meta controller's
+                  values (``values``), ``modules`` (the meta controller groups'
+                  module presets: the band strip's scene and layout), and the
+                  **bank**: twenty-four pointers to loadable patch files
+                  (``SLOTS``; loadable.py), the desk's pads — the APC40's clip
+                  rows 1, 4 and 5 load one each (``MetaState.load_slot``), F1–F8
+                  the first eight (``F_KEYS``), ⇧F1–F8 save the live state *as*
+                  it (``save_slot``); ``startup`` is the loadable patch Home
+                  brings up (``MetaState.home``) and a launch opens with, and
+                  ``plays`` the playlist a launch starts. A module the meta
+                  controller names by a loadable patch that carries a
+                  ``layout`` gets that layout back at a launch, the same road a
+                  strip load takes. The bus cuts and the hands' and clouds'
+                  looks are each loadable patch's. `MetaState` still takes
+                  this state in an older build's install file's shape (DEBT
+                  `meta-state-in-an-install-files-shape`); no such file is
+                  read here: tools/migrate_library.py folds one into this
+                  Mac's meta controller.
 
 A third kind of document is *not* the library's own format but goes
 through the same doors: a **document kind** registered with ``kind()``
-— the loadable patches, ``hyperspace.preset/2`` (``/3`` since plan 31, written
-only when needed: a build that takes /2 alone refuses one, `read`)
-under ``presets/``, which loadable.py's ``LoadedPatch`` loads and writes (the
-one kind since plan 13 WP5 made the routing loadable patches loadable patches). For such a group the
+— the loadable patches, ``hyperspace.loadable/15`` under ``loadable/``,
+which loadable.py's ``LoadedPatch`` loads and writes (the
+one kind: the routing loadable patches are loadable patches). For such a group the
 library does the file half — list, load / save as / delete / rename, the
 dirty dot, the watch — and the kind's hooks do the document half:
 ``load(doc, path)`` applies it, ``document(name)`` is what a save
 writes, ``signature()`` is what ``is_dirty`` compares. One strip
 (ui_loadable.py) then serves every group.
 
-Library layout — **one tier** (2026-10-28): every loadable patch is the user's,
+Library layout — **one tier**: every loadable patch is the user's,
 listed, loaded, renamed and deleted alike. Nothing ships in the wheel,
 nothing is "factory", nothing is hidden; a fresh library is empty, and
-the app starts on a blank loadable patch in an unsaved show.
+the app starts on a blank loadable patch.
 
-  $HYPERSPACE_HOME/<group>/<slug>.json       module presets (default ~/Hyperspace,
-                                 or the [library] path, plan 25)
-  $HYPERSPACE_HOME/loadable/[<folder>/…/]<slug>.json
+  <library> is the folder ``library.path`` names; <machine> is this Mac's
+  home, ``$HYPERSPACE_HOME`` (default ~/Hyperspace)
+
+  <library>/patches/<group>/<slug>.json      module presets
+  <library>/loadable/[<folder>/…/]<slug>.json
                                  loadable patches, in folders if the owner made
-                                 any (plan 48): listed every folder down,
+                                 any: listed every folder down,
                                  less hidden ones, by folder-qualified name
                                  (``party/TRIP``; ``_index``, `path_slug`)
-  $HYPERSPACE_HOME/patches/<slug>.json       patches (plan 40)
-  $HYPERSPACE_HOME/installs/<slug>.json      install files
-  $HYPERSPACE_HOME/config.toml, bindings.json (a midi_map.json is only
-                                 migrated in and read once, routing.py)
-  $HYPERSPACE_HOME/bindings/      the old routing presets: made loadable patches
-                                 once (plan 13 WP5) and never read again,
-                                 so no group (LEGACY_DIRS)
+  <library>/loadable/[<folder>/…/]<slug>.png
+                                 that patch's thumbnail (`thumb_path`): a
+                                 picture beside it, never listed, watched or
+                                 loaded; it follows its patch through a
+                                 rename, a move, a delete and a restore
+  <library>/patches/<slug>.json              patches
+  <machine>/machine.json         this Mac's store: the meta controller, the
+                                 device settings, the config (`machinestore`)
   <machine>/trash/<group>/[<folder>/]<slug>.<date>-<time>.json
-                                 (this Mac's home, never the shared library:
-                                 plan 48; a ``<library>/trash`` from before
-                                 is listed, restorable, never emptied)
+                                 (this Mac's home, never the shared library)
                                  a loadable patch file as it was before a save
                                  overwrote it or a delete removed it
-                                 (``to_trash``, plan 15) or a rename replaced
+                                 (``to_trash``) or a rename replaced
                                  it: no group, never watched; listed,
                                  restored and emptied from the PRESETS page
                                  (``trash``, ``restore_trash``,
-                                 ``empty_trash``, plan 19 WP4)
+                                 ``empty_trash``)
 
-``home()`` is the one resolver for that folder (config.py and the binding
-table path go through it). On the first run the working-directory ``config.toml``
-and ``midi_map.json`` are copied in — originals are left alone.
+``home()`` is the one resolver for the machine home (config.py and the
+binding table's store go through it).
 
-Which install opens (decision 22, plan 14 WP3): the one opened last, its
-name in ``<home>/last_install`` (one line, written by every load and save
-as; a ``last_show`` is read until then). None, or one that is gone or will not read (the reason in `error`),
-and the app starts on an unsaved show called ``untitled`` with an empty
-bank (``_open_default``).
+This Mac's own memory is the ``library`` namespace of the machine home's
+store (`machinestore`, ``<machine>/machine.json``): `RECENT` and `LAUNCH`
+are its keys, read by `Library._kept` and written through `machinestore`.
+The meta controller is the ``meta`` namespace beside it (`metastore`),
+read when the library is made (`_open_default`) and landed at `attach`.
 
-Loading a module preset fills ids it doesn't name from the group's
-*default* loadable patch (DEFAULT_NAMES, else one called "default", else the
+Which loadable patch a launch opens is this Mac's choice, `Library.launch`,
+one of `LAUNCH_OPENS`, the store's ``launch_opens`` (written
+by `set_launch`; no key, or words it does not know, is the startup patch):
+the meta controller's startup patch, or the patch loaded or saved last here
+(`MetaState.load_launch`). Those are the store's
+``recent_patches``, a list of listed names, the newest first, the
+last `RECENT_KEPT` (`Library.recent`, `note_recent`): every load of a
+loadable patch by name and every save of one writes it, a rename or a move
+carries its name along, and what a launch itself opens does not count. A
+start screen reads them filled out with the rest of the library, the file
+written last first (`recent(fill=True)`), so it has patches to show on a Mac
+that has loaded none; a launch that opens the latest never takes a filled one.
+
+Loading a module preset fills ids it doesn't name (in its values, or
+through its layout: `on_layout`) from the group's *default* module preset (one called "default", `DEFAULT_NAME`, else the
 values the objects were constructed with); a whole loadable patch (loadable.py)
 fills them from the values the objects were constructed with alone
-(`_fresh_of`, plan 44 D3 — never a ``default.json``), so a loadable patch is the
+(`_fresh_of`; never a ``default.json``), so a loadable patch is the
 same state whatever it lands on; ids the registry doesn't know are reported in ``warning`` and
 returned, never fatal. ``is_dirty(group)`` says whether the group's bases
 have moved off what the loaded (or default) loadable patch would produce.
 
 The tree is watched like source: ``poll()`` (hotreload.py calls it) picks
-up an edited file and re-applies the loadable patch or project that is loaded
+up an edited file and re-applies the loadable patch that is loaded
 from it, so a tweak in an editor shows in the running app. A ``schema``
-string on every file plus MIGRATIONS below is how the formats grow.
+string on every file is how the formats grow: the app reads the current one
+and refuses any other in words; tools/migrate_library.py lifts an old file.
 """
 
 from __future__ import annotations
@@ -144,59 +133,31 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from . import filewatch, libraryspec, machinestore, metastore, undo
 from . import patches as patchdoc
-from . import undo
-from .graph import BusCuts
-from .graphmigrate import CAMERA_NODES, EYE_IDS, OLD_KIND, is_look_id, renamed_layout, retired
+from . import schema as schemawords
+from .graphmodel import LayoutMap
 from .groupwords import group_word
-from .hot_slots import DeckInstallSlots, DeckLibrarySlots
-from .palettecompat import palette_slice
+from .hot_slots import DeckLibrarySlots, DeckMetaStateSlots
+from .libraryspec import LibraryError
 from .params import (
     F_KEYS,
     PATCH_GROUPS,
     SHARED_META_GROUPS,
-    UNITS,
-    UNITS_KEY,
     Registry,
-    fx_files,
     in_group,
-    is_instance_id,
-    pan_world,
-    retaper_depths,
 )
 from .pointer import Through
 
 SLOTS = 24                # the bank: F1–F8, then the desk's clip rows 4 and 5
-# F_KEYS (8) is the slots a function key reaches, and a show file's bank is
+# F_KEYS (8) is the slots a function key reaches, and a written bank is
 # never shorter. It is imported from params, where the F-keys' load / save
 # triggers are declared (params may not import library); `library.F_KEYS`
 # is the name the rest of the app reads.
-# BANK8_BACKUP: the copy `Install.write` makes before the first write that
-# puts more than F_KEYS entries in a show file, <file>.bak-v2-bank8
-# (routing.backup's schema argument)
-BANK8_BACKUP = "2-bank8"
-# SPRING_BACKUP: the copy `Install.write` makes before the first write that
-# drops a show's stick spring as it was stored before 2026-10-29
-# (`desk.pad.hz` / `.damp`, read as today's knobs by routing.renamed_session),
-# <file>.bak-v2-spring
-SPRING_BACKUP = "2-spring"
-# EYE_BACKUP (plan 43 C2): the copy `Install.write` makes before the first
-# write that drops a show's eye — `eye.fov` / `eye.distance` in its
-# `session`, which the loadable patches hold since `/9` (`Install.old_eye`) —
-# <file>.bak-v2-eye
-EYE_BACKUP = "2-eye"
-# LOOK_BACKUP (plan 44 D3): the copy `Install.write` makes before the first
-# write of a `/2` show as `/3` — which drops its bus cuts (`rig`) and the
-# hands' and clouds' looks from its `session`, each loadable patch's since `/10` —
-# <file>.bak-v2-look
-LOOK_BACKUP = "2-look"
-LOADABLE = "loadable"       # the loadable patches' group and folder, a document kind (loadable.py)
-# plan 57 (FQ4): the folder they sat in until the one migration. A library not yet
-# moved is read and saved there (`loadable_dir`); goes in CL1
-OLD_LOADABLE = "presets"
-# (plan 24 C3's desk templates, `<root>/desk/`, are retired — plan 44 D3,
-# the owner, 2026-11-03: neither library held one)
-# <root>/patches/<slug>.json (plan 40 P1): the patches — a group of nodes
+LOADABLE = libraryspec.LOADABLE   # the loadable patches' group and folder, a document kind (loadable.py)
+# the new loadable patch's name (`LoadedPatch.new`), until it is saved
+UNTITLED_PATCH = "untitled"
+# <root>/patches/<slug>.json: the patches — a group of nodes
 # and its boundary, saved once, spawned anywhere (patches.py). A document
 # kind of the library's own (`Library.__init__`), so the folder lists,
 # renames and goes to the trash like the loadable patches'; but a patch is never
@@ -204,13 +165,13 @@ OLD_LOADABLE = "presets"
 # the kind's `load` refuses, and its `document` and `signature` are never
 # asked. Read through `read_patch` (the schema and `patches.check`),
 # written through `save_patch`.
-# Plan 50 (one format): a module preset is a **patch of one param group**,
-# ``hyperspace.patch/2`` with a ``group`` key, under
+# A module preset is a **patch of one param group**,
+# the current ``hyperspace.patch`` with a ``group`` key, under
 # ``<root>/patches/<group>/<slug>.json`` (`group_dir`) — never listed among
 # the spawnable patches (`_files` reads ``patches/`` one level), opened from
 # its group's strip (`load`: a spawn that replaces the group's values)
-PATCHES = "patches"
-PATCH_SCHEMA = patchdoc.SCHEMA          # "hyperspace.patch/2" (plan 50)
+PATCHES = libraryspec.PATCHES
+PATCH_SCHEMA = patchdoc.SCHEMA          # "hyperspace.patch/6"
 PATCH_SPAWNED = "a patch is spawned, not loaded"
 # what `read_patch` says of a patch of one group asked for by name
 GROUP_PATCH_WORDS = "{name} is a patch of the {group} group: open it from that group's strip"
@@ -219,69 +180,68 @@ NOT_GROUP_WORDS = "{file} is {what}, not a patch of the {group} group"
 # the groups `rename` serves: the loadable patches and the patches (a module preset
 # is saved under another name instead)
 RENAMABLE = (LOADABLE, PATCHES)
-# plan 44 D6: a playlist (playlist.py), a kind of its own in ``<root>/playlists/``,
+# a playlist (playlist.py), a kind of its own in ``<root>/playlists/``,
 # read and written here and never landed: it names loadable patches, and holds no look
-PLAYLISTS = "playlists"
+PLAYLISTS = libraryspec.PLAYLISTS
 PLAYLIST_KIND, PLAYLIST_VERSION = "hyperspace.playlist", 1
 PLAYLIST_LANDED = "a playlist is played, not loaded"
-# folders in a library root that are no group: the routing loadable patches' old
-# folder, kept as it was by plan 13's migration and never read again
-LEGACY_DIRS = ("bindings",)
 # <home>/trash/<group>/: a loadable patch file as it was, copied there before a
-# save overwrites it or a delete removes it (`to_trash`, plan 15 WP1).
-# No group and never watched. Plan 19 WP4 lists it (`Library.trash`), puts a
-# file back (`restore_trash`, never over a file) and empties it
-# (`empty_trash`, the one delete in the app that keeps no copy)
+# save overwrites it or a delete removes it (`to_trash`).
+# No group and never watched. `Library.trash` lists it, `restore_trash` puts a
+# file back (never over a file) and `empty_trash` empties it
+# (the one delete in the app that keeps no copy)
 TRASH = "trash"
 # the trash's file names: <stem>.<YYYYMMDD-HHMMSS>[-n]<suffix> (`to_trash`)
 _TRASHED = re.compile(r"(?P<stem>.+)\.(?P<stamp>\d{8}-\d{6})(?:-(?P<n>\d+))?(?P<suffix>\.[^.]+)")
+# a loadable patch's thumbnail: a PNG beside its file, same folder and stem
+# (`thumb_path`). The library lists, watches and loads ``*.json`` alone, so
+# the picture is never a patch, never a reload and never a trash row
+THUMB_SUFFIX = ".png"
+THUMB_WANTS = 8             # thumbnails asked for and not yet taken, at most
 HOME_ENV = "HYPERSPACE_HOME"
 DEFAULT_HOME = Path("~/Hyperspace")
 
-LOADABLE_SCHEMA = "hyperspace.preset/2" # the first rung of a loadable patch's ladder (loadable.py)
-# plan 57 §5 (FQ5): one install file per install, the tuning with the bank beside it.
-# `<library>/installs/<name>.json`; shows (below) are read until CL1 and never written
-INSTALL_SCHEMA = "hyperspace.install/1"
-INSTALLS = "installs"
+# an older build's install file, `<name>.json` in the library's `INSTALLS` folder: never read
+# here; tools/migration reads one to fold it into the meta controller.
+# DEBT: meta-state-in-an-install-files-shape
+INSTALL_KIND = "hyperspace.install"
+INSTALL_VERSION = 2
+INSTALL_SCHEMA = f"{INSTALL_KIND}/{INSTALL_VERSION}"
+INSTALLS = libraryspec.INSTALLS
 INSTALL_SUFFIX = ".json"
 TUNING = "tuning"                   # an install file's key for the meta controller's values
-PLAYS = "plays"                     # SM6: the playlist a launch starts by itself
-LAST_INSTALL = "last_install"       # <home>/last_install: the install opened last
-PROJECT_SCHEMA = "hyperspace.project/3"   # plan 44 D3: a show, the file before the install file
-PROJECT_V2 = "hyperspace.project/2"        # read as its /3 (`show_without_look`), once
-PROJECT_V1 = "hyperspace.project/1"        # refused: no old-schema support (2026-10-25)
-PROJECT_SUFFIX = ".hyp.json"
-PROJECTS = "projects"
-LAST_SHOW = "last_show"             # <home>/last_show: read once, into LAST_INSTALL
+PLAYS = "plays"                     # the playlist a launch starts by itself
+# this Mac's memory: keys of the machine store's `machinestore.LIBRARY` namespace
+RECENT = "recent_patches"           # the patches loaded or saved last: listed names, newest first
+RECENT_KEPT = 24                    # how many of them it holds
+# what a launch opens on this Mac (`Library.launch`, `libraryspec`)
+LAUNCH_STARTUP, LAUNCH_LATEST = libraryspec.LAUNCH_STARTUP, libraryspec.LAUNCH_LATEST
+LAUNCH_SCREEN, LAUNCH_OPENS = libraryspec.LAUNCH_SCREEN, libraryspec.LAUNCH_OPENS
+LAUNCH = "launch_opens"             # what a launch opens: one of them
+PROJECT_KIND = "hyperspace.project"       # the file before the install file: refused
 UNTITLED = "untitled"
-# the tail of save-as's note on a full bank (`Install.save_new`)
+META_NAME = "the meta controller"   # what the meta controller is called in what the library says
+# the tail of save-as's note on a full bank (`MetaState.save_new`)
 BANK_FULL = "the bank is full: it is in the patch list"
-# what `Install.home` says when the show names no startup loadable patch (plan 15 WP2)
-HOME_UNSET = "home: this install names no startup patch"
-# plan 28 N2: where the GRAPH page's nodes sit, ``{"<node id>": [x, y]}`` —
-# a show's own key for the meta controller's nodes (devices, the analyzer, the LFOs,
+# what `MetaState.home` says when the meta controller names no startup loadable patch
+HOME_UNSET = "home: the meta controller names no startup patch"
+# where the GRAPH page's nodes sit, ``{"<node id>": [x, y]}`` —
+# the meta controller's key for its nodes (devices, the analyzer, the LFOs,
 # the outputs), a loadable patch's (loadable.LAYOUT_KEY) for the look's. No key: every
 # node is laid out automatically, and nothing is dirty
 LAYOUT = "layout"
-# plan 36 T1: a `/2` show's own wires (`graph.BusCuts`) — the bus cuts,
-# each loadable patch's since plan 44 D3 (loadable.BUS_KEY): read out of an old show
-# once (`show_look`), never written
-RIG = "rig"
 
 
 def read_layout(value: Any) -> tuple[dict[str, list[float]], int]:
     """A file's ``layout`` value as {node id: [x, y]} (whole canvas units),
     and how many entries were not a name and two finite numbers (dropped).
-    None is an empty map; a value that is no map, an empty map and one drop.
-    R14 (plan 35 T5): a layout saved in the canvas's old ids is read in the
-    wired frame's (`graphmigrate.renamed_layout`), so its positions stay."""
-    out, bad = read_positions(value)
-    return renamed_layout(out), bad
+    None is an empty map; a value that is no map, an empty map and one drop."""
+    return read_positions(value)
 
 
 def read_positions(value: Any) -> tuple[dict[str, list[float]], int]:
-    """`read_layout` in the file's own ids, nothing renamed: what a build
-    from before plan 35 read (R15 — a save below `/6` writes these back)."""
+    """A layout value as {node id: [x, y]}, and how many entries were dropped
+    (`read_layout`)."""
     if value is None:
         return {}, 0
     if not isinstance(value, dict):
@@ -300,85 +260,184 @@ def read_positions(value: Any) -> tuple[dict[str, list[float]], int]:
         out[k] = [round(x), round(y)]
     return out, bad
 
-# the loadable patch a group resets to; any other group uses one named "default"
-# if it has one, else the values its objects were built with
-DEFAULT_NAMES = {"band": "Balanced"}
+# the module preset a group resets to: one named this, if it has one, else the
+# values its objects were built with
+DEFAULT_NAME = "default"
 
-# the groups whose module presets are retired outright (plan 40 T5, D6:
-# "It is not a useful representation of shaders anymore"): no strip, no
-# entry in `groups()`, no default loadable patch — `defaults` is the fresh values
-# even where an old `<library>/fx/default.json` survives. Their params are
-# untouched: the effects are the graph's (the FX page, D10, stays)
-RETIRED_MODULES = ("fx",)
-
-# working-directory files that move into the library home on first run
-MIGRATED_FILES = ("config.toml", "midi_map.json")
+# the param groups with no patches of one group (module presets): no strip, no
+# entry in `groups()`, no default, never in the meta controller's `modules` — `defaults`
+# is the fresh values. Their params are untouched: the effects are the graph's
+# (the FX page stays). `fx`: not a useful representation of shaders. `hands`:
+# the feel keeps its defaults, and a patch that wants other ones says so itself
+NO_PRESETS = libraryspec.NO_PRESETS
 
 
-class LibraryError(Exception):
-    pass
+def _meta_of(reg):
+    """The meta registry `reg` follows, or `reg` itself."""
+    return getattr(reg, "meta_reg", None) or reg
 
 
-# what a Mac on this build says of a library the migration has not reached (plan 57 §7a,
-# plan 58 §2a): it opens and saves where it is, and the tool finishes the move
-NOT_MOVED_WORDS = ("this library still has files in {where}: it opens, and saves stay where "
-                   "they are. Quit on both Macs, then run tools/migrate_library.py --apply")
 NEWER_WORDS = ("{file} was saved by a newer build ({schema}): on this Mac run git pull and "
                "uv sync, then restart. The file is untouched")
 
 
-def loadable_dir(root: Path) -> Path:
-    """The loadable patches' folder under `root`: `loadable/`, or `presets/` while a library
-    not yet moved has only that (plan 57). A fresh library is `loadable/`."""
-    new, old = root / LOADABLE, root / OLD_LOADABLE
-    return old if not new.is_dir() and old.is_dir() else new
-
-
-def installs_dir(root: Path) -> Path:
-    """Where a new install file goes under `root`: `installs/`, or `projects/` while a
-    library not yet moved has only that."""
-    new, old = root / INSTALLS, root / PROJECTS
-    return old if not new.is_dir() and old.is_dir() else new
-
-
 def install_stem(file_name: str) -> str:
-    """An install file's or an old show's name less its suffix."""
-    return file_name.removesuffix(PROJECT_SUFFIX).removesuffix(INSTALL_SUFFIX)
+    """An install file's name less its suffix."""
+    return file_name.removesuffix(INSTALL_SUFFIX)
 
 
-def install_files(root: Path) -> list[Path]:
-    """Every install file under `root`, a show not yet moved among them: `installs/*.json`
-    then `projects/*.hyp.json`. A stem in both is the install file's."""
-    out: dict[str, Path] = {}
-    for folder, suffix in ((root / PROJECTS, PROJECT_SUFFIX), (root / INSTALLS, INSTALL_SUFFIX)):
-        for p in sorted(folder.glob(f"*{suffix}")):
-            if not p.name.startswith("."):
-                out[install_stem(p.name)] = p
-    return [out[k] for k in sorted(out)]
+def installs(root: Path) -> list[Path]:
+    """Every install file in `root`'s `INSTALLS` folder, less dot-files, by name."""
+    return sorted(p for p in (root / INSTALLS).glob(f"*{INSTALL_SUFFIX}")
+                  if not p.name.startswith("."))
 
 
-def not_moved(root: Path) -> list[str]:
-    """The old folders under `root` that still hold a file of the kinds the migration moves:
-    what `NOT_MOVED_WORDS` names. Launch only: this reads the folders."""
-    found = []
-    for name, pattern in ((OLD_LOADABLE, "**/*.json"), (PROJECTS, f"*{PROJECT_SUFFIX}")):
-        try:
-            if any(not p.name.startswith(".") for p in (root / name).glob(pattern)):
-                found.append(f"{name}/")
-        except OSError:
-            continue
-    return found
+# ---- GRAPH's layout: the engine's maps, each panel's own over them ----
+#
+# A map's owner (a loaded patch, the meta controller) holds `layout`, the file's positions
+# and the ones the engine suggests for a node a client adds, and
+# `layout_serial`, which a load moves: every panel then takes the map as it is.
+# A panel's own positions are the panel's (`ui_client.Layout`). A save writes
+# the layout of the client saving, which its batch carries (`carried`, under
+# `saving`); a save no client asks for (the desk's, a key's, a press of a
+# save trigger, the meta controller's own) writes the positions the panel
+# that last changed its layout told the engine (`keep`, the verb
+# ``keep_layout``); with neither, the engine's map.
+
+# [the layout the client saving now carries]: anything with `placed(map)`
+_saving: list[Any] = globals().get("_saving", [None])
 
 
-# library roots that were named but not there at launch (plan 25 D5): no
+class saving:
+    """``with saving(layout):`` a save from the client whose layout this is
+    writes it; ``saving(None)``: a client with no layout, so the engine's
+    maps. `layout.placed(map)` is the map as the client has it, or None for
+    a map the client carries nothing of (another owner's: that one writes
+    what it would with no client saving)."""
+
+    def __init__(self, layout: Any) -> None:
+        self.layout, self.was = layout, None
+
+    def __enter__(self) -> None:
+        self.was, _saving[0] = _saving[0], (self.layout if self.layout is not None else _NONE)
+
+    def __exit__(self, *exc: object) -> None:
+        _saving[0] = self.was
+
+
+_NONE = object()           # `saving(None)`: no client's layout, nor the one kept
+
+
+class carried:
+    """A client's own positions over `owner`'s map, for ``with
+    saving(carried(owner, given)):`` and for what the engine keeps
+    (`keep`): `given` maps node ids to [x, y], or to None for a node the
+    client has forgotten (the tidy lays it out). They stand over the map as
+    it is now, by its serial and each node's place in it: every other node
+    keeps the map's, and a node the engine places anew since (a spawn
+    making the id again) takes the engine's place, as a panel's own
+    layout does (`ui_client.Layout`). Over another owner's map, or the map
+    after another load, it places nothing (`placed` is None)."""
+
+    def __init__(self, owner: Any, given: dict[str, Any]) -> None:
+        m = layout_map(owner)
+        self.token, self.serial = (m.token, m.serial) if m is not None else (None, -1)
+        self.given = {k: (None if v is None else list(v)) for k, v in given.items()}
+        self.over = {k: m.places.get(k) if m is not None else None for k in given}
+
+    def placed(self, m: LayoutMap) -> dict[str, list[float]] | None:
+        if m.token != self.token or m.serial != self.serial:
+            return None
+        own = {k: v for k, v in self.given.items() if m.places.get(k) == self.over[k]}
+        out = {k: list(v) for k, v in m.places.items() if k not in own}
+        out.update({k: list(v) for k, v in own.items() if v is not None})
+        return out
+
+
+def keep(owner: Any, given: dict[str, Any]) -> None:
+    """`given` (`carried`'s) is the layout a panel last told the engine it
+    has over `owner`'s map: what a save no client asks for writes."""
+    owner.__dict__["kept_layout"] = carried(owner, given)
+
+
+# the last token handed to a layout map's owner: one owner's for as long as it lives
+_tokens: list[int] = globals().get("_tokens", [0])
+
+
+def layout_token(owner: Any) -> int:
+    """The token that names `owner`'s layout map to a client (`LayoutMap`),
+    given on first asking and kept on the owner."""
+    got = owner.__dict__.get("layout_token")
+    if got is None:
+        _tokens[0] += 1
+        got = owner.__dict__["layout_token"] = _tokens[0]
+    return got
+
+
+def layout_map(owner: Any) -> LayoutMap | None:
+    """`owner`'s layout map as a client reads it (`graphmodel.LayoutMap`: its
+    token, its serial and a copy of its places); None for no owner. The copy
+    is kept on the owner and made again only when its serial or its places
+    move, so a read every frame copies nothing while nothing moves."""
+    if owner is None:
+        return None
+    serial = getattr(owner, "layout_serial", 0)
+    places = getattr(owner, "layout", None) or {}
+    held = owner.__dict__.get("_layout_map")
+    if held is None or held.serial != serial or held.places != places:
+        held = owner.__dict__["_layout_map"] = LayoutMap(
+            layout_token(owner), serial, {k: list(v) for k, v in places.items()})
+    return held
+
+
+def written_layout(owner: Any) -> dict[str, list[float]]:
+    """`owner`'s layout as a save writes it: the saving client's (`saving`,
+    handed the map as a client reads it, `layout_map`), else the one a panel
+    last told the engine (`keep`), else the engine's map."""
+    m = layout_map(owner)
+    if m is None:
+        return {}
+    for held in (_saving[0], owner.__dict__.get("kept_layout")):
+        if held is _NONE:
+            break
+        got = held.placed(m) if held is not None else None
+        if got is not None:
+            return got
+    return {k: list(v) for k, v in m.places.items()}
+
+
+# the last layout serial handed out, by any map: a serial is never handed out twice,
+# so one an undo puts back names that load's arrangements alone
+_serials: list[int] = globals().get("_serials", [0])
+
+
+def gave_layout(owner: Any) -> None:
+    """A load gave `owner` its map: every panel takes it as it is, its own
+    positions over the map before put by (an undo of the load puts the
+    serial, and so them, back: `Marks`, `MetaState.mark`)."""
+    _serials[0] += 1
+    owner.layout_serial = _serials[0]
+
+
+# library roots that were named but not there at launch: no
 # write may land under one — `_write_text` and `to_trash` refuse it, so a
 # writer that forgot to ask `Library.writable` still creates nothing
 _missing: set[Path] = set()
 
 
+# the library's name when this Mac's store names no library path: the shared folder is the
+# only library and the home is no library, so this is never a folder — nothing lists and
+# every save is refused in words
+NO_LIBRARY = "(no library path set)"
+NO_LIBRARY_WORDS = ("no library set — not saved. Put \"library\": {{\"path\": \"<the Google "
+                    "Drive Hyperspace folder>\"}} in {config}, then restart")
+
+
 def missing_text(path: Path) -> str:
-    """What a write into a missing shared library says (plan 25 D5)."""
-    return (f"shared library not found at {path} — not saved; fix [library] path or the "
+    """What a write into a missing shared library says, or into none at all."""
+    if path.name == NO_LIBRARY:
+        return NO_LIBRARY_WORDS.format(config=path.parent / "machine.json")
+    return (f"shared library not found at {path} — not saved; fix library.path or the "
             "folder, then restart")
 
 
@@ -391,42 +450,17 @@ def _refuse_missing(path: Path) -> None:
 # ---------------------------------------------------------------- home
 
 def home() -> Path:
-    """The library folder: $HYPERSPACE_HOME, else ~/Hyperspace. Not created."""
+    """The machine home: $HYPERSPACE_HOME, else ~/Hyperspace. Not created."""
     raw = os.environ.get(HOME_ENV)
     return (Path(raw) if raw else DEFAULT_HOME).expanduser()
 
 
-_ensured: set[Path] = set()   # homes this process has already made and migrated
-
-
-def ensure_home(root: Path | None = None, cwd: Path | None = None) -> Path:
-    """Create the library home and pull in the working-directory files —
-    once per home per process: config.load and Library() both ask, and
-    the first-run migration should not scan the working directory twice."""
+def ensure_home(root: Path | None = None) -> Path:
+    """Create the machine home (no library folder in it: those are made by the
+    `Library` that is one — a machine home is no library) and return it."""
     root = home() if root is None else root
-    if root in _ensured and installs_dir(root).is_dir():
-        return root
-    installs_dir(root).mkdir(parents=True, exist_ok=True)
-    for msg in migrate(root, cwd):
-        print(msg, file=sys.stderr)
-    _ensured.add(root)
+    root.mkdir(parents=True, exist_ok=True)
     return root
-
-
-def migrate(root: Path, cwd: Path | None = None) -> list[str]:
-    """First-run move of config and MIDI map; returns what moved.
-
-    Copies, never deletes — a file already in the home is never touched,
-    so this is a no-op from the second run on.
-    """
-    cwd = Path.cwd() if cwd is None else cwd
-    done = []
-    for name in MIGRATED_FILES:
-        src, dst = cwd / name, root / name
-        if src.is_file() and not dst.exists():
-            shutil.copyfile(src, dst)
-            done.append(f"library: copied {src} → {dst}")
-    return done
 
 
 # ---------------------------------------------------------------- files
@@ -437,13 +471,13 @@ def slug(name: str) -> str:
 
 
 def path_slug(name: str) -> str:
-    """A loadable patch's file key from its folder-qualified name (plan 48 row
-    584): ``party/TRIP 2`` → ``party/trip-2`` — the folder as it is on
+    """A loadable patch's file key from its folder-qualified name:
+    ``party/TRIP 2`` → ``party/trip-2`` — the folder as it is on
     disk (each segment stripped of spaces at its ends), the leaf through
     `slug`. ``/`` is only ever the folder separator: a segment that is
     empty, ``.``, ``..`` or hidden (``.cache``) — and so an absolute path
     — raises LibraryError, so a name can never point a read or a write
-    outside ``presets/``. `slug` itself stays flat: shows, module presets
+    outside ``loadable/``. `slug` itself stays flat: shows, module presets
     and patches have no folders, and a ``/`` in their names is a ``-``."""
     name = str(name)
     folder, _, leaf = name.rpartition("/")
@@ -456,13 +490,13 @@ def path_slug(name: str) -> str:
 
 def split_name(name: str) -> tuple[str, str]:
     """``party/deep/TRIP`` → (``party/deep``, ``TRIP``); a bare name's
-    folder is ``""`` (plan 48)."""
+    folder is ``""``."""
     folder, _, leaf = str(name).rpartition("/")
     return folder, leaf
 
 
 def fold(name: str) -> str | None:
-    """The one comparison key of a loadable patch name (plan 48): `path_slug`,
+    """The one comparison key of a loadable patch name: `path_slug`,
     lowered — folder segments stripped and case-folded, the leaf slugged
     (``Party /TRIP 2`` → ``party/trip-2``), as APFS would find the file.
     None for a name that could name no file (``../x``)."""
@@ -482,24 +516,24 @@ def fold_folder(folder: str) -> str | None:
 
 
 def harmless(name: str) -> str:
-    """A loadable patch's own ``name`` as the list shows it (plan 48 review): a
+    """A loadable patch's own ``name`` as the list shows it: a
     ``/`` in a listed name always means a folder, so a file whose own name
-    holds one (``AC/DC``, from before folders) is listed with it made a
+    holds one (``AC/DC``, from before folders existed) is listed with it made a
     ``" - "`` (``AC - DC``) — no reader splits it, no writer makes a
     folder of it; a save writes the shown name back into the file."""
     return name.replace("/", " - ")
 
 
 def next_name(base: str | None, taken: set[str], *, key=None) -> str:
-    """A name for a new loadable patch grown from `base`, the loaded patch's name
-    (plan 15 WP4, fork 16): the first ``"<stem> <n>"`` whose slug is not in
+    """A name for a new loadable patch grown from `base`, the loaded patch's name:
+    the first ``"<stem> <n>"`` whose slug is not in
     `taken`, a set of slugs. A base that ends in whitespace and a number
     after a non-empty stem counts on from that number (``TRIP 2`` →
     ``TRIP 3``); any other is its own stem and counting starts at 2
     (``TRIP`` → ``TRIP 2``, ``2001`` → ``2001 2``). With no base the stem
     is ``PRESET`` and counting starts at 1. `key` is what a candidate is
     compared by (`slug`; for a loadable patch in a folder the caller's
-    `Library._fold` of the qualified name, plan 48 — the one fold)."""
+    `Library._fold` of the qualified name — the one fold)."""
     key = key or slug
     base = (base or "").strip()
     if not base:
@@ -519,7 +553,7 @@ def slot_key(k: int) -> str:
 
 
 def bank_doc(bank: list[str | None]) -> list[str | None]:
-    """A bank as a show file holds it: trailing empty slots left off, never
+    """A bank as the store holds it: trailing empty slots left off, never
     shorter than F_KEYS."""
     out = list(bank)
     while len(out) > F_KEYS and out[-1] is None:
@@ -530,7 +564,7 @@ def bank_doc(bank: list[str | None]) -> list[str | None]:
 def _walk(folder: Path, pattern: str = "*.json") -> list[Path]:
     """Every file matching `pattern` under `folder`, every folder down,
     sorted — less hidden folders (``.cache``, a cloud client's own) and
-    never through a link to a folder (plan 48)."""
+    never through a link to a folder."""
     return [p for _here, found in _walk_dirs(folder, pattern) for p in found]
 
 
@@ -542,12 +576,12 @@ def _walk_dirs(folder: Path, pattern: str = "*.json"):
     for here, dirs, _files in os.walk(folder, followlinks=False):
         dirs[:] = sorted(d for d in dirs if not d.startswith("."))
         h = Path(here)
-        # files only (review of #349: a folder named `mix.json` is no loadable patch)
+        # files only: a folder named `mix.json` is no loadable patch
         yield h, sorted(p for p in h.glob(pattern) if p.is_file())
 
 
 # how long a kept walk of the loadable patches is trusted without a look at the
-# disk (review of #334): a folder's mtime alone misses a file added in
+# disk: a folder's mtime alone misses a file added in
 # the same tick on a coarse filesystem (HFS+ 1 s, SMB 2 s) or a cloud mount
 WALK_TTL = 1.0
 _now = time.monotonic       # (a test moves the clock)
@@ -577,93 +611,24 @@ def _json_text(doc: dict) -> str:
 
 
 def show_text(doc: dict) -> str:
-    """A show (or any library document) as `Install.write` spells it."""
+    """A library document as the library writes it (`_json_text`)."""
     return _json_text(doc)
 
 
-def show_without_eye(doc: dict) -> dict | None:
-    """A show file's document without what plan 43 C2 made the loadable patches' —
-    the eye in its `session` (`EYE_IDS`) and the camera node's position in
-    its `layout` (``render:camera``, or the old canvas id ``render:eye``) —
-    as `Install.write` would write it; None when it holds neither (nothing
-    to rewrite). Pure: tools/migrate_library.py's step over the shows."""
-    session = doc.get("session")
-    layout = doc.get(LAYOUT)
-    eye = isinstance(session, dict) and any(k in session for k in EYE_IDS)
-    cam = isinstance(layout, dict) and any(k in layout for k in CAMERA_NODES)
-    if not (eye or cam):
+def install_refusal(doc: Any, where: str) -> str | None:
+    """Why `doc` (the file `where`) is no install file this build reads, in
+    words — None for an `INSTALL_SCHEMA` file. A show (any
+    ``hyperspace.project``) or an older install names the tool that lifts
+    it; a newer install says to update this build."""
+    got = doc.get("schema") if isinstance(doc, dict) else None
+    if got == INSTALL_SCHEMA:
         return None
-    out = dict(doc)
-    if eye:
-        out["session"] = {k: v for k, v in session.items() if k not in EYE_IDS}
-    if cam:
-        rest = {k: v for k, v in layout.items() if k not in CAMERA_NODES}
-        if rest:
-            out[LAYOUT] = rest
-        else:
-            out.pop(LAYOUT)
-    return out
-
-
-def _look_ids(session: dict) -> list[str]:
-    """The ids of a `/2` show's session that are a loadable patch's since plan 44
-    D3: the hands' and the clouds' looks (`graphmigrate.is_look_id`, the
-    one set `ten` hands on — `ghost.mirror` stays the room's). Any other id
-    a show held stays the show's (the eye is plan 43 C2's own road)."""
-    return [k for k in session if is_look_id(k)]
-
-
-def show_look(doc: Any) -> tuple[dict[str, Any], BusCuts]:
-    """What a `/2` show held of the look (plan 44 D3): the hands' and the
-    clouds' values in its `session` (`_look_ids`) and its bus cuts (`rig`,
-    `graph.BusCuts`) — ({}, no cut) for neither, and for any `/3`. The one
-    reader: `Install._take`, `kept_look`, `headless.show_seed` and the
-    migration tool all ask it."""
-    if not isinstance(doc, dict) or doc.get("schema") not in (PROJECT_V2, None):
-        return {}, BusCuts()
-    session = doc.get("session")
-    session = session if isinstance(session, dict) else {}
-    return ({k: session[k] for k in _look_ids(session)}, BusCuts.read(doc.get(RIG)))
-
-
-def show_without_look(doc: dict) -> dict | None:
-    """A `/2` show's document as its `/3` (plan 44 D3): the schema, without
-    its bus cuts (`rig`) and without the look's ids in its `session`
-    (`_look_ids`); None for a document that is not `/2` (nothing to
-    rewrite). The eye is `show_without_eye`'s. Pure: the version step a
-    load reads an old show through, and tools/migrate_library.py's."""
-    if not isinstance(doc, dict) or doc.get("schema") != PROJECT_V2:
-        return None
-    out = dict(doc)
-    out["schema"] = PROJECT_SCHEMA
-    out.pop(RIG, None)
-    session = doc.get("session")
-    if isinstance(session, dict):
-        drop = set(_look_ids(session))
-        out["session"] = {k: v for k, v in session.items() if k not in drop}
-    return out
-
-
-def install_doc(show: dict) -> dict:
-    """A show's document (any rung this build reads) as its install file (plan 57 §5): the
-    tuning (`without_unsaved`), `modules`, the bank, `startup` and `layout`. What a `/2` held
-    of the look and the eye are the loadable patches' by now, so they stay behind. An install
-    file is itself. Pure: tools/migrate_library.py's step."""
-    if show.get("schema") == INSTALL_SCHEMA:
-        return dict(show)
-    from .routing import renamed_session
-    doc = show_without_look(show) or show
-    doc = show_without_eye(doc) or doc
-    out: dict[str, Any] = {"schema": INSTALL_SCHEMA, "name": doc.get("name") or ""}
-    if doc.get("note"):
-        out["note"] = doc["note"]
-    session: Any = doc.get("session")
-    out.update({"startup": doc.get("startup"), "bank": list(doc.get("bank") or []),
-                TUNING: without_unsaved(renamed_session(dict(session or {}))),
-                "modules": dict(doc.get("modules") or {})})
-    if doc.get(LAYOUT):
-        out[LAYOUT] = doc[LAYOUT]
-    return out
+    kind, _, v = got.rpartition("/") if isinstance(got, str) else ("", "", "")
+    if kind == INSTALL_KIND and v.isdigit() and int(v) > INSTALL_VERSION:
+        return NEWER_WORDS.format(file=where, schema=got)
+    if kind in (PROJECT_KIND, INSTALL_KIND) and v.isdigit():
+        return schemawords.old_words(where, got, INSTALL_SCHEMA)
+    return schemawords.NOT_KIND_WORDS.format(file=where, schema=got, kind=INSTALL_SCHEMA)
 
 
 def _write_json(path: Path, doc: dict) -> None:
@@ -674,7 +639,7 @@ _tmp_ids = itertools.count(1)
 
 
 def _write_text(path: Path, text: str) -> None:
-    """Write `path` atomically (plan 25): the text goes to a dot-named temp
+    """Write `path` atomically: the text goes to a dot-named temp
     file beside it — never ``*.json``, so neither the library's globs nor a
     cloud client take it for a loadable patch — then `os.replace`s the file, so a
     synced folder never carries a half-written loadable patch."""
@@ -697,9 +662,9 @@ def to_trash(path: Path, root: Path, origin: str | None = None) -> Path | None:
     """Copy `path` — a loadable patch file about to be overwritten or deleted — to
     ``<root>/trash/<origin>/<stem>.<YYYYMMDD-HHMMSS><suffix>``, `<origin>`
     the folder it came from relative to the library (``presets``,
-    ``presets/party``, ``band``…; the file's own folder name when not
-    given). The library passes its **machine** home as `root` (plan 48
-    row 586, `Library._to_trash`): the trash is this Mac's, never in a
+    ``loadable/party``, ``band``…; the file's own folder name when not
+    given). The library passes its **machine** home as `root`
+    (`Library._to_trash`): the trash is this Mac's, never in a
     synced library. A
     name taken in the same second gets ``-2``, ``-3``, …; the copy is
     created exclusively, so nothing in the trash is ever overwritten.
@@ -733,9 +698,15 @@ def to_trash(path: Path, root: Path, origin: str | None = None) -> Path | None:
         return None
 
 
+def thumb_path(path: Path) -> Path:
+    """Where the thumbnail of the loadable patch file `path` sits: beside it,
+    its stem with ``.png`` (``party/trip.json`` → ``party/trip.png``)."""
+    return path.with_name(path.name.removesuffix(".json") + THUMB_SUFFIX)
+
+
 def _move_file(src: Path, dst: Path) -> None:
     """Move `src` to `dst` (a path that is not there), its bytes as they
-    were and never over a file (plan 48 stage 2): a hard link then an
+    were and never over a file: a hard link then an
     unlink; where the disk makes no links (a cloud mount), an exclusive
     copy of the bytes, then the unlink. LibraryError, and `dst` gone
     again, when either fails."""
@@ -764,16 +735,14 @@ def _move_file(src: Path, dst: Path) -> None:
 
 @dataclass(frozen=True)
 class Trashed:
-    """A file in the trash, as its view lists it (plan 19 WP4)."""
+    """A file in the trash, as its view lists it."""
 
-    path: Path          # <machine>/trash/presets/party/trip-3.20261004-011203.json
-    group: str          # its group's folder: "loadable", "installs", …
+    path: Path          # <machine>/trash/loadable/party/trip-3.20261004-011203.json
+    group: str          # its group's folder: "loadable", "patches", …
     name: str           # the name inside the file, else its stem; folder-qualified
-                        # for a loadable patch from a folder ("party/TRIP", plan 48)
+                        # for a loadable patch from a folder ("party/TRIP")
     when: str           # "Oct 4 01:12", from the stamp in the file name ("" if none)
-    folder: str = ""    # the folder under the group it came from ("party"), plan 48
-    old: bool = False   # in the library's own trash, from before plan 48 (row 586):
-                        # listed and restorable, never emptied by the app
+    folder: str = ""    # the folder under the group it came from ("party")
 
 
 def _when(stamp: str) -> str:
@@ -792,41 +761,6 @@ def _order(path: Path) -> tuple[str, int]:
 
 
 # ---- versioning: schema "<kind>/<n>"; each step lifts a doc one version ----
-
-# (the shows' ladder only, since plan 50: a loadable patch's is `graphmigrate.forward`,
-# a module preset's and a patch's `patches.forward` — review fix 8)
-MIGRATIONS: dict[tuple[str, int], Any] = {
-    # plan 44 D3: a /2 show less what each loadable patch holds now (read out first:
-    # `Install._take`, `show_look`)
-    ("hyperspace.project", 2): lambda doc: show_without_look(doc) or dict(doc),
-}
-# no project 1 → 2 step: a schema-1 show (an inline theme bank) is refused
-# (`Install._take`) — no old-schema support since 2026-10-25
-CURRENT = {"hyperspace.project": 3}
-
-
-def migrate_doc(doc: dict, kind: str) -> dict:
-    """Lift a file to the current version of its kind, or refuse it — a
-    show (``hyperspace.project``), the one kind it serves since plan 50."""
-    schema = doc.get("schema")
-    if kind not in CURRENT:
-        raise LibraryError(f"no ladder for {kind} here")
-    if not isinstance(schema, str) or "/" not in schema:
-        raise LibraryError(f"no schema (expected {kind}/{CURRENT[kind]})")
-    k, _, v = schema.rpartition("/")
-    if k != kind or not v.isdigit():
-        raise LibraryError(f"schema {schema!r} is not a {kind}")
-    version = int(v)
-    while version < CURRENT[kind]:
-        step = MIGRATIONS.get((kind, version))
-        if step is None:
-            raise LibraryError(f"no migration from {schema}")
-        doc = step(doc)
-        version += 1
-        doc["schema"] = f"{kind}/{version}"
-    if version > CURRENT[kind]:
-        raise LibraryError(f"{schema} is newer than this build ({kind}/{CURRENT[kind]})")
-    return doc
 
 
 @dataclass(frozen=True)
@@ -851,11 +785,11 @@ def _patch_spawned(*_args) -> Any:
 
 
 def _patch_kind() -> DocKind:
-    """The patches' document kind (plan 40 T1): its schema and versions, so
+    """The patches' document kind: its schema and versions, so
     `read` checks a file as it does a loadable patch's, and the doors that refuse —
     a patch is spawned (`patches.spawn`), never loaded, and what a save
     writes is `save_patch`'s document, never the live state's."""
-    # (plan 50: every version the one ladder reads, `patches.forward`)
+    # (every version the one ladder reads, `patches.forward`)
     return DocKind(patchdoc.KIND, patchdoc.READS, _patch_spawned, _patch_spawned,
                    _patch_spawned)
 
@@ -865,7 +799,7 @@ def _playlist_landed(*_args) -> Any:
 
 
 def _playlist_kind() -> DocKind:
-    """The playlists' document kind (plan 44 D6), as `_patch_kind`: its schema and
+    """The playlists' document kind, as `_patch_kind`: its schema and
     versions, so `read` checks the file, and the doors that refuse. `playlist.Playing`
     reads one with `read`; `save_playlist` writes one; nothing lands one."""
     return DocKind(PLAYLIST_KIND, (PLAYLIST_VERSION,), _playlist_landed, _playlist_landed,
@@ -873,10 +807,10 @@ def _playlist_kind() -> DocKind:
 
 
 def group_folder(group: str, kinds=()) -> str:
-    """The folder a group's files sit in, relative to a library root (plan
-    50) — the one table, `Library.group_dir`'s and the test corpus's
+    """The folder a group's files sit in, relative to a library root
+    — the one table, `Library.group_dir`'s and the test corpus's
     (tests/conftest.py `seed`, tools/desk_coverage.py): the loadable patches, the
-    patches, the shows and any document kind (`kinds`) in their own
+    patches, an older build's installs and any document kind (`kinds`) in their own
     ``<group>``; every other group's — a module group's patches of one
     group — in ``patches/<group>``."""
     if group in (LOADABLE, PATCHES, INSTALLS) or group in kinds:
@@ -885,64 +819,40 @@ def group_folder(group: str, kinds=()) -> str:
 
 
 def forward_group(doc: dict, where: str = "") -> dict:
-    """A patch of one param group in today's words (plan 50): a module
-    loadable patch (``hyperspace.preset/1``) or a ``patch/1`` / ``/2`` through the
-    one ladder (`patches.forward`) — LibraryError, in words, for a file it
-    cannot read (another kind, a newer build's)."""
+    """A fragment as this build reads it (`patches.forward`) — LibraryError,
+    in words, for a file it cannot read (an older patch or module preset,
+    the tool's to lift; another kind; a newer build's)."""
     try:
         return patchdoc.forward(doc)
     except ValueError as e:
         raise LibraryError(f"{where}{': ' if where else ''}{e}") from e
 
 
-def scene_doc(path: Path) -> dict:
-    """A band scene's file (hyperspace/scenes/band/, control.py) in today's
-    words — a patch of the band group, through the one ladder
-    (`forward_group`; the files are code data, read without a Library)."""
-    if not path.is_file():
-        raise LibraryError(f"no scene file {path.name}")
-    return forward_group(_read_json(path), path.name)
-
-
 def _module_values(group: str, doc: dict) -> dict[str, Any]:
-    """A module preset's values as they land: a camera module from before
-    plan 26 A2 (no `units` marker) stored its pan in logical px, read in
-    world units here (`params.pan_world`), as a whole loadable patch's is in
-    `preset.load_doc` — every road a module's values take (a strip load,
-    a project's module list, a file re-applied, the group's default under
-    `defaults`/`resolved`)."""
-    if group == "camera":
-        doc, _ = pan_world(doc)
-    elif group == "fx":
-        # plan 30 N8: a palette saved as centre/width is read as its slice
-        doc, _ = palette_slice(doc)
+    """A group patch's values as they land — every road a group's values
+    take (a strip load, the meta controller's module list, a file re-applied, the
+    group's default under `defaults`/`resolved`)."""
     return dict(doc.get("values") or {})
 
 
-# ---------------------------------------------------------------- project
+# ---------------------------------------------------------------- the meta controller
 
-class Install:
-    """The open show — the meta controller (plan 13 §2.2): its file (None until
-    saved), the meta controller values, the shared meta groups' module labels, and the
-    loadable patch bank, the desk's pads.
-
-    ``session`` / ``modules`` / ``bank`` / ``startup`` are what the *file*
-    holds; ``save()`` refreshes ``session`` and ``modules`` from the live
-    state, ``write()`` puts the document back on disk as it is — what a
-    pad save uses, so the desk persists the bank without turning the
-    whole project into a snapshot of the moment.
+class MetaState:  # DEBT: meta-state-in-an-install-files-shape
+    """The meta controller as the library holds it: its values, the shared meta
+    groups' module labels, and the loadable patch bank, the desk's pads. It is
+    this Mac's and saves itself (`metastore`): `to_meta` is its state now,
+    which `Library.offer_meta` hands to the saver, and `write` offers it at
+    once after a change to the bank. There is no file, and nothing to open.
 
     ``session`` is the meta controller part of the registry (params.PARTS: tempo,
-    hands, the analyzer, output), landed on a project load and never
+    hands, the analyzer, output), landed at a launch and never
     touched by a loadable patch. The **bank** is ``SLOTS`` loadable patch names (or None):
     a slot is a pointer to a loadable patch file (loadable.py), loaded through
     ``Library.loaded_patch`` — the APC40's clip rows 1, 4 and 5 load one each,
     F<k+1> the first ``F_KEYS``, ⇧F<k+1> saves the live state as that
-    loadable patch (``slot_key`` names a slot). A show file's shorter bank is
-    padded in memory and the file is left as it is (``_take``,
-    ``bank_doc``). ``startup`` is the loadable patch a launch and Home bring up
-    (D11); since 2026-10-28 nothing on the panel sets it — the file keeps
-    what it says.
+    loadable patch (``slot_key`` names a slot). A shorter stored bank is
+    padded in memory (``_take``) and written short again (``bank_doc``). ``startup`` is the loadable patch a launch and Home bring up;
+    nothing on the panel sets it — the store keeps what it says.
     """
 
     def __init__(self, lib: Library):
@@ -954,59 +864,36 @@ class Install:
         self.modules: dict[str, Any] = {}     # shared meta groups' module labels
         self.bank: list[str | None] = [None] * SLOTS
         self.startup: str | None = None
-        self.plays: str | None = None         # SM6: the playlist a launch starts by itself
+        self.plays: str | None = None         # the playlist a launch starts by itself
+        # the analyzers by id, and each spawned group's meta members (`groupmeta`)
+        self.analyzers: dict[str, dict] = {}
+        self.meta_groups: dict[str, dict] = {}
+        # its own outputs: the bridge's fields, and the OSC and MIDI-out entries by role
+        self.bridge: dict[str, Any] = {}
+        self.osc: dict[str, dict] = {}
+        self.midi_out: dict[str, dict] = {}
+        self.clouds: dict[str, dict] = {}     # the recorded point clouds by role
         self.active = -1          # the slot last loaded, -1 until one is
         self.bank_error = ""
         self._saved: tuple = ([None] * SLOTS, None)   # bank and startup as on disk
-        # plan 28 N2: the GRAPH page's positions of the meta controller's nodes, and
+        # the GRAPH page's positions of the meta controller's nodes, and
         # those as on disk (`is_dirty`)
         self.layout: dict[str, list[float]] = {}
         self._saved_layout: dict[str, list[float]] = {}
-        # plan 44 D3: what an old show (`/2`) held of the look — the hands'
-        # and clouds' values in its session, its bus cuts — read out by
-        # `_take` and handed to every loadable patch before `/10` a load reads while
-        # this show is open (`graphmigrate.ten`); never written back
-        self.old_look: dict[str, Any] = {}
-        self.old_cuts = BusCuts()
-        # plan 43 C2: what an old show (before the eye was the loadable patch's) kept
-        # of the camera — the eye in its `session`, the camera node's GRAPH
-        # position in its `layout` — read out of the file by `_take` and
-        # handed to every loadable patch before `/9` a load reads while this show is
-        # open (`graphmigrate.nine`), so the library draws as before; never
-        # written back (`to_doc`; `write` keeps the old file, EYE_BACKUP)
-        self.old_eye: dict[str, Any] = {}
-        self.camera_at: list[float] | None = None
 
     # ---- documents ----
 
-    def _take(self, doc: dict, path: Path | None, where: str = "the install") -> None:
-        if doc.get("schema") == PROJECT_V1:
-            raise LibraryError(f"{where} is a schema-1 show, which this build does not read "
-                               "(no old-schema support, 2026-10-25)")
-        if str(doc.get("schema") or "").startswith(f"{INSTALL_SCHEMA.rpartition('/')[0]}/"):
-            if doc["schema"] != INSTALL_SCHEMA:
-                raise LibraryError(NEWER_WORDS.format(file=where, schema=doc["schema"]))
-            doc = {**doc, "session": doc.get(TUNING)}
-        # plan 44 D3: what a /2 show held of the look, before the version
-        # step drops it (`show_without_look`) — else what its first write on
-        # this build kept beside it (`kept_look`)
-        self.old_look, self.old_cuts = show_look(doc)
-        if path is not None and not self.old_look and not self.old_cuts.cut:
-            self.old_look, self.old_cuts = kept_look(path)
-        if doc.get("schema") != INSTALL_SCHEMA:
-            doc = migrate_doc(doc, "hyperspace.project")
+    def _take(self, doc: dict, path: Path | None, where: str = "the meta controller") -> None:
+        refused = install_refusal(doc, where)
+        if refused:
+            raise LibraryError(refused)
+        doc = {**doc, "session": doc.get(TUNING)}
         self.name = str(doc.get("name") or (install_stem(path.name) if path else UNTITLED))
         self.note = str(doc.get("note") or "")
         self.path = path
-        # the file's own name, which a launch finds the show by (`stem`)
+        # an install file's own name (`stem`); none for the store's state
         self._stem = install_stem(where) if where.endswith(INSTALL_SUFFIX) else None
-        from .routing import renamed_session  # the stick spring's old ids, as today's
-        self.session = without_unsaved(renamed_session(dict(doc.get("session") or {})))
-        # plan 43 C2: the eye is the loadable patch's — an old show's is read out of
-        # its session (as the spring's old ids are read as today's), held for
-        # the loadable patches before `/9` (`old_eye`), and never landed or written
-        # as the show's
-        self.old_eye = {pid: self.session.pop(pid) for pid in EYE_IDS if pid in self.session}
+        self.session = dict(doc.get("session") or {})
         self.modules = dict(doc.get("modules") or {})
         bank = [str(s) if isinstance(s, str) and s else None
                 for s in list(doc.get("bank") or [])[:SLOTS]]
@@ -1016,27 +903,77 @@ class Install:
         self.active = -1
         self._saved = (list(self.bank), self.startup)
         self.layout, _ = read_layout(doc.get(LAYOUT))
-        # (plan 43 C2: and the camera node's position, the look's now — the
-        # loadable patches before `/9` take it, `old_eye`'s road)
-        # (under today's id or the old canvas's, `CAMERA_NODES` — `read_layout`
-        # renames the old one, but neither may stay the show's)
-        found = [self.layout.pop(k) for k in CAMERA_NODES if k in self.layout]
-        self.camera_at = list(found[0]) if found else None
-        # (review 2.2: a show whose first write on this build — the bank's
-        # autosave, say — already moved its eye into `<file>.bak-v2-eye`
-        # still hands that eye to the loadable patches before `/9`, until the tool
-        # writes it into them)
-        if path is not None and not self.old_eye:
-            self.old_eye, kept_at = kept_eye(path)
-            if self.camera_at is None and kept_at is not None:
-                self.camera_at = kept_at
         self._saved_layout = copy.deepcopy(self.layout)
+        gave_layout(self)
+
+    def _take_meta(self, meta: dict) -> None:
+        """Hold the meta controller `meta` (`metastore.read`'s keys) says;
+        nothing lands until `_apply`."""
+        self._take({"schema": INSTALL_SCHEMA, "name": META_NAME,
+                    TUNING: meta.get("values") or {}, "modules": meta.get("modules") or {},
+                    "bank": meta.get("bank") or [], "startup": meta.get("startup"),
+                    PLAYS: meta.get("plays"), LAYOUT: meta.get("layout") or None}, None)
+        self.analyzers = {str(k): dict(v) for k, v in (meta.get("analyzers") or {}).items()
+                          if isinstance(v, dict)}
+        self.meta_groups = {str(k): dict(v) for k, v in (meta.get("groups") or {}).items()
+                            if isinstance(v, dict)}
+        self.bridge = dict(meta.get("bridge") or {})
+        self.osc = {str(k): dict(v) for k, v in (meta.get("osc") or {}).items() if isinstance(v, dict)}
+        self.midi_out = {str(k): dict(v) for k, v in (meta.get("midi_out") or {}).items()
+                         if isinstance(v, dict)}
+        self.clouds = {str(k): dict(v) for k, v in (meta.get("clouds") or {}).items()
+                       if isinstance(v, dict)}
+
+    def device_entries(self) -> list[dict[str, Any]]:
+        """The meta controller's own devices as the registry's entries: the bridge
+        (role ``bridge``), then each OSC, each MIDI-out and each recorded cloud's
+        entry by its role."""
+        out: list[dict[str, Any]] = []
+        bridge = getattr(self, "bridge", None) or {}
+        if bridge:
+            out.append({**copy.deepcopy(bridge), "role": "bridge", "kind": "bridge"})
+        for kind, held in (("osc", getattr(self, "osc", None) or {}),
+                           ("midi-out", getattr(self, "midi_out", None) or {}),
+                           ("cloud", getattr(self, "clouds", None) or {})):
+            out += [{**copy.deepcopy(v), "role": role, "kind": kind} for role, v in held.items()]
+        return out
+
+    def live(self) -> tuple[dict[str, Any], dict[str, Any]]:
+        """(the meta controller's values, its modules) as they are now: the
+        shared meta params' bases with the values waiting for an analyzer not
+        listed yet, and each shared meta group's module preset by name, or a
+        copy of it when no library has it."""
+        lib = self.lib
+        session = {**self.waiting(), **lib.reg.snapshot(part="shared_meta")}
+        modules: dict[str, Any] = {}
+        for group, cur in lib._current.items():
+            if (cur is None or group in lib._kinds or group not in SHARED_META_GROUPS
+                    or group in NO_PRESETS):
+                continue                              # a loadable patch's label, or a kind's
+            if lib.path_of(group, cur) is not None:
+                modules[group] = cur
+            else:                                     # not in any library: keep a copy
+                doc = lib.document(group, cur)
+                modules[group] = {k: v for k, v in doc.items() if k not in ("schema", "group")}
+        return session, modules
+
+    def to_meta(self) -> dict[str, Any]:
+        """The meta controller's state now, as the store holds it (`metastore.KEYS`)."""
+        session, modules = self.live()
+        layout = written_layout(self)
+        return {"values": session, "modules": modules, "bank": bank_doc(self.bank),
+                "startup": self.startup, "plays": getattr(self, "plays", None),
+                "layout": {k: list(layout[k]) for k in sorted(layout)},
+                "analyzers": copy.deepcopy(getattr(self, "analyzers", {})),
+                "groups": copy.deepcopy(getattr(self, "meta_groups", {})),
+                "bridge": copy.deepcopy(getattr(self, "bridge", {})),
+                "osc": copy.deepcopy(getattr(self, "osc", {})),
+                "midi_out": copy.deepcopy(getattr(self, "midi_out", {})),
+                "clouds": copy.deepcopy(getattr(self, "clouds", {}))}
 
     @property
     def stem(self) -> str:
-        """The show's file name less ``.hyp.json`` — what `last_show` holds
-        and `path_for` finds again, whatever `name` the file carries inside
-        (review of PR #75: a copied or hand-edited file's name can differ)."""
+        """A name for the meta controller as held: `name` as a slug."""
         if self.path is not None:
             return install_stem(self.path.name)
         return getattr(self, "_stem", None) or slug(self.name)
@@ -1049,60 +986,88 @@ class Install:
         if getattr(self, "plays", None):
             doc[PLAYS] = self.plays
         doc.update({TUNING: self.session, "modules": self.modules})
-        layout = getattr(self, "layout", None)
-        if layout:                       # plan 28 N2; a show with none writes none
+        layout = written_layout(self)
+        if layout:                       # none: none written
             doc[LAYOUT] = {k: list(layout[k]) for k in sorted(layout)}
         return doc
 
+    def waiting(self) -> dict[str, Any]:
+        """The meta controller's values of analyzers not listed yet, kept on the
+        meta registry (`MetaRegistry.hold`) until each is; the saver writes
+        them back (`live`). A registry with no such store: an empty map."""
+        reg = self.lib.reg
+        meta = _meta_of(reg) if reg is not None else None
+        if meta is None or not hasattr(meta, "hold"):
+            return {}
+        return meta.__dict__.setdefault("held", {})
+
     def mark(self) -> tuple:
-        """The show as held, opaque, for an undo to hand back (`remark`):
+        """The meta controller as held, opaque, for an undo to hand back (`remark`):
         name, note, path, stem, meta controller, modules, bank, startup and the
-        bank and startup as on disk — copies, so a later edit of the live
-        show never reaches a mark; then the GRAPH page's positions of the
-        meta controller's nodes, live and as on disk; then what an old show kept of the
-        camera (plan 43 C2) and of the look (plan 44 D3; the bus cuts are
-        the loadable patch's: `Marks`)."""
+        bank and startup as last written — copies, so a later edit of the live
+        state never reaches a mark; then the GRAPH page's positions of the
+        meta controller's nodes, live and as on disk; then the playlist a
+        launch starts (the bus cuts are the loadable patch's: `Marks`); then
+        the values waiting for an analyzer not listed yet (`waiting`); then the
+        layout's serial (`gave_layout`)."""
         return (self.name, self.note, self.path, getattr(self, "_stem", None),
                 copy.deepcopy(self.session), copy.deepcopy(self.modules), list(self.bank),
                 self.startup, (list(self._saved[0]), self._saved[1]),
-                # plan 28 N2: the GRAPH page's positions of the meta controller's nodes
+                # the GRAPH page's positions of the meta controller's nodes
                 copy.deepcopy(getattr(self, "layout", {})),
                 copy.deepcopy(getattr(self, "_saved_layout", {})),
-                # plan 43 C2: what an old show kept of the camera, for its loadable patches
-                dict(getattr(self, "old_eye", {})), getattr(self, "camera_at", None),
-                # plan 44 D3: and of the look
-                dict(getattr(self, "old_look", {})), getattr(self, "old_cuts", BusCuts()),
-                # SM6: the playlist a launch starts
-                getattr(self, "plays", None))
+                # the playlist a launch starts
+                getattr(self, "plays", None),
+                copy.deepcopy(self.waiting()),
+                # which load the GRAPH page's arrangements are of
+                getattr(self, "layout_serial", 0),
+                # the analyzers, and the groups that landed them
+                (copy.deepcopy(getattr(self, "analyzers", {})),
+                 copy.deepcopy(getattr(self, "meta_groups", {}))))
 
     # the mark's fixed head, and where its later parts start
-    MARK_LAYOUT = 9          # the GRAPH page's layout, and as on disk (plan 28 N2)
-    MARK_EYE = 11            # an old show's eye and camera position (plan 43 C2)
-    MARK_LOOK = 13           # an old show's look and bus cuts (plan 44 D3)
-    MARK_PLAYS = 15          # the playlist a launch starts (SM6)
+    MARK_LAYOUT = 9          # the GRAPH page's layout, and as on disk
+    MARK_PLAYS = 11          # the playlist a launch starts
+    MARK_WAITING = 12        # the values waiting for an analyzer not listed yet
+    MARK_SERIAL = 13         # the layout's serial (`gave_layout`)
+    MARK_MEMBERS = 14        # the analyzers and the groups that landed them
+
+    def remembers(self, mark: tuple) -> None:
+        """The analyzers and their groups as `mark` holds them: what an undo of a
+        spawn or a group's delete puts back, whatever else it leaves."""
+        if len(mark) > self.MARK_MEMBERS:
+            analyzers, groups = mark[self.MARK_MEMBERS]
+            self.analyzers, self.meta_groups = copy.deepcopy(analyzers), copy.deepcopy(groups)
 
     def remark(self, mark: tuple) -> None:
-        """Put back what `mark()` returned: the show's own fields, nothing
-        else — no file is read or written, no value lands (undo.py does
-        that), and `active` is the caller's to recompute (`Marks.put`)."""
+        """Put back what `mark()` returned: the meta controller's own fields — no file is
+        read or written, and `active` is the caller's to recompute
+        (`Marks.put`). The meta values land through undo.py, but for the
+        values that were waiting for an analyzer: those listed since land
+        here, the rest wait again (`Library.restore`)."""
         (self.name, self.note, self.path, self._stem,
          session, modules, bank, self.startup, saved) = mark[:self.MARK_LAYOUT]
-        if len(mark) > self.MARK_LAYOUT:   # plan 28 N2: the show's layout, and as on disk
+        if len(mark) > self.MARK_LAYOUT:   # the layout, and as last written
             self.layout = copy.deepcopy(mark[self.MARK_LAYOUT])
             self._saved_layout = copy.deepcopy(mark[self.MARK_LAYOUT + 1])
-        if len(mark) > self.MARK_EYE:      # plan 43 C2: an old show's eye, for its loadable patches
-            self.old_eye, self.camera_at = dict(mark[self.MARK_EYE]), mark[self.MARK_EYE + 1]
-        if len(mark) > self.MARK_LOOK:     # plan 44 D3: and its look, for its loadable patches
-            self.old_look, self.old_cuts = dict(mark[self.MARK_LOOK]), mark[self.MARK_LOOK + 1]
-        if len(mark) > self.MARK_PLAYS:    # SM6
+        if len(mark) > self.MARK_SERIAL:   # which load the arrangements are of
+            self.layout_serial = mark[self.MARK_SERIAL]
+        if len(mark) > self.MARK_PLAYS:    # the playlist a launch starts
             self.plays = mark[self.MARK_PLAYS]
+        if len(mark) > self.MARK_WAITING:  # the values waiting for an analyzer
+            self.waiting().clear()
+            back = copy.deepcopy(mark[self.MARK_WAITING])
+            if back and self.lib.reg is not None:
+                self.lib.restore(back)     # an analyzer listed since: they land on it
         self.session, self.modules = copy.deepcopy(session), copy.deepcopy(modules)
         self.bank = list(bank)
         self._saved = (list(saved[0]), saved[1])
 
     def ident(self) -> tuple:
-        """Which show this is: its name, file and stem. (The bank and startup may
-        differ: they are written to the show's file the moment they change.)"""
+        """Which state this is: its name, file and stem, the install file's
+        fields (DEBT `meta-state-in-an-install-files-shape`); the store's state
+        is always the same one. The bank and startup are not in it: they save
+        themselves the moment they change."""
         return (self.name, self.path, getattr(self, "_stem", None))
 
     @staticmethod
@@ -1110,31 +1075,18 @@ class Install:
         """`ident` as of a `mark`."""
         return (mark[0], mark[2], mark[3])
 
-    def _apply(self) -> list[str]:
-        """Push the document's meta controller into the registry; returns unknown
-        ids. A module's `layout` lands first (a project saved on eight
-        bands comes back with eight, audit L8), then the meta controller values
-        — the live state as saved, edits included — and each module is
-        recorded as the group's current loadable patch, the reference its dirty
-        dot compares against, the way a strip load records it. Only a
-        shared meta group's module counts: a patch group's label is the
-        loadable patch's (loadable.py)."""
+    def _module_docs(self, modules: dict) -> list[tuple[str, str, dict | None, dict[str, Any]]]:
+        """Each shared meta group's module of `modules`: (group, name, its
+        document or None when the library no longer has it, the values its
+        layout sets). A layout that won't read is a LibraryError, raised
+        before anything lands."""
         lib = self.lib
-        # a document kind is never the project's (the loaded patch, the
-        # only kind since plan 13 WP5): what it has landed survives a project
-        # load, and so do the patch groups' references — the loaded
-        # loadable patch's, which their dirty dots compare against (plan 14 WP4)
-        kept = {g: lib.landed(g) for g in (*lib._kinds, *PATCH_GROUPS)}
-        lib._current.clear()
-        lib._loaded.clear()
-        lib._adopted.clear()
-        for group, mark in kept.items():
-            if mark[0] is not None or mark[1] is not None:
-                lib.reland(group, mark)
-        docs: list[tuple[str, str, dict | None]] = []
-        for group, ref in self.modules.items():
-            if group in lib._kinds or group not in SHARED_META_GROUPS:
-                continue                              # a loadable patch's, or a document kind's
+        docs: list[tuple[str, str, dict | None, dict[str, Any]]] = []
+        for group, ref in modules.items():
+            if (group in lib._kinds or group not in SHARED_META_GROUPS
+                    or group in NO_PRESETS):
+                continue          # a loadable patch's, a document kind's, or no module's
+            doc: dict | None
             if isinstance(ref, dict):                 # inline copy of a loadable patch
                 name, doc = str(ref.get("name") or ""), dict(ref)
             else:                                     # by name in the library
@@ -1143,32 +1095,75 @@ class Install:
                     doc = lib.read(group, name)
                 except LibraryError:                  # gone from the library: not dirty
                     doc = None
-            docs.append((group, name, doc))
+            laid = lib._laid(group, name, doc) if doc is not None else {}
+            docs.append((group, name, doc, laid))
+        return docs
+
+    def check(self, doc: dict, where: str) -> None:
+        """Refuse a meta controller state whose modules won't land, or whose
+        tuning holds an analyzer layout that won't read (`band.<id>.layout`),
+        in words naming `where` and what: the one check every road that applies
+        one takes (`Library.attach`) before anything lands."""
+        try:
+            self._module_docs(dict(doc.get("modules") or {}))
+        except LibraryError as e:
+            raise LibraryError(f"{where}: {e}") from e
+        from .analyzer import layout_refusal
+        for pid, text in dict(doc.get(TUNING) or {}).items():
+            if not (pid.startswith("band.") and pid.endswith(".layout")):
+                continue
+            try:
+                why = layout_refusal(json.loads(text))
+            except (TypeError, ValueError) as e:
+                why = f"a band layout that won't read ({e})"
+            if why is not None:
+                raise LibraryError(f"{where}: {pid}: {why}")
+
+    def _apply(self) -> list[str]:
+        """Push the document's meta controller into the registry; returns unknown
+        ids. A module's `layout` lands first (a meta controller saved on eight
+        bands comes back with eight), then the meta controller values
+        — the live state as saved, edits included — and each module is
+        recorded as the group's current loadable patch, the reference its dirty
+        dot compares against, the way a strip load records it. Only a
+        shared meta group's module counts: a patch group's label is the
+        loadable patch's (loadable.py)."""
+        lib = self.lib
+        # a document kind is never the meta controller's (the loaded patch,
+        # the only kind): what it has landed survives the meta controller's
+        # landing, and so do the patch groups' references — the loaded
+        # loadable patch's, which their dirty dots compare against
+        kept = {g: lib.landed(g) for g in (*lib._kinds, *PATCH_GROUPS)}
+        lib._current.clear()
+        lib._loaded.clear()
+        lib._adopted.clear()
+        for group, mark in kept.items():
+            if mark[0] is not None or mark[1] is not None:
+                lib.reland(group, mark)
+        docs = self._module_docs(self.modules)
+        self.waiting().clear()
+        for group, _name, doc, _laid in docs:
             hook = lib._layout_hooks.get(group)
             if doc is not None and hook is not None and doc.get("layout") is not None:
                 hook(doc["layout"])                   # its params exist before the values land
                 lib._fresh_of(group)                  # …and their build values are "fresh"
         missing = lib.restore(self.session) if self.session else []
-        # an old show's extra hands node settings (`ghost.2.*`, plan 26 A4; the
-        # look goes to the loadable patches, `old_look`, and `ghost.2.mirror`,
-        # no param since LY1, is read by nothing): held back, not unknown
-        missing = [pid for pid in missing if not is_instance_id(pid)]
         # ids the file lacks (a param added since) take the state this load
-        # left, so an untouched project is not dirty the moment it opens
+        # left, so an untouched group is not dirty the moment it lands
         for pid, v in (lib.reg.snapshot(part="shared_meta") if lib.reg is not None else {}).items():
             self.session.setdefault(pid, v)
-        for group, name, doc in docs:
+        for group, name, doc, laid in docs:
             vals = (lib.reg.snapshot(group) if doc is None
-                    else lib.resolved(group, _module_values(group, doc)))
+                    else lib.resolved(group, {**laid, **_module_values(group, doc)}))
             lib._landed(group, name, vals)
             hook = lib._load_hooks.get(group)
             if hook is not None:
                 hook(name)
-        # a shared meta group the show names no module preset for: clean as the
-        # show left it — the section's dot compares against the show, not fresh
-        # defaults (plan 14 WP4)
+        # a shared meta group the meta controller names no module preset for:
+        # clean as it landed — the section's dot compares against that, not
+        # fresh defaults
         if lib.reg is not None:
-            named = {g for g, _n, _d in docs}
+            named = {g for g, _n, _d, _l in docs}
             for group in SHARED_META_GROUPS:
                 if group not in named and group not in lib._kinds:
                     lib._landed(group, None, lib.reg.snapshot(group))
@@ -1179,16 +1174,16 @@ class Install:
     # ---- the bank: SLOTS pointers to loadable patch files ----
 
     def follow(self) -> None:
-        """`active` follows the loaded patch — the one place (plan 19
-        WP1): kept where it is when that slot still names it, else the
+        """`active` follows the loaded patch — the one place:
+        kept where it is when that slot still names it, else the
         first slot that names it, else −1; −1 when nothing is loaded."""
         lib, cur = self.lib, self.lib.current(LOADABLE)
         if cur is None:                               # nothing loaded: no slot is lit
             self.active = -1
             return
         # a slot names it when it is the same string or reads (as a pad
-        # loads it, loosely) the same file: `Ac/Dc`, `Party/TRIP` (plan 48
-        # review); one look at the library for every slot
+        # loads it, loosely) the same file: `Ac/Dc`, `Party/TRIP`;
+        # one look at the library for every slot
         snap = lib._lookup(LOADABLE) if hasattr(lib, "_lookup") else None
         target = None if snap is None else lib._resolve(LOADABLE, cur, snap, loose=True)
 
@@ -1206,7 +1201,7 @@ class Install:
     def active(self) -> int:
         """The slot lit (`load_slot`, `follow`): that of the loadable patch loaded on
         the deck this view is of, so one deck's load moves no other's light
-        (plan 44 D5a, `LoadedPatch.active_slot`). No loadable patches yet: this object's."""
+        (`LoadedPatch.active_slot`). No loadable patches yet: this object's."""
         slot = getattr(getattr(self.lib, "loaded_patch", None), "active_slot", None)
         return slot if slot is not None else self.__dict__.get("active", -1)
 
@@ -1220,7 +1215,7 @@ class Install:
 
     @property
     def lit(self) -> int:
-        """The slot a bank pad shows lit: `active`. `DeckInstall`'s is the deck
+        """The slot a bank pad shows lit: `active`. `DeckMetaState`'s is the deck
         off air's, the deck a press would load."""
         return self.active
 
@@ -1252,10 +1247,7 @@ class Install:
     def save_slot(self, k: int) -> None:
         """⇧F<k+1>: the live state as the loadable patch slot k names — a new one,
         ``PRESET <k+1>``, for an empty slot — written over its file (the
-        old text kept in the trash); the bank and the project file with
-        it. A show file that cannot take
-        the slot (`write`) leaves the bank as the file has it: the loadable patch
-        is saved and in the list, and the footer says why."""
+        old text kept in the trash); the bank with it."""
         loaded_patch = self._loader()
         if not 0 <= k < len(self.bank) or self.lib.reg is None:
             return
@@ -1271,13 +1263,7 @@ class Install:
             return
         self.bank[k] = name
         self.active = k
-        try:
-            self.write()
-        except (LibraryError, OSError) as e:
-            self.bank[k] = was
-            self.follow()                             # the light goes where the loadable patch is
-            self._refused(f"saved {name} — {slot_key(k)} not changed", e)
-            return
+        self.write()
         self.bank_error = ""
 
     def _fresh_name(self, k: int) -> str:
@@ -1293,21 +1279,21 @@ class Install:
 
     def next_empty(self) -> int | None:
         """The first empty slot, None on a full bank. The bank's own list
-        is the one place its size is read (plan 15 §1 row 13)."""
+        is the one place its size is read."""
         return next((k for k in range(len(self.bank)) if self.bank[k] is None), None)
 
     def save_into(self, k: int) -> bool:
-        """The desk's two-handed save (plan 24 C1, decision 18: SAVE held, a
+        """The desk's two-handed save (SAVE held, a
         bank pad tapped — `Param.save_into`, midi.py `_save_tap`): the live
         state as a **new** loadable patch in slot k — `save_new`'s loadable patch, its name
-        (`next_name`, from the loaded one: TRIP → TRIP 2) and its show
+        (`next_name`, from the loaded one: TRIP → TRIP 2) and its bank
         write, in slot k rather than the next empty one. **A filled slot
         takes the new loadable patch too**: the slot points at it, and the loadable patch
         it named keeps its file, untouched, and stays in the list, unpadded
         — exactly as "free this pad (keeps the preset)" leaves it. Nothing
-        is overwritten and nothing goes to the trash (owner, 2026-10-09 and
-        2026-10-14). True when slot k now names the new loadable patch; False for a
-        slot the bank does not have, a save that failed, or a show file
+        is overwritten and nothing goes to the trash. True when slot k now
+        names the new loadable patch; False for a
+        slot the bank does not have, or a save that failed, or a bank
         that could not take the slot (the loadable patch is then saved and in the
         list, slot k is as it was, and `bank_error` and the footer say why)."""
         if not 0 <= k < len(self.bank):
@@ -1315,7 +1301,7 @@ class Install:
         return self._save_new(k)
 
     def save_empty(self, k: int) -> bool:
-        """#158's hold (2026-10-09): an **empty** bank pad held midi.HOLD_S
+        """An **empty** bank pad held midi.HOLD_S
         saves into its slot (`save_into`); a filled pad held only loads —
         nothing happens here and False is returned, so a long press that
         loaded a loadable patch blinks nothing (`Param.held` on `preset.select`).
@@ -1326,36 +1312,87 @@ class Install:
 
     def save_new(self) -> bool:
         """The live state as a **new** loadable patch, named from the loaded one
-        (`next_name`), into the next empty slot (`preset.save_new`, plan 15
-        WP4: learnable onto any button; the desk itself saves by holding an
+        (`next_name`), into the next empty slot (`preset.save_new`:
+        learnable onto any button; the desk itself saves by holding an
         empty pad, `save_into`).
         It never overwrites: the name's slug is free among the loadable patch
         folder's file stems, every listed name (`_taken`) and the bank's
         names. The new loadable patch becomes the loaded one with a
-        clean dot, as the panel's "as…" does, so a second save counts on.
-        A full bank saves to the list and says so. The show is written at
+        clean dot, as the panel's "as" does, so a second save counts on.
+        A full bank saves to the list and says so. The bank saves itself at
         once; no undo step — nothing live changes. True when a loadable patch was
         saved; False when none was (the reason is in `bank_error`), which
         the desk reads as "nothing to confirm" (midi.py blinks no light)."""
         return self._save_new(None)
 
-    def _save_new(self, at: int | None) -> bool:
-        """`save_new` into slot `at`, or the next empty one when None."""
+    def save_named(self, name: str) -> bool:
+        """`save_new` under a name the person gave (**save as** and
+        **save to** on GRAPH's patch card): `name` is folder-qualified
+        (``4-nov/distort/moo final``), its folder made when it is new. The
+        same save as `save_new` in every other way — the new patch becomes the loaded
+        one, takes the next empty pad, the bank saves itself — and it never writes over
+        a file either: a name taken (`_taken`, the bank's names) or one that could
+        name no file (``../x``) is refused, with why in `bank_error` and on the
+        warning line. True when it was saved."""
+        name = "/".join(seg.strip() for seg in str(name).strip().split("/"))
+        lib = self.lib
+        key = lib._fold(LOADABLE, name) if name and not name.endswith("/") else None
+        if key is None:
+            return self._refuse(f"{name or 'an empty name'}: not a name a patch can have")
+        taken = self._taken_now()
+        if key in taken or self._on_disk(name):
+            return self._refuse(f"{name}: there is a patch of that name already — "
+                                "pick another, nothing is written over")
+        return self._save_new(None, name)
+
+    def _on_disk(self, name: str) -> bool:
+        """Is the file a save of `name` would write already there, by the disk's own
+        rules: on a Mac's disk, which folds case, ``moo.JSON`` is ``moo.json``,
+        and the list (``*.json``) does not see it."""
+        try:
+            key = path_slug(name)
+        except LibraryError:
+            return False
+        lib = self.lib
+        folder, _, leaf = key.rpartition("/")
+        if folder:
+            folder = lib._folder_on_disk(folder) or folder
+        return (lib.group_dir(lib.home, LOADABLE) / folder / f"{leaf}.json").exists()
+
+    def next_save_name(self) -> str:
+        """The name `save_new` would give now: the loaded patch's grown (moo → moo 2),
+        in its folder; ``PATCH <n>`` at the top with nothing loaded."""
+        lib = self.lib
+        taken = self._taken_now()
+        folder, base = lib.folder_of(LOADABLE, lib.current(LOADABLE))
+        leaf = next_name(base, taken, key=lambda n: lib._fold(
+            LOADABLE, f"{folder}/{n}" if folder else n))
+        return f"{folder}/{leaf}" if folder else leaf
+
+    def _taken_now(self) -> set:
+        # stems as slugs: on a filesystem that folds case, `Trip-2.json`
+        # is the file a save of "TRIP 2" would write over
+        lib = self.lib
+        return lib._taken(LOADABLE) | {lib._fold(LOADABLE, n) for n in self.bank if n}
+
+    def _refuse(self, why: str) -> bool:
+        self.bank_error = f"patches: {why}"
+        self.lib.say(warning=self.bank_error)
+        return False
+
+    def _save_new(self, at: int | None, name: str | None = None) -> bool:
+        """`save_new` into slot `at`, or the next empty one when None; under `name`
+        (`save_named`, checked there), else the next name grown from the loaded one."""
         lib, loaded_patch = self.lib, self._loader()
         if lib.reg is None:
             return False
         if loaded_patch is None:
             self.bank_error = "patches: no patch loader"
             return False
-        # stems as slugs: on a filesystem that folds case, `Trip-2.json`
-        # is the file a save of "TRIP 2" would write over. Plan 48 row 587:
-        # the new loadable patch lands beside the loaded one — in its folder, the
-        # library's root for a top-level one or none loaded
-        taken = lib._taken(LOADABLE) | {lib._fold(LOADABLE, n) for n in self.bank if n}
-        folder, base = lib.folder_of(LOADABLE, lib.current(LOADABLE))
-        leaf = next_name(base, taken, key=lambda n: lib._fold(
-            LOADABLE, f"{folder}/{n}" if folder else n))
-        name = f"{folder}/{leaf}" if folder else leaf
+        # the new loadable patch lands beside the loaded one — in
+        # its folder, the library's root for a top-level one or none loaded
+        if name is None:
+            name = self.next_save_name()
         try:
             loaded_patch.save_as(name)
         except (LibraryError, OSError) as e:          # a full disk must not stop the show
@@ -1369,20 +1406,7 @@ class Install:
         was = self.bank[k]          # a filled slot (`save_into`): its loadable patch stays listed
         self.bank[k] = name
         self.active = k
-        try:
-            self.write()
-        except (LibraryError, OSError) as e:
-            # the loadable patch is saved and loaded, but the show could not take
-            # it: the bank stays as the show's file has it, and it is said
-            self.bank[k] = was
-            self.active = -1
-            self.bank_error = f"patches: {e}"
-            lib.say(warning=f"saved {name} — the install could not be written: it is in "
-                            f"the patch list ({e})")
-            # `save_new` saved what it was asked to (the list has it); a
-            # save into slot `at` did not land there — False, so the desk
-            # blinks nothing over a slot that still names the old loadable patch
-            return at is None
+        self.write()
         self._room()
         kept = f" ({was} is still in the patch list)" if was is not None else ""
         lib.say(f"saved {name} → {slot_key(k)}{kept}")
@@ -1390,7 +1414,7 @@ class Install:
 
     def put_slot(self, k: int, name: str) -> None:
         """Point slot k at a preset: the file must exist, else a warning and
-        nothing changes. The show is written at once; no loadable patch file is
+        nothing changes. The bank saves itself at once; no loadable patch file is
         written or deleted; no undo step."""
         if not 0 <= k < len(self.bank):
             return
@@ -1400,35 +1424,22 @@ class Install:
         self._set_slot(k, name, f"{slot_key(k)}: {name}")
 
     def clear_slot(self, k: int) -> None:
-        """Empty slot k: the show is written at once; the loadable patch's file
+        """Empty slot k: the bank saves itself at once; the loadable patch's file
         stays in the list."""
         if 0 <= k < len(self.bank) and self.bank[k] is not None:
             self._set_slot(k, None, f"{slot_key(k)}: cleared — {self.bank[k]} is still in "
                                     "the patch list")
 
     def _set_slot(self, k: int, name: str | None, said: str) -> None:
-        """One slot's pointer, written into the show now; `active` follows
-        the loaded patch to a slot that names it, or to none (`follow`).
-        A show file that cannot be written leaves the slot as it was, and
-        the footer says why."""
-        lib, was = self.lib, self.bank[k]
+        """One slot's pointer, kept by the meta controller now; `active` follows
+        the loaded patch to a slot that names it, or to none (`follow`)."""
+        lib = self.lib
         self.bank[k] = name
-        try:
-            self.write()
-        except (LibraryError, OSError) as e:          # said, and the bank as on disk
-            self.bank[k] = was
-            self._refused(f"{slot_key(k)}: not changed", e)
-            return
+        self.write()
         self.bank_error = ""
         self.follow()
         self._room()
         lib.say(said)
-
-    def _refused(self, what: str, e: Exception) -> None:
-        """A bank change the show's file could not take: the reason under
-        the bank (`bank_error`) and on the footer (`Library.say`)."""
-        self.bank_error = f"patches: {e}"
-        self.lib.say(warning=f"{what} — {e}")
 
     def _room(self) -> None:
         """The bank changed: an earlier "the bank is full" is no longer news."""
@@ -1453,9 +1464,9 @@ class Install:
         (`Library.list`: by name, case folded), wrapping at both ends;
         from a loadable patch not in it (none loaded) the first or the last
         (`Library.next` / `prev`). The list is read from disk each step, so a loadable patch saved
-        a moment ago (`save_new`, the strip's "as…") is in it. On
-        `preset.list.next` / `prev`, which no factory row reaches (2026-11-04:
-        Learn puts them on a control) — not the bank,
+        a moment ago (`save_new`, the strip's "as") is in it. On
+        `preset.list.next` / `prev`, which no factory row reaches (Learn
+        puts them on a control) — not the bank,
         which the desk walks (`cycle`). A load is the drop-down's pick:
         one undo step; a bad file shows on the library's error line and
         the show runs on. Returns the name loaded, or None."""
@@ -1469,8 +1480,8 @@ class Install:
             return None
 
     def load_startup(self) -> bool | None:
-        """The project's startup loadable patch (D11), if it names one: a launch
-        and a project load bring it up. A name with no file says so and
+        """The meta controller's startup loadable patch, if it names one: a
+        launch and Home bring it up. A name with no file says so and
         the app keeps running on what it has. True when it loaded."""
         lib, loaded_patch, name = self.lib, self._loader(), self.startup
         if loaded_patch is None or not name:
@@ -1485,12 +1496,34 @@ class Install:
             return None
         return True
 
+    def load_launch(self) -> bool | None:
+        """What a launch opens: with `Library.launch` at `LAUNCH_LATEST`, the
+        newest of this Mac's recent loadable patches that loads; else, and
+        where none does, the startup loadable patch (`load_startup`). The
+        recent patches are left as they were: a launch's own load is not one
+        a person made. True when one loaded."""
+        lib, loaded_patch = self.lib, self._loader()
+        held = lib.recent_held()
+        try:
+            if loaded_patch is not None and getattr(lib, "launch", None) == LAUNCH_LATEST:
+                for name in lib.recent():
+                    try:
+                        loaded_patch.load(name)
+                    except LibraryError as e:
+                        lib.error = f"library: {e}"
+                        continue
+                    lib.error = ""
+                    return True
+            return self.load_startup()
+        finally:
+            lib.keep_recent(held)
+
     def home(self) -> bool | None:
-        """Home (plan 15 WP2, decision 27): load the show's startup loadable patch
+        """Home: load the meta controller's startup loadable patch
         — the `preset.home` trigger, on the Home key and the desk's
-        OVERDUB. It is a load like any other (D2), and one undo step under
+        OVERDUB. It is a load like any other, and one undo step under
         its own label: the push inside `LoadedPatch.load_doc` is the same
-        frame's and is ignored (undo.py). A show that names no startup
+        frame's and is ignored (undo.py). A meta controller that names no startup
         loadable patch says so and loads nothing; so does a name with no file, in
         `load_startup`'s words (neither opens a step). True when it loaded."""
         lib, name = self.lib, self.startup
@@ -1505,316 +1538,29 @@ class Install:
 
     # ---- API ----
 
-    def list(self) -> list[str]:
-        """Every install by file stem, a show not yet moved among them."""
-        return sorted(install_stem(p.name) for p in install_files(self.lib.home))
-
-    def path_for(self, name: str) -> Path:
-        """The file an install of this name is in: the install file there is, else a show
-        not yet moved, else where a new one goes (`installs_dir`)."""
-        home, stem = self.lib.home, slug(name)
-        new, old = home / INSTALLS / f"{stem}{INSTALL_SUFFIX}", home / PROJECTS / f"{stem}{PROJECT_SUFFIX}"
-        if new.is_file() or not old.is_file():
-            if installs_dir(home).name == PROJECTS and not new.is_file():
-                return old
-            return new
-        return old
-
     def play_at_launch(self, name: str | None) -> None:
-        """SM6: the playlist a launch starts by itself, written into the install at once as
-        the bank is; None for none. A file that cannot take it leaves it as it was, said."""
-        if getattr(self, "path", None) is None:
-            self.lib.say(warning="save the install first: then it can start a playlist at launch")
-            return
-        was = getattr(self, "plays", None)
+        """The playlist a launch starts by itself, kept by the meta controller at
+        once as the bank is; None for none."""
         self.plays = name
-        try:
-            self.write()
-        except (LibraryError, OSError) as e:
-            self.plays = was
-            self.lib.say(warning=f"the install could not be written: {e}")
+        self.write()
 
-    def load(self, name: str | Path, *, startup: bool = True) -> list[str]:
-        """Open a show by name or path; returns unknown ids. Its startup
-        loadable patch comes up with it unless `startup` is off (the file watch
-        re-reading an edited project). A schema-1 file is refused
-        (`_take`)."""
-        lib = self.lib
-        if isinstance(name, Path) or str(name).endswith(INSTALL_SUFFIX):
-            path = Path(name)
-        else:
-            path = self.path_for(name)
-        doc = _read_json(path)
-        # the file is read, nothing replaced yet: one step on the meta controller's
-        # stack for the show; the startup loadable patch it brings up is a load, a step
-        # on its deck's (undo.py, plan 44 D5b)
-        undo.push_meta(f"install {doc.get('name') or install_stem(path.name)}", load=True)
-        self._take(doc, path, path.name)
-        missing = self._apply()
-        lib.report(missing, path.name)
-        lib.say(f"install: {self.name}")
-        lib.remember(self.stem)
-        if startup:
-            self.load_startup()
-        apart = mirrors_apart(doc.get("session") or {})
-        if apart:
-            lib.say(warning=f"{path.name}: {', '.join(apart)} differs from the Mirror, and "
-                            "there is one Mirror now: those hands follow it. To flip one "
-                            "window, use its Flip X in the OUTPUT section")
-        return missing
-
-    def new(self, name: str = UNTITLED) -> None:
-        """A fresh show: default state, an empty bank, no file yet (not
-        remembered until it is saved)."""
-        lib = self.lib
-        # one step on the meta controller's stack, and one on the deck's: a new
-        # show puts every group's fresh values on both (undo.py, plan 44 D5b)
-        undo.push_meta("new install", load=True)
-        undo.push_on(lib.reg, "new install", load=True)
-        self._take({"schema": INSTALL_SCHEMA, "name": name}, None)
-        self.name = name
-        lib._fresh_layouts()                          # the layout the app started with…
-        lib.restore(lib._fresh_all())                 # …and every group's fresh values
-        self._apply()
-        lib.say(f"install: new {name}")
-        self.load_startup()
-
-    def save(self, name: str | None = None) -> Path:
-        """The meta controller into the project file (as `name` if given), with the
-        bank and startup as held."""
-        lib = self.lib
-        held = (self.name, self.path, self.session, self.modules)
-        if name:
-            self.name = name
-            self.path = self.path_for(name)
-        elif self.path is None:
-            self.path = self.path_for(self.name)
-        self.session = {**self._held_back(), **lib.reg.snapshot(part="shared_meta")}
-        self.modules = {}
-        for group, cur in lib._current.items():
-            if cur is None or group in lib._kinds or group not in SHARED_META_GROUPS:
-                continue                              # a loadable patch's label, or a kind's
-            if lib.path_of(group, cur) is not None:
-                self.modules[group] = cur
-            else:                                     # not in any library: keep a copy
-                doc = lib.document(group, cur)
-                self.modules[group] = {k: v for k, v in doc.items()
-                                       if k not in ("schema", "group")}
-        try:
-            self.write()
-        except (LibraryError, OSError):
-            # nothing was written (a backup that could not be made, a full
-            # disk): the show is still the one it was, under its own name
-            self.name, self.path, self.session, self.modules = held
-            raise
-        lib.say(f"install: saved {self.name}")
-        lib.remember(self.stem)
-        return self.path
-
-    def write(self) -> Path:
-        """Write the document as held — the bank's autosave.
-
-        The first write that makes a show file's bank longer than F_KEYS
-        (plan 19 WP1) — the file on disk parses and holds at most eight
-        slots, the document about to be written holds more — keeps the
-        eight-slot file first as ``<file>.bak-v2-bank8`` (never over a
-        file already there). **No backup, no write**: it raises
-        LibraryError and the file is as it was; the callers put the slot
-        back. The next write finds a long bank on disk and makes no
-        second copy. A build from before plan 19 reads a long bank by
-        cutting it to eight, and drops the far slots' names from the file
-        the next time it writes that show; the backup is the file from
-        before any far slot existed.
-
-        Likewise the first write over a file that holds the stick spring as
-        stored before 2026-10-29 (`desk.pad.hz` / `.damp`, which this
-        write drops: they were read as today's knobs) keeps it first as
-        ``<file>.bak-v2-spring``; and (plan 43 C2) the first write over a
-        file that holds the eye in its `session` (`eye.*`) or the camera's
-        GRAPH position in its `layout` (both the loadable patches' since `/9`: this
-        write drops them) keeps it first as ``<file>.bak-v2-eye``.
-        And (plan 44 D3) the first write of a `/2` show — written `/3`,
-        without its bus cuts and the hands' and clouds' looks, each loadable patch's
-        now — keeps it first as ``<file>.bak-v2-look``. No backup, no write."""
-        self.lib.writable()
-        path = self.path_for(self.name) if self.path is None else self.path
-        try:
-            old = json.loads(path.read_text()) if path.is_file() else None
-        except (OSError, ValueError):
-            old = None
-        doc = self.to_doc()
-        if isinstance(old, dict):
-            from .routing import PAD_FEEL_OLD, backup
-            if (len(doc["bank"]) > F_KEYS and _bank_len(old) <= F_KEYS
-                    and not _kept(path) and backup(path, BANK8_BACKUP) is None):
-                raise LibraryError(f"{path.name}: not written — no backup of the "
-                                   "eight-slot file could be made")
-            session = old.get("session")
-            if (isinstance(session, dict) and any(k in session for k in PAD_FEEL_OLD)
-                    and not _kept(path, SPRING_BACKUP)
-                    and backup(path, SPRING_BACKUP) is None):
-                raise LibraryError(f"{path.name}: not written — no backup of the show "
-                                   "with its stick spring as it was stored could be made")
-            # (the eye in its session or the camera's position in its layout:
-            # whatever of either this write drops — `show_without_eye`)
-            if (show_without_eye(old) is not None and not _kept(path, EYE_BACKUP)
-                    and backup(path, EYE_BACKUP) is None):
-                raise LibraryError(f"{path.name}: not written — no backup of the show "
-                                   "with its eye could be made")
-            if (old.get("schema") == PROJECT_V2 and not _kept(path, LOOK_BACKUP)
-                    and backup(path, LOOK_BACKUP) is None):
-                raise LibraryError(f"{path.name}: not written — no backup of the /2 show "
-                                   "could be made")
-        self.path = path
-        _write_json(self.path, doc)
-        self.lib._sync(self.path)
+    def write(self) -> None:
+        """The bank, the startup patch or the playlist changed: offered to the
+        saver now (`Library.offer_meta`), which writes it off the frame."""
         self._saved = (list(self.bank), self.startup)
-        self._saved_layout = copy.deepcopy(getattr(self, "layout", {}))
-        return self.path
+        self.lib.offer_meta()
 
-    def is_dirty(self) -> bool:
-        """Does the live state differ from the file — the meta controller values,
-        the bank or the startup loadable patch? Never saved counts as dirty."""
-        reg = self.lib.reg
-        if reg is None:
-            return False
-        return (self.path is None
-                or not undo.alike(self.session, {**self._held_back(),
-                                                 **reg.snapshot(part="shared_meta")})
-                or (self.bank, self.startup) != self._saved
-                or getattr(self, "layout", {}) != getattr(self, "_saved_layout", {}))
+def listed(index: dict[str, Path]) -> list[str]:
+    """A group's names in list order: case folded, and two names that differ
+    only in case by their files' paths, so the order never rests on the
+    folder's. `index`: listed name → its file."""
+    return sorted(index, key=lambda name: (name.lower(), str(index[name])))
 
-    def _held_back(self) -> dict:
-        """The ids of node instances an old show holds and the registry lacks
-        now (`ghost.2.*`, plan 26 A4): kept by a save and never counted as an
-        edit. `ghost.2.mirror` no longer gets this far (`without_unsaved`). The
-        old reader goes in CL1."""
-        reg = self.lib.reg
-        return {pid: v for pid, v in (self.session or {}).items()
-                if is_instance_id(pid) and (reg is None or pid not in reg)}
-
-
-def without_unsaved(session: dict) -> dict:
-    """A file's meta controller values less what a save stopped writing with the one
-    migration (plan 58 §9): `tempo.nudge` (a nudge doesn't come back at launch; a tapped BPM
-    does, plan 58 §8) and `ghost.<n>.mirror` (no param since LY1)."""
-    return {pid: v for pid, v in session.items()
-            if pid != "tempo.nudge"
-            and not (pid.startswith("ghost.") and pid.endswith(".mirror") and is_instance_id(pid))}
-
-
-def mirrors_apart(session: dict) -> list[str]:
-    """The `ghost.<n>.mirror` ids an old show holds at another value than its
-    `ghost.mirror`. No param since LY1, so nothing reads them and the picture
-    changes: what `Install.load` says (REVIEW: a removed id reads an old file as
-    it was, or reports it). Goes with the old reader, in CL1."""
-    room = bool(session.get("ghost.mirror", False))
-    return [pid for pid, v in session.items()
-            if pid.startswith("ghost.") and pid.endswith(".mirror")
-            and is_instance_id(pid) and bool(v) != room]
-
-
-def show_eye(doc: Any) -> tuple[dict[str, Any], list[float] | None]:
-    """What a show document kept of the camera (plan 43 C2): the eye in its
-    `session` (`EYE_IDS`) and the camera node's GRAPH position in its
-    `layout` (either id, `CAMERA_NODES`) — ({}, None) for neither. The one
-    reader of a show's camera: `Install._take`, `kept_eye`,
-    `headless.show_seed` and the migration tool all ask it."""
-    if not isinstance(doc, dict):
-        return {}, None
-    session = doc.get("session")
-    session = session if isinstance(session, dict) else {}
-    layout, _ = read_layout(doc.get(LAYOUT))
-    at = next((layout[k] for k in CAMERA_NODES if k in layout), None)
-    return ({pid: session[pid] for pid in EYE_IDS if pid in session},
-            list(at) if at is not None else None)
-
-
-# (path, the folder's state) → what `kept_eye` found there: a show opened
-# again finds it with one stat, not a glob and a parse (review 3.5)
-_KEPT_EYES: dict[tuple[str, int], tuple[dict[str, Any], list[float] | None]] = {}
-
-
-def kept_eye(path: Path) -> tuple[dict[str, Any], list[float] | None]:
-    """The eye (and the camera's GRAPH position) a show's ``.bak-v2-eye``
-    copy kept — the oldest copy that holds an eye (`show_eye`) — or ({},
-    None): what an old show's `session` held before its first write on
-    this build dropped it (plan 43 C2, `Install.write`). Remembered per
-    show file and its folder's state (a new backup changes the folder), so
-    a show from this build — which has no such copy — costs a stat."""
-    try:
-        key = (str(path), path.parent.stat().st_mtime_ns)
-    except OSError:
-        return {}, None
-    hit = _KEPT_EYES.get(key)
-    if hit is not None:
-        return dict(hit[0]), hit[1]
-    found: tuple[dict[str, Any], list[float] | None] = ({}, None)
-    # (plan 44 D3: a /2 show the tool rewrote as /3 kept itself as `.bak-v2-look`)
-    baks = [*sorted(path.parent.glob(f"{path.name}.bak-v{EYE_BACKUP}*")),
-            *sorted(path.parent.glob(f"{path.name}.bak-v{LOOK_BACKUP}*"))]
-    for bak in baks:
-        try:
-            eye, at = show_eye(json.loads(bak.read_text()))
-        except (OSError, ValueError):
-            continue
-        if eye:
-            found = (eye, at)
-            break
-    _KEPT_EYES[key] = found
-    return dict(found[0]), found[1]
-
-
-_KEPT_LOOKS: dict[tuple[str, int], tuple[dict[str, Any], BusCuts]] = {}
-
-
-def kept_look(path: Path) -> tuple[dict[str, Any], BusCuts]:
-    """What a show's ``.bak-v2-look`` copy kept of the look (`show_look`)
-    — the oldest copy — or ({}, no cut): a `/2` show whose first write on
-    this build made it `/3` still hands its old look to the loadable patches before
-    `/10` (plan 44 D3), until the tool writes it into them. Remembered per
-    show file and its folder's state, as `kept_eye`."""
-    try:
-        key = (str(path), path.parent.stat().st_mtime_ns)
-    except OSError:
-        return {}, BusCuts()
-    hit = _KEPT_LOOKS.get(key)
-    if hit is not None:
-        return dict(hit[0]), hit[1]
-    found: tuple[dict[str, Any], BusCuts] = ({}, BusCuts())
-    for bak in sorted(path.parent.glob(f"{path.name}.bak-v{LOOK_BACKUP}*")):
-        try:
-            found = show_look(json.loads(bak.read_text()))
-        except (OSError, ValueError):
-            continue
-        break
-    _KEPT_LOOKS[key] = found
-    return dict(found[0]), found[1]
-
-
-def _kept(path: Path, tag: str = BANK8_BACKUP) -> bool:
-    """Is the file at `path` already kept, byte for byte, in one of its
-    backups under `tag` (the eight-slot bank's, the stick spring's)? Then a
-    write that failed after its backup, tried again, makes no second copy
-    of the same file."""
-    try:
-        data = path.read_bytes()
-        return any(p.read_bytes() == data
-                   for p in path.parent.glob(f"{path.name}.bak-v{tag}*"))
-    except OSError:
-        return False
 
 
 def _and(items: list[str]) -> str:
     """``F6``, ``F6 and the startup preset``, ``F2, F6 and slot 9``."""
     return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
-
-
-def _bank_len(doc: dict) -> int:
-    """How many slots a show document on disk holds (0 for none, or for a
-    `bank` that is no list)."""
-    bank = doc.get("bank")
-    return len(bank) if isinstance(bank, list) else 0
 
 
 # ---------------------------------------------------------------- marks
@@ -1843,10 +1589,9 @@ class _Landings:
     def mend(self, pre: dict, lands: dict) -> None:
         """After the restore of a step that is not a load: a group whose
         landed state the restore itself moved (`pre` is `lands()` from
-        just before it) — a `scene.select` put back adopts its scene —
-        gets the step's own back, so the strip names what it named before
+        just before it) gets the step's own back, so the strip names what it named before
         the step. A group the restore left alone is left alone: a slider
-        undone after a save-as stays on the new name (plan 15 fork 2)."""
+        undone after a save-as stays on the new name."""
         lib = self.lib
         now = self.lands()
         for group in {*pre, *now}:
@@ -1865,13 +1610,13 @@ class _Landings:
 
 class Marks(_Landings):
     """What is loaded on one `Deck`, for an undo step that undoes a load (undo.py;
-    plan 15 WP1, fork 2; per deck since plan 44 D5a, scoped to the loadable patch since
-    D5b): that deck's landed names and clean references, and the loaded patch's
+    per deck, scoped to the loadable patch): that deck's landed names and clean
+    references, and the loaded patch's
     note. Opaque to undo.py, which only calls `take`, `before` and `put` — so
     after undoing a load the library says the earlier loadable patch is loaded
     again, and Save cannot write the earlier look over the later file.
 
-    The meta controller's half is `MetaMarks`, on its own stack: the show, the
+    The meta controller's half is `MetaMarks`, on its own stack: its state, the
     shared meta groups' labels, each group's layout. So a deck's undo never relands
     the one strip the meta controller has."""
 
@@ -1879,22 +1624,25 @@ class Marks(_Landings):
         return group in kinds or group not in SHARED_META_GROUPS
 
     def _show(self) -> tuple:
-        """Which show this is, and the GRAPH page's positions of its fixture nodes
-        (plan 28 N2): a tidy on a deck moves them, and undoing it puts them back
-        while the show is the same one."""
-        pr = self.lib.install
+        """Which meta controller state this is, and the GRAPH page's positions of
+        its nodes: a tidy on a deck moves them, and undoing it puts them back
+        while the state is the same one."""
+        pr = self.lib.meta_state
         return (pr.ident(), copy.deepcopy(getattr(pr, "layout", {})))
 
     def take(self) -> tuple:
         """(`_show`, {group: landed}, the loaded patch's note and the notes
-        its load left for the panel, the loaded patch's graph — plan 26
-        A4, `loadable.GraphSection.mark`, None with no loadable patches), the
-        loaded patch's GRAPH page layout (plan 28 N2, `LoadedPatch.layout`),
-        the media channels' bins (plan 32, `LoadedPatch.media`), the GRAPH
-        page's groups (plan 40 T2, `LoadedPatch.groups`) and the floor under
-        their numbers (row 563, `LoadedPatch.group_high`), the loadable patch's bus
-        cuts (plan 44 D3, `LoadedPatch.bus`) and its node mode (plan 57,
-        `LoadedPatch.node_mode`)."""
+        its load left for the panel, the loaded patch's graph —
+        `loadable.GraphSection.mark`, None with no loadable patches), the
+        loaded patch's GRAPH page layout (`LoadedPatch.layout`),
+        the media channels' bins (`LoadedPatch.media`), the GRAPH
+        page's groups (`LoadedPatch.groups`) and the floor under
+        their numbers (`LoadedPatch.group_high`), the loadable patch's bus
+        cuts (`LoadedPatch.bus`), its node mode
+        (`LoadedPatch.node_mode`) and whether it was opened from no file
+        (`LoadedPatch.unsaved`: undoing New hands back a patch that has one,
+        and Save writes that file as it always did), and its layout's serial
+        (`gave_layout`: an undone load hands every panel its arrangement back)."""
         pre = self.lib.loaded_patch
         gs = getattr(pre, "graph", None)
         return (self._show(), self.lands(),
@@ -1906,25 +1654,28 @@ class Marks(_Landings):
                 copy.deepcopy(getattr(pre, "groups", None) or []),
                 getattr(pre, "group_high", 0),
                 getattr(pre, "bus", None),
-                getattr(pre, "node_mode", None))
+                getattr(pre, "node_mode", None),
+                bool(getattr(pre, "unsaved", False)),
+                getattr(pre, "layout_serial", 0))
 
     @staticmethod
     def _bins(pre):
-        """The media channels' bins (plan 32), None without them."""
+        """The media channels' bins, None without them."""
         media = getattr(pre, "media", None)
         return media.to_json() if media is not None else None
 
     def equal(self, mark: tuple) -> bool:
-        """Would `put(mark)` change nothing now? So not by another show's name: the
-        show is `MetaMarks`', and across a change of show `put` leaves it be."""
+        """Would `put(mark)` change nothing now? Not by another meta controller
+        state's name: that state is `MetaMarks`', and across a change of it `put`
+        leaves it be."""
         now = self.take()
         if mark[1:] != now[1:]:
             return False
         return mark[0][0] != now[0][0] or mark[0][1] == now[0][1]
 
     def before(self, mark: tuple) -> None:
-        """First in a restore: the loaded patch's graph goes back first of all
-        (plan 26 A4): an effect instance's params (`fx.acid.2.*`) exist before
+        """First in a restore: the loaded patch's graph goes back first of all:
+        an effect instance's params (`acid.2.*`) exist before
         their values land."""
         gs = getattr(self.lib.loaded_patch, "graph", None)
         if mark[3] is not None and gs is not None:
@@ -1934,48 +1685,55 @@ class Marks(_Landings):
         """Last in a restore: each of the deck's groups' name, reference and
         re-apply road as they were (`Library.reland`; a group that had none then
         has none now), the loaded patch's note and its load's notes for the
-        panel, and the bank's lit slot. While the show is the same one its GRAPH
-        page positions go back too (the undo of a tidy; they are not in its file
-        until it is saved). The rest of the show is `MetaMarks`'."""
-        lib, pr = self.lib, self.lib.install
+        panel, and the bank's lit slot. While the meta controller's state is the
+        same one its GRAPH page positions go back too (the undo of a tidy). The
+        rest of the meta controller is `MetaMarks`'."""
+        lib, pr = self.lib, self.lib.meta_state
         (show, landed, note, _graph, layout, bins, groups, group_high, bus) = mark[:9]
-        # (plan 57: a step from before a hot reload has no node mode)
+        # (a step from before a hot reload has no node mode and no unsaved flag)
         mode = mark[9] if len(mark) > 9 else None
+        unsaved = mark[10] if len(mark) > 10 else None
         if show[0] == pr.ident():
             pr.layout = copy.deepcopy(show[1])
         self._reland(landed)
-        pre = lib.loaded_patch
+        # the loaded patch is duck-typed here: this module never imports
+        # `loadable` (that import runs the other way)
+        pre: Any = lib.loaded_patch
         if pre is not None:
             pre.note, pre.notes, pre.desk_notes = note[0], list(note[1]), list(note[2])
-            pre.layout = copy.deepcopy(layout)   # the GRAPH page's positions (plan 28 N2)
+            pre.layout = copy.deepcopy(layout)   # the GRAPH page's positions
+            if len(mark) > 11:                   # which load the arrangements are of
+                pre.layout_serial = mark[11]
             media = getattr(pre, "media", None)
             if bins is not None and media is not None:
-                media.from_json(bins)            # the bins (plan 32)
-            pre.groups = copy.deepcopy(groups)   # the GRAPH page's groups (plan 40 T2)
-            pre.group_high = max(pre.group_high, group_high)   # …and their floor (row 563)
-            if bus is not None:                  # the bus cuts (plan 44 D3)
+                media.from_json(bins)            # the bins
+            pre.groups = copy.deepcopy(groups)   # the GRAPH page's groups
+            pre.group_high = max(pre.group_high, group_high)   # …and their floor
+            if bus is not None:                  # the bus cuts
                 pre.bus = bus
-            if mode is not None:                 # the node mode (plan 57)
+            if mode is not None:                 # the node mode
                 pre.node_mode = mode
+            if unsaved is not None:              # opened from a file, or from none
+                pre.unsaved = unsaved
         pr.follow()
 
 
 class MetaMarks(_Landings):
-    """What is loaded on the meta controller, for its stack (plan 44 D5b): the
-    show's own fields, the shared meta groups' landed names and clean references (the
+    """What is loaded on the meta controller, for its stack: its
+    own fields, the shared meta groups' landed names and clean references (the
     one strip the meta controller has) and each group's layout. `lib` is the one
-    library. **The show's mark is here and on no deck's stack:** a show is what is
-    set for a performance, so undoing a show load is ⌘Z in a meta section, and the
-    startup loadable patch it brought up is a load on its deck's stack."""
+    library. **The meta controller's mark is here and on no deck's stack:** it is
+    what is set for a performance, so its undo is ⌘Z in a meta section, and a
+    startup loadable patch is a load on its deck's stack."""
 
     def _mine(self, group: str, kinds) -> bool:
         return group in SHARED_META_GROUPS and group not in kinds
 
     def take(self) -> tuple:
-        """(the show's mark, {group: landed}, {group: its `extra` hook's dict —
+        """(the meta controller's mark, {group: landed}, {group: its `extra` hook's dict —
         the band layout})."""
         lib = self.lib
-        return (lib.install.mark(), self.lands(),
+        return (lib.meta_state.mark(), self.lands(),
                 {g: copy.deepcopy(hook()) for g, hook in lib._extra_hooks.items()})
 
     def before(self, mark: tuple) -> None:
@@ -1993,15 +1751,14 @@ class MetaMarks(_Landings):
 
     def put(self, mark: tuple) -> None:
         """Last in a restore: the shared meta groups' names, references and re-apply
-        roads as they were. The show's own fields go back (`Install.remark`) only
-        when the show itself differs — the undo of a show load. Otherwise the bank
-        and startup are left as they are: they are in the show's file the moment
-        they change, and reverting them in memory would make the show's dirty dot
-        lie. `last_show` is never rewritten."""
-        pr = self.lib.install
+        roads as they were. The meta controller's own fields go back
+        (`MetaState.remark`) only when its `ident` differs. Otherwise the bank and startup are left as
+        they are: the meta controller keeps them the moment they change."""
+        pr = self.lib.meta_state
         show, landed, _extras = mark
-        if Install.ident_of(show) != pr.ident():
+        if MetaState.ident_of(show) != pr.ident():
             pr.remark(show)
+        pr.remembers(show)
         self._reland(landed)
         pr.follow()
 
@@ -2009,11 +1766,11 @@ class MetaMarks(_Landings):
 # ---------------------------------------------------------------- library
 
 class Library:
-    """Module presets, loadable patches and projects over one registry.
+    """Module presets, loadable patches and the meta controller over one registry.
 
     Built before the registry (the loadable patch bank's params need the
-    project's bank), bound to it with ``attach(reg)``, which also captures
-    the fresh-object values and applies the show a launch opens. `home` is
+    meta controller's bank), bound to it with ``attach(reg)``, which also captures
+    the fresh-object values and lands the meta controller. `home` is
     the library tree — the one tier; tests pass a tmp_path and never touch
     ~/Hyperspace. A document kind (`kind`; loadable.py's `LoadedPatch`) adds a
     group whose files the library keeps and someone else applies;
@@ -2021,19 +1778,19 @@ class Library:
     builds it after the router).
     """
 
-    # the panel's deck's, once pointed (plan 44 D5a); one deck's own: `DeckLibrary`
+    # the panel's deck's, once pointed; one deck's own: `DeckLibrary`
     reg = Through("reg")
     loaded_patch = Through("loaded_patch")
 
     def __init__(self, home_dir: Path | None = None, *, machine: Path | None = None,
                  period: float = 0.5):
-        # `home` is the library root — loadable patches, shows, module groups, the
-        # trash; `machine` the home for this machine's own files (last_show
-        # here; config, bindings, windows, logs in app.py). The same folder
-        # unless [library] path points elsewhere (plan 25)
+        # `home` is the library root — loadable patches, patches, the
+        # trash; `machine` the home for this machine's own files (the machine
+        # store, and the trash; logs in app.py). The same folder when no
+        # library path is given (the tests')
         self.home = ensure_home(home_dir) if home_dir is None else Path(home_dir)
         self.machine = self.home if machine is None else Path(machine)
-        # a named shared library that is not there (D5): never created,
+        # a named shared library that is not there: never created,
         # nothing written into it, nothing listed — said once here and in
         # red on the SYSTEM page for as long as it runs
         self.missing: Path | None = None
@@ -2043,7 +1800,7 @@ class Library:
             _missing.add(self.home)
         else:
             _missing.discard(self.home)
-            installs_dir(self.home).mkdir(parents=True, exist_ok=True)
+            self.home.mkdir(parents=True, exist_ok=True)
         self.period = period
         self.reg = None            # (`reg`, below: the panel's deck's, once pointed)
         self.status = ""
@@ -2057,32 +1814,32 @@ class Library:
         self._current: dict[str, str | None] = {}     # group → loaded patch name
         self._loaded: dict[str, Any] = {}             # group → what that load produced
         self._layout_hooks: dict[str, Any] = {}
+        self._layout_values: dict[str, Any] = {}
         self._extra_hooks: dict[str, Any] = {}    # group → what a save adds beside values
+        self._fresh_hooks: dict[str, Any] = {}    # group → the built-with values of late ids
         self._load_hooks: dict[str, Any] = {}     # group → told the name after a load
         self._adopted: dict[str, Any] = {}        # group → how to re-apply an adopted loadable patch
         self._kinds: dict[str, DocKind] = {}      # group → a document kind of its own
-        self._kinds[PATCHES] = _patch_kind()      # plan 40 T1: spawned, never loaded
-        self._kinds[PLAYLISTS] = _playlist_kind()  # plan 44 D6: played, never landed
-        self._fresh_extra: dict[str, dict] = {}   # group → its extra (layout) at attach
+        self._kinds[PATCHES] = _patch_kind()      # spawned, never loaded
+        self._kinds[PLAYLISTS] = _playlist_kind()  # played, never landed
         self._defaults: dict[str, dict[str, Any]] = {}   # defaults(group), until a file moves
         self._docs: dict[Path, tuple[float, dict]] = {}   # parsed files, by mtime
         self._mtimes: dict[Path, float] = {}
         self._next = 0.0
         self.loaded_patch = None        # loadable.LoadedPatch, set by its constructor (`presets`, below)
-        self.install = Install(self)
+        self.launch = self._read_launch()   # what a launch opens here (`MetaState.load_launch`)
+        self.meta_state = MetaState(self)
+        self.meta_saver = metastore.Saver(self._machine())
         if self.missing is not None:
             text = missing_text(self.missing)
             print(f"library: {text}", file=sys.stderr)
             self.say(warning=text)
-        # plan 57 §7a: said on the SYSTEM page, and on the footer at launch (app.py)
-        where = not_moved(self.home) if self.missing is None else []
-        self.not_moved = NOT_MOVED_WORDS.format(where=" and ".join(where)) if where else ""
         self._open_default()
         self._mtimes = self._scan()
 
     def writable(self) -> None:
-        """Raise LibraryError when the shared library is missing (plan 25
-        D5): every write into the library asks first."""
+        """Raise LibraryError when the shared library is missing:
+        every write into the library asks first."""
         missing = self.__dict__.get("missing")      # (a Library from before a hot reload)
         if missing is not None:
             raise LibraryError(missing_text(missing))
@@ -2090,9 +1847,9 @@ class Library:
     def say(self, status: str | None = None, *, warning: str | None = None) -> None:
         """Set `status` or `warning` and count it in `said`, so the footer
         shows the line again even when its words are the ones it showed
-        last (plan 15 WP4: two loadable patches put into slots one after the other,
+        last (two loadable patches put into slots one after the other,
         a slot cleared twice). Every line that reports something that just
-        happened goes through here (plan 16 WP7: an empty F-key pressed
+        happened goes through here (an empty F-key pressed
         twice, home with no startup loadable patch pressed twice); a plain assignment
         is for clearing a line, and is not counted — so nothing that
         assigned the same words every frame could hold the footer open."""
@@ -2104,7 +1861,7 @@ class Library:
             self.warning = warning
             said["warning"] = said.get("warning", 0) + 1
 
-    # ---- which deck (plan 44 D5a): this object is the panel's view ----
+    # ---- which deck: this object is the panel's view ----
 
     @property
     def base(self) -> Library:
@@ -2122,33 +1879,48 @@ class Library:
         about (`_fresh_of`), so ``reset`` and ``is_dirty`` work for it too."""
         self.reg = reg
         self._fresh = reg.snapshot()
-        # what a group's `extra` hook says now — the analyzer's layout as the
-        # app started — is the fresh layout `Install.new` goes back to
-        self._fresh_extra = {g: hook() for g, hook in self._extra_hooks.items()}
         self._defaults.clear()
-        missing = self.install._apply()
-        self.report(missing, self.install.name)
+        pr = self.meta_state
+        try:                       # the meta controller as stored, read before its hooks were here
+            pr.check({"modules": pr.modules, TUNING: pr.session},
+                     pr.path.name if pr.path else pr.name)
+        except LibraryError as e:  # launch on the defaults; the store is written over at the next change
+            self.error = f"library: {e}"
+            pr._take_meta({})
+        missing = pr._apply()
+        self.report(missing, pr.name)
+        self.meta_saver.seed(pr.to_meta())
         return missing
 
-    def _fresh_layouts(self) -> None:
-        """Every group with a layout hook back to the layout it started with."""
-        for group, extra in self._fresh_extra.items():
-            hook = self._layout_hooks.get(group)
-            if hook is not None and extra and extra.get("layout") is not None:
-                hook(extra["layout"])
-                self._fresh_of(group)
+    def offer_meta(self, now: float | None = None) -> None:
+        """Hand the meta controller's state now to its saver, which writes it
+        once it has stood `metastore.SAVE_S` (`metastore.Saver`). Cheap: a
+        snapshot of the shared meta params, compared."""
+        saver = self.__dict__.get("meta_saver")     # (a Library from before a hot reload)
+        if saver is not None and self.reg is not None:
+            saver.offer(self.meta_state.to_meta(), now)
+
+    def close_meta(self) -> None:
+        """At quit: the meta controller's state now, written before the app goes."""
+        saver = self.__dict__.get("meta_saver")
+        if saver is not None:
+            if self.reg is not None:
+                saver.offer(self.meta_state.to_meta())
+            saver.flush()
 
     def _fresh_of(self, group: str) -> dict[str, Any]:
         """The values a group's objects were built with — captured at
         attach(), or, for a param registered after it (a band a layout
-        made, audit L6), the first time anyone asks about its group; a
+        made), the first time anyone asks about its group; a
         newly adopted id drops the group's cached defaults."""
         reg = self.reg
         if reg is not None:
             new = [k for k in reg.snapshot(group) if k not in self._fresh]
             if new:
                 snap = reg.snapshot(group)
-                self._fresh.update((k, snap[k]) for k in new)
+                hook = self._fresh_hooks.get(group)
+                built = hook(new) if hook is not None else {}
+                self._fresh.update((k, built.get(k, snap[k])) for k in new)
                 self._defaults.pop(group, None)
         return {k: v for k, v in self._fresh.items() if reg is not None and k in reg
                 and in_group(reg[k], group)}       # (a shared meta key of the group left out)
@@ -2169,117 +1941,160 @@ class Library:
     def kinds(self) -> tuple[str, ...]:
         return tuple(self._kinds)
 
-    def on_layout(self, group: str, hook) -> None:
-        """Register who rebuilds a group's params from a loadable patch's `layout`."""
+    def on_layout(self, group: str, hook, values=None) -> None:
+        """Register who rebuilds a group's params from a loadable patch's `layout`,
+        and, as `values`, who reads the {id: value} a layout sets (a band's
+        centre, Q and curve) without applying it (`_laid`)."""
         self._layout_hooks[group] = hook
+        if values is None:
+            self._layout_values.pop(group, None)
+        else:
+            self._layout_values[group] = values
+
+    def _laid(self, group: str, name: str, doc: dict) -> dict[str, Any]:
+        """The values `doc`'s layout sets, read without applying it: a patch's
+        own, under any its ``values`` name and over the group's defaults.
+        A layout the reader can't read is a LibraryError, the file named."""
+        read = self._layout_values.get(group)
+        layout = doc.get("layout")
+        if read is None or layout is None:
+            return {}
+        try:
+            return dict(read(layout))
+        except (ValueError, KeyError, TypeError, AttributeError, IndexError) as e:
+            raise LibraryError(f"{group_word(group)}/{name}: layout: {e!r}") from e
+
+    def fresh_from(self, group: str, hook) -> None:
+        """Register where a param of `group` registered after `attach` gets
+        its fresh value: ``hook(ids)`` returns {id: value} for those it knows
+        (a bank voice's knobs, as a fresh voice holds them); the rest are
+        adopted at the value they hold when first asked about."""
+        self._fresh_hooks[group] = hook
 
     def extra(self, group: str, hook) -> None:
         """Register what a save of this group writes beside its values — the
         analyzer's ``{"layout": …}`` — so a loadable patch saved from the strip
-        carries it without the caller knowing (plan 07 contract; audit A2).
-        Registered after attach(), what it says now is the group's fresh extra."""
+        carries it without the caller knowing."""
         self._extra_hooks[group] = hook
-        if self.reg is not None and group not in self._fresh_extra:
-            self._fresh_extra[group] = hook()
 
     def on_apply(self, group: str, hook) -> None:
         """Register who is handed a module preset of this group as it lands
-        — ``hook(name, doc)``, after its values, inside its undo step (plan
-        33 R12 registered the fx module's run here; plan 40 T5 retired it,
-        and no group registers one today). A load through the strip, a step
-        or a file watch: not a rename, not a show."""
+        — ``hook(name, doc)``, after its values, inside its undo step (no
+        group registers one). A load through the strip, a step
+        or a file watch: not a rename, not the meta controller's landing."""
         self.__dict__.setdefault("_apply_hooks", {})[group] = hook
 
     def on_load(self, group: str, hook) -> None:
-        """Register who is told the name a load of this group landed — the
-        scene combo, so a strip load moves the selected scene."""
+        """Register who is told the name a load of this group landed."""
         self._load_hooks[group] = hook
 
-    def last_show(self) -> str | None:
-        """The install opened last (`<machine>/last_install`), else what the file before it
-        said (`last_show`), or None — a machine file: two machines sharing a library each
-        open their own."""
-        for file in (LAST_INSTALL, LAST_SHOW):
-            try:
-                name = (self._machine() / file).read_text().strip()
-            except OSError:
-                continue
-            if name:
-                return name
-        return None
-
-    def remember(self, name: str) -> None:
-        """Note `name` — a show's file name less ``.hyp.json``
-        (`Install.stem`) — as the show a launch opens (decision 22); a
-        write that fails costs only the memory."""
-        if name == self.last_show():
-            return
-        try:
-            (self._machine() / LAST_INSTALL).write_text(f"{name}\n")
-        except OSError as e:
-            print(f"library: {LAST_INSTALL} not written ({e})", file=sys.stderr)
+    def _kept(self) -> dict:
+        """This Mac's memory as the machine store holds it: the keys
+        `RECENT` and `LAUNCH`, those it has."""
+        return machinestore.read(self._machine(), machinestore.LIBRARY)
 
     def _machine(self) -> Path:
         return self.__dict__.get("machine") or self.home   # (one from before a hot reload)
 
-    def _open_default(self) -> None:
-        """The show a launch opens (decision 22): the one opened last
-        (`last_show`), if its file is there and reads. Otherwise — no
-        last show, a remembered one that is gone or will not open (the
-        reason in `error`), a schema-1 file — an unsaved show called
-        ``untitled`` with an empty bank, which a save writes into the
-        library."""
-        name = self.last_show()
+    def _read_launch(self) -> str:
+        """What the machine store's `LAUNCH` says a launch opens; the startup
+        patch for no key or words that are none of `LAUNCH_OPENS`."""
+        said = self._kept().get(LAUNCH)
+        return said if isinstance(said, str) and said in LAUNCH_OPENS else LAUNCH_STARTUP
+
+    def set_launch(self, opens: str) -> str:
+        """Keep `opens`, one of `LAUNCH_OPENS`, as what a launch opens on
+        this Mac, from the next launch on. LibraryError, nothing changed, for
+        other words or a store that cannot be written."""
+        if opens not in LAUNCH_OPENS:
+            raise LibraryError(f"a launch opens one of {', '.join(LAUNCH_OPENS)}, not {opens!r}")
+        try:
+            machinestore.write(self._machine(), machinestore.LIBRARY, {LAUNCH: opens})
+        except machinestore.StoreError as e:
+            raise LibraryError(str(e)) from e
+        self.launch = opens
+        return opens
+
+    def recent_held(self) -> list[str]:
+        """The names the machine store's `RECENT` holds, the newest first,
+        whether or not each is still a loadable patch; [] for none."""
+        names = self._kept().get(RECENT)
+        if not isinstance(names, list):
+            return []
+        return [n for n in dict.fromkeys(names) if isinstance(n, str) and n][:RECENT_KEPT]
+
+    def keep_recent(self, names: list[str]) -> None:
+        """Write `names` as the recent loadable patches, the newest first; a
+        write that fails costs only the memory."""
+        names = list(dict.fromkeys(names))[:RECENT_KEPT]
+        machinestore.keep(self._machine(), machinestore.LIBRARY, {RECENT: names})
+
+    def note_recent(self, name: str | None) -> None:
+        """Loadable patch `name` was loaded or saved now: the newest of the recent ones."""
         if name:
-            user = self.install.path_for(name)
-            if user.is_file():
-                try:
-                    self.install._take(_read_json(user), user, user.name)
-                    return
-                except LibraryError as e:
-                    self.error = f"library: {e}"
-        self.install._take({"schema": INSTALL_SCHEMA, "name": UNTITLED}, None)
+            self.keep_recent([name, *self.recent_held()])
+
+    def recent(self, *, fill: bool = False) -> list[str]:
+        """This Mac's recent loadable patches by listed name, the newest
+        first: those of `recent_held` the library lists now. With `fill`,
+        where they are fewer than `RECENT_KEPT` (a Mac that has loaded
+        nothing yet, a library another Mac filled), the rest of the library
+        follows them, the file written last first, up to that many."""
+        held = self.recent_held()
+        if not held and not fill:
+            return []
+        index = self._index(LOADABLE)
+        out = [n for n in held if n in index]
+        if not fill or len(out) >= RECENT_KEPT:
+            return out
+
+        def written(name: str) -> float:
+            try:
+                return index[name].stat().st_mtime
+            except OSError:
+                return 0.0
+        rest = sorted((n for n in listed(index) if n not in out), key=written, reverse=True)
+        return [*out, *rest][:RECENT_KEPT]
+
+    def _open_default(self) -> None:
+        """The meta controller as this Mac's store keeps it (`metastore.read`):
+        a fresh Mac's is empty, and starts on the defaults."""
+        self.meta_state._take_meta(metastore.read(self._machine()))
 
     # ---- the tree ----
 
     def _roots(self):
         """The library's one root — none while a named shared library is
-        missing (D5: nothing listed, nothing written)."""
+        missing (nothing listed, nothing written)."""
         if self.__dict__.get("missing") is None:
             yield self.home
 
     def groups(self) -> list[str]:
-        """Every group with a loadable patch folder, a persisted param or a document
-        kind — less ``macro``: a macro's meaning is its subscribers, which
-        live in the loadable patch, so it gets no module-preset strip (plan 13 §9);
-        and less the retired module groups (`RETIRED_MODULES`, plan 40 T5),
-        whatever an old library still keeps in their folders."""
+        """Every group with a persisted param, a document kind or a folder of
+        patches of one group (``patches/<group>/``) — less ``macro``: a macro's
+        meaning is its subscribers, which live in the loadable patch, so it gets
+        no module-preset strip; and less the groups with no module presets
+        (`NO_PRESETS`)."""
         out = {p.group for p in (self.reg or [])
                if p.persist and p.group and p.group != "macro"}
         out.update(self._kinds)
         for root in self._roots():
-            if root.is_dir():
-                out.update(d.name for d in root.iterdir()
-                           if d.is_dir() and d.name not in (PROJECTS, INSTALLS, OLD_LOADABLE,
-                                                            TRASH, *LEGACY_DIRS)
-                           and not d.name.startswith("."))
-                # plan 50: a group whose patches of one group have a folder
-                if (root / PATCHES).is_dir():
-                    out.update(d.name for d in (root / PATCHES).iterdir()
-                               if d.is_dir() and not d.name.startswith("."))
-        return sorted(out - set(RETIRED_MODULES))
+            if (root / PATCHES).is_dir():
+                out.update(d.name for d in (root / PATCHES).iterdir()
+                           if d.is_dir() and not d.name.startswith("."))
+        return sorted(out - set(NO_PRESETS))
 
     def group_dir(self, root: Path, group: str) -> Path:
-        """Where `group`'s files live under `root` (plan 50): a document
+        """Where `group`'s files live under `root`: a document
         kind's — the loadable patches, the patches — in ``<root>/<group>/``; every
         other group's, its patches of one group (what module presets
         were), in ``<root>/patches/<group>/`` (`group_folder`, the one table)."""
-        return loadable_dir(root) if group == LOADABLE else root / group_folder(group, self._kinds)
+        return root / group_folder(group, self._kinds)
 
     def _files(self, group: str) -> dict[str, Path]:
         """file key → path, every file of the group's folder (`group_dir`):
-        the stem, and for the loadable patches (plan 48 row 584) the path under
-        ``presets/`` less ``.json`` — ``party/deep/c`` — every folder down,
+        the stem, and for the loadable patches the path under
+        ``loadable/`` less ``.json`` — ``party/deep/c`` — every folder down,
         less hidden ones (``.cache``)."""
         out: dict[str, Path] = {}
         for root in self._roots():
@@ -2300,12 +2115,13 @@ class Library:
         return hit["files"], hit["folders"]
 
     def _walked(self, d: Path) -> dict:
-        """`_tree`'s walk, kept (plan 48 review) until a folder's mtime
+        """`_tree`'s walk, kept until a folder's mtime
         moves (a file or folder made, removed or renamed in it), the
         library writes (`_sync`) or WALK_TTL passes (a coarse or cloud
         filesystem's mtime may not move) — as `_doc` keeps a parse: the
         panel asks for the list every frame. Beside it, built on first ask,
-        the files by `fold` (`byfold`, `path_of`'s miss)."""
+        the files by `fold` (`byfold`, `path_of`'s miss) and `default_name`'s
+        answer (`default`)."""
         walks = self.__dict__.setdefault("_walks", {})   # (a Library from before a reload)
         hit = walks.get(d)
         now = _now()
@@ -2329,7 +2145,7 @@ class Library:
         (`_resolve` refuses to pick)."""
         out: dict[str | None, list[Path]] = {}
         for root in self._roots():
-            d = loadable_dir(root)
+            d = root / LOADABLE
             if not d.is_dir():
                 continue
             hit = self._walked(d)
@@ -2343,7 +2159,7 @@ class Library:
         return out
 
     def _folder_on_disk(self, folder: str) -> str | None:
-        """The folder under ``presets/`` that `folder` names, spelled as it
+        """The folder under ``loadable/`` that `folder` names, spelled as it
         is on disk (``Party`` for ``party``: APFS folds case, so both are
         one folder and the list says it one way) — None when there is none."""
         want = fold_folder(folder)
@@ -2352,7 +2168,7 @@ class Library:
         if want == "":
             return ""
         for root in self._roots():
-            d = loadable_dir(root)
+            d = root / LOADABLE
             if d.is_dir():
                 for f in self._tree(d)[1]:
                     if fold_folder(f) == want:
@@ -2360,9 +2176,9 @@ class Library:
         return None
 
     def _prefix(self, group: str, path: Path | None) -> str:
-        """The folder a loadable patch file sits in under ``presets/``, ending in
+        """The folder a loadable patch file sits in under ``loadable/``, ending in
         ``/`` (``party/``) — ``""`` at the top, for any other group, or a
-        path outside the library (plan 48)."""
+        path outside the library."""
         if group != LOADABLE or path is None:
             return ""
         try:
@@ -2379,7 +2195,7 @@ class Library:
         return slug(name) if group != LOADABLE else fold(name)
 
     def folder_of(self, group: str, name: str | None) -> tuple[str, str]:
-        """(folder, leaf) of a loadable patch name — one rule (plan 48 review): a
+        """(folder, leaf) of a loadable patch name — one rule: a
         ``/`` in a listed name always means a folder (a file's own ``/`` is
         listed as ``" - "``, `harmless`), so the name is split at its last
         ``/``; ``""`` is the top. Any other group has no folders."""
@@ -2418,14 +2234,14 @@ class Library:
 
         Two files of one folder with the same name inside — a cloud
         client's conflict copy, ``hi-frek (Dan's conflicted copy …).json``
-        beside ``hi-frek.json`` (plan 25) — are both listed: the file whose
+        beside ``hi-frek.json`` — are both listed: the file whose
         stem is the name's slug keeps the name (else the lower stem), and
         the other is listed under its file stem, to be loaded, renamed or
         deleted.
 
-        A loadable patch in a folder under ``presets/`` is listed by its
-        **folder-qualified** name (plan 48 row 584): ``party/TRIP`` for
-        ``presets/party/trip.json`` whose own ``name`` is ``TRIP`` — the
+        A loadable patch in a folder under ``loadable/`` is listed by its
+        **folder-qualified** name: ``party/TRIP`` for
+        ``loadable/party/trip.json`` whose own ``name`` is ``TRIP`` — the
         file keeps the leaf, the folder is the path. A top-level loadable patch's
         name is bare, as before, so the rule above holds per folder. A
         file's own ``/`` is listed as ``" - "`` (`harmless`): a ``/`` in a
@@ -2450,18 +2266,18 @@ class Library:
     def path_of(self, group: str, name: str, *, loose: bool = False) -> Path | None:
         """The file a name resolves to: a listed name; else a file key —
         the slug, and for a loadable patch its folder and slug compared by `fold`
-        (``Party/Trip`` finds ``presets/party/trip.json``, as APFS does).
+        (``Party/Trip`` finds ``loadable/party/trip.json``, as APFS does).
         With `loose` — a **read** only: a load, a pad, the startup loadable patch,
-        what a show still names — a loadable patch name whose folder is not on
-        disk also tries its `slug` among the top-level files, an old show's
-        ``Ac/Dc`` for the top-level ``ac-dc.json`` (plan 48 review); and, its
+        what the bank still names — a loadable patch name whose folder is not on
+        disk also tries its `slug` among the top-level files, an older bank's
+        ``Ac/Dc`` for the top-level ``ac-dc.json``; and, its
         folder gone (renamed or removed in Finder while the app was shut),
         the one patch with that leaf in any other folder. A patch moved while
         the app runs is followed by `poll` (`_hand_moves`). A
         writer (`save_as`, `delete`, `rename`) never takes that road:
         ``party/TRIP`` typed with no ``party/`` is a new file in a new
         folder, never the top-level ``party-trip.json``. None for none, and
-        for a loadable patch name that could not name a file inside ``presets/``
+        for a loadable patch name that could not name a file inside ``loadable/``
         (``../x``, ``/etc/x``). Two files that answer to one spelling
         (``trip_2.json`` and ``trip-2.json``) resolve to neither by a fold:
         the file key spelled as on disk finds its own, any other spelling
@@ -2470,8 +2286,8 @@ class Library:
         return self._resolve(group, name, self._lookup(group), loose=loose, say=say)
 
     def _lookup(self, group: str) -> tuple:
-        """What `_resolve` reads, taken once per operation (review of #334:
-        a rename or a frame's ask lists the folder once): the index, the
+        """What `_resolve` reads, taken once per operation (a rename or a
+        frame's ask lists the folder once): the index, the
         file keys, and for the loadable patches the files by `fold` and the folders
         on disk folded."""
         files = self._files(group)
@@ -2480,8 +2296,8 @@ class Library:
             return idx, files, {}, set()
         folders: set[str | None] = set()
         for root in self._roots():
-            if loadable_dir(root).is_dir():
-                hit = self._walked(loadable_dir(root))
+            if (root / LOADABLE).is_dir():
+                hit = self._walked(root / LOADABLE)
                 if "folded" not in hit:                 # kept with the walk, as byfold
                     hit["folded"] = {fold_folder(f) for f in hit["folders"]}
                 folders |= hit["folded"]
@@ -2526,10 +2342,10 @@ class Library:
             hit = one(slug(name))                   # a top-level key has no "/"
             if hit is not None:
                 return hit
-        # a file moved to another folder by hand (Finder), which no install
-        # was told of: the one patch anywhere with that leaf — by its listed
+        # a file moved to another folder by hand (Finder), which the bank
+        # was not told of: the one patch anywhere with that leaf — by its listed
         # name or its file's stem. Two of them: neither, and `say` which
-        # (review of #444: a folder still on disk means the file was deleted or moved
+        # (a folder still on disk means the file was deleted or moved
         # out of it, and a leaf alone cannot tell which — so no guess)
         if not elsewhere or not folder or fold_folder(folder) in folders:
             return None
@@ -2547,14 +2363,25 @@ class Library:
     def name_at(self, path: Path, group: str = LOADABLE) -> str | None:
         """The name the file at `path` is listed by — a file picked in a
         file dialog (ui_browse) — or None for a file that is no patch of
-        the group in this library."""
+        the group in this library.
+
+        The **path itself** is answered before a file that resolves to it, so a
+        symlink beside the patch it points at is its own listed name and not the
+        target's: a pick is the file the dialog named, and which of the two the
+        index holds first cannot decide it. Resolving is the second road, for the
+        same file reached by another path (``/var`` for ``/private/var``, a
+        symlinked folder above it)."""
+        path = Path(path)
+        for name, p in self._index(group).items():
+            if p == path:
+                return name
         try:
-            want = Path(path).resolve()
+            want = path.resolve()
         except OSError:
             return None
         for name, p in self._index(group).items():
             try:
-                if p == path or p.resolve() == want:
+                if p.resolve() == want:
                     return name
             except OSError:
                 continue
@@ -2563,7 +2390,7 @@ class Library:
     def list(self, group: str) -> list[str]:
         """Every loadable patch of the group by name, case folded — the PRESETS
         page's list, the strip's arrows, the pad's walk."""
-        return sorted(self._index(group), key=str.lower)
+        return listed(self._index(group))
 
     def _taken(self, group: str) -> set[str]:
         """The slugs a new file of the group may not take: every file stem
@@ -2571,7 +2398,7 @@ class Library:
         case `Trip-2.json` is the file a save of "TRIP 2" would write over
         (`save_new`, `rename`). For the loadable patches each is folded with its
         folder (`_fold`: ``party/trip-2``), so a name is taken only in its
-        own folder (plan 48)."""
+        own folder."""
         if group != LOADABLE:
             return ({slug(s) for s in self._files(group)}
                     | {slug(n) for n in self.list(group)})
@@ -2581,10 +2408,10 @@ class Library:
         return out  # type: ignore[return-value]
 
     def still_named(self, name: str, path: Path | None = None) -> list[str]:
-        """What in the open show still names the loadable patch `name` (or, given,
+        """What in the meta controller still names the loadable patch `name` (or, given,
         the file at `path`): its slots (``F6``, ``slot 12``) and its
         ``startup``."""
-        pr, key = self.install, self._fold(LOADABLE, name)
+        pr, key = self.meta_state, self._fold(LOADABLE, name)
         snap = self._lookup(LOADABLE)                   # one look for every slot
         # (the name asked about is not followed to another folder: a bare
         # ``C`` is a top-level patch, never ``party/deep/C``)
@@ -2606,28 +2433,31 @@ class Library:
         doc = copy.deepcopy(self._doc(path))
         kind = self._kinds.get(group)
         if kind is not None:                       # its own format: checked, not lifted
+            if group == LOADABLE:
+                refused = schemawords.refusal(doc, where=path.name)
+                if refused:
+                    raise LibraryError(refused)
+                return doc
             schema = str(doc.get("schema") or "")
             k, _, v = schema.rpartition("/")
-            # (plan 57: a loadable patch's ladder holds the old kind's rungs until CL1)
-            if group == LOADABLE and k == OLD_KIND and v.isdigit() and int(v) < 11:
-                k = kind.schema
             if k == kind.schema and v.isdigit() and int(v) > max(kind.versions):
                 raise LibraryError(NEWER_WORDS.format(file=path.name, schema=schema))
+            if k == kind.schema and v.isdigit() and int(v) < min(kind.versions):
+                raise LibraryError(schemawords.old_words(
+                    path.name, schema, f"{kind.schema}/{max(kind.versions)}"))
             if k != kind.schema or not v.isdigit() or int(v) not in kind.versions:
                 raise LibraryError(f"{path.name}: schema {schema!r} is not a {kind.schema}")
             return doc
-        # plan 50: a patch of one param group, through the one ladder (a
-        # module preset from before reads as its `patch/2`; one that never
-        # said its group is the folder's). Review fix 7: anything else in a
+        # a patch of one param group (a module preset from before is refused
+        # by `forward_group`, naming the tool). Anything else in a
         # group's folder — a whole loadable patch, a canvas patch, another group's —
         # is refused, the mismatch named
         if not isinstance(doc, dict):
             raise LibraryError(f"{path.name}: not a JSON object")
-        if (doc.get("schema") == f"{patchdoc.MODULE_KIND}/{patchdoc.MODULE_VERSION}"
-                and patchdoc.GROUP_KEY not in doc):
-            doc[patchdoc.GROUP_KEY] = group
+        if doc.get("schema") == f"{patchdoc.MODULE_KIND}/{patchdoc.MODULE_VERSION}":
+            forward_group(doc, path.name)
         if patchdoc.GROUP_KEY not in doc:
-            what = ("a whole loadable patch" if patchdoc.shape_of(doc) == patchdoc.LOADABLE_SHAPE
+            what = ("a whole loadable patch" if patchdoc.reading_of(doc) == patchdoc.LOADABLE_READING
                     else "a canvas patch" if str(doc.get("schema", "")).startswith(
                         f"{patchdoc.KIND}/") else f"schema {doc.get('schema')!r}")
             raise LibraryError(NOT_GROUP_WORDS.format(file=path.name, what=what,
@@ -2643,35 +2473,30 @@ class Library:
                 group=group_word(group)))
         return doc
 
-    # ---- patches (plan 40 T1) ----
+    # ---- patches ----
 
     def read_patch(self, name: str) -> dict:
         """The patch `name`: its file under ``<root>/patches/``, checked —
-        the schema (`read`) and the shape (`patches.check`), after the one
-        ladder (`patches.forward`: a ``patch/1`` reads as its ``/2``, plan
-        50). A patch that is not there, that check refuses, or that is one
+        the schema (`read`, `patches.forward`: an older patch is refused, the
+        tool's to lift) and the shape (`patches.check`).
+        A patch that is not there, that check refuses, or that is one
         group's (spawned from that group's strip), raises LibraryError with
         the reasons in words."""
         doc = forward_group(self.read(PATCHES, name), name)
         if patchdoc.names_group(doc):
             raise LibraryError(GROUP_PATCH_WORDS.format(
                 name=name, group=group_word(doc[patchdoc.GROUP_KEY])))
-        refused = patchdoc.check(doc)      # (an empty `group`: one line, review fix 6)
+        refused = patchdoc.check(doc)      # (an empty `group`: one line)
         if refused:
             path = self.path_of(PATCHES, name)
             raise LibraryError(f"{path.name if path else name}: " + "; ".join(refused))
-        # wave 0 T1: a file from before (no `units` marker) has its depths
-        # onto the effects' retapered params read as they were, measured
-        # against this meta controller's effect files — the one door a patch comes in
-        # by, so a spawn lands what tools/retaper_routes.py would write
-        doc, _ = retaper_depths(doc, fx_files(self.reg))
         return doc
 
     def save_patch(self, doc: dict) -> Path:
         """Write patch `doc` as ``<home>/patches/<slug of its name>.json``
         — atomically (`_write_text`), a different text already there copied
         to the trash first, as `save_as` does — and nothing else: no loadable patch,
-        show or binding is touched. A document `patches.check` refuses is
+        bank or binding is touched. A document `patches.check` refuses is
         not written (LibraryError)."""
         self.writable()
         refused = patchdoc.check(doc)
@@ -2714,13 +2539,28 @@ class Library:
     # ---- defaults & values ----
 
     def default_name(self, group: str) -> str | None:
-        if group in RETIRED_MODULES:   # plan 40 T5: an old fx/default.json is no default
+        """`DEFAULT_NAME` when the group has a patch by that name, else None.
+        The panel asks it a frame: the loadable patches' answer is kept with
+        their folder walk (`_walked`) and goes when the walk does, since
+        resolving a name indexes every loadable patch."""
+        if group in NO_PRESETS:
             return None
-        name = DEFAULT_NAMES.get(group, "default")
-        return name if self.path_of(group, name) is not None else None
+        hit = None
+        if group == LOADABLE:
+            for root in self._roots():
+                if (root / LOADABLE).is_dir():
+                    hit = self._walked(root / LOADABLE)
+            if hit is not None and "default" in hit:
+                return hit["default"]
+        name = DEFAULT_NAME
+        out = name if self.path_of(group, name) is not None else None
+        if hit is not None:
+            hit["default"] = out
+        return out
 
     def defaults(self, group: str) -> dict[str, Any]:
-        """What reset(group) produces: the default loadable patch over the fresh values.
+        """What reset(group) produces: the default loadable patch (its layout's
+        values, then its own) over the fresh values.
         Cached until a file in the tree moves (_sync, poll) or attach()."""
         if group in self._kinds:                   # no values of its own to fall back on
             return {}
@@ -2731,21 +2571,29 @@ class Library:
         name = self.default_name(group)
         if name is not None:
             try:
-                out.update(_module_values(group, self.read(group, name)))
+                doc = self.read(group, name)
             except LibraryError as e:
                 self.error = f"library: {e}"
+                return out                             # not cached: the file may be fixed
+            try:
+                # its layout's values for the ids the group has now: a
+                # default of another band count reshapes nothing
+                laid = self._laid(group, name, doc)
+            except LibraryError as e:
+                self.error = f"library: {e}"
+                laid = None                            # its own values still count
+            out.update((k, v) for k, v in (laid or {}).items() if k in out)
+            out.update(_module_values(group, doc))
+            if laid is None:
                 return out                             # not cached: the file may be fixed
         self._defaults[group] = dict(out)
         return out
 
     def resolved(self, group: str, values: dict[str, Any]) -> dict[str, Any]:
         """A loadable patch's values over the group's defaults, ids this registry
-        has — the one fill-in for a partial file, whichever road applies it
-        (a strip load, or the scene combo re-tuning from a scene)."""
+        has — the one fill-in for a partial file, whichever road applies it."""
         out = self.defaults(group)
         out.update(values)
-        # (review of #351: a group's shared meta key — `ghost.mirror` — is no
-        # module preset's to set, whatever a file says: `params.in_group`)
         return {k: v for k, v in out.items() if k in self.reg and in_group(self.reg[k], group)}
 
     def _landed(self, group: str, name: str | None, loaded: dict[str, Any] | None,
@@ -2753,7 +2601,7 @@ class Library:
         """One place for what "the group's current preset" means: its name,
         the values it produced (what is_dirty compares against) and, for a
         loadable patch someone else applied, how to apply it again when its file
-        changes on disk. The loadable patches' is their own (`_owner`, plan 44 D3)."""
+        changes on disk. The loadable patches' is their own (`_owner`)."""
         owner = self._owner(group)
         if owner is not None:
             owner.landing = (name, loaded, reapply)
@@ -2775,11 +2623,11 @@ class Library:
     def label(self, group: str, name: str | None) -> None:
         """Record `name` as the group's current module preset, the group's
         state as it now stands being what "clean" means — a loadable patch's
-        module label (plan 13 D3): the strip shows the name and a clean
+        module label: the strip shows the name and a clean
         dot, and nothing is loaded. None: no module preset, but the state
         as it stands is still what "clean" means — a loadable patch that names no
         module for the group landed it, and the section's dot compares against
-        that, not fresh defaults (plan 14 WP4)."""
+        that, not fresh defaults."""
         loaded = self.reg.snapshot(group) if self.reg is not None else None
         self._landed(group, name, loaded)
 
@@ -2794,8 +2642,8 @@ class Library:
         return (self._current.get(group), self._loaded.get(group), self._adopted.get(group))
 
     def _owner(self, group: str):
-        """Who keeps `group`'s landing when it is not the library (plan 44
-        D3): the loadable patches kind's `LoadedPatch` — its `landing`, (current, what
+        """Who keeps `group`'s landing when it is not the library:
+        the loadable patches kind's `LoadedPatch` — its `landing`, (current, what
         its load produced, how to re-apply) — so a deck's dirty dot is its
         own; None for every other group."""
         pre = self.loaded_patch
@@ -2805,7 +2653,7 @@ class Library:
 
     def _labels(self, group: str) -> dict | None:
         """Where a patch group's landing is kept: on the deck's loadable patches
-        (`LoadedPatch.labels`, plan 44 D5a), since what a section's dot compares
+        (`LoadedPatch.labels`), since what a section's dot compares
         against is that deck's. None: a shared meta group, or no loadable patches yet,
         kept here, the one strip the meta controller has."""
         if group not in PATCH_GROUPS:
@@ -2821,15 +2669,24 @@ class Library:
         return out
 
     def reland(self, group: str, mark: tuple) -> None:
-        """Put back what landed() returned — the analyzer's reset undo."""
+        """Put back what landed() returned — an undo's."""
         self._landed(group, *mark)
 
     def restore(self, values: dict[str, Any]) -> list[str]:
-        """restore() in registry order, whatever order the file had."""
+        """restore() in registry order, whatever order the file had. A value
+        whose param a value landed before it made — an analyzer device's
+        band, built when its layout landed — lands on a second pass. A value
+        of an analyzer not listed yet is held until it is
+        (`MetaRegistry.hold`); returns the ids neither landed nor held."""
         reg = self._need_reg()
         ordered = {p.id: values[p.id] for p in reg if p.id in values}
         reg.restore(ordered)
-        return [k for k in values if k not in reg]
+        later = {p.id: values[p.id] for p in reg if p.id in values and p.id not in ordered}
+        if later:
+            reg.restore(later)
+        missing = [k for k in values if k not in reg]
+        hold = getattr(_meta_of(reg), "hold", None)
+        return hold({k: values[k] for k in missing}) if hold is not None else missing
 
     def _need_reg(self) -> Registry:
         if self.reg is None:
@@ -2837,6 +2694,9 @@ class Library:
         return self.reg
 
     def report(self, missing: list[str], where: str) -> None:
+        """Say the ids a file named that nothing has, but for the retired
+        ones (`schema.RETIRED_IDS`), which go quietly."""
+        missing = [k for k in missing if k not in schemawords.RETIRED_IDS]
         if missing:
             shown = ", ".join(missing[:4]) + ("…" if len(missing) > 4 else "")
             self.say(warning=f"{where}: {len(missing)} unknown id(s): {shown}")
@@ -2855,14 +2715,17 @@ class Library:
         if group not in self._kinds:
             self._need_reg()
         doc = self.read(group, name)
-        return self._apply_doc(group, name, doc, path=self.path_of(group, name, loose=True))
+        missing = self._apply_doc(group, name, doc, path=self.path_of(group, name, loose=True))
+        if group == LOADABLE:
+            self.note_recent(self.current(group))
+        return missing
 
     def _apply_doc(self, group: str, name: str, doc: dict, *, path: Path | None = None,
                    quiet: bool = False) -> list[str]:
         """One road in for a loadable patch document, wherever it came from — the
-        strip, the project's module list, a file edited on disk: a kind's
+        strip, the meta controller's module list, a file edited on disk: a kind's
         loader, or the layout hook first and then the values over the
-        group's defaults. `quiet` (a project load) leaves `status` alone."""
+        group's defaults. `quiet` (the meta controller's landing) leaves `status` alone."""
         kind = self._kinds.get(group)
         if kind is not None:
             try:
@@ -2871,7 +2734,7 @@ class Library:
                 raise LibraryError(f"{group_word(group)}/{name}: {e}") from e
             if path is not None:
                 self._sync(path)                       # a migrated user file, rewritten once
-            # its listed name: the file's own, under its folder (plan 48) —
+            # its listed name: the file's own, under its folder —
             # or, for a conflict copy listed under its stem, the name it was
             # loaded by, so the list's ◀ ▶ step on from it
             shown = (self._prefix(group, path) + self._shown(group, str(doc["name"]))
@@ -2881,34 +2744,34 @@ class Library:
             self._landed(group, shown, kind.signature())
         else:
             # a module preset load, step or file-watch re-apply: one undo
-            # step, the layout it may rebuild included (undo.py, plan 15)
+            # step, the layout it may rebuild included (undo.py)
+            laid = self._laid(group, name, doc)        # refused before anything lands
             self._push(group, f"{group_word(group)}: {doc.get('name') or name}")
             hook = self._layout_hooks.get(group)
             if hook is not None and doc.get("layout") is not None:
                 hook(doc["layout"])                    # rebuild params first
                 self._fresh_of(group)                  # …and their build values are "fresh"
-            # plan 50: a patch of one group replaces that group's values —
+            # a patch of one group replaces that group's values —
             # what `patches.spawn` of it says (`Landing.replaces`; nothing can
-            # collide, so no sheet). Landed here directly (review fix 3): the
-            # spawn would only hand its values back, at a full read's cost
-            values = _module_values(group, doc)
-            # (an old module file's retired ids — plan 33 T7's orders and
-            # targets — are no unknown ids: the wires say them now)
-            missing = [k for k in values if k not in self.reg and not retired(k)]
+            # collide, so no sheet). Landed here directly: the
+            # spawn would only hand its values back, at a full read's cost.
+            # The values its layout set are its own, never the group default's
+            values = {**laid, **_module_values(group, doc)}
+            missing = [k for k in values if k not in self.reg]
             resolved = self.resolved(group, values)
             self.restore(resolved)
             # (getattr: a Library from before a hot reload has no apply hooks)
             apply = getattr(self, "_apply_hooks", {}).get(group)
             if apply is not None:
                 apply(name, doc)
-                # plan 36 T3: a hook that lands a graph declares params (an
+                # a hook that lands a graph declares params (an
                 # fx module's effects exist once its run names them): their
                 # values land now, and are no longer missing
                 late = self.resolved(group, values)
                 if late != resolved:
                     self.restore(late)
                     resolved = late
-                missing = [k for k in values if k not in self.reg and not retired(k)]
+                missing = [k for k in values if k not in self.reg]
             self._landed(group, doc.get("name") or name, resolved)
         self.report(missing, f"{group_word(group)}/{name}")
         if not quiet:
@@ -2918,33 +2781,21 @@ class Library:
             hook(self.current(group))
         return missing
 
+    def land_doc(self, group: str, name: str, doc: dict) -> list[str]:
+        """Apply `doc`, a document no file holds (a client's blob), as the
+        group's current loadable patch `name`: the one road in (`_apply_doc`,
+        no path), clean against what it landed. Returns the unknown ids."""
+        return self._apply_doc(group, name, doc)
+
     def land_unsaved(self, group: str, name: str, doc: dict) -> list[str]:
         """Apply `doc` as the group's current loadable patch `name` that no file
-        holds (plan 35 T7's `LoadedPatch.new`): the one road in (`_apply_doc`,
+        holds (`LoadedPatch.new`): the one road in (`_apply_doc`,
         no path), then nothing to be clean against — dirty until it is saved,
-        the Install's own rule for a show never saved. Returns the unknown
+        as for a loadable patch never saved. Returns the unknown
         ids."""
         missing = self._apply_doc(group, name, doc)
         self._landed(group, name, ())
         return missing
-
-    def adopt(self, group: str, name: str, reapply) -> None:
-        """A loadable patch applied by someone else — the scene combo landing a
-        scene's values on the analyzer itself: make it the group's current
-        loadable patch, with the group's state as it now stands as what "clean"
-        means (the combo applies no layout, so the file's layout ids are
-        not the reference), and `reapply` as what poll() calls when the
-        file changes on disk, in place of a whole load."""
-        loaded = self.reg.snapshot(group) if self.reg is not None else None
-        again = self.current(group) == name
-        self._landed(group, name, loaded, reapply)
-        if again:
-            # the same scene set again — a knob on `scene.select` sends the
-            # same choice many times in one turn: no news, and the footer's
-            # slot is not taken from a line that is (review of PR #92)
-            self.status = f"{group_word(group)}: {name}"
-        else:
-            self.say(f"{group_word(group)}: {name}")
 
     def _step(self, group: str, n: int) -> str | None:
         names = self.list(group)
@@ -2964,21 +2815,21 @@ class Library:
     def save_as(self, group: str, name: str, *, extra: dict | None = None) -> Path:
         """Write the group's bases as a loadable patch and make it current — over
         the file the name already resolves to (`path_of`: the one the list
-        found it by, whatever its stem — one tier, 2026-10-28: a save never
+        found it by, whatever its stem: a save never
         leaves a second file of the same name beside the first), else a new
         ``<slug>.json``. A file already there whose text differs is copied
         to the trash first (`to_trash`); a save that changes nothing trashes
         nothing, and a copy that fails does not stop the save — `warning`
-        says the old file was not kept (plan 15 fork 6)."""
+        says the old file was not kept."""
         self.writable()
         doc = self.document(group, name, extra=extra)
         path = self.path_of(group, name)
         renamed = None
         if group == LOADABLE:
-            # plan 48 row 587: a folder-qualified name is written in its
+            # a folder-qualified name is written in its
             # folder (made if need be); the file holds the leaf, and the
             # name is spelled as the list will spell it — the folder as it is
-            # on disk (review: `Party/NEW` into an existing `party/`)
+            # on disk (`Party/NEW` into an existing `party/`)
             folder, leaf = self.folder_of(group, name)
             if not leaf.strip():                        # "party/", "party/   "
                 raise LibraryError("a patch needs a name")
@@ -2992,11 +2843,13 @@ class Library:
                 folder = key.rpartition("/")[0]
                 folder = self._folder_on_disk(folder) or folder
                 leaf = leaf.strip()
-                path = self.home / group / (f"{folder}/" if folder else "") / f"{slug(leaf)}.json"
+                # in the folder the list reads (`group_dir`)
+                path = (self.group_dir(self.home, group) / (f"{folder}/" if folder else "")
+                        / f"{slug(leaf)}.json")
             doc["name"] = leaf
             name = f"{folder}/{leaf}" if folder else leaf
         elif path is None:
-            path = self.group_dir(self.home, group) / f"{slug(name)}.json"   # (plan 50)
+            path = self.group_dir(self.home, group) / f"{slug(name)}.json"
         kind = self._kinds.get(group)
         text = (kind.text(doc) if kind is not None and kind.text is not None
                 else _json_text(doc))
@@ -3012,22 +2865,52 @@ class Library:
         self._sync(path)
         self._landed(group, name, kind.signature() if kind is not None
                      else self.resolved(group, doc["values"]))
-        # review of #334: a file's own "/" written as " - " is said, once —
+        # a file's own "/" written as " - " is said, once —
         # the next save finds the name it now holds
         self.say(f"{group_word(group)}: saved {name}"
                  + (f" (was {renamed})" if renamed else ""))
         hook = self._load_hooks.get(group)
         if kind is not None and hook is not None:   # a kind's current moved: say so
             hook(name)                               # (the bank's light, loadable.py)
+        if group == LOADABLE:
+            self.want_thumb(path)
+            self.note_recent(self.current(group))
+        return path
+
+    def save_band(self, name: str, values: dict[str, Any], layout: dict) -> Path:
+        """Write band preset `name` — a patch of the group `band`, an
+        analyzer's strips (``band.<i>.<key>``) and layout, no analyzer named
+        (`control.Control.save_preset`) — over the file the name resolves
+        to, else a new ``<slug>.json``; a file whose text differs is copied
+        to the trash first, as `save_as` does."""
+        self.writable()
+        group = "band"
+        if not name.strip():
+            raise LibraryError("a patch needs a name")
+        doc = patchdoc.group_doc(group, name.strip(), values, extra={"layout": layout})
+        path = (self.path_of(group, name)
+                or self.group_dir(self.home, group) / f"{slug(name)}.json")
+        text = _json_text(doc)
+        if path.is_file():
+            try:
+                old = path.read_text()
+            except (OSError, ValueError):
+                old = None
+            if old != text and self._to_trash(path) is None:
+                self.say(warning=f"{group}/{path.name}: overwritten — the old file could "
+                                 "not be kept in the trash")
+        _write_text(path, text)
+        self._sync(path)
+        self.say(f"{group_word(group)}: saved {name.strip()}")
         return path
 
     def document(self, group: str, name: str, *, extra: dict | None = None) -> dict:
         """The group's bases as a loadable patch document — with whatever the
         group's `extra` hook adds beside the values (the analyzer's layout),
         unless the caller brought its own. Every band document the library
-        writes is built here: a file, or a project's inline module copy. A
-        document kind's is its own hook's. Plan 50: a group's document is a
-        patch of one param group (`patches.group_doc`, ``hyperspace.patch/2``)."""
+        writes is built here: a file, or the meta controller's inline module copy. A
+        document kind's is its own hook's. A group's document is a
+        patch of one param group (`patches.group_doc`, the current patch schema)."""
         kind = self._kinds.get(group)
         if kind is not None:
             return kind.document(name)
@@ -3035,8 +2918,6 @@ class Library:
         if extra is None and group in self._extra_hooks:
             extra = self._extra_hooks[group]()
         beside = dict(extra or {})
-        if group == "camera":
-            beside[UNITS_KEY] = dict(UNITS)  # its pan is in world units (plan 26 A2)
         return patchdoc.group_doc(group, name, reg.snapshot(group), extra=beside)
 
     def overwrite(self, group: str, *, extra: dict | None = None) -> Path | None:
@@ -3047,26 +2928,30 @@ class Library:
     def delete(self, group: str, name: str) -> bool:
         """Remove a loadable patch. The file is copied to the trash first
         (`to_trash`), and a copy that fails **refuses the delete**
-        (`LibraryError`): a full disk cannot make a delete unrecoverable
-        (plan 15 fork 6). False when there is no such loadable patch."""
+        (`LibraryError`): a full disk cannot make a delete unrecoverable.
+        A loadable patch's thumbnail goes to the trash beside the copy
+        (`_move_thumb`). False when there is no such loadable patch."""
         self.writable()
         path = self.path_of(group, name)
         if path is None:
             return False
-        # its listed name (review of #334: what a restore matches the
+        # its listed name (what a restore matches the
         # warning by) and, while the file is there to resolve to, what in
-        # the open show still names it — not cleared for the owner, so a
-        # restore to the old name makes them work again (plan 19 WP4)
+        # the meta controller still names it — not cleared for the owner, so a
+        # restore to the old name makes them work again
         shown = (name if self._index(group).get(name) == path
                  else self._prefix(group, path) + self._leaf(group, path))
         still = self.still_named(shown, path) if group == LOADABLE else []
-        if self._to_trash(path) is None:
+        kept = self._to_trash(path)
+        if kept is None:
             raise LibraryError(f"{path.name}: not deleted — it could not be kept in the "
                                f"trash ({self._trash_dir()})")
         try:
             path.unlink()
         except OSError as e:
             raise LibraryError(f"{path.name}: {e}") from e
+        if group == LOADABLE:
+            self._move_thumb(thumb_path(path), thumb_path(kept))
         self._sync(path)
         if self.current(group) in (name, shown) and self.path_of(group, shown) is None:
             self._landed(group, None, None)
@@ -3080,13 +2965,12 @@ class Library:
         return True
 
     def rename(self, group: str, old: str, new: str) -> Path:
-        """Rename a loadable patch (plan 19 WP4): the file, the name inside it, and
-        every show in the home that names it. Raises LibraryError and
+        """Rename a loadable patch: the file, the name inside it, and
+        the meta controller's bank where it names it. Raises LibraryError and
         changes nothing when `old` is not a loadable patch of the loadable patches' group
         (or a patch), `new` is empty or taken, or the old file cannot be
         kept in the trash. No undo step: the nets are the old file in
-        ``trash/presets/``, each rewritten show in ``trash/projects/``, and
-        renaming it back.
+        ``trash/loadable/`` and renaming it back.
 
         In order, so that a stop at any point loses nothing:
 
@@ -3095,28 +2979,25 @@ class Library:
            own). A new name with the old file's slug (case or spacing)
            keeps the file's stem: the file is rewritten in place, its old
            text kept in the trash first;
-        2. the new file ``presets/<slug(new)>.json`` is written, created
+        2. the new file ``loadable/<slug(new)>.json`` is written, created
            exclusively — the old document with only ``name`` changed, in the
            kind's own text. *Stopped here: two files, one look; nothing lost*;
         3. the old file is copied to the trash (`to_trash`) — a copy that
            fails removes the new file and raises — and then removed.
            *Stopped after the copy: both files and the copy. After the
-           removal: the new file and the copy; the shows still name the old
+           removal: the new file and the copy; the bank still names the old
            name (a slot says "no preset", the trash holds it)*;
         4. both paths are synced (our own writes: the watcher sees no
            edit); the loaded patch keeps its clean reference under the new
            name, so an unsaved edit stays one, and the load hook is told;
-        5. every ``hyperspace.project/2`` show in ``<home>/projects`` whose
-           bank or startup names the old loadable patch is copied to the trash,
-           then written with the new name — the open show through its
-           `Install` (its dot and the bank's light stay right). A show whose
-           copy or write fails is left as it is; a schema-1 show is left
-           alone; both are named in the warning. *Stopped mid-way: the
-           shows done name the new name and their old files are in the
-           trash; the rest name the old one*;
-        6. `Install.follow()`; the status says how many shows changed."""
+        5. the meta controller's bank and startup take the new name where
+           they named the old one, and it saves itself;
+        6. `MetaState.follow()`.
+
+        A loadable patch's thumbnail takes the new stem with it, after step 3
+        (`_move_thumb`)."""
         self.writable()
-        # plan 40 T1: a patch renames the same way, less step 5 (no show
+        # a patch renames the same way, less step 5 (no bank
         # names a patch; a group's provenance slug is the loadable patch's to keep)
         if group not in RENAMABLE:
             raise LibraryError(f"{group_word(group)}: only a loadable patch can be renamed (or a patch)")
@@ -3126,7 +3007,7 @@ class Library:
         if path is None:
             raise LibraryError(f"no patch {old!r}")
         new = (new or "").strip()
-        # plan 48 row 584: a rename keeps the folder — `new` is the leaf
+        # a rename keeps the folder — `new` is the leaf
         # (the folder may be spelled in front of it, as the list spells it);
         # moving a loadable patch between folders is `move` (stage 2)
         pre = self._prefix(group, path)
@@ -3178,18 +3059,19 @@ class Library:
             except OSError as e:
                 dst.unlink(missing_ok=True)
                 raise LibraryError(f"{path.name}: not renamed ({e})") from e
+            if group == LOADABLE:
+                self._move_thumb(thumb_path(path), thumb_path(dst))
         self._sync(path, dst)                              # 4.
         self._follow_many({path: new}, snap, "renamed", f"{old} → {new}",  # 4–6.
                           group=group)
         return dst
 
     def _repoint_by(self, to) -> tuple[int, list[str]]:
-        """Step 5 of `rename` (and of a move, a folder's rename — plan 48
-        stage 2, many loadable patches at once): `to(n)` is the name a slot or the
-        startup naming `n` takes now, None to leave it. Every user show with
-        a hit is copied to the trash once, then written; the open show
-        through its `Install` (its dot and the bank's light stay right).
-        Returns (shows written, shows left as they were with why)."""
+        """Step 5 of `rename` (and of a move, a folder's rename —
+        many loadable patches at once): `to(n)` is the name a slot or the
+        startup naming `n` takes now, None to leave it. The meta controller's
+        bank and startup follow, and it saves itself. Returns (1 when it
+        named one, else 0; [] — nothing is left behind)."""
 
         def hit(n) -> bool:
             return isinstance(n, str) and bool(n) and to(n) is not None
@@ -3197,72 +3079,30 @@ class Library:
         def moved(n):
             return to(n) if hit(n) else n
 
-        pr, done, left = self.install, 0, []
-        for show in install_files(self.home):
-            label = install_stem(show.name)
-            if pr.path is not None and show == pr.path:
-                if not (any(hit(n) for n in pr.bank) or hit(pr.startup)):
-                    continue
-                if self._to_trash(show) is None:
-                    left.append(f"{label} (it could not be kept in the trash)")
-                    continue
-                was = (list(pr.bank), pr.startup)
-                pr.bank = [moved(n) for n in pr.bank]
-                pr.startup = moved(pr.startup)
-                try:
-                    pr.write()
-                except (LibraryError, OSError) as e:
-                    pr.bank, pr.startup = was
-                    left.append(f"{label} ({e})")
-                    continue
-                done += 1
-                continue
-            try:
-                doc = _read_json(show)
-            except LibraryError as e:
-                left.append(f"{label} (would not read: {e})")
-                continue
-            bank = doc.get("bank") if isinstance(doc.get("bank"), list) else []
-            if not (any(hit(n) for n in bank) or hit(doc.get("startup"))):
-                continue
-            if doc.get("schema") not in (INSTALL_SCHEMA, PROJECT_SCHEMA):
-                left.append(f"{label} (a {doc.get('schema')} show: plan 13's migration owns it)")
-                continue
-            if self._to_trash(show) is None:
-                left.append(f"{label} (it could not be kept in the trash)")
-                continue
-            doc["bank"] = [moved(n) for n in bank]
-            if hit(doc.get("startup")):
-                doc["startup"] = moved(doc.get("startup"))
-            try:
-                _write_json(show, doc)
-            except LibraryError as e:
-                left.append(f"{label} ({e})")
-                continue
-            self._sync(show)
-            done += 1
-        # the open show with no file yet (a new show): its bank in memory
-        if pr.path is None and (any(hit(n) for n in pr.bank) or hit(pr.startup)):
-            pr.bank = [moved(n) for n in pr.bank]
-            pr.startup = moved(pr.startup)
-        return done, left
+        pr = self.meta_state
+        if not (any(hit(n) for n in pr.bank) or hit(pr.startup)):
+            return 0, []
+        pr.bank = [moved(n) for n in pr.bank]
+        pr.startup = moved(pr.startup)
+        pr.write()
+        return 1, []
 
-    # ---- folders (plan 48 stage 2): move, make, rename, remove ----
+    # ---- folders: move, make, rename, remove ----
 
     def folders(self) -> list[str]:
-        """Every folder under ``presets/``, every folder down, spelled as on
+        """Every folder under ``loadable/``, every folder down, spelled as on
         disk (``party``, ``party/deep``) — empty ones too, less hidden
         ones; sorted case folded."""
         out: set[str] = set()
         for root in self._roots():
-            d = loadable_dir(root)
+            d = root / LOADABLE
             if d.is_dir():
                 out.update(self._tree(d)[1])
         return sorted(out, key=str.lower)
 
     def _owned(self, path: Path, snap: tuple, group: str = LOADABLE) -> set[str]:
         """What names the file `path`, folded: its listed names and its file
-        key (and, at the top, its raw stem, as before plan 48)."""
+        key (and, at the top, its raw stem)."""
         idx, files = snap[0], snap[1]
         mine = {self._fold(group, n) for n, p in idx.items() if p == path}
         mine |= {self._fold(group, s) for s, p in files.items() if p == path}
@@ -3284,11 +3124,11 @@ class Library:
         name it is listed by now; `snap` the library as it was before) —
         `rename`'s steps 4–6, and a move's and a folder rename's: the loaded
         loadable patch's name follows (its clean reference kept, the load hook
-        told); then, for the loadable patches, every show's slots and startup
-        (`_repoint_by`: a slot naming a file by any spelling that found it
-        before — its name, its file key, a loose read, review of #334) and
-        `Install.follow()`. The status says how many shows (a patch: none
-        names one)."""
+        told); then, for the loadable patches, the meta controller's slots and
+        startup (`_repoint_by`: a slot naming a file by any spelling that found it
+        before — its name, its file key, a loose read) and
+        `MetaState.follow()`. The status says when the bank followed (a patch:
+        no bank names one)."""
         byfold: dict[str, str] = {}
         for p, now in moves.items():
             for k in self._owned(p, snap, group):
@@ -3306,7 +3146,7 @@ class Library:
             target = self._resolve(group, n, snap, loose=True)
             return moves.get(target) if target is not None else None
 
-        cur = self.current(group)          # (plan 44 D3: the loadable patches' own)
+        cur = self.current(group)          # (the loadable patches' own)
         now = to(cur) if cur is not None else None
         if now is not None and now != cur:
             self._landed(group, now, self.landed(group)[1])
@@ -3317,10 +3157,10 @@ class Library:
             self.say(f"{verb} {what}")
             return 0, []
         done, left = self._repoint_by(to)
-        self.install.follow()
-        self.say(f"{verb} {what} ({done} install{'' if done == 1 else 's'} updated)")
-        if left:
-            self.say(warning=f"{verb} {what}; not updated: {', '.join(left)}")
+        held = self.recent_held()
+        self.keep_recent([to(n) or n for n in held])
+        self.meta_state.follow()
+        self.say(f"{verb} {what}" + (" (the bank follows)" if done else ""))
         return done, left
 
     @staticmethod
@@ -3328,7 +3168,7 @@ class Library:
         """One segment of a folder's name, as typed, stripped; LibraryError
         for an empty one, one with a ``/``, a hidden one (``.cache``), one
         ending ``.json`` (it would read as a loadable patch's file) or one with a
-        control character (a pasted NUL: review of #349)."""
+        control character (a pasted NUL)."""
         name = (name or "").strip()
         if not name:
             raise LibraryError("a folder needs a name")
@@ -3356,13 +3196,13 @@ class Library:
 
     def move(self, name: str, folder: str) -> Path:
         """Move the loadable patch `name` into `folder` (``""``: the top; else a
-        folder on disk) — plan 48 stage 2. The file moves whole, its bytes
+        folder on disk). The file moves whole, its bytes
         as they were (`_move_file`), its stem and inner ``name`` kept, so it
-        is listed as ``<folder>/<leaf>``. Then, as a rename does
+        is listed as ``<folder>/<leaf>``, and its thumbnail with it
+        (`_move_thumb`). Then, as a rename does
         (`_follow_many`): the loaded patch's name follows if it is the one
-        moved, and every show in the home that names it — the open show's
-        bank and startup too, written as a rename writes it — names it by
-        the new name, each show copied to the trash first. No undo step
+        moved, and the meta controller's bank and startup, where they name
+        it, take the new name and save themselves. No undo step
         (a rename has none): moving it back is the net. Refused, nothing
         moved, for no such loadable patch, no such folder, or a folder that already
         has a loadable patch of that name or that file. Returns the new path."""
@@ -3376,7 +3216,7 @@ class Library:
             return path
         leaf = self._leaf(LOADABLE, path)
         new = f"{folder}/{leaf}" if folder else leaf
-        base = loadable_dir(self.home)
+        base = self.home / LOADABLE
         dst = (base / folder if folder else base) / path.name
         idx, files = snap[0], snap[1]
         taken = ({self._fold(LOADABLE, s) for s, p in files.items() if p != path}
@@ -3385,6 +3225,7 @@ class Library:
             raise LibraryError(f"{leaf}: {folder or 'the top level'} already has a patch "
                                "by that name — rename one first")
         _move_file(path, dst)
+        self._move_thumb(thumb_path(path), thumb_path(dst))
         self._sync(path, dst)
         self._follow_many({path: new}, snap, "moved",
                           f"{self._shown_name(path, snap)} → {new}")
@@ -3392,7 +3233,7 @@ class Library:
 
     def make_folder(self, parent: str, name: str) -> str:
         """Make the folder `name` inside `parent` (``""``: the top) under
-        ``presets/`` and return it (``party/deep``). Refused when `parent`
+        ``loadable/`` and return it (``party/deep``). Refused when `parent`
         is not on disk, `name` is empty, holds a ``/`` or is hidden, or a
         folder of that name (case folded) is there already."""
         self.writable()
@@ -3402,7 +3243,7 @@ class Library:
         if self._folder_on_disk(full) is not None:
             raise LibraryError(f"{full}: that folder is already there")
         try:
-            (loadable_dir(self.home) / full).mkdir(parents=True, exist_ok=False)
+            (self.home / LOADABLE / full).mkdir(parents=True, exist_ok=False)
         except FileExistsError as e:
             raise LibraryError(f"{full}: that name is taken (by a file)") from e
         except (OSError, ValueError) as e:
@@ -3415,7 +3256,7 @@ class Library:
         """Rename the folder `folder` (``party/deep``) to `name` in the same
         parent and return it. Every loadable patch inside, every folder down, keeps
         its file and its leaf — ``party/deep/C`` becomes ``party/deeper/C``
-        — and the loaded patch and every show's slots follow, as a move
+        — and the loaded patch and the bank's slots follow, as a move
         does (`_follow_many`). One step on disk (the folder's own rename),
         never over another folder. Refused for no such folder, the top, or
         a name taken in the parent."""
@@ -3428,9 +3269,9 @@ class Library:
         full = f"{parent}/{name}" if parent else name
         if full == folder:
             return folder
-        base = loadable_dir(self.home)
+        base = self.home / LOADABLE
         src, dst = base / folder, base / full
-        # review of #349: taken unless `dst` is this very folder (a change of
+        # taken unless `dst` is this very folder (a change of
         # case on a disk that folds case) — asked of the disk, not of a fold:
         # on a case-sensitive volume `Party` beside `party` is another folder
         try:
@@ -3461,8 +3302,8 @@ class Library:
     HELD_SAID = 3       # entries `held` names before "and n more"
 
     def held(self, folder: str) -> list[str]:
-        """What keeps the folder `folder` under ``presets/`` from being
-        removed (review of #349): every entry in it but a Finder
+        """What keeps the folder `folder` under ``loadable/`` from being
+        removed: every entry in it but a Finder
         ``.DS_Store`` — loadable patches, folders, hidden files, anything — by name
         (a folder with a ``/``), the first HELD_SAID then ``n more``; [] for
         an empty folder, and for one that is not there."""
@@ -3472,7 +3313,7 @@ class Library:
             return []
         try:
             got = sorted((p.name + "/" if p.is_dir() else p.name)
-                         for p in (loadable_dir(self.home) / on_disk).iterdir()
+                         for p in (self.home / LOADABLE / on_disk).iterdir()
                          if p.name != ".DS_Store")
         except OSError as e:
             return [f"(unreadable: {e})"]
@@ -3481,7 +3322,7 @@ class Library:
         return got
 
     def remove_folder(self, folder: str) -> None:
-        """Remove an empty folder under ``presets/`` (a Finder
+        """Remove an empty folder under ``loadable/`` (a Finder
         ``.DS_Store`` goes with it). Refused when it holds anything else —
         a loadable patch, a folder, any file, hidden or not: a remove never deletes
         what the trash could not give back."""
@@ -3489,7 +3330,7 @@ class Library:
         if not (folder or "").strip().strip("/"):
             raise LibraryError("the top level is not a folder to remove")
         folder = self._existing_folder(folder)
-        d = loadable_dir(self.home) / folder
+        d = self.home / LOADABLE / folder
         held = self.held(folder)
         if held:
             raise LibraryError(f"{folder}: not empty — it holds {_and(held)}; move or "
@@ -3502,32 +3343,106 @@ class Library:
         self._sync()
         self.say(f"removed the folder {folder}")
 
-    # ---- the trash: a view of it, restore, empty (plan 19 WP4) ----
+    # ---- thumbnails: the picture beside a loadable patch ----
+
+    def thumb_of(self, name: str) -> Path | None:
+        """Where loadable patch `name`'s thumbnail sits (`thumb_path`), whether
+        or not one is there; None for no such patch."""
+        path = self.path_of(LOADABLE, name)
+        return None if path is None else thumb_path(path)
+
+    def thumbs(self) -> dict[str, Path]:
+        """Where every loadable patch's thumbnail sits (`thumb_path`), by the
+        name the patch is listed by, whether or not one is there: the whole
+        listing for one look at the folder, where `thumb_of` looks once a name."""
+        return {name: thumb_path(path) for name, path in self._index(LOADABLE).items()}
+
+    def want_thumb(self, path: Path) -> None:
+        """Ask for a thumbnail of this view's deck's picture, for the loadable
+        patch file `path`: every save of a loadable patch asks (`save_as`), and
+        `retake`. The library makes no picture: the asks wait here, the newest
+        `THUMB_WANTS` of them, for whoever draws the decks
+        (`take_thumb_wants`). Never raises."""
+        wants = self.__dict__.setdefault("_thumb_wants", {})
+        wants.pop(path, None)
+        wants[path] = getattr(self, "loaded_patch", None)
+        while len(wants) > THUMB_WANTS:
+            wants.pop(next(iter(wants)))
+
+    def take_thumb_wants(self) -> list[tuple[Path, Any]]:
+        """The thumbnails asked for since the last take, oldest first: each the
+        patch's file and the `LoadedPatch` of the deck whose picture it is."""
+        wants = self.__dict__.get("_thumb_wants")
+        if not wants:
+            return []
+        out = list(wants.items())
+        wants.clear()
+        return out
+
+    def retake(self) -> Path:
+        """Ask for a new thumbnail of this view's deck's loaded patch, the file
+        as it is: nothing is saved. Refused when the patch has no file. Returns
+        the patch's file."""
+        self.writable()
+        cur = self.current(LOADABLE)
+        path = (None if cur is None or self.unsaved(LOADABLE)
+                else self.path_of(LOADABLE, cur))
+        if path is None:
+            raise LibraryError("no thumbnail taken: this patch has no file yet — save it first")
+        self.want_thumb(path)
+        self.say(f"{cur}: thumbnail retaken")
+        return path
+
+    # DEBT: thumbnail-not-trashed-on-overwrite
+    def write_thumb(self, path: Path, png: bytes) -> bool:
+        """Write `png` as the thumbnail of the loadable patch file `path`,
+        atomically (a dot-named temp file beside it, then `os.replace`). Called
+        off the frame thread and touches nothing of the library's state. False,
+        nothing written, when the patch's file is no longer there (deleted,
+        renamed or moved since the picture was taken), the library is missing,
+        or the disk refuses; never raises."""
+        dst = thumb_path(path)
+        tmp = dst.parent / f".{dst.name}.{os.getpid()}-{next(_tmp_ids)}.tmp"
+        try:
+            self.writable()
+            if not path.is_file():
+                return False
+            with open(tmp, "xb") as f:
+                f.write(png)
+            os.replace(tmp, dst)
+        except (LibraryError, OSError) as e:
+            try:
+                tmp.unlink(missing_ok=True)
+            except OSError:
+                pass
+            print(f"library: {dst.name} not written ({e})", file=sys.stderr)
+            return False
+        return True
+
+    @staticmethod
+    def _move_thumb(src: Path, dst: Path) -> None:
+        """A patch's thumbnail goes where its patch went: `src` moved to `dst`,
+        never over a file. A thumbnail that is not there, a place already
+        taken or a disk that refuses changes nothing and is not said: the
+        patch's own move has been made, and a thumbnail left behind is a
+        picture nothing lists."""
+        try:
+            if src != dst and src.is_file() and not os.path.lexists(dst):
+                _move_file(src, dst)
+        except (LibraryError, OSError):
+            pass
+
+    # ---- the trash: a view of it, restore, empty ----
 
     def _trash_dir(self) -> Path:
-        """``<machine>/trash`` — this Mac's trash (plan 48 row 586): what
+        """``<machine>/trash`` — this Mac's trash: what
         a save overwrote, a delete removed or a rename replaced, never in
         a synced library, so one Mac's deletes do not fill the other's."""
         return self._machine() / TRASH
 
-    def _old_trash(self) -> Path | None:
-        """``<library>/trash`` when the library is a folder of its own
-        (plan 25): the trash every Mac wrote into before plan 48 — listed
-        and restorable, never written, never emptied (row 586). None when
-        the library is the machine home (the same folder) or missing."""
-        if self.__dict__.get("missing") is not None:
-            return None
-        try:                                           # a symlinked home is the same folder
-            if self.home.resolve() == self._machine().resolve():
-                return None
-        except OSError:
-            return None
-        old = self.home / TRASH
-        return old if old.is_dir() else None
-
     def _to_trash(self, path: Path) -> Path | None:
         """`to_trash` into this Mac's trash, under the folder `path` came
-        from relative to the library (``presets/party``), so a restore puts
+        from relative to the library (``loadable/party``), so a restore puts
         it back there."""
         try:
             origin = path.parent.relative_to(self.home).as_posix()
@@ -3535,54 +3450,48 @@ class Library:
             origin = path.parent.name
         return to_trash(path, self._machine(), origin)
 
-    def _trash_roots(self) -> list[tuple[Path, Path, bool]]:
-        """(root, root resolved, whether it is the old library trash) for
-        this Mac's trash and the library's old one, each resolved once."""
-        out: list[tuple[Path, Path, bool]] = []
-        for root, old in ((self._trash_dir(), False), (self._old_trash(), True)):
-            if root is None:
-                continue
-            try:
-                resolved = root.resolve()
-            except OSError:
-                continue
-            if all(resolved != r for _root, r, _old in out):   # one folder, listed once
-                out.append((root, resolved, old))
-        return out
+    def _trash_roots(self) -> list[tuple[Path, Path]]:
+        """(root, root resolved) for this Mac's trash, resolved once; none when
+        it does not resolve."""
+        root = self._trash_dir()
+        try:
+            return [(root, root.resolve())]
+        except OSError:
+            return []
 
     @staticmethod
-    def _under(path: Path, roots) -> tuple[Path, str, str, bool] | None:
+    def _under(path: Path, roots) -> tuple[Path, str, str] | None:
         """Where a trashed file lies among `roots` (`_trash_roots`) — its
         symlinks and any ``..`` resolved: (the trash root, its group, the
-        folder under the group, whether it is the old library trash), or
-        None when it lies in none at least one folder down."""
+        folder under the group), or None when it lies in none at least one
+        folder down."""
         try:
             real = path.resolve()
         except OSError:
             return None
-        for root, resolved, old in roots:
+        for root, resolved in roots:
             try:
                 parts = real.parent.relative_to(resolved).parts
             except ValueError:
                 continue
             if parts and not any(p.startswith(".") for p in parts):
-                return root, parts[0], "/".join(parts[1:]), old
+                return root, parts[0], "/".join(parts[1:])
         return None
 
-    def _trash_of(self, path: Path) -> tuple[Path, str, str, bool] | None:
-        """`_under` both trashes: the guard on every file the trash's view
+    def _trash_of(self, path: Path) -> tuple[Path, str, str] | None:
+        """`_under` the trash: the guard on every file the trash's view
         restores or deletes."""
         return self._under(path, self._trash_roots())
 
     def trash(self) -> list[Trashed]:
         """Every file under this Mac's ``<machine>/trash/<group>/…`` (a
-        loadable patch from a folder one folder down per folder, plan 48), newest
+        loadable patch from a folder one folder down per folder), newest
         first — what "empty" removes, and nothing else: what you see is
-        what goes; then the library's old trash (`_old_trash`), each marked
-        ``old``: restorable (a copy: the file stays), never emptied."""
+        what goes. A loadable patch's thumbnail lies beside its copy and is
+        no row: it is restored and emptied with it."""
         out = []
         roots = self._trash_roots()
-        for root, _resolved, old in roots:
+        for root, _resolved in roots:
             if not root.is_dir():
                 continue
             for group in sorted(root.iterdir()):
@@ -3591,17 +3500,15 @@ class Library:
                 for path in _walk(group, "*"):
                     # only what `to_trash` writes: <stem>.<stamp>[-n]<suffix>, never a
                     # dotfile — a Finder `.DS_Store` is not the owner's, and a restore
-                    # would make it a loadable patch (review of PR #117)
+                    # would make it a loadable patch
                     m = _TRASHED.fullmatch(path.name)
                     if (m is None or path.name.startswith(".")
                             or not (path.is_file() or path.is_symlink())):
                         continue
+                    if m["suffix"] == THUMB_SUFFIX:     # a patch's thumbnail: no row of its own
+                        continue
                     stem = m["stem"]
-                    if stem.endswith(PROJECT_SUFFIX[:-5]) and group.name == PROJECTS:
-                        stem = stem[: -len(PROJECT_SUFFIX[:-5])]
-                    # (plan 57: what was trashed under the old folder names is the same group)
-                    shown_group = {OLD_LOADABLE: LOADABLE, PROJECTS: INSTALLS}.get(
-                        group.name, group.name)
+                    shown_group = group.name
                     name = stem
                     if path.is_file() and self._under(path, roots) is not None:
                         try:
@@ -3614,9 +3521,8 @@ class Library:
                     if folder and shown_group == LOADABLE:
                         name = f"{folder}/{name}"
                     out.append(Trashed(path, shown_group, name,
-                                       _when(m["stamp"]) if m else "", folder, old))
-        return sorted(out, key=lambda t: (not t.old, _order(t.path), t.path.name),
-                      reverse=True)
+                                       _when(m["stamp"]) if m else "", folder))
+        return sorted(out, key=lambda t: (_order(t.path), t.path.name), reverse=True)
 
     def restore_trash(self, item: Trashed) -> str:
         """Put a trashed file back as ``<home>/<group>/<stem><suffix>`` —
@@ -3625,8 +3531,9 @@ class Library:
         loadable patch the name inside is taken by another listed one, it is
         restored under the next free name (`next_name`) with that name
         written inside, and the status says so. Only after the write
-        succeeds is the trash copy removed. A restored show is listed, not
-        opened; a restore loads nothing. Returns the name it now has."""
+        succeeds is the trash copy removed. A restored file is listed, not
+        opened; a restore loads nothing. A loadable patch's thumbnail comes
+        back beside it, under the stem it now has. Returns the name it now has."""
         self.writable()
         path = item.path
         where = self._trash_of(path) if path.is_file() else None
@@ -3636,29 +3543,27 @@ class Library:
         if m is None or path.name.startswith("."):
             raise LibraryError(f"{path.name}: not restored — not a file the trash kept")
         # the group and the folder it came from are where it lies in the
-        # trash (plan 48: ``trash/presets/party/`` → ``presets/party/``)
-        _root, group, sub, _old = where
-        group = {OLD_LOADABLE: LOADABLE, PROJECTS: INSTALLS}.get(group, group)
+        # trash (``trash/loadable/party/`` → ``loadable/party/``)
+        _root, group, sub = where
         if sub and group == LOADABLE:
-            # review of #334: the folder as it is on disk now (APFS folds
+            # the folder as it is on disk now (APFS folds
             # case), so what is taken there is read from the right place
             sub = self._folder_on_disk(sub) or sub
         filename = f"{m['stem']}{m['suffix']}"
-        show = group == INSTALLS
-        stem = install_stem(filename) if show else filename.removesuffix(".json")
+        if group == INSTALLS:
+            raise LibraryError(f"{path.name}: not restored — there are no installs: the meta "
+                               "controller saves itself on each Mac")
+        stem = filename.removesuffix(".json")
         suffix = ".json"
-        # plan 50: ``trash/patches/<group>/`` is a patch of one group — it
+        # ``trash/patches/<group>/`` is a patch of one group — it
         # goes back among that group's (`group_dir`)
         if group == PATCHES and sub and "/" not in sub:
             group, sub = sub, ""
-        # only the loadable patches have folders (plan 48): a file a non-preset group
+        # only the loadable patches have folders: a file a non-preset group
         # kept deeper goes back where that group lists it
         sub = sub if group == LOADABLE else ""
-        folder = (installs_dir(self.home) if show else
-                  self.group_dir(self.home, group) / sub if sub else
+        folder = (self.group_dir(self.home, group) / sub if sub else
                   self.group_dir(self.home, group))
-        if show and folder.name == PROJECTS:     # (a library not yet moved)
-            suffix = PROJECT_SUFFIX
         pre = f"{sub}/" if sub and group == LOADABLE else ""
         data = path.read_bytes()
         try:
@@ -3667,15 +3572,10 @@ class Library:
         except ValueError:
             doc = None
         name = str((doc or {}).get("name") or stem)
-        if show:
-            stems = {install_stem(p.name) for root in self._roots()
-                     for p in install_files(root)}
-            names = {slug(s) for s in stems}
-        else:
-            # what is taken in the folder it goes back to
-            stems = {p.name[:-5] for p in self._files(group).values() if p.parent == folder}
-            names = ({slug(n[len(pre):]) for n, p in self._index(group).items()
-                      if p.parent == folder} if group == LOADABLE else set())
+        # what is taken in the folder it goes back to
+        stems = {p.name[:-5] for p in self._files(group).values() if p.parent == folder}
+        names = ({slug(n[len(pre):]) for n, p in self._index(group).items()
+                  if p.parent == folder} if group == LOADABLE else set())
         taken = {slug(s) for s in stems} | names
         renamed = slug(stem) in {slug(s) for s in stems} or (
             group == LOADABLE and slug(name) in names)
@@ -3701,19 +3601,15 @@ class Library:
             dst.unlink(missing_ok=True)
             raise LibraryError(f"{dst.name}: not restored ({e})") from e
         self._sync(dst)
+        if group == LOADABLE:
+            self._move_thumb(thumb_path(path), thumb_path(dst))
         if group == LOADABLE and self.warning.startswith(f"{pre}{self._shown(group, name)} is in the trash"):
             self.warning = ""                              # what × said is no longer so
         now = pre + self._shown(group, str(doc["name"]) if renamed else name)
-        what = f"install {now}" if show else now
         if renamed:
-            self.say(f"restored as {what} — {pre}{name} is taken")
+            self.say(f"restored as {now} — {pre}{name} is taken")
         else:
-            self.say(f"restored {what}" + (" — it is in the install list" if show else ""))
-        if where[3]:
-            # the library's old trash is never written (plan 48 review): a
-            # restore from it is a copy, and the file stays where it is —
-            # the other Mac may be restoring it too
-            return now
+            self.say(f"restored {now}")
         try:
             path.unlink()                                  # only after the write
         except OSError as e:
@@ -3723,19 +3619,15 @@ class Library:
     def empty_trash(self) -> int:
         """Delete every file `trash()` lists, and then the trash's folders
         left empty — the one delete in the app that keeps no copy (the
-        panel asks twice). This Mac's trash only (plan 48 row 586): the
-        library's old trash (`_old_trash`) is listed but never emptied
-        here. A path that does not resolve under ``<machine>/trash/`` (a
+        panel asks twice). A path that does not resolve under ``<machine>/trash/`` (a
         symlink out, a ``..``) is refused and left, and said. Returns how
-        many files went."""
+        many files went, less the thumbnails that went with their patches."""
         self.writable()
         gone, refused, roots = 0, [], self._trash_roots()
         for item in self.trash():
-            if item.old:
-                continue
             path = item.path
             where = None if path.is_symlink() else self._under(path, roots)
-            if where is None or where[3]:
+            if where is None:
                 refused.append(path.name)
                 continue
             try:
@@ -3745,6 +3637,15 @@ class Library:
                 refused.append(f"{path.name} ({e})")
         root = self._trash_dir()
         if root.is_dir():
+            # a thumbnail whose patch has gone from the trash goes too
+            for png in _walk(root, f"*{THUMB_SUFFIX}"):
+                if (_TRASHED.fullmatch(png.name) and not png.is_symlink()
+                        and self._under(png, roots) is not None
+                        and not png.with_suffix(".json").exists()):
+                    try:
+                        png.unlink()
+                    except OSError:
+                        pass
             # the folders left empty, deepest first (`os.walk` bottom-up
             # never goes through a link)
             for here, dirs, _files in os.walk(root, topdown=False, followlinks=False):
@@ -3764,8 +3665,8 @@ class Library:
         return gone
 
     def _push(self, group: str, label: str) -> None:
-        """A load of one group's values: one step on the stack that watches them
-        (plan 44 D5b), the meta controller's for a shared meta group, else the deck's."""
+        """A load of one group's values: one step on the stack that watches them,
+        the meta controller's for a shared meta group, else the deck's."""
         if group in SHARED_META_GROUPS:
             undo.push_meta(label, load=True)
         else:
@@ -3775,10 +3676,10 @@ class Library:
         """Have the group's bases moved off the loaded (or default) loadable patch?
         For a document kind: has its signature moved since the last load or
         save (nothing loaded yet is never dirty). Floats compare within
-        undo's tolerance (`undo.alike`, plan 16 WP7): the last bits a
+        undo's tolerance (`undo.alike`): the last bits a
         performer leaves in a base it took light no dot."""
         owner = self._owner(group)
-        if owner is not None:                # plan 44 D3: the loadable patches' own dot
+        if owner is not None:                # the loadable patches' own dot
             return owner.is_dirty()
         kind = self._kinds.get(group)
         ref = self.landed(group)[1]
@@ -3789,6 +3690,22 @@ class Library:
             ref = self.resolved(group, {})
         snap = reg.snapshot(group)
         return any(not undo.alike(snap.get(k), v) for k, v in ref.items())
+
+    def unsaved(self, group: str) -> bool:
+        """Was the group's loaded patch never opened from a file: `new`'s blank
+        one or the launch's default (`LoadedPatch.unsaved`), or a name with no
+        file behind it? Its save is then a save-as, so a look nobody opened
+        from disk never writes over the file that happens to share its name (a
+        library with a patch called `untitled` or `hypercube` keeps it). The
+        flag is the landing's, carried by the undo marks (`Marks`), so undoing
+        New hands back a patch with a file and its save writes that file.
+        Only the loadable patches can be unsaved."""
+        loaded = getattr(self, "loaded_patch", None) if group == LOADABLE else None
+        if loaded is None:
+            return False
+        cur = self.current(group)
+        return bool(getattr(loaded, "unsaved", False)) or (
+            cur == UNTITLED_PATCH and self.path_of(group, cur) is None)
 
     def reset(self, group: str) -> str | None:
         """Back to the group's default loadable patch (or its fresh values)."""
@@ -3814,9 +3731,9 @@ class Library:
                 continue
             for d in root.iterdir():
                 if d.is_dir() and not d.name.startswith("."):
-                    # the loadable patches every folder down (plan 48), as `_files` lists them
-                    # (plan 50: and the patches of one group, a folder down)
-                    for f in (self._tree(d)[0] if d.name in (LOADABLE, OLD_LOADABLE) else
+                    # the loadable patches every folder down, as `_files` lists them
+                    # (and the patches of one group, a folder down)
+                    for f in (self._tree(d)[0] if d.name == LOADABLE else
                               [*d.glob("*.json"), *d.glob("*/*.json")] if d.name == PATCHES
                               else d.glob("*.json")):
                         try:
@@ -3824,6 +3741,13 @@ class Library:
                         except OSError:
                             pass
         return out
+
+    def _watched(self) -> filewatch.Entries:
+        """The files `_scan` stats, for `filewatch`."""
+        return tuple(e for root in self._roots() for e in (
+            *filewatch.folder(root, ".json", 1, 1),
+            *filewatch.folder(root / PATCHES, ".json", 1, 1, hidden=True),
+            *filewatch.folder(root / LOADABLE, ".json", 0, None, links=False)))
 
     def _sync(self, *paths: Path) -> None:
         """Our own writes are not edits: bring the mtime table up to date."""
@@ -3840,15 +3764,16 @@ class Library:
         """Loadable patches moved between folders by hand since the last
         scan — in Finder, a folder's rename there too — followed as
         `move` follows its own (`_follow_many`): the loaded patch's name and
-        every install's slots take the new folder, so a pad still loads its
+        the bank's slots take the new folder, so a pad still loads its
         patch and a save lands on the file where it now is. A move is a
         file gone from one folder and one of the same file name new in
         another (two candidates: the one whose mtime did not move, as a
         Finder move leaves it; else none — the loose read still finds a
         patch with a name of its own, `_resolve`). Returns where the moved
         files are now whose mtime did not move: `poll` re-applies none of
-        those, and does re-apply one edited as well as moved."""
-        base = loadable_dir(self.home)       # `loadable/`, or `presets/` before the migration
+        those, and does re-apply one edited as well as moved. A thumbnail the
+        hand left in the old folder goes after its patch (`_move_thumb`)."""
+        base = self.home / LOADABLE
         gone = [p for p in was if p not in seen and p.is_relative_to(base)]
         if not gone:
             return set()
@@ -3869,6 +3794,8 @@ class Library:
                 pairs[old] = cands[0]
         if not pairs:
             return set()
+        for old, dst in pairs.items():      # a thumbnail left behind goes after its patch
+            self._move_thumb(thumb_path(old), thumb_path(dst))
         # the library as it was before: what is listed now, each moved file
         # back at its old path under its old folder
         idx, files, _byfold, folders = self._lookup(LOADABLE)
@@ -3897,20 +3824,31 @@ class Library:
         try:
             self._follow_many(moves, (idx0, files0, byfold0, folders0),
                               "moved in the folder:", what)
-        except (LibraryError, OSError) as e:        # an install that would not write
-            self.say(warning=f"moved in the folder: {what}; installs not updated ({e})")
+        except (LibraryError, OSError) as e:
+            self.say(warning=f"moved in the folder: {what}; the bank not updated ({e})")
         # only the ones whose bytes are as they were: a file edited and then moved
-        # before this scan is re-applied by `poll`, under its new name (review of #444)
+        # before this scan is re-applied by `poll`, under its new name
         return {pairs[old] for old in moves if seen[pairs[old]] == was[old]}
 
     def poll(self, now: float | None = None) -> bool:
         """Re-apply whatever is loaded from a file that changed on disk, and
-        follow a patch moved between folders by hand (`_hand_moves`)."""
+        follow a patch moved between folders by hand (`_hand_moves`). A
+        loadable patch no file opened (`unsaved`: a new one, a client's blob)
+        is left alone whatever file shares its name. Stats nothing while
+        `filewatch` says the tree has not moved."""
         now = time.monotonic() if now is None else now
         if now < self._next:
             return False
         self._next = now + self.period
+        self.offer_meta(now)
+        at = filewatch.serial("library", self._watched)
+        if at is not None:
+            if at == self.__dict__.get("_looked"):
+                return False
+            # the kept walk may be older than what moved, and no later poll looks again
+            self.__dict__.get("_walks", {}).clear()
         seen = self._scan()
+        self._looked = at
         changed = {p for p in seen.keys() | self._mtimes.keys()
                    if seen.get(p) != self._mtimes.get(p)}
         was, self._mtimes = self._mtimes, seen
@@ -3926,15 +3864,13 @@ class Library:
         try:
             for group in sorted(self.landed_groups()):
                 name, _loaded, reapply = self.landed(group)
-                if name is not None and self.path_of(group, name, loose=True) in changed:
+                if (name is not None and not self.unsaved(group)
+                        and self.path_of(group, name, loose=True) in changed):
                     if reapply is not None:            # by the road it came in
                         reapply()
                     else:
                         self.load(group, name)
                     hit.append(f"{group_word(group)}/{name}")
-            if self.install.path in changed:
-                self.install.load(self.install.path, startup=False)
-                hit.append(f"install {self.install.name}")
             self.error = ""
         except LibraryError as e:                     # a half-saved file: keep running
             self.error = f"library: {e}"
@@ -3944,46 +3880,46 @@ class Library:
         return True
 
 
-# ------------------------------------------------- one deck's view (plan 44 D5a)
+# ------------------------------------------------- one deck's view
 
-class DeckInstall(DeckInstallSlots, Install):
-    """The one show as one deck sees it: every field is the show's (it shares
-    the show's `__dict__`), but `lib` is that deck's `DeckLibrary`, so a bank
+class DeckMetaState(DeckMetaStateSlots, MetaState):
+    """The one meta controller as one deck sees it: every field is the meta
+    controller's (it shares its `__dict__`), but `lib` is that deck's `DeckLibrary`, so a bank
     verb this object does (a pad on that deck's table) loads, saves and lights
     on that deck. What a deck's `preset.*` params close over, so what a row reaches.
 
-    A load is a meta controller verb (the owner, 2026-11-06, register row 700), the
+    A load is a meta controller verb, the
     named exception to "a row acts only on the `Deck` its player is on": `load_slot`,
     `cycle`, `walk` and `home`, whichever deck's param was pressed, land on the deck
     off air and step from what it holds; nothing on air changes. `meta` (the
     `MetaController`) says where (`row_load`), or why not. No patch can press any
     `preset.*`: `routing.meta_refusal` refuses a patch's row on one at every door. A
     person's save does not change the picture, so it stays on its own deck, as does the panel's load,
-    which is the plain `Install`'s and the intentional one. `meta` None (no second
+    which is the plain `MetaState`'s and the intentional one. `meta` None (no second
     deck): a load lands on this deck. Its own two fields can't be in the shared `__dict__`,
-    so they are slots, held on a cold base: `DeckInstallSlots` says why."""
+    so they are slots, held on a cold base: `DeckMetaStateSlots` says why."""
 
     lib: DeckLibrary
     meta: Any
 
-    def __init__(self, lib: DeckLibrary):        # never `Install.__init__`: nothing is new
-        self.__dict__ = lib.base.install.__dict__
+    def __init__(self, lib: DeckLibrary):        # never `MetaState.__init__`: nothing is new
+        self.__dict__ = lib.base.meta_state.__dict__
         self.lib = lib
         self.meta = None
 
-    def _landing(self, what: str) -> Install | None:
+    def _landing(self, what: str) -> MetaState | None:
         """The view a row's load lands on; None when it may not, and that is said."""
         if self.meta is None:
             return self
         where, why = self.meta.row_load()
-        if why is None and where is None:     # never this deck: it may be on air (row 700)
+        if why is None and where is None:     # never this deck: it may be on air
             why = "not loaded: there is no deck off air to load"
         if why is not None:
             self.lib.say(warning=f"{what}: {why}")
             return None
         return where
 
-    def _say_loaded(self, where: Install) -> None:
+    def _say_loaded(self, where: MetaState) -> None:
         name = getattr(where._loader(), "current", None)    # the look's own name
         if self.meta is not None and name:
             where.lib.say(status=self.meta.loaded_words(name))
@@ -3996,11 +3932,11 @@ class DeckInstall(DeckInstallSlots, Install):
 
     def load_slot(self, k: int) -> bool | None:
         if not (0 <= k < len(self.bank) and self.bank[k] is not None):
-            return Install.load_slot(self, k)   # loads nothing: it says how to fill it
+            return MetaState.load_slot(self, k)   # loads nothing: it says how to fill it
         where = self._landing(slot_key(k))
         if where is None:
             return None
-        done = Install.load_slot(where, k)
+        done = MetaState.load_slot(where, k)
         if done:
             self._say_loaded(where)
         return done
@@ -4008,12 +3944,12 @@ class DeckInstall(DeckInstallSlots, Install):
     def cycle(self, step: int = 1) -> None:
         where = self._landing("the pads")
         if where is not None:
-            Install.cycle(where, step)        # (its `load_slot` says what loaded)
+            MetaState.cycle(where, step)        # (its `load_slot` says what loaded)
 
     def load_named(self, name: str) -> str | None:
         """The loadable patch `name`, by the meta controller's road (a pad's): onto
         the deck off air, never the room; refused, said, while the crossfader is
-        between its ends. The **load…** chip's pick on GRAPH (ui_browse). Returns
+        between its ends. The **open** chip's pick on GRAPH (ui_browse). Returns
         the name loaded, None when it was not."""
         where = self._landing(name)
         if where is None:
@@ -4033,18 +3969,18 @@ class DeckInstall(DeckInstallSlots, Install):
         where = self._landing("the patch list")
         if where is None:
             return None
-        name = Install.walk(where, step)
+        name = MetaState.walk(where, step)
         if name:
             self._say_loaded(where)
         return name
 
     def home(self) -> bool | None:
         if not self.startup:
-            return Install.home(self)           # loads nothing: it says so
+            return MetaState.home(self)           # loads nothing: it says so
         where = self._landing("home")
         if where is None:
             return None
-        done = Install.home(where)
+        done = MetaState.home(where)
         if done:
             self._say_loaded(where)
         return done
@@ -4057,16 +3993,16 @@ class DeckLibrary(DeckLibrarySlots, Library):
     so its load, save, new and marks cannot reach another deck, whichever the
     panel is on; the plain `Library` is the panel's view of the same state
     (`Library.pointer`). The loadable patches kind's and load hooks are this deck's too.
-    Its own three fields are slots on a cold base, as `DeckInstall`'s are."""
+    Its own three fields are slots on a cold base, as `DeckMetaState`'s are."""
 
-    _project: DeckInstall
+    _project: DeckMetaState
     base: Library
     own: Any
 
     def __init__(self, base: Library, loaded_patch=None):   # never `Library.__init__`: nothing is new
         self.__dict__ = base.__dict__
         self.base, self.own = base, loaded_patch
-        self._project = DeckInstall(self)
+        self._project = DeckMetaState(self)
 
     def on_deck(self, loaded_patch=None) -> DeckLibrary:
         """This view, for its first `LoadedPatch` (`Deck.build` makes it before them,
@@ -4087,7 +4023,7 @@ class DeckLibrary(DeckLibrarySlots, Library):
         return self.own.reg if self.own is not None else self.base.reg
 
     @property
-    def install(self) -> DeckInstall:
+    def meta_state(self) -> DeckMetaState:
         return self._project
 
     @property

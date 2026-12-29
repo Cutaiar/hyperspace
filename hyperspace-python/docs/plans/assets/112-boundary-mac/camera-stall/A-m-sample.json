@@ -1,0 +1,123 @@
+{
+  "pid": 80741,
+  "seconds": 8.0,
+  "interval_ms": 10,
+  "thread": "Thread_259643224: Hyperspace",
+  "samples": 678,
+  "buckets": [
+    {
+      "bucket": "waiting in glTexSubImage2D_Exec",
+      "samples": 265,
+      "pct": 39.1
+    },
+    {
+      "bucket": "Python",
+      "samples": 212,
+      "pct": 31.3
+    },
+    {
+      "bucket": "cond_wait",
+      "samples": 33,
+      "pct": 4.9
+    },
+    {
+      "bucket": "imgui",
+      "samples": 26,
+      "pct": 3.8
+    },
+    {
+      "bucket": "GL: glDrawArraysInstanced_ACC_GL3Exec",
+      "samples": 24,
+      "pct": 3.5
+    },
+    {
+      "bucket": "os.stat",
+      "samples": 15,
+      "pct": 2.2
+    },
+    {
+      "bucket": "GL: glSwap_Exec",
+      "samples": 13,
+      "pct": 1.9
+    },
+    {
+      "bucket": "GL: glReadPixels_Exec",
+      "samples": 12,
+      "pct": 1.8
+    }
+  ],
+  "categories": [
+    {
+      "bucket": "wait",
+      "samples": 325,
+      "pct": 47.9
+    },
+    {
+      "bucket": "python",
+      "samples": 212,
+      "pct": 31.3
+    },
+    {
+      "bucket": "gl_driver",
+      "samples": 67,
+      "pct": 9.9
+    },
+    {
+      "bucket": "other",
+      "samples": 33,
+      "pct": 4.9
+    },
+    {
+      "bucket": "imgui",
+      "samples": 26,
+      "pct": 3.8
+    },
+    {
+      "bucket": "stat",
+      "samples": 15,
+      "pct": 2.2
+    }
+  ],
+  "top_leaves": [
+    {
+      "frame": "__psynch_cvwait (libsystem_kernel.dylib)",
+      "samples": 296,
+      "pct": 43.7
+    },
+    {
+      "frame": "_PyEval_EvalFrameDefault (Python)",
+      "samples": 76,
+      "pct": 11.2
+    },
+    {
+      "frame": "iokit_user_client_trap (IOKit)",
+      "samples": 28,
+      "pct": 4.1
+    },
+    {
+      "frame": "mach_msg2_trap (libsystem_kernel.dylib)",
+      "samples": 19,
+      "pct": 2.8
+    },
+    {
+      "frame": "??? (_imgui_bundle.cpython-314-darwin.so)",
+      "samples": 17,
+      "pct": 2.5
+    },
+    {
+      "frame": "stat (libsystem_kernel.dylib)",
+      "samples": 15,
+      "pct": 2.2
+    },
+    {
+      "frame": "_platform_memmove (libsystem_platform.dylib)",
+      "samples": 9,
+      "pct": 1.3
+    },
+    {
+      "frame": "agxsTwiddleAddressCommon<(TwiddleOrder)1, AGXSConverterPassThru<true, 4ul, 1u, (TwiddleOrder)1>>(AGXSConverterPassThru<true, 4ul, 1u, (TwiddleOrder)1>::twid_ptr_type, AGXSConverterPassThru<true, 4ul, 1u, (TwiddleOrder)1>::lin_ptr_type, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned long, agxsTwiddledBlockInfo*, agxsSparseInfo*) (AGXMetalG15X_M1)",
+      "samples": 8,
+      "pct": 1.2
+    }
+  ]
+}

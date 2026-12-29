@@ -1,0 +1,13 @@
+harness: {"section": "selection", "first_reads": 0, "longest_ms": 18.6, "settled_ms": 0.0}
+harness: {"section": "loadable", "first_reads": 5, "longest_ms": 117.1, "settled_ms": 117.1}
+harness: {"section": "seq", "first_reads": 6, "longest_ms": 79.3, "settled_ms": 148.6}
+harness: {"section": "hands", "first_reads": 8, "longest_ms": 84.2, "settled_ms": 149.7}
+harness: {"section": "routing", "first_reads": 4, "longest_ms": 81.0, "settled_ms": 147.0}
+harness: {"section": "audio", "first_reads": 3, "longest_ms": 50.9, "settled_ms": 101.0}
+harness: {"section": "output", "first_reads": 7, "longest_ms": 108.9, "settled_ms": 155.9}
+harness: {"section": "system", "first_reads": 5, "longest_ms": 51.9, "settled_ms": 100.3}
+harness: {"section": "players", "first_reads": 1, "longest_ms": 46.8, "settled_ms": 42.3}
+harness: {"chord": "cmd+[", "view_from": "players", "view_to": "system"}
+harness: {"chord": "cmd+]", "view_from": "system", "view_to": "players"}
+harness: {"palette_rows": 243}
+harness: {"watch": "palette", "frames": 180, "blocks": 0, "box": null}

@@ -1,5 +1,5 @@
 """Watch, record and check a DualSense, a DualSense Edge or a Joy-Con over
-hidapi (plans 42 and 43).
+hidapi.
 
     uv run python tools/hid_probe.py --list            # every pad hidapi sees
     uv run python tools/hid_probe.py                   # live: buttons, sticks, touch, motion
@@ -14,15 +14,13 @@ Bluetooth — pair it first: a DualSense by holding Create and PS until the
 light bar flashes, a Joy-Con by holding the small sync button on its rail
 until its lights run, then System Settings ▸ Bluetooth (a Joy-Con that
 went to sleep comes back when any of its buttons is pressed). Close
-anything else holding the pad (the app, the browser lab's tab): hidapi
-opens it exclusively.
+anything else holding the pad (the app, the browser lab's tab).
 
 ``--check`` walks through what only a controller can answer. For a Sony
-pad (docs/plans/assets/42-controllers/sony-hid.md §9 and plan 42's list):
-the link, the back buttons with and without a profile, whether Fn hides
+pad: the link, the back buttons with and without a profile, whether Fn hides
 the face, the sensors' axes and signs, the touchpad's reach, whether the
 light bar, rumble, a trigger and the player lights obey, and how still
-the sticks rest. For a Joy-Con (plan 43): the link and what the flash
+the sticks rest. For a Joy-Con: the link and what the flash
 said, each button landing where the vocabulary says, the stick's reach
 and its rest (the drift, before and after `recentre`), the sensors' axes
 and signs in the Wii-Remote hold, and whether rumble and the player
@@ -32,8 +30,8 @@ what the pad sent; the answers go to ``--out`` (default
 ``--record``, into the tape as notes. Hand both back: they are what the
 next build is corrected against.
 
-``--shared`` asks hidapi not to open the pad exclusively (a ctypes call
-into the wheel; untested on a Mac — spec §3), so GLFW can see it too.
+A Sony pad is opened shared and a Joy-Con exclusively, as the app opens
+them; ``--shared`` opens a Joy-Con shared too.
 """
 
 from __future__ import annotations
@@ -49,19 +47,6 @@ from hyperspace.pads import gesture, hid, models, nintendo, sony
 NAMES = {i: n for n, i in models.CANON.items()}
 HATS = {1: "↑", 2: "→", 4: "↓", 8: "←"}
 AXES = ("LX", "LY", "RX", "RY", "LT", "RT")
-
-
-def shared() -> str:
-    """Ask hidapi for non-exclusive opens (spec §3); what happened, in words."""
-    try:
-        import ctypes
-
-        import hid as _hid
-        lib = ctypes.CDLL(_hid.__file__)
-        lib.hid_darwin_set_open_exclusive(0)
-        return "hidapi: shared opens"
-    except Exception as e:  # noqa: BLE001 — the probe says it and carries on
-        return f"hidapi: could not ask for shared opens ({type(e).__name__}: {e})"
 
 
 def pick(controller: str) -> dict:
@@ -84,8 +69,8 @@ def describe(d: dict) -> str:
 class Live:
     """A reader and the app's lanes over it, stepped by the probe's clock."""
 
-    def __init__(self, info: dict, recorder=None):
-        self.reader = hid.HidPad(info, recorder=recorder)
+    def __init__(self, info: dict, recorder=None, shared: bool | None = None):
+        self.reader = hid.HidPad(info, recorder=recorder, shared=shared)
         self.touchpad, self.motion = gesture.Touchpad(), gesture.Motion()
         self.t = time.monotonic()
         self.count0, self.t0 = 0, self.t
@@ -290,7 +275,7 @@ def check(live: Live, rec, out: Path) -> None:
     print(f"\nfindings written to {out}")
 
 
-# which button of a Joy-Con lands where (plan 43): what to press, the
+# which button of a Joy-Con lands where: what to press, the
 # canonical button (or axis) it should read as
 JOYCON_PRESSES = {
     "l": (("the ↓ arrow", "S"), ("the ↑ arrow", "N"), ("the → arrow", "E"), ("the ← arrow", "W"),
@@ -313,7 +298,7 @@ JOYCON_PRESSES = {
 
 
 def check_joycon(live: Live, rec, out: Path, found: dict) -> None:
-    """The Joy-Con's guided checks (plan 43): the link and the flash, the
+    """The Joy-Con's guided checks: the link and the flash, the
     buttons by position, the stick's reach and rest, the sensors' axes in
     the Wii-Remote hold, rumble and the player lights."""
     r = live.reader
@@ -457,12 +442,10 @@ def main() -> None:
     ap.add_argument("--out", type=Path, default=None,
                     help="where --check writes its answers (edge-findings.json, or "
                          "joycon-findings.json for a Joy-Con)")
-    ap.add_argument("--shared", action="store_true", help="open the pad non-exclusively")
+    ap.add_argument("--shared", action="store_true", help="open any pad non-exclusively")
     args = ap.parse_args()
     if not hid.available():
         raise SystemExit("hidapi is not installed here: uv sync")
-    if args.shared:
-        print(shared())
     if args.list:
         for d in hid.pad_devices():
             print(describe(d))
@@ -474,7 +457,7 @@ def main() -> None:
     if args.record:
         bus = {1: "usb", 2: "bluetooth"}.get(info.get("bus_type"), "")
         rec = hid.Recorder(args.record, model.id, bus)
-    live = Live(info, recorder=rec)
+    live = Live(info, recorder=rec, shared=True if args.shared else None)
     out = args.out or Path("joycon-findings.json" if model.family == "nintendo"
                            else "edge-findings.json")
     try:

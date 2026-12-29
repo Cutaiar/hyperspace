@@ -1,0 +1,150 @@
+{
+ "tool": "tools/picture_spike/pacing",
+ "machine": {
+  "system": "Linux",
+  "machine": "x86_64",
+  "python": "3.14.6",
+  "moderngl": "5.12.0"
+ },
+ "gl": "llvmpipe (LLVM 20.1.2, 256 bits)",
+ "args": {
+  "paces": "timer,paced,vsync,late",
+  "insets": "on",
+  "display": "vrr",
+  "hz": 120.0,
+  "ppm": 1700.0,
+  "work": 6.0,
+  "spike": 0,
+  "spike_ms": 25.0,
+  "seconds": 12.0,
+  "repeat": 1,
+  "option": "s3",
+  "out": "320x180"
+ },
+ "cells": [
+  {
+   "option": "s3",
+   "readers": 1,
+   "repeat": 0,
+   "pace": "timer",
+   "inset": "on",
+   "hz": 59.9,
+   "seen": 0.9959,
+   "seen_worst_s": 0.9833,
+   "read_ms": [
+    9.2647,
+    10.932494
+   ],
+   "swap_ms": [
+    15.30361,
+    17.406428
+   ],
+   "on_screen": 0.9959,
+   "screen_ms": [
+    15.30198,
+    17.405169
+   ],
+   "missed": null,
+   "gap_ms": [
+    16.719573,
+    20.632676
+   ],
+   "cpu_ms": 6.672,
+   "cpu_ms_per_s": 420.3,
+   "screens": []
+  },
+  {
+   "option": "s3",
+   "readers": 1,
+   "repeat": 0,
+   "pace": "paced",
+   "inset": "on",
+   "hz": 60.0,
+   "seen": 0.9959,
+   "seen_worst_s": 0.9833,
+   "read_ms": [
+    10.868309,
+    12.481115
+   ],
+   "swap_ms": [
+    16.918998,
+    18.976733
+   ],
+   "on_screen": 0.9959,
+   "screen_ms": [
+    16.917639,
+    18.975399
+   ],
+   "missed": null,
+   "gap_ms": [
+    16.512395,
+    20.085377
+   ],
+   "cpu_ms": 6.682,
+   "cpu_ms_per_s": 420.3,
+   "screens": []
+  },
+  {
+   "option": "s3",
+   "readers": 1,
+   "repeat": 0,
+   "pace": "vsync",
+   "inset": "on",
+   "hz": 117.4,
+   "seen": 0.9986,
+   "seen_worst_s": 1.0,
+   "read_ms": [
+    6.137854,
+    11.427905
+   ],
+   "swap_ms": [
+    12.976266,
+    17.717084
+   ],
+   "on_screen": 0.9986,
+   "screen_ms": [
+    12.867108,
+    17.714054
+   ],
+   "missed": 4,
+   "gap_ms": [
+    8.325528,
+    10.538202
+   ],
+   "cpu_ms": 6.459,
+   "cpu_ms_per_s": 769.6,
+   "screens": []
+  },
+  {
+   "option": "s3",
+   "readers": 1,
+   "repeat": 0,
+   "pace": "late",
+   "inset": "on",
+   "hz": 117.4,
+   "seen": 0.9986,
+   "seen_worst_s": 1.0,
+   "read_ms": [
+    5.666587,
+    11.363474
+   ],
+   "swap_ms": [
+    6.590849,
+    11.552018
+   ],
+   "on_screen": 0.9986,
+   "screen_ms": [
+    6.506049,
+    11.508259
+   ],
+   "missed": 3,
+   "gap_ms": [
+    8.324913,
+    10.050584
+   ],
+   "cpu_ms": 6.453,
+   "cpu_ms_per_s": 769.3,
+   "screens": []
+  }
+ ]
+}

@@ -7,12 +7,15 @@ did (JS Map insertion order == Python dict insertion order).
 
 from __future__ import annotations
 
+import functools
 import math
 import threading
 from dataclasses import dataclass, field
 
 import numpy as np
 from numpy.random import default_rng
+
+from .paramspec import PLANE_NAMES, PLANES
 
 PHI = (1 + math.sqrt(5)) / 2
 IP1 = 1 / PHI
@@ -280,10 +283,9 @@ def _build_600cell() -> dict:
     return auto(list(m.values()))
 
 
-# ------------------------------- more 4-polytopes (plan 22's shortlist)
+# ------------------------------- more 4-polytopes
 #
-# The ones docs/plans/22-polytope-shortlist.md recommends, built by plan
-# 28: none touches the face pipeline, all are under 500 edges.
+# None touches the face pipeline; all are under 500 edges.
 
 def perm5(c) -> list[list[float]]:
     """The 5-cell family's vertices: Σ c[k]·simplex5()[σ(k)] over every
@@ -367,10 +369,9 @@ def _build_disphenoidal_288() -> dict:
     return {"V": V, "E": edges_by_classes(V, 2)}
 
 
-# ------------------- the rest of the shortlist: every candidate it drew,
-# every form it gave a recipe for, and its cheap extras (plan 28, so the
-# owner can see how each one feels). Coordinates as the shortlist checked
-# them against a convex hull.
+# ------------------- the rest of the shortlist: every candidate drawn,
+# every form with a recipe, and the cheap extras. Coordinates are checked
+# against a convex hull.
 
 R2 = math.sqrt(2)
 
@@ -414,8 +415,9 @@ def _star(V, cls: int, face_len: int = 0) -> dict:
     cls-th shortest distance. Its faces cross through the middle, so the
     support test cannot find them: with face_len 3 or 5 they are the planar
     cycles of that length in the edge graph (triangles, convex pentagons);
-    with 0 there are none drawn — a {5/2} pentagram face needs points the
-    face pipeline does not have (plan 22's shortlist)."""
+    with 0 there are none drawn — a {5/2} pentagram face needs its edges'
+    crossings as points, which this builder does not add (the snub
+    icosidodecadodecahedron's does, `_star_crossings`)."""
     V = [list(v) for v in V]
     iu, ju, d = _pair_d2(V)
     target = sorted(_distance_classes(d, 1e-4))[cls]
@@ -442,8 +444,8 @@ def _antiprism(n: int) -> list[list[float]]:
 #
 # Recognizable 3D shapes built from polar curves r(θ), parametric curves
 # (x(t), y(t)), spherical functions r(θ, φ), and (u, v) surface patches.
-# They are 3D (Shape.dims == 3): every point sits at w = 0, and the W
-# planes leave them alone (view_angles) — nothing turns them through a
+# They are 3D (Form.dims == 3): every point sits at w = 0, and the W
+# planes leave them alone (drawn_angles) — nothing turns them through a
 # fourth dimension they do not have.
 #
 # Curved surfaces have no planar edge cycles for the polytope face
@@ -564,11 +566,13 @@ def polar_prism(r_fn, n: int = 96, depth: float = 0.3, caps: bool = True) -> dic
     )
 
 
-def tube(curve_fn, n: int = 72, m: int = 8, radius: float = 0.32) -> dict:
-    """Circular tube around a closed 3D curve, with parallel-transport
-    frames; the loop's accumulated holonomy is unwound linearly along t so
-    the seam ring meets itself without shear."""
-    C = [np.asarray(curve_fn(2 * math.pi * i / n), dtype=np.float64) for i in range(n)]
+def _parallel_frames(C) -> tuple[list, list, float]:
+    """Parallel-transport frames along the closed polyline C: the unit
+    tangent T and a normal N carried round the loop, and the holonomy —
+    the angle by which the carried normal misses itself on return. A
+    winding measured against N must take off `holonomy · i / len(C)` to
+    close."""
+    n = len(C)
     T = []
     for i in range(n):
         t = C[(i + 1) % n] - C[i - 1]
@@ -582,6 +586,20 @@ def tube(curve_fn, n: int = 72, m: int = 8, radius: float = 0.32) -> dict:
     v = N[-1] - (N[-1] @ T[0]) * T[0]
     v /= np.linalg.norm(v)
     holonomy = math.atan2(float(v @ np.cross(T[0], N[0])), float(v @ N[0]))
+    return T, N, holonomy
+
+
+def _samples(curve_fn, n: int) -> list:
+    """n points of the closed curve f(t), t ∈ [0, 2π)."""
+    return [np.asarray(curve_fn(2 * math.pi * i / n), dtype=np.float64) for i in range(n)]
+
+
+def tube_points(C, m: int = 8, radius: float = 0.32) -> dict:
+    """Circular tube of m sides round the closed polyline C, on
+    parallel-transport frames; the loop's accumulated holonomy is unwound
+    linearly along it so the seam ring meets itself without shear."""
+    n = len(C)
+    T, N, holonomy = _parallel_frames(C)
     grid = []
     for i in range(n):
         B = np.cross(T[i], N[i])
@@ -593,6 +611,11 @@ def tube(curve_fn, n: int = 72, m: int = 8, radius: float = 0.32) -> dict:
             row.append((float(p[0]), float(p[1]), float(p[2])))
         grid.append(row)
     return _mesh3(grid, wrap_u=True, wrap_v=True)[0]
+
+
+def tube(curve_fn, n: int = 72, m: int = 8, radius: float = 0.32) -> dict:
+    """Circular tube around a closed 3D curve, sampled n times."""
+    return tube_points(_samples(curve_fn, n), m, radius)
 
 
 def _heart_xy(t: float) -> tuple[float, float]:
@@ -700,7 +723,7 @@ def _build_klein() -> dict:
 
 # ----------------------------------------- the catalog: closed 3D solids
 #
-# Art-direction spike (plan 28): the closed solids of 3D — the five
+# The closed solids of 3D — the five
 # Platonic solids, Archimedean and Catalan solids, two Kepler–Poinsot
 # stars, the classic compounds, spiked stars — and a few mathematical toys
 # (the Hopf fibration, an armillary sphere, a geodesic sphere, the
@@ -744,7 +767,8 @@ def _boundary_faces(g: dict) -> list[list[int]]:
     a compound's part): planar cycles that pass the support test."""
     h = {"V": np.asarray(g["V"], dtype=np.float64),
          "E": np.asarray(g["E"], dtype=np.int32), "n": len(g["V"])}
-    return [c for c in _planar_cycles(h) if _is_boundary_face(h["V"], c)]
+    cyc = _planar_cycles(h)
+    return [c for c, ok in zip(cyc, _boundary_mask(h["V"], cyc)) if ok]
 
 
 def _merge(parts) -> dict:
@@ -934,6 +958,81 @@ def _build_great_stellated() -> dict:
     return _pentagram_tips(V3, _rings_at(V3, DODECA_AXES))
 
 
+# the plastic number: the real root of ρ³ = ρ + 1 (Cardano), ≈ 1.3247
+PLASTIC = ((9 + math.sqrt(69)) / 18) ** (1 / 3) + ((9 - math.sqrt(69)) / 18) ** (1 / 3)
+
+
+def _tetra_turns(p) -> list[list[float]]:
+    """The twelve turns of p by the tetrahedron's rotations: its cyclic
+    shifts, each with no sign changed or two."""
+    out = []
+    for c in range(3):
+        q = [float(p[(k + c) % 3]) for k in range(3)]
+        out.append(q)
+        out.extend([x if k == keep else -x for k, x in enumerate(q)] for keep in range(3))
+    return out
+
+
+def _star_crossings(T: np.ndarray) -> np.ndarray:
+    """Where a {5/2} pentagram's edges cross: with its five tips T in order
+    round its centre c, the crossing between T_k and T_{k+1} is
+    c − (T_{k+3} − c)/φ². Tips and crossings in turn are its outline, a
+    simple decagon, so a fill covers the star once, inner pentagon and all."""
+    c = T.mean(axis=0)
+    return np.asarray([c - (T[(k + 3) % 5] - c) / PH2 for k in range(5)])
+
+
+def _build_snub_icosidodecadodeca() -> dict:
+    # U46, | 5/3 3 5: 80 triangles, 12 pentagons and 12 pentagrams, six at
+    # each of its 60 corners (3.3.3.5.3.5/3). The corners are one corner's
+    # 60 turns by the icosahedral group (dodeca3's: five-fold axes
+    # DODECA_AXES, the twelve turns of the tetrahedron and fifths of a turn
+    # about one axis), and at edge 2 that corner is
+    # (√(2 − ρ), √(ρ + φρ²), √(ρ − ρ²/φ)), ρ the plastic number: its
+    # circumradius is ½√(ρ⁴ + 2) edges. Its edges are the pairs at 2 (not
+    # the shortest distance: a star's faces cross), a triangle is three
+    # corners joined pairwise, and along each five-fold axis a ring of five
+    # is a pentagon or, joined every other corner, a pentagram. A pentagram
+    # is drawn filled, so its outline takes the five points where its edges
+    # cross: they are face points, not corners ("corners": 60)
+    rho = PLASTIC
+    p = np.array([math.sqrt(2 - rho), math.sqrt(rho + PHI * rho * rho),
+                  math.sqrt(rho - rho * rho / PHI)])
+    V3 = np.asarray([v for k in range(5)
+                     for v in _tetra_turns(_rot3(DODECA_AXES[0], 2 * math.pi * k / 5) @ p)])
+    iu, ju, d = _pair_d2(V3)
+    E = _pairs(iu, ju, np.abs(d - 4.0) < 1e-9)
+    edge = {frozenset(e) for e in E}
+    nbrs: list[set] = [set() for _ in V3]
+    for a, b in E:
+        nbrs[a].add(b)
+        nbrs[b].add(a)
+    F: list[list[int]] = [[a, b, c] for a, b in E for c in sorted(nbrs[a] & nbrs[b]) if c > b]
+    stars = []
+    for axis in DODECA_AXES:
+        n = np.asarray(axis, dtype=np.float64) / np.linalg.norm(axis)
+        u = np.cross(n, [0.0, 0.0, 1.0])
+        w = np.cross(n, u)
+        h = V3 @ n
+        up = np.argsort(h, kind="stable")
+        for level in np.split(up, np.flatnonzero(np.diff(h[up]) > 1e-6) + 1):
+            if len(level) != 5 or h[level[0]] < 0:
+                continue                # a ring below is the opposite axis's
+            ring = sorted(level.tolist(), key=lambda i: math.atan2(V3[i] @ w, V3[i] @ u))
+            if all(frozenset((ring[k], ring[(k + 1) % 5])) in edge for k in range(5)):
+                F.append(ring)
+            elif all(frozenset((ring[k], ring[(k + 2) % 5])) in edge for k in range(5)):
+                stars.append(ring)
+    V = V3.tolist()
+    for ring in stars:
+        cyc = []
+        for k, q in enumerate(_star_crossings(V3[ring])):
+            cyc += [ring[k], len(V)]
+            V.append(q.tolist())
+        F.append(cyc)
+    return {"V": _w0(V), "E": E, "F": F, "corners": len(V3)}
+
+
 # compounds: several solids sharing one centre, crossing each other
 def _five(part: dict) -> dict:
     """Five copies of a part turned by fifths of a turn about a five-fold
@@ -1110,14 +1209,207 @@ def _build_loxodrome() -> dict:
     return {"V": _w0(pts), "E": [[i, (i + 1) % m] for i in range(m)], "F": [], "curve": True}
 
 
-# ----------------------------------------------------------- scenes
+# ---------------------------------------------------------- knots and links
 #
-# A scene is several shapes in one frame, sharing its centre: a sphere
+# A knot is a closed curve, drawn as a tube round it; a link is several
+# curves at once. Each tube is as thick as its knot allows (_thickness):
+# the strands of a tight knot come close, and a tube fatter than half
+# that would pass through itself.
+
+def _thickness(parts) -> float:
+    """The least distance between two points of `parts` (lists of samples)
+    that are not neighbours along the same curve — a tenth of a curve's
+    samples either side are skipped, since those are close by following
+    it, not by its strands meeting."""
+    best = math.inf
+    for a, A in enumerate(parts):
+        P = np.asarray(A, dtype=np.float64)
+        n = len(P)
+        gap = max(2, n // 10)
+        D = np.linalg.norm(P[:, None, :] - P[None, :, :], axis=2)
+        k = np.abs(np.arange(n)[:, None] - np.arange(n)[None, :])
+        near = np.minimum(k, n - k) < gap
+        D[near] = math.inf
+        best = min(best, float(D.min()))
+        for B in parts[a + 1:]:
+            Q = np.asarray(B, dtype=np.float64)
+            best = min(best, float(np.linalg.norm(P[:, None, :] - Q[None, :, :], axis=2).min()))
+    return best
+
+
+def knot(parts, m: int = 8, fill: float = 0.62) -> dict:
+    """One tube per curve of `parts`, every tube at the same radius:
+    `fill` of the half-distance the curves leave each other."""
+    r = fill * _thickness(parts) / 2
+    return _merge([tube_points(C, m, r) for C in parts])
+
+
+def _torus_curve(p: int, q: int, phase: float = 0.0, height: float = 1.5):
+    """The (p, q) curve on a torus of radii 2 and 1: p turns round the axis
+    to q round the tube, the tube's circle stretched to `height` along it.
+    Coprime p and q close into the (p, q) torus knot; a common factor g
+    closes into a g-component link of (p/g, q/g) curves, one per `phase`."""
+    def c(t: float):
+        a = q * t + phase
+        r = 2 + math.cos(a)
+        return (r * math.cos(p * t), r * math.sin(p * t), height * math.sin(a))
+
+    return c
+
+
+def _build_cinquefoil() -> dict:
+    # 5₁, the (2,5) torus knot: five lobes, two turns
+    return knot([_samples(_torus_curve(2, 5), 120)])
+
+
+def _build_septafoil() -> dict:
+    # 7₁, the (2,7) torus knot
+    return knot([_samples(_torus_curve(2, 7), 168)])
+
+
+def _build_torus_34() -> dict:
+    # 8₁₉, the (3,4) torus knot — the first knot that is both a torus knot
+    # and a Lorenz knot, and the tightest of these for its crossing number
+    return knot([_samples(_torus_curve(3, 4), 120)])
+
+
+def _build_torus_35() -> dict:
+    # 10₁₂₄, the (3,5) torus knot
+    return knot([_samples(_torus_curve(3, 5), 150)])
+
+
+def _build_figure_eight() -> dict:
+    # 4₁: the simplest knot that is not a torus knot, and the simplest
+    # hyperbolic one — its complement is two ideal tetrahedra
+    def c(t: float):
+        r = 2 + math.cos(2 * t)
+        return (r * math.cos(3 * t), r * math.sin(3 * t), 1.5 * math.sin(4 * t))
+
+    return knot([_samples(c, 120)])
+
+
+def _build_solomon_link() -> dict:
+    # 4₁², the (2,4) torus link: two (1,2) curves half a turn of the tube
+    # apart, each one unknotted, the pair linked twice
+    return knot([_samples(_torus_curve(1, 2, phase=k * math.pi), 64) for k in (0, 1)])
+
+
+def _build_borromean() -> dict:
+    # the Borromean rings: the boundaries of three golden rectangles in
+    # perpendicular planes, here as ellipses. No two of the three are
+    # linked, yet the three do not come apart — a Brunnian link
+    def ring(k: int):
+        def c(t: float):
+            v = [0.0, math.cos(t), PHI * math.sin(t)]
+            return tuple(v[(i - k) % 3] for i in range(3))
+
+        return c
+
+    return knot([_samples(ring(k), 64) for k in range(3)])
+
+
+def _cable_points(curve_fn, n: int, p: int, q: int, offset: float) -> list:
+    """The (p, q) cable of a closed curve: a curve on the surface of the
+    tube round it, p turns along the companion to q turns round it. The
+    winding is measured against the parallel-transport frame with the
+    loop's holonomy unwound, the frame that closes, so the cable closes
+    after p turns."""
+    C = _samples(curve_fn, n)
+    T, N, holonomy = _parallel_frames(C)
+    pts = []
+    for k in range(n * p):
+        i = k % n
+        B = np.cross(T[i], N[i])
+        a = 2 * math.pi * q * k / (n * p) - holonomy * i / n
+        pts.append(C[i] + offset * (math.cos(a) * N[i] + math.sin(a) * B))
+    return pts
+
+
+def _trefoil_curve():
+    return _torus_curve(2, 3)
+
+
+def _build_cable_trefoil() -> dict:
+    # a satellite knot: the (2,7) cable of the trefoil — a curve on the
+    # trefoil's own tube, twice round it to seven turns, which no sequence
+    # of moves straightens into a torus knot
+    return knot([_cable_points(_trefoil_curve(), 96, 2, 7, 0.5)], m=6)
+
+
+# ------------------------------------------------------------ knots in 4D
+#
+# Room enough to untie them. A torus knot lies flat on the 3-sphere, where
+# the two circles it winds round are the same size; and every knotted
+# curve comes undone in 4D — what cannot is a knotted surface, so 4D's own
+# knot is a 2-sphere, Artin's spin of a knotted arc.
+
+def _clifford_curve(p: int, q: int):
+    """The (p, q) curve on the Clifford torus: both circles at radius
+    1/√2, so the curve is on the unit 3-sphere and the torus it winds is
+    flat — no inside, no outside, no stretching."""
+    s = 1 / math.sqrt(2)
+
+    def c(t: float):
+        return (s * math.cos(p * t), s * math.sin(p * t),
+                s * math.cos(q * t), s * math.sin(q * t))
+
+    return c
+
+
+def _build_clifford_trefoil() -> dict:
+    # the trefoil as a (2,3) curve on the Clifford torus: in 3D its shadow
+    # crosses itself, in 4D it is a circle's worth of curve on a flat torus
+    return {**_circle(240, _clifford_curve(2, 3)), "curve": True}
+
+
+def _build_clifford_cinquefoil() -> dict:
+    return {**_circle(240, _clifford_curve(2, 5)), "curve": True}
+
+
+def _knotted_arc(n: int) -> list:
+    """A knotted arc of the half-space h ≥ 0, as (x, z, h) with h last: the
+    trefoil cut open at its lowest point, both cut ends dropped straight
+    to the plane h = 0. Closing the arc under the plane gives the trefoil
+    back, so the arc is knotted — an arc of a half-space is knotted when
+    that closure is."""
+    c = _trefoil_curve()
+    cut = min(range(720), key=lambda k: c(2 * math.pi * k / 720)[1]) * 2 * math.pi / 720
+    d = 2 * math.pi / n
+    ts = [cut + d + d * k * (n - 2) / (n - 1) for k in range(n)]
+    pts = [c(t) for t in ts]
+    floor = min(pts[0][1], pts[-1][1]) - 0.4
+    arc = [(p[0], p[2], p[1] - floor) for p in pts]
+    return [(arc[0][0], arc[0][1], 0.0)] + arc + [(arc[-1][0], arc[-1][1], 0.0)]
+
+
+def _build_spun_trefoil() -> dict:
+    # Artin's spun trefoil: a knotted arc of a half-space, spun round the
+    # plane that bounds it through the fourth dimension — a knotted
+    # 2-sphere in 4D, drawn as eight of its turned copies and the circles
+    # eight of its points sweep. The two ends, on the plane, stand still:
+    # they are the sphere's poles
+    arc = _knotted_arc(72)
+    k = len(arc)
+    parts = []
+    for j in range(8):
+        th = 2 * math.pi * j / 8
+        V = [(x, h * math.cos(th), z, h * math.sin(th)) for x, z, h in arc]
+        parts.append({"V": [list(v) for v in V],
+                      "E": [[i, i + 1] for i in range(k - 1)], "F": []})
+    for i in range(1, k - 1, (k - 2) // 8):
+        x, z, h = arc[i]
+        parts.append(_circle(20, lambda th, x=x, z=z, h=h: (
+            x, h * math.cos(th), z, h * math.sin(th))))
+    return {**_merge(parts), "curve": True}
+
+# ----------------------------------------------------------- compound shapes
+#
+# A compound shape is several shapes in one frame, sharing its centre: a sphere
 # round a hypercube round a star. Each layer is a shape of SHAPES (by
 # name) at its own scale, drawn with its own weights and colour, turning
 # at its own multiple of the view's angles (spin −1 counter-turns, 0 holds
 # still); a layer keeps its shape's dimensions, so a 3D star turns in 3D
-# inside a tesseract turning in 4D. The scene's geometry is
+# inside a tesseract turning in 4D. The compound shape's geometry is
 # its layers' in order (geom's "layers" says which rows are whose), and
 # its faces are the layers' own faces — a support test over the whole
 # compound would reject them.
@@ -1138,7 +1430,7 @@ GOLD = (1.0, 0.80, 0.38)
 ICE = (0.55, 0.78, 1.0)
 
 
-def _build_scene(layers) -> dict:
+def _build_compound(layers) -> dict:
     V: list = []
     E: list = []
     F: list = []
@@ -1155,22 +1447,22 @@ def _build_scene(layers) -> dict:
     return {"V": V, "E": E, "F": F, "layers": parts}
 
 
-# A shape is 4D or 3D (Shape.dims), honestly: a 4D shape has real
+# A shape is 4D or 3D (Form.dims), honestly: a 4D shape has real
 # w-extent and the W planes turn it through w; a 3D shape sits at w = 0
-# and the W planes do nothing to it (view_angles).
+# and the W planes do nothing to it (drawn_angles).
 DIMS = (3, 4)
 
 
 @dataclass(frozen=True)
-class Shape:
+class Form:
     name: str
     alias: str
     cells: int
     sym: str
     build: object = field(repr=False)
     dims: int = 4                 # 4: has a w; 3: w = 0, the W planes leave it alone
-    family: str = ""              # the catalog's group (plan 28): "", or e.g. "Platonic"
-    layers: tuple = ()            # a scene's layers (Layer), empty for one shape
+    family: str = ""              # its family in the catalog's tree (`catalog.TREE`)
+    layers: tuple = ()            # a compound shape's layers (Layer), empty for one shape
 
     def __post_init__(self) -> None:
         if self.dims not in DIMS:
@@ -1189,9 +1481,7 @@ def _build_orbit() -> dict:
 # Flow mark is five pill-shaped bars (stadia), read off the paths of
 # wisprflow.ai's own SVG on its 28-unit artboard: each bar's x centre and
 # its top and bottom edge, SVG y running down, and the one end radius
-# (half a bar's width) they share. The SVG is tests/fixtures/flow-mark.svg,
-# and tests/test_catalog.py::test_flow_bars_are_the_svgs_paths holds these
-# numbers to it.
+# (half a bar's width) they share. The SVG is tests/fixtures/flow-mark.svg.
 
 FLOW_R = 0.8648
 FLOW_BARS = ((8.8096, 7.9961, 20.0039), (11.4058, 13.4966, 18.7963),
@@ -1265,286 +1555,296 @@ def _kepler_layers() -> tuple:
     return tuple(out)
 
 
-def scene(name: str, alias: str, sym: str, layers: tuple, dims: int = 3) -> Shape:
-    """A Shape that is several shapes in one frame (Layer, _build_scene):
+def compound(name: str, alias: str, sym: str, layers: tuple, dims: int = 3) -> Form:
+    """A form that is several shapes in one frame (Layer, _build_compound):
     4D when any layer is."""
-    return Shape(name, alias, 0, sym, lambda: _build_scene(layers), dims=dims,
-                 family="Scenes", layers=layers)
+    return Form(name, alias, 0, sym, lambda: _build_compound(layers), dims=dims,
+                 family="Compound shapes", layers=layers)
 
 SHAPES = [
-    Shape("5-cell", "hypertetrahedron", 5, "{3,3,3}", _build_5cell, family="Regular polytopes"),
-    Shape("3,3-duoprism", "triangle × triangle", 6, "{3}×{3}", lambda: duoprism(3, 3),
+    Form("5-cell", "hypertetrahedron", 5, "{3,3,3}", _build_5cell, family="Regular polytopes"),
+    Form("3,3-duoprism", "triangle × triangle", 6, "{3}×{3}", lambda: duoprism(3, 3),
           family="Prisms and pyramids"),
-    Shape("Cubic pyramid", "hyperpyramid", 7, "({4,3}) ∨ •", _build_cubic_pyramid,
+    Form("Cubic pyramid", "hyperpyramid", 7, "({4,3}) ∨ •", _build_cubic_pyramid,
           family="Prisms and pyramids"),
-    Shape("Tesseract", "hypercube · hyperhexahedron", 8, "{4,3,3}", _build_tesseract,
+    Form("Tesseract", "hypercube · hyperhexahedron", 8, "{4,3,3}", _build_tesseract,
           family="Regular polytopes"),
-    Shape("Rectified 5-cell", "truncation series", 10, "r{3,3,3}", _build_rectified_5cell,
+    Form("Rectified 5-cell", "truncation series", 10, "r{3,3,3}", _build_rectified_5cell,
           family="5-cell family"),
-    Shape("4,8-duoprism", "square × octagon", 12, "{4}×{8}", lambda: duoprism(4, 8),
+    Form("4,8-duoprism", "square × octagon", 12, "{4}×{8}", lambda: duoprism(4, 8),
           family="Prisms and pyramids"),
-    Shape("6,6-duoprism", "hexagon × hexagon", 12, "{6}×{6}", lambda: duoprism(6, 6),
+    Form("6,6-duoprism", "hexagon × hexagon", 12, "{6}×{6}", lambda: duoprism(6, 6),
           family="Prisms and pyramids"),
-    Shape("16-cell", "hyperoctahedron", 16, "{3,3,4}", _build_16cell, family="Regular polytopes"),
-    Shape("10,10-duoprism", "decagon × decagon", 20, "{10}×{10}", lambda: duoprism(10, 10),
+    Form("16-cell", "hyperoctahedron", 16, "{3,3,4}", _build_16cell, family="Regular polytopes"),
+    Form("10,10-duoprism", "decagon × decagon", 20, "{10}×{10}", lambda: duoprism(10, 10),
           family="Prisms and pyramids"),
-    Shape("Icosahedral prism", "hyperprism", 22, "{3,5}×{ }", lambda: prism(icosa3()),
+    Form("Icosahedral prism", "hyperprism", 22, "{3,5}×{ }", lambda: prism(icosa3()),
           family="Prisms and pyramids"),
-    Shape("24-cell", "no 3D counterpart exists", 24, "{3,4,3}", _build_24cell,
+    Form("24-cell", "no 3D counterpart exists", 24, "{3,4,3}", _build_24cell,
           family="Regular polytopes"),
-    Shape("Truncated tesseract", "truncation series", 24, "t{4,3,3}", _build_trunc_tesseract,
+    Form("Truncated tesseract", "truncation series", 24, "t{4,3,3}", _build_trunc_tesseract,
           family="Tesseract family"),
-    Shape("12,12-duoprism", "dodecagon × dodecagon", 24, "{12}×{12}", lambda: duoprism(12, 12),
+    Form("12,12-duoprism", "dodecagon × dodecagon", 24, "{12}×{12}", lambda: duoprism(12, 12),
           family="Prisms and pyramids"),
-    Shape("Dodecahedral prism", "hyperprism", 32, "{5,3}×{ }", lambda: prism(dodeca3()),
+    Form("Dodecahedral prism", "hyperprism", 32, "{5,3}×{ }", lambda: prism(dodeca3()),
           family="Prisms and pyramids"),
-    Shape("20,20-duoprism", "icosagon × icosagon", 40, "{20}×{20}", lambda: duoprism(20, 20),
+    Form("20,20-duoprism", "icosagon × icosagon", 40, "{20}×{20}", lambda: duoprism(20, 20),
           family="Prisms and pyramids"),
-    Shape("120-cell", "hyperdodecahedron", 120, "{5,3,3}", _build_120cell,
+    Form("120-cell", "hyperdodecahedron", 120, "{5,3,3}", _build_120cell,
           family="Regular polytopes"),
-    Shape("600-cell", "hypericosahedron", 600, "{3,3,5}", _build_600cell,
+    Form("600-cell", "hypericosahedron", 600, "{3,3,5}", _build_600cell,
           family="Regular polytopes"),
-    Shape("Clifford torus", "flat torus on the 3-sphere", 0, "S¹ × S¹", lambda: duoprism(32, 16, True),
+    Form("Clifford torus", "flat torus on the 3-sphere", 0, "S¹ × S¹", lambda: duoprism(32, 16, True),
           family="Surfaces and fibrations"),
     # -------- 3D shapes from trig equations (appended: index is identity)
-    Shape("Heart", "classic heart curve, extruded", 0, "x=16 sin³t", _build_heart, dims=3, family="Surfaces"),
-    Shape("Star", "pentagram prism", 0, "{5/2} polar", _build_star, dims=3, family="Surfaces"),
-    Shape("Rose", "four-petal rose, extruded", 0, "r=cos 2θ", _build_rose, dims=3, family="Surfaces"),
-    Shape("Torus", "the donut", 0, "(R+r cos v)e^iu", _build_torus3, dims=3, family="Surfaces"),
-    Shape("Trefoil knot", "tube round a (2,3) torus knot", 0, "sin 3t · e^2it",
+    Form("Heart", "classic heart curve, extruded", 0, "x=16 sin³t", _build_heart, dims=3, family="Surfaces"),
+    Form("Star", "pentagram prism", 0, "{5/2} polar", _build_star, dims=3, family="Surfaces"),
+    Form("Rose", "four-petal rose, extruded", 0, "r=cos 2θ", _build_rose, dims=3, family="Surfaces"),
+    Form("Torus", "the donut", 0, "(R+r cos v)e^iu", _build_torus3, dims=3, family="Surfaces"),
+    Form("Trefoil knot", "tube round a (2,3) torus knot", 0, "sin 3t · e^2it",
           _build_trefoil, dims=3, family="Surfaces"),
-    Shape("Starfruit", "spherical star", 0, "r=1+½cos 5θ sin⁵φ",
+    Form("Starfruit", "spherical star", 0, "r=1+½cos 5θ sin⁵φ",
           _build_starfruit, dims=3, family="Surfaces"),
-    Shape("Möbius strip", "one-sided band", 0, "half-twist band",
+    Form("Möbius strip", "one-sided band", 0, "half-twist band",
           _build_mobius, dims=3, family="Surfaces"),
-    Shape("Klein bottle", "one-sided bottle, crossing itself", 0, "χ=0 · one side",
+    Form("Klein bottle", "one-sided bottle, crossing itself", 0, "χ=0 · one side",
           _build_klein, dims=3, family="Surfaces"),
-    # -------- plan 28 spike: the catalog — closed 3D solids, toys, scenes
-    Shape("Tetrahedron", "Platonic · 4 triangles", 0, "{3,3}", _build_tetra,
+    # -------- the catalog — closed 3D solids, toys, compound shapes
+    Form("Tetrahedron", "Platonic · 4 triangles", 0, "{3,3}", _build_tetra,
           dims=3, family="Platonic solids"),
-    Shape("Cube", "Platonic · 6 squares", 0, "{4,3}", _build_cube, dims=3, family="Platonic solids"),
-    Shape("Octahedron", "Platonic · 8 triangles", 0, "{3,4}", _build_octa,
+    Form("Cube", "Platonic · 6 squares", 0, "{4,3}", _build_cube, dims=3, family="Platonic solids"),
+    Form("Octahedron", "Platonic · 8 triangles", 0, "{3,4}", _build_octa,
           dims=3, family="Platonic solids"),
-    Shape("Dodecahedron", "Platonic · 12 pentagons", 0, "{5,3}", _build_dodeca,
+    Form("Dodecahedron", "Platonic · 12 pentagons", 0, "{5,3}", _build_dodeca,
           dims=3, family="Platonic solids"),
-    Shape("Icosahedron", "Platonic · 20 triangles", 0, "{3,5}", _build_icosa,
+    Form("Icosahedron", "Platonic · 20 triangles", 0, "{3,5}", _build_icosa,
           dims=3, family="Platonic solids"),
-    Shape("Cuboctahedron", "Archimedean · 8 triangles, 6 squares", 0, "r{4,3}", _build_cuboct,
+    Form("Cuboctahedron", "Archimedean · 8 triangles, 6 squares", 0, "r{4,3}", _build_cuboct,
           dims=3, family="Archimedean solids"),
-    Shape("Truncated octahedron", "Archimedean · the space-filler", 0, "t{3,4}",
+    Form("Truncated octahedron", "Archimedean · the space-filler", 0, "t{3,4}",
           _build_trunc_oct, dims=3, family="Archimedean solids"),
-    Shape("Rhombicuboctahedron", "Archimedean · 8 triangles, 18 squares", 0, "rr{4,3}",
+    Form("Rhombicuboctahedron", "Archimedean · 8 triangles, 18 squares", 0, "rr{4,3}",
           _build_rhombicuboct, dims=3, family="Archimedean solids"),
-    Shape("Snub cube", "Archimedean · chiral, 38 faces", 0, "sr{4,3}", _build_snub_cube,
+    Form("Snub cube", "Archimedean · chiral, 38 faces", 0, "sr{4,3}", _build_snub_cube,
           dims=3, family="Archimedean solids"),
-    Shape("Icosidodecahedron", "Archimedean · 20 triangles, 12 pentagons", 0, "r{5,3}",
+    Form("Icosidodecahedron", "Archimedean · 20 triangles, 12 pentagons", 0, "r{5,3}",
           _build_icosidodeca, dims=3, family="Archimedean solids"),
-    Shape("Truncated icosahedron", "Archimedean · the football, C₆₀", 0, "t{3,5}",
+    Form("Truncated icosahedron", "Archimedean · the football, C₆₀", 0, "t{3,5}",
           _build_trunc_icosa, dims=3, family="Archimedean solids"),
-    Shape("Rhombic dodecahedron", "Catalan · 12 rhombi", 0, "V3.4.3.4", _build_rhombic_dodeca,
+    Form("Rhombic dodecahedron", "Catalan · 12 rhombi", 0, "V3.4.3.4", _build_rhombic_dodeca,
           dims=3, family="Catalan solids"),
-    Shape("Rhombic triacontahedron", "Catalan · 30 golden rhombi", 0, "V3.5.3.5",
+    Form("Rhombic triacontahedron", "Catalan · 30 golden rhombi", 0, "V3.5.3.5",
           _build_rhombic_triaconta, dims=3, family="Catalan solids"),
-    Shape("Small stellated dodecahedron", "Kepler–Poinsot · 12 points", 0, "{5/2,5}",
+    Form("Small stellated dodecahedron", "Kepler–Poinsot · 12 points", 0, "{5/2,5}",
           _build_small_stellated, dims=3, family="Star polyhedra"),
-    Shape("Great stellated dodecahedron", "Kepler–Poinsot · 20 points", 0, "{5/2,3}",
+    Form("Great stellated dodecahedron", "Kepler–Poinsot · 20 points", 0, "{5/2,3}",
           _build_great_stellated, dims=3, family="Star polyhedra"),
-    Shape("Moravian star", "spiked rhombicuboctahedron · 26 points", 0, "Herrnhut",
+    Form("Moravian star", "spiked rhombicuboctahedron · 26 points", 0, "Herrnhut",
           _build_moravian, dims=3, family="Star polyhedra"),
-    Shape("Starburst", "spiked icosahedron · 20 points", 0, "{3,5} + pyramids",
+    Form("Starburst", "spiked icosahedron · 20 points", 0, "{3,5} + pyramids",
           _build_starburst, dims=3, family="Star polyhedra"),
-    Shape("Stella octangula", "compound · two tetrahedra", 0, "2{3,3}", _build_stella,
+    Form("Stella octangula", "compound · two tetrahedra", 0, "2{3,3}", _build_stella,
           dims=3, family="Compounds"),
-    Shape("Five tetrahedra", "compound · chiral, in a dodecahedron", 0, "5{3,3}",
+    Form("Five tetrahedra", "compound · chiral, in a dodecahedron", 0, "5{3,3}",
           _build_five_tetra, dims=3, family="Compounds"),
-    Shape("Five cubes", "compound · in a dodecahedron", 0, "5{4,3}", _build_five_cubes,
+    Form("Five cubes", "compound · in a dodecahedron", 0, "5{4,3}", _build_five_cubes,
           dims=3, family="Compounds"),
-    Shape("Cube + octahedron", "compound · duals, edges crossing", 0, "{4,3}+{3,4}",
+    Form("Cube + octahedron", "compound · duals, edges crossing", 0, "{4,3}+{3,4}",
           _build_cube_octa, dims=3, family="Compounds"),
-    Shape("Dodecahedron + icosahedron", "compound · duals, edges crossing", 0, "{5,3}+{3,5}",
+    Form("Dodecahedron + icosahedron", "compound · duals, edges crossing", 0, "{5,3}+{3,5}",
           _build_dodeca_icosa, dims=3, family="Compounds"),
-    Shape("Hopf fibration", "4D · the 3-sphere in linked great circles", 0, "S³ → S²",
+    Form("Hopf fibration", "4D · the 3-sphere in linked great circles", 0, "S³ → S²",
           _build_hopf, family="Surfaces and fibrations"),
-    Shape("Armillary sphere", "celestial rings · tropics, ecliptic, colures", 0, "23.44°",
+    Form("Armillary sphere", "celestial rings · tropics, ecliptic, colures", 0, "23.44°",
           _build_armillary, dims=3, family="Mathematical toys"),
-    Shape("Geodesic sphere", "icosahedron, frequency 3", 0, "{3,5+}₃,₀", _build_geodesic,
+    Form("Geodesic sphere", "icosahedron, frequency 3", 0, "{3,5+}₃,₀", _build_geodesic,
           dims=3, family="Mathematical toys"),
-    Shape("Sierpinski tetrahedron", "fractal · 64 tetrahedra, dimension 2", 0, "level 3",
+    Form("Sierpinski tetrahedron", "fractal · 64 tetrahedra, dimension 2", 0, "level 3",
           _build_sierpinski, dims=3, family="Fractals"),
-    Shape("Lissajous knot", "curve · frequencies 3, 2, 7", 0, "cos(3t+.7), cos(2t+.2), cos 7t",
+    Form("Lissajous knot", "curve · frequencies 3, 2, 7", 0, "cos(3t+.7), cos(2t+.2), cos 7t",
           _build_lissajous, dims=3, family="Mathematical toys"),
-    Shape("Loxodrome", "curve · two rhumb lines, pole to pole", 0, "λ = ln tan(π/4+φ/2)/k",
+    Form("Loxodrome", "curve · two rhumb lines, pole to pole", 0, "λ = ln tan(π/4+φ/2)/k",
           _build_loxodrome, dims=3, family="Mathematical toys"),
-    Shape("Orbit", "curve · one great circle", 0, "S¹", _build_orbit, dims=3, family="Mathematical toys"),
-    # -------- scenes: several shapes in one frame (Layer), after the shapes
+    Form("Orbit", "curve · one great circle", 0, "S¹", _build_orbit, dims=3, family="Mathematical toys"),
+    # -------- compound shapes: several shapes in one frame (Layer), after the shapes
     # they name
-    scene("Celestial tesseract", "scene · glome ⊃ tesseract ⊃ star", "S³ ⊃ {4,3,3} ⊃ {5/2,5}", (
+    compound("Celestial tesseract", "compound · glome ⊃ tesseract ⊃ star", "S³ ⊃ {4,3,3} ⊃ {5/2,5}", (
         Layer("Hopf fibration", 1.0, spin=0.4, lines=1.0, width=1.0, faces=0, points=0,
               tint=ICE),
         Layer("Tesseract", 1.0, faces=1.4, points=0.6),
         Layer("Small stellated dodecahedron", 0.62, spin=-0.7, width=1.3, faces=2.2,
               points=1.4, tint=GOLD),
     ), dims=4),
-    scene("Celestial cube", "scene · armillary ⊃ cube ⊃ star", "23.44° ⊃ {4,3} ⊃ {5/2,3}", (
+    compound("Celestial cube", "compound · armillary ⊃ cube ⊃ star", "23.44° ⊃ {4,3} ⊃ {5/2,3}", (
         Layer("Armillary sphere", 1.0, spin=0.25, lines=0.6, width=0.9, faces=0, points=0,
               tint=ICE),
         Layer("Cube", 1.0, faces=1.5, points=0.5),
         Layer("Great stellated dodecahedron", 0.82, spin=-0.6, width=1.2, faces=2.0,
               points=1.3, tint=GOLD),
     )),
-    scene("Mysterium Cosmographicum", "scene · Kepler's nested solids, 1596",
+    compound("Mysterium Cosmographicum", "compound · Kepler's nested solids, 1596",
           "♄ {4,3} ♃ {3,3} ♂ {5,3} ♁ {3,5} ♀ {3,4} ☿", _kepler_layers()),
-    # -------- plan 28: plan 22's shortlist (docs/plans/22-polytope-shortlist.md)
-    Shape("Snub 24-cell", "the 600-cell less its 24-cell", 144, "s{3,4,3}", _build_snub_24cell,
+    # -------- the polytope shortlist
+    Form("Snub 24-cell", "the 600-cell less its 24-cell", 144, "s{3,4,3}", _build_snub_24cell,
           family="24-cell family"),
-    Shape("Rectified 24-cell", "cuboctahedra and cubes", 48, "r{3,4,3}", _build_rectified_24cell,
+    Form("Rectified 24-cell", "cuboctahedra and cubes", 48, "r{3,4,3}", _build_rectified_24cell,
           family="24-cell family"),
-    Shape("Bitruncated 5-cell", "decachoron · ten truncated tetrahedra", 10, "2t{3,3,3}",
+    Form("Bitruncated 5-cell", "decachoron · ten truncated tetrahedra", 10, "2t{3,3,3}",
           _build_bitruncated_5cell, family="5-cell family"),
-    Shape("Omnitruncated 5-cell", "the 4D permutohedron", 30, "t0,1,2,3{3,3,3}",
+    Form("Omnitruncated 5-cell", "the 4D permutohedron", 30, "t0,1,2,3{3,3,3}",
           _build_omnitruncated_5cell, family="5-cell family"),
-    Shape("Grand antiprism", "the 600-cell less two orthogonal decagons", 320, "non-Wythoffian",
+    Form("Grand antiprism", "the 600-cell less two orthogonal decagons", 320, "non-Wythoffian",
           _build_grand_antiprism, family="600-cell family"),
-    Shape("Disphenoidal 288-cell", "dual of the bitruncated 24-cell", 288, "f{3,4,3}",
+    Form("Disphenoidal 288-cell", "dual of the bitruncated 24-cell", 288, "f{3,4,3}",
           _build_disphenoidal_288, family="Catalan duals"),
-    # -------- plan 28: the rest of plan 22's shortlist, to see how each feels
-    Shape("Truncated 5-cell", "ten truncated tetrahedra and tetrahedra", 10, "t{3,3,3}",
+    # -------- the rest of the shortlist
+    Form("Truncated 5-cell", "ten truncated tetrahedra and tetrahedra", 10, "t{3,3,3}",
           _wythoff5((0, 1, 2, 2, 2)), family="5-cell family"),
-    Shape("Cantellated 5-cell", "cuboctahedra, octahedra, prisms", 20, "rr{3,3,3}",
+    Form("Cantellated 5-cell", "cuboctahedra, octahedra, prisms", 20, "rr{3,3,3}",
           _wythoff5((0, 1, 1, 2, 2)), family="5-cell family"),
-    Shape("Runcinated 5-cell", "tetrahedra and triangular prisms", 30, "t0,3{3,3,3}",
+    Form("Runcinated 5-cell", "tetrahedra and triangular prisms", 30, "t0,3{3,3,3}",
           _wythoff5((0, 1, 1, 1, 2)), family="5-cell family"),
-    Shape("Cantitruncated 5-cell", "truncated octahedra and tetrahedra", 20, "tr{3,3,3}",
+    Form("Cantitruncated 5-cell", "truncated octahedra and tetrahedra", 20, "tr{3,3,3}",
           _wythoff5((0, 1, 2, 3, 3)), family="5-cell family"),
-    Shape("Runcitruncated 5-cell", "cuboctahedra, prisms, truncated tetrahedra", 30,
+    Form("Runcitruncated 5-cell", "cuboctahedra, prisms, truncated tetrahedra", 30,
           "t0,1,3{3,3,3}", _wythoff5((0, 1, 2, 2, 3)), family="5-cell family"),
-    Shape("Rectified tesseract", "cuboctahedra and tetrahedra", 24, "r{4,3,3}",
+    Form("Rectified tesseract", "cuboctahedra and tetrahedra", 24, "r{4,3,3}",
           lambda: _expand_all([0, 1, 1, 1]), family="Tesseract family"),
-    Shape("Truncated 16-cell", "truncated tetrahedra and octahedra", 24, "t{3,3,4}",
+    Form("Truncated 16-cell", "truncated tetrahedra and octahedra", 24, "t{3,3,4}",
           lambda: _expand_all([0, 0, 1, 2]), family="Tesseract family"),
-    Shape("Cantellated tesseract", "rhombicuboctahedra, octahedra, prisms", 56, "rr{4,3,3}",
+    Form("Cantellated tesseract", "rhombicuboctahedra, octahedra, prisms", 56, "rr{4,3,3}",
           lambda: _expand_all([1, 1, 1 + R2, 1 + R2]), family="Tesseract family"),
-    Shape("Runcinated tesseract", "a cube lattice round a tesseract", 80, "t0,3{4,3,3}",
+    Form("Runcinated tesseract", "a cube lattice round a tesseract", 80, "t0,3{4,3,3}",
           lambda: _expand_all([1, 1, 1, 1 + R2]), family="Tesseract family"),
-    Shape("Bitruncated tesseract", "truncated octahedra, hexagons", 24, "2t{4,3,3}",
+    Form("Bitruncated tesseract", "truncated octahedra, hexagons", 24, "2t{4,3,3}",
           lambda: _expand_all([0, 1, 2, 2]), family="Tesseract family"),
-    Shape("Cantitruncated tesseract", "great rhombicuboctahedra and more", 56, "tr{4,3,3}",
+    Form("Cantitruncated tesseract", "great rhombicuboctahedra and more", 56, "tr{4,3,3}",
           lambda: _expand_all([1, 1 + R2, 1 + 2 * R2, 1 + 2 * R2]), family="Tesseract family"),
-    Shape("Runcitruncated tesseract", "truncated cubes, prisms, cuboctahedra", 80,
+    Form("Runcitruncated tesseract", "truncated cubes, prisms, cuboctahedra", 80,
           "t0,1,3{4,3,3}", lambda: _expand_all([1, 1 + R2, 1 + R2, 1 + 2 * R2]),
           family="Tesseract family"),
-    Shape("Runcitruncated 16-cell", "rhombicuboctahedra, truncated tetrahedra", 80,
+    Form("Runcitruncated 16-cell", "rhombicuboctahedra, truncated tetrahedra", 80,
           "t0,1,3{3,3,4}", lambda: _expand_all([1, 1, 1 + R2, 1 + 2 * R2]),
           family="Tesseract family"),
-    Shape("Omnitruncated tesseract", "the tesseract's every truncation", 80, "t0,1,2,3{4,3,3}",
+    Form("Omnitruncated tesseract", "the tesseract's every truncation", 80, "t0,1,2,3{4,3,3}",
           lambda: _expand_all([1, 1 + R2, 1 + 2 * R2, 1 + 3 * R2]), family="Tesseract family"),
-    Shape("Truncated 24-cell", "truncated octahedra and cubes", 48, "t{3,4,3}",
+    Form("Truncated 24-cell", "truncated octahedra and cubes", 48, "t{3,4,3}",
           lambda: _expand_all([0, 1, 2, 3]), family="24-cell family"),
-    Shape("Cantellated 24-cell", "rhombicuboctahedra, cuboctahedra, prisms", 144, "rr{3,4,3}",
+    Form("Cantellated 24-cell", "rhombicuboctahedra, cuboctahedra, prisms", 144, "rr{3,4,3}",
           lambda: _expand_all([1, 1, 1 + R2, 3 + R2], [0, 2, 2 + R2, 2 + R2]),
           family="24-cell family"),
-    Shape("Runcinated 24-cell", "octahedra and triangular prisms", 240, "t0,3{3,4,3}",
+    Form("Runcinated 24-cell", "octahedra and triangular prisms", 240, "t0,3{3,4,3}",
           lambda: _expand_all([0, 0, R2, 2 + R2], [1, 1, 1 + R2, 1 + R2]),
           family="24-cell family"),
-    Shape("Bitruncated 24-cell", "48 truncated cubes", 48, "2t{3,4,3}",
+    Form("Bitruncated 24-cell", "48 truncated cubes", 48, "2t{3,4,3}",
           lambda: _expand_all([1, 1 + R2, 1 + R2, 3 + 2 * R2], [0, 2 + R2, 2 + R2, 2 + 2 * R2]),
           family="24-cell family"),
-    Shape("Cantitruncated 24-cell", "great rhombicuboctahedra, truncated cubes", 144,
+    Form("Cantitruncated 24-cell", "great rhombicuboctahedra, truncated cubes", 144,
           "tr{3,4,3}", lambda: _expand_all([1, 1 + R2, 1 + 2 * R2, 3 + 3 * R2],
                                              [0, 2 + R2, 2 + 2 * R2, 2 + 3 * R2]),
           family="24-cell family"),
-    Shape("Rectified 600-cell", "icosahedra and octahedra · faces take seconds", 720, "r{3,3,5}",
+    Form("Rectified 600-cell", "icosahedra and octahedra · faces take seconds", 720, "r{3,3,5}",
           _build_rectified_600cell, family="600-cell family"),
-    Shape("Dual runcinated 5-cell", "60 rhombi on two radii", 20, "dual t0,3{3,3,3}",
+    Form("Dual runcinated 5-cell", "60 rhombi on two radii", 20, "dual t0,3{3,3,3}",
           _build_dual_runcinated_5cell, family="Catalan duals"),
-    Shape("Grand 600-cell", "star · 600 tetrahedra through the middle", 600, "{3,3,5/2}",
+    Form("Grand 600-cell", "star · 600 tetrahedra through the middle", 600, "{3,3,5/2}",
           lambda: _star(_build_600cell()["V"], 4, 3), family="Star polychora"),
-    Shape("Great 120-cell", "star · the 600-cell's edges, pentagon faces", 120, "{5,5/2,5}",
+    Form("Great 120-cell", "star · the 600-cell's edges, pentagon faces", 120, "{5,5/2,5}",
           lambda: _star(_build_600cell()["V"], 0, 5), family="Star polychora"),
-    Shape("Small stellated 120-cell", "star · lines only: pentagram faces", 120, "{5/2,5,3}",
+    Form("Small stellated 120-cell", "star · lines only: pentagram faces", 120, "{5/2,5,3}",
           lambda: _star(_build_600cell()["V"], 1), family="Star polychora"),
-    Shape("Great grand stellated 120-cell", "star · lines only: pentagram faces", 120,
+    Form("Great grand stellated 120-cell", "star · lines only: pentagram faces", 120,
           "{5/2,3,3}", lambda: _star(_build_120cell()["V"], 24), family="Star polychora"),
-    Shape("3,4-duoprism", "triangle × square", 7, "{3}×{4}", lambda: duoprism(3, 4),
+    Form("3,4-duoprism", "triangle × square", 7, "{3}×{4}", lambda: duoprism(3, 4),
           family="Prisms and pyramids"),
-    Shape("5,5-duoprism", "pentagon × pentagon", 10, "{5}×{5}", lambda: duoprism(5, 5),
+    Form("5,5-duoprism", "pentagon × pentagon", 10, "{5}×{5}", lambda: duoprism(5, 5),
           family="Prisms and pyramids"),
-    Shape("3,8-duoprism", "triangle × octagon", 11, "{3}×{8}", lambda: duoprism(3, 8),
+    Form("3,8-duoprism", "triangle × octagon", 11, "{3}×{8}", lambda: duoprism(3, 8),
           family="Prisms and pyramids"),
-    Shape("5,10-duoprism", "pentagon × decagon", 15, "{5}×{10}", lambda: duoprism(5, 10),
+    Form("5,10-duoprism", "pentagon × decagon", 15, "{5}×{10}", lambda: duoprism(5, 10),
           family="Prisms and pyramids"),
-    Shape("8,8-duoprism", "octagon × octagon", 16, "{8}×{8}", lambda: duoprism(8, 8),
+    Form("8,8-duoprism", "octagon × octagon", 16, "{8}×{8}", lambda: duoprism(8, 8),
           family="Prisms and pyramids"),
-    Shape("Pentagonal antiprism prism", "hyperprism", 14, "s{2,10}×{ }",
+    Form("Pentagonal antiprism prism", "hyperprism", 14, "s{2,10}×{ }",
           lambda: prism(_antiprism(5)), family="Prisms and pyramids"),
-    Shape("Heptagonal antiprism prism", "hyperprism", 18, "s{2,14}×{ }",
+    Form("Heptagonal antiprism prism", "hyperprism", 18, "s{2,14}×{ }",
           lambda: prism(_antiprism(7)), family="Prisms and pyramids"),
-    Shape("Octagonal antiprism prism", "hyperprism", 20, "s{2,16}×{ }",
+    Form("Octagonal antiprism prism", "hyperprism", 20, "s{2,16}×{ }",
           lambda: prism(_antiprism(8)), family="Prisms and pyramids"),
-    Shape("Icosidodecahedral prism", "hyperprism", 34, "r{5,3}×{ }",
+    Form("Icosidodecahedral prism", "hyperprism", 34, "r{5,3}×{ }",
           lambda: prism(perm3([0, 0, PHI], "even") + perm3([0.5, PHI / 2, PH2 / 2], "even")),
           family="Prisms and pyramids"),
-    Shape("Truncated icosahedral prism", "hyperprism", 34, "t{3,5}×{ }",
+    Form("Truncated icosahedral prism", "hyperprism", 34, "t{3,5}×{ }",
           lambda: prism([v[:3] for v in _build_trunc_icosa()["V"]]),
           family="Prisms and pyramids"),
     # -------- vector marks: a subject drawn from an SVG (appended: index is
     # identity)
-    Shape("Flow mark", "vector · the Wispr Flow mark, five stadia", 0, "5 ⊂⊃ · SVG",
+    Form("Flow mark", "vector · the Wispr Flow mark, five stadia", 0, "5 ⊂⊃ · SVG",
           _build_flow_mark, dims=3, family="Vector marks"),
-    Shape("Flow capsules", "vector · the Flow mark's bars as capsules", 0, "5 ⊂⊃ × S¹",
+    Form("Flow capsules", "vector · the Flow mark's bars as capsules", 0, "5 ⊂⊃ × S¹",
           _build_flow_capsules, dims=3, family="Vector marks"),
     # -------- fractals (fractal.py): shapes made of copies of themselves,
     # drawn for the frame and zoomed into forever; what is built here is
     # the first levels, for a thumbnail and the catalog
-    Shape("Octahedron flake", "fractal · 6 at ½, dimension 2.58", 0, "ln 6 / ln 2",
+    Form("Octahedron flake", "fractal · 6 at ½, dimension 2.58", 0, "ln 6 / ln 2",
           lambda: _build_fractal("Octahedron flake", 2), dims=3, family="Fractals"),
-    Shape("Menger sponge", "fractal · 20 at ⅓, dimension 2.73", 0, "ln 20 / ln 3",
+    Form("Menger sponge", "fractal · 20 at ⅓, dimension 2.73", 0, "ln 20 / ln 3",
           lambda: _build_fractal("Menger sponge", 2), dims=3, family="Fractals"),
-    Shape("Cantor dust", "fractal · 8 at ⅓, dimension 1.89", 0, "ln 8 / ln 3",
+    Form("Cantor dust", "fractal · 8 at ⅓, dimension 1.89", 0, "ln 8 / ln 3",
           lambda: _build_fractal("Cantor dust", 2), dims=3, family="Fractals"),
-    Shape("Vicsek cross", "fractal · 7 at ⅓, dimension 1.77", 0, "ln 7 / ln 3",
+    Form("Vicsek cross", "fractal · 7 at ⅓, dimension 1.77", 0, "ln 7 / ln 3",
           lambda: _build_fractal("Vicsek cross", 2), dims=3, family="Fractals"),
-    Shape("Icosahedron flake", "fractal · 12 at 1/(1+φ), dimension 2.58", 0, "ln 12 / ln (1+φ)",
+    Form("Icosahedron flake", "fractal · 12 at 1/(1+φ), dimension 2.58", 0, "ln 12 / ln (1+φ)",
           lambda: _build_fractal("Icosahedron flake", 1), dims=3, family="Fractals"),
-    Shape("Sierpinski 5-cell", "4D fractal · 5 at ½, dimension 2.32", 0, "ln 5 / ln 2",
+    Form("Sierpinski 5-cell", "4D fractal · 5 at ½, dimension 2.32", 0, "ln 5 / ln 2",
           lambda: _build_fractal("Sierpinski 5-cell", 2), family="4D fractals"),
-    Shape("4D Cantor dust", "4D fractal · 16 at ⅓, dimension 2.52", 0, "ln 16 / ln 3",
+    Form("4D Cantor dust", "4D fractal · 16 at ⅓, dimension 2.52", 0, "ln 16 / ln 3",
           lambda: _build_fractal("4D Cantor dust", 1), family="4D fractals"),
-    Shape("4D Vicsek cross", "4D fractal · 9 at ⅓, dimension 2", 0, "ln 9 / ln 3",
+    Form("4D Vicsek cross", "4D fractal · 9 at ⅓, dimension 2", 0, "ln 9 / ln 3",
           lambda: _build_fractal("4D Vicsek cross", 2), family="4D fractals"),
+    # -------- a uniform star polyhedron (appended after the fractals: index is identity)
+    Form("Snub icosidodecadodecahedron", "uniform star · chiral, from the plastic number", 0,
+          "| 5/3 3 5", _build_snub_icosidodecadodeca, dims=3, family="Star polyhedra"),
+    # -------- knots and links (appended after the star: index is identity)
+    Form("Cinquefoil knot", "tube round a (2,5) torus knot · 5₁", 0, "sin 5t · e^2it",
+          _build_cinquefoil, dims=3, family="Knots and links"),
+    Form("Septafoil knot", "tube round a (2,7) torus knot · 7₁", 0, "sin 7t · e^2it",
+          _build_septafoil, dims=3, family="Knots and links"),
+    Form("3,4-torus knot", "three turns to four round the tube · 8₁₉", 0, "sin 4t · e^3it",
+          _build_torus_34, dims=3, family="Knots and links"),
+    Form("3,5-torus knot", "three turns to five round the tube · 10₁₂₄", 0, "sin 5t · e^3it",
+          _build_torus_35, dims=3, family="Knots and links"),
+    Form("Figure-eight knot", "the simplest hyperbolic knot · 4₁", 0, "sin 4t · (2+cos 2t)e^3it",
+          _build_figure_eight, dims=3, family="Knots and links"),
+    Form("Solomon's link", "link · two rings linked twice · 4₁²", 0, "(2,4) torus link",
+          _build_solomon_link, dims=3, family="Knots and links"),
+    Form("Borromean rings", "link · no two of the three linked · 6₂³", 0, "three golden ellipses",
+          _build_borromean, dims=3, family="Knots and links"),
+    Form("Cabled trefoil", "satellite · a cable on the trefoil's own tube", 0, "(2,7) on (2,3)",
+          _build_cable_trefoil, dims=3, family="Knots and links"),
+    # -------- knots in 4D
+    Form("Clifford trefoil", "4D · the trefoil flat on the 3-sphere", 0, "(e^2it, e^3it)/√2",
+          _build_clifford_trefoil, family="Knots in 4D"),
+    Form("Clifford cinquefoil", "4D · the (2,5) knot flat on the 3-sphere", 0,
+          "(e^2it, e^5it)/√2", _build_clifford_cinquefoil, family="Knots in 4D"),
+    Form("Spun trefoil", "4D · a knotted 2-sphere, Artin's spin", 0, "S² ⊂ R⁴",
+          _build_spun_trefoil, family="Knots in 4D"),
 ]
-
-# The Shape menu (ui.Panel._shape_combo): sections, each a run of
-# families, every shape in exactly one. The index stays the shape's
-# identity; only the menu orders by kind.
-MENU = (
-    ("4D", ("Regular polytopes", "5-cell family", "Tesseract family", "24-cell family",
-            "600-cell family", "Catalan duals", "Star polychora", "Prisms and pyramids",
-            "Surfaces and fibrations", "4D fractals")),
-    ("3D", ("Surfaces", "Platonic solids", "Archimedean solids", "Catalan solids",
-            "Star polyhedra", "Compounds", "Mathematical toys", "Fractals", "Vector marks")),
-    ("Scenes", ("Scenes",)),
-)
-
-
-def menu() -> list[tuple[str, str, list[int]]]:
-    """(section, family, shape indices in index order) for every family of
-    MENU that has shapes, in MENU's order."""
-    return [(sec, fam, [i for i, s in enumerate(SHAPES) if s.family == fam])
-            for sec, fams in MENU for fam in fams
-            if any(s.family == fam for s in SHAPES)]
-
 
 _cache: dict[int, dict] = {}
 
-# The per-shape caches (geom, faces, face_triangles, face_uvs) are filled
-# from two threads: the render thread, lazily, and warm_all's. Each shape
-# has its own re-entrant lock, held while that shape's entry is built, so
-# a frame that reaches a shape the warmer is part-way through waits for
-# its result rather than building it a second time, and a frame that
-# wants a shape the warmer has not reached is not held up by the one it
-# is on. An entry is stored only once whole, so the lock-free read in
-# front of each sees a finished entry or none. A scene's lock is taken
+# Every shape already built, when its file is open (`shapestore.Store`; that
+# module sets it), else None. A cache below takes its entry from here, equal to
+# the built one, and builds it only without.
+stored = None
+
+# The per-shape caches (geom, faces, face_triangles, face_uvs) are filled as
+# shapes are asked for, by the render thread and by a thread that draws
+# glyphs. Each shape has its own re-entrant lock, held while that shape's
+# entry is made, so a second thread that wants it waits for the result rather
+# than making it again, and one that wants another shape is not held up. An
+# entry is stored only once whole, so the lock-free read in
+# front of each sees a finished entry or none. A compound shape's lock is taken
 # before its layers' (it builds them); no build takes them the other way.
 _locks: dict[int, threading.RLock] = {}
 _locks_guard = threading.Lock()
@@ -1561,14 +1861,17 @@ def _lock(i: int) -> threading.RLock:
 def geom(i: int) -> dict:
     """Built geometry, normalised to unit circumradius, cached.
 
-    Returns {"V": float64 (n,4), "E": int32 (m,2), "n": int, "m": int}.
+    Returns {"V": float64 (n,4), "E": int32 (m,2), "n": int, "m": int}, and
+    "corners" when only V's first rows are corners (dotted, counted as its V)
+    and the rest are points a face needs: a pentagram's crossings.
     """
     g = _cache.get(i)
     if g is not None:
         return g
     with _lock(i):
         if i not in _cache:
-            _cache[i] = _geom_build(i)
+            kept = stored
+            _cache[i] = kept.geom(i) if kept is not None else _geom_build(i)
         return _cache[i]
 
 
@@ -1582,8 +1885,10 @@ def _geom_build(i: int) -> dict:
         out["F"] = g["F"]
     if g.get("curve"):  # a curve's samples are not corners: no points drawn
         out["curve"] = True
-    if "layers" in g:  # a scene: whose rows are whose, and how each draws
-        out.update(_scene_style(g["layers"], len(g["V"]), len(g["E"]), len(g["F"])))
+    if "corners" in g:  # V's first rows are its corners; the rest are face points
+        out["corners"] = g["corners"]
+    if "layers" in g:  # a compound shape: whose rows are whose, and how each draws
+        out.update(_compound_style(g["layers"], len(g["V"]), len(g["E"]), len(g["F"])))
     return out
 
 
@@ -1595,8 +1900,8 @@ def shape_index(name: str) -> int:
     raise KeyError(name)
 
 
-def _scene_style(parts, n: int, m: int, nf: int) -> dict:
-    """A scene's per-row weights: "layers" — (first vertex, end, the
+def _compound_style(parts, n: int, m: int, nf: int) -> dict:
+    """A compound shape's per-row weights: "layers" — (first vertex, end, the
     layer's shape, its spin) per layer — and "style": per edge its alpha,
     width, colour and its own shape's edge count (what the line density
     reads), per vertex its alpha, colour and whether it is tinted, per
@@ -1612,6 +1917,7 @@ def _scene_style(parts, n: int, m: int, nf: int) -> dict:
         st["e_rgb"][ea:eb] = L.tint
         st["e_m"][ea:eb] = eb - ea
         st["p_alpha"][a:b] = 0.0 if geom(j).get("curve") else L.points
+        st["p_alpha"][a + geom(j).get("corners", b - a):b] = 0.0   # face points, not corners
         st["p_rgb"][a:b] = L.tint
         st["p_tinted"][a:b] = tuple(L.tint) != (1.0, 1.0, 1.0)
         st["f_alpha"][fa:fb] = L.faces
@@ -1620,11 +1926,6 @@ def _scene_style(parts, n: int, m: int, nf: int) -> dict:
 
 # ------------------------------------------------------------- transforms
 
-# the six rotation planes, in the reference's order: the name the panel,
-# the registry (params.PLANES) and the routing table use, and the two
-# axes it turns. One table, so the names can never drift from the maths.
-PLANES = [("XY", 0, 1), ("XZ", 0, 2), ("YZ", 1, 2), ("XW", 0, 3), ("YW", 1, 3), ("ZW", 2, 3)]
-PLANE_NAMES = [name for name, _, _ in PLANES]
 RATE = [0.62, 0.47, 0.31, 1.00, 0.79, 0.55]
 CAM3 = 3.4
 
@@ -1642,7 +1943,7 @@ def rotate4(V: np.ndarray, ang) -> np.ndarray:
 
 
 def is_3d(i: int) -> bool:
-    """Whether shape i is 3D (Shape.dims == 3): w = 0, no W planes."""
+    """Whether shape i is 3D (Form.dims == 3): w = 0, no W planes."""
     return SHAPES[i].dims == 3
 
 
@@ -1653,8 +1954,8 @@ def rot_matrix(ang) -> np.ndarray:
 
 def pose_angles(R) -> list[float]:
     """The six plane angles whose turn is the 4×4 rotation `R` —
-    `rot_matrix(pose_angles(R)) == R` for any R in SO(4) (plan 43 C2, row
-    573: how a loadable patch's save folds `ViewState.body` into the phases).
+    `rot_matrix(pose_angles(R)) == R` for any R in SO(4): the phases a
+    loaded spin reads as (`view.ShapeState.set_spin`).
     rot_matrix is G_ZW·G_YW·G_XW·G_YZ·G_XZ·G_XY on column points, so its
     w column is fixed by the three W planes alone (`G_ZW·G_YW·G_XW·e_w`)
     and, those undone, what is left turns x, y and z only: its z column by
@@ -1675,14 +1976,12 @@ def pose_angles(R) -> list[float]:
     return [a + 0.0 for a in (a1, a2, a3, a4, a5, a6)]     # (no −0.0 in a file)
 
 
-def view_angles(i: int, ang, flat: bool = False):
+def drawn_angles(i: int, ang, flat: bool = False):
     """The angles shape i is drawn at. A 3D shape takes the view's 3D
     angles and 0 in every W plane: the W planes would turn it through a w
     it does not have, so whatever drives them does nothing to it. A 4D
-    shape takes `ang` itself — or, with the 3D switch holding its 4D pose
-    (`flat`, ViewState.held), the 3D angles alone: the pose it held is its
-    body (shape_view), which the 3D planes turn rigidly. A pure function of
-    what it is given: the integrator and the rot.* params are untouched."""
+    shape takes `ang` itself — or, `flat`, the 3D angles alone. The sweeps'
+    angle form (`angles_spin` is the drawn one's)."""
     if not (flat or is_3d(i)):
         return ang
     return [float(a) for a in ang[:3]] + [0.0, 0.0, 0.0]
@@ -1698,7 +1997,7 @@ def project(
     DPR 1. pd is the post-rotation w-coordinate used for depth cueing. This
     is the parity oracle the golden traces are checked against; it is
     `project_h` — the renderer's path — without the homogeneous divisor, so
-    the two can never disagree (tests/test_core.py pins it on every shape).
+    the two can never disagree (tests/render/test_camera_and_pose.py pins it on every shape).
     """
     px, py, pd, _ = project_h(V, ang, yaw, pitch, d4=d4, w=w, h=h)
     return px, py, pd
@@ -1711,107 +2010,158 @@ _face_cache: dict[int, list[list[int]]] = {}
 
 def _planar_cycles(g: dict, plane_tol: float = 1e-5, max_len: int = 64) -> list[list[int]]:
     """Every closed cycle of edges lying in one 2-plane (walk from each edge
-    path a→b→c, stepping to the unique in-plane neighbour until closure).
+    path a→b→c, stepping to the first neighbour of the current vertex, in
+    edge order, that is in the plane and is not the vertex just left, until
+    the walk is back at a), in the order of their first corners (a, b, c),
+    a ascending, b and c each in its vertex's edge order.
 
     A walk is fixed by its plane, so every corner (x, y, z) of a cycle
     already found, in either direction, would only walk that cycle again:
-    those starts are skipped. Each step tests all of the current vertex's
-    neighbours against the plane in one numpy call. Both only save time —
-    the cycles, their order and their starting corners are unchanged."""
-    V, E, n = g["V"], g["E"], g["n"]
-    adj: list[list[int]] = [[] for _ in range(n)]
-    for a, b in E:
-        adj[int(a)].append(int(b))
-        adj[int(b)].append(int(a))
-    nbr = [V[np.asarray(ns, dtype=np.intp)] for ns in adj]
+    those starts are skipped. Every walk is fixed by its start alone, so
+    they all step together in one numpy pass a step (`_walks`), and the
+    skipping is done after, over the walks that closed."""
+    V = np.asarray(g["V"], dtype=np.float64)
+    E = np.asarray(g["E"], dtype=np.int64).reshape(-1, 2)
+    n = int(g["n"])
+    if not len(E) or not n:
+        return []
+    # each vertex's neighbours in edge order, a row padded with -1
+    ends = np.concatenate([E, E[:, ::-1]])
+    seq = np.concatenate([np.arange(len(E)), np.arange(len(E))])
+    by = np.lexsort((seq, ends[:, 0]))
+    src, dst = ends[by, 0], ends[by, 1]
+    deg = np.bincount(src, minlength=n)
+    nb = np.full((n, max(int(deg.max()), 1)), -1, np.int64)
+    nb[src, np.arange(len(src)) - np.repeat(np.cumsum(deg) - deg, deg)] = dst
+    # every start (a, b, c), c a neighbour of b other than a
+    sb = nb[dst]
+    keep = (sb >= 0) & (sb != src[:, None])
+    starts = np.stack([np.broadcast_to(src[:, None], sb.shape)[keep],
+                       np.broadcast_to(dst[:, None], sb.shape)[keep], sb[keep]], axis=1)
 
     found: set[frozenset] = set()
-    walked: set[tuple[int, int, int]] = set()
+    walked: set[int] = set()
     faces: list[list[int]] = []
-    for a in range(n):
-        for b in adj[a]:
-            for c in adj[b]:
-                if c == a or (a, b, c) in walked:
-                    continue
-                e1 = V[b] - V[a]
-                e1 = e1 / np.linalg.norm(e1)
-                w = V[c] - V[b]
-                w2 = w - (w @ e1) * e1
-                nw = np.linalg.norm(w2)
-                if nw < plane_tol:
-                    continue  # collinear
-                e2 = w2 / nw
-                origin = V[a]
-
-                cyc = [a, b, c]
-                ok = True
-                while True:
-                    prev, cur = cyc[-2], cyc[-1]
-                    D = nbr[cur] - origin
-                    R = D - np.outer(D @ e1, e1) - np.outer(D @ e2, e2)
-                    inplane = np.sqrt((R * R).sum(axis=1)) < plane_tol
-                    nxt = None
-                    for k, cand in enumerate(adj[cur]):
-                        if cand != prev and inplane[k]:
-                            nxt = cand
-                            break
-                    if nxt is None or len(cyc) > max_len:
-                        ok = False
-                        break
-                    if nxt == a:
-                        break
-                    if nxt in cyc:
-                        ok = False
-                        break
-                    cyc.append(nxt)
-                if ok and len(cyc) >= 3:
-                    key = frozenset(cyc)
-                    if key not in found:
-                        found.add(key)
-                        faces.append(cyc)
-                    m = len(cyc)
-                    for k in range(m):
-                        x, y, z = cyc[k], cyc[(k + 1) % m], cyc[(k + 2) % m]
-                        walked.add((x, y, z))
-                        walked.add((z, y, x))
+    key3 = (starts[:, 0] * n + starts[:, 1]) * n + starts[:, 2]
+    step = 1024
+    for r in range(0, len(starts), step):
+        k = key3[r:r + step]
+        todo = np.fromiter((int(x) not in walked for x in k), bool, len(k))
+        S, kt = starts[r:r + step][todo], k[todo]
+        for t, cyc in _walks(V, nb, S, plane_tol, max_len):
+            if int(kt[t]) in walked:
+                continue
+            fs = frozenset(cyc)
+            if fs not in found:
+                found.add(fs)
+                faces.append(cyc)
+            m = len(cyc)
+            for j in range(m):
+                x, y, z = cyc[j], cyc[(j + 1) % m], cyc[(j + 2) % m]
+                walked.add((x * n + y) * n + z)
+                walked.add((z * n + y) * n + x)
     return faces
 
 
-# the fixed random pair _is_boundary_face completes a face's plane with: the
+def _walks(V: np.ndarray, nb: np.ndarray, S: np.ndarray, plane_tol: float,
+           max_len: int) -> list[tuple[int, list[int]]]:
+    """The walks of `_planar_cycles` from starts `S` (T × 3, rows a, b, c),
+    all a step at a time: (t, cycle) for each start t whose walk closes,
+    in the order of `S`. A start whose first two edges are collinear has
+    no plane and no walk; a walk fails at a vertex with no next step, on
+    meeting itself anywhere but at a, or once it is past `max_len`
+    corners."""
+    T = len(S)
+    a = S[:, 0]
+    e1 = V[S[:, 1]] - V[a]
+    e1 = e1 / np.sqrt((e1 * e1).sum(axis=1))[:, None]
+    w = V[S[:, 2]] - V[S[:, 1]]
+    w2 = w - (w * e1).sum(axis=1)[:, None] * e1
+    nw = np.sqrt((w2 * w2).sum(axis=1))
+    live = np.flatnonzero(nw >= plane_tol)
+    e2 = np.zeros_like(e1)
+    e2[live] = w2[live] / nw[live, None]
+    cyc = np.full((T, max_len + 2), -1, np.int64)
+    cyc[:, :3] = S
+    L = np.full(T, 3, np.int64)
+    closed = np.zeros(T, bool)
+    act = live
+    while len(act):
+        La = L[act]
+        prev, cur = cyc[act, La - 2], cyc[act, La - 1]
+        cand = nb[cur]
+        D = V[cand] - V[a[act]][:, None, :]
+        u1, u2 = e1[act][:, None, :], e2[act][:, None, :]
+        R = D - (D * u1).sum(axis=2)[:, :, None] * u1 - (D * u2).sum(axis=2)[:, :, None] * u2
+        ok = (cand >= 0) & (cand != prev[:, None]) & (np.sqrt((R * R).sum(axis=2)) < plane_tol)
+        has = ok.any(axis=1)
+        nxt = cand[np.arange(len(act)), ok.argmax(axis=1)]
+        go = has & (La <= max_len)
+        home = go & (nxt == a[act])
+        closed[act[home]] = True
+        go &= ~home
+        seen = ((cyc[act] == nxt[:, None]) & (np.arange(cyc.shape[1]) < La[:, None])).any(axis=1)
+        go &= ~seen
+        act = act[go]
+        cyc[act, L[act]] = nxt[go]
+        L[act] += 1
+    return [(int(t), cyc[t, :L[t]].tolist()) for t in np.flatnonzero(closed)]
+
+
+# the fixed random pair _boundary_mask completes a face's plane with: the
 # same draw on every call, so drawn once
 _COMPLEMENT_SEED = default_rng(1).standard_normal((4, 2))
 
 
-def _is_boundary_face(V: np.ndarray, cyc: list[int], tol: float = 1e-7) -> bool:
-    """Support test: a planar cycle is a true 2-face iff all other vertices,
-    projected into the plane's 2D orthogonal complement, fit in an open
-    half-plane (max angular gap > π). Rejects central cycles — equatorial
-    squares of the 16-cell, central hexagons of the 24-cell — which are real
-    planar edge cycles the 1-skeleton alone cannot tell from faces."""
-    idx = np.asarray(cyc)
+def _boundary_mask(V: np.ndarray, cycles: list[list[int]], tol: float = 1e-7) -> np.ndarray:
+    """Support test, per planar cycle: a cycle is a true 2-face iff all
+    other vertices, projected into the plane's 2D orthogonal complement,
+    fit in an open half-plane (max angular gap > π). Rejects central
+    cycles — equatorial squares of the 16-cell, central hexagons of the
+    24-cell — which are real planar edge cycles the 1-skeleton alone cannot
+    tell from faces. Cycles of one length are tested together, a block at
+    a time."""
+    V = np.asarray(V, dtype=np.float64)
+    n = len(V)
+    out = np.zeros(len(cycles), bool)
+    by_len: dict[int, list[int]] = {}
+    for k, c in enumerate(cycles):
+        by_len.setdefault(len(c), []).append(k)
+    step = max(1, (1 << 18) // max(n, 1))
+    for ks in by_len.values():
+        rows = np.asarray(ks)
+        idx = np.asarray([cycles[k] for k in ks], dtype=np.int64)
+        for r in range(0, len(idx), step):
+            out[rows[r:r + step]] = _support(V, idx[r:r + step], tol)
+    return out
+
+
+def _support(V: np.ndarray, idx: np.ndarray, tol: float) -> np.ndarray:
+    """`_boundary_mask` for cycles `idx` (h × L), all of one length."""
+    h, n = len(idx), len(V)
     P = V[idx]
-    centre = P.mean(axis=0)
-    e1 = P[1] - P[0]
-    e1 = e1 / np.linalg.norm(e1)
-    w = P[2] - P[1]
-    w = w - (w @ e1) * e1
-    e2 = w / np.linalg.norm(w)
-    A = np.stack([e1, e2]).T
-    q_basis, _ = np.linalg.qr(
-        np.hstack([A, _COMPLEMENT_SEED])
-    )
-    o1, o2 = q_basis[:, 2], q_basis[:, 3]
-    mask = np.ones(len(V), bool)
-    mask[idx] = False
-    D = V[mask] - centre
-    q = np.stack([D @ o1, D @ o2], axis=1)
-    r = np.linalg.norm(q, axis=1)
-    q = q[r > tol]
-    if len(q) == 0:
-        return True
-    ang = np.sort(np.arctan2(q[:, 1], q[:, 0]))
-    gaps = np.diff(np.concatenate([ang, [ang[0] + 2 * np.pi]]))
-    return bool(gaps.max() > np.pi + 1e-9)
+    centre = P.mean(axis=1)
+    e1 = P[:, 1] - P[:, 0]
+    e1 = e1 / np.linalg.norm(e1, axis=1)[:, None]
+    w = P[:, 2] - P[:, 1]
+    w = w - (w * e1).sum(axis=1)[:, None] * e1
+    e2 = w / np.linalg.norm(w, axis=1)[:, None]
+    M = np.concatenate([e1[:, :, None], e2[:, :, None],
+                        np.broadcast_to(_COMPLEMENT_SEED, (h, 4, 2))], axis=2)
+    o = np.linalg.qr(M)[0][:, :, 2:]
+    q = (V[None, :, :] - centre[:, None, :]) @ o
+    r = np.sqrt(q[:, :, 0] ** 2 + q[:, :, 1] ** 2)
+    valid = r > tol
+    valid[np.arange(h)[:, None], idx] = False
+    # a vertex left out sorts last, past every angle (each within ±π)
+    ang = np.sort(np.where(valid, np.arctan2(q[:, :, 1], q[:, :, 0]), 4 * np.pi), axis=1)
+    c = valid.sum(axis=1)
+    gaps = np.diff(ang, axis=1)
+    inner = np.where(np.arange(n - 1) < (c - 1)[:, None], gaps, -np.inf)
+    widest = inner.max(axis=1) if n > 1 else np.full(h, -np.inf)
+    last = ang[np.arange(h), np.maximum(c - 1, 0)]
+    wrap = ang[:, 0] + 2 * np.pi - last
+    return (c == 0) | (np.maximum(widest, wrap) > np.pi + 1e-9)
 
 
 def faces(i: int) -> list[list[int]]:
@@ -1823,12 +2173,14 @@ def faces(i: int) -> list[list[int]]:
         return f
     with _lock(i):
         if i not in _face_cache:
-            g = geom(i)
+            g, kept = geom(i), stored
             if "F" in g:
                 _face_cache[i] = [list(c) for c in g["F"]]
+            elif kept is not None:
+                _face_cache[i] = kept.faces(i)
             else:
-                _face_cache[i] = [c for c in _planar_cycles(g)
-                                  if _is_boundary_face(g["V"], c)]
+                cyc = _planar_cycles(g)
+                _face_cache[i] = [c for c, ok in zip(cyc, _boundary_mask(g["V"], cyc)) if ok]
         return _face_cache[i]
 
 
@@ -1915,6 +2267,47 @@ def _tri_cycle(cyc: list[int], V: np.ndarray) -> list[tuple[int, int, int]]:
     return [(cyc[a], cyc[b], cyc[c]) for a, b, c in _ear_clip(xy)]
 
 
+def _convex_planar(V: np.ndarray, F: list[list[int]]) -> np.ndarray:
+    """Per face cycle of `F`, whether `_tri_cycle` would fan it from its
+    first corner as it stands: a triangle, or a convex polygon `_face_xy`
+    keeps on the basis through its first two corners (planar, for one of
+    more than four corners). Faces of one length are tested together;
+    False leaves the face to `_tri_cycle`."""
+    out = np.zeros(len(F), bool)
+    by_len: dict[int, list[int]] = {}
+    for k, c in enumerate(F):
+        by_len.setdefault(len(c), []).append(k)
+    for L, ks in by_len.items():
+        rows = np.asarray(ks)
+        if L == 3:
+            out[rows] = True
+            continue
+        if L < 3:
+            continue
+        P = V[np.asarray([F[k] for k in ks], dtype=np.int64)]
+        c = P.mean(axis=1)
+        e1 = P[:, 0] - c
+        e1 = e1 / np.linalg.norm(e1, axis=1)[:, None]
+        w = P[:, 1] - c
+        w = w - (w * e1).sum(axis=1)[:, None] * e1
+        e2 = w / np.linalg.norm(w, axis=1)[:, None]
+        D = P - c[:, None, :]
+        x = (D * e1[:, None, :]).sum(axis=2)
+        y = (D * e2[:, None, :]).sum(axis=2)
+        flat = np.ones(len(ks), bool)
+        if L > 4:
+            off = D - x[:, :, None] * e1[:, None, :] - y[:, :, None] * e2[:, None, :]
+            flat = (np.abs(off).max(axis=(1, 2))
+                    <= 1e-6 * np.abs(D).max(axis=(1, 2)))
+        xr, yr = np.roll(x, -1, axis=1), np.roll(y, -1, axis=1)
+        area = (x * yr - xr * y).sum(axis=1)
+        y = np.where((area < 0)[:, None], -y, y)
+        yr = np.roll(y, -1, axis=1)
+        turn = (xr - x) * (np.roll(y, -2, axis=1) - y) - (yr - y) * (np.roll(x, -2, axis=1) - x)
+        out[rows] = flat & (turn > -1e-9).all(axis=1)
+    return out
+
+
 _tri_cache: dict[int, np.ndarray] = {}
 
 
@@ -1925,12 +2318,19 @@ def face_triangles(i: int) -> np.ndarray:
     if t is not None:
         return t
     with _lock(i):
-        if i not in _tri_cache:
-            V = geom(i)["V"]
+        kept = stored
+        if i not in _tri_cache and kept is not None:
+            _tri_cache[i] = kept.triangles(i)
+        elif i not in _tri_cache:
+            V = np.asarray(geom(i)["V"], dtype=np.float64)
+            F = faces(i)
+            fan = _convex_planar(V, F)
             tris = []
-            for fi, cyc in enumerate(faces(i)):
-                for a, b, c in _tri_cycle(cyc, V):
-                    tris.append((a, b, c, fi))
+            for fi, cyc in enumerate(F):
+                if fan[fi]:
+                    tris.extend((cyc[0], cyc[k], cyc[k + 1], fi) for k in range(1, len(cyc) - 1))
+                else:
+                    tris.extend((a, b, c, fi) for a, b, c in _tri_cycle(cyc, V))
             _tri_cache[i] = np.asarray(tris, dtype=np.int32).reshape(-1, 4)
         return _tri_cache[i]
 
@@ -1953,7 +2353,8 @@ def face_uvs(i: int) -> np.ndarray:
         return uv
     with _lock(i):
         if i not in _uv_cache:
-            _uv_cache[i] = _face_uvs_build(i)
+            kept = stored
+            _uv_cache[i] = kept.uvs(i) if kept is not None else _face_uvs_build(i)
         return _uv_cache[i]
 
 
@@ -1977,42 +2378,6 @@ def _face_uvs_build(i: int) -> np.ndarray:
     return uv
 
 
-def warm(i: int) -> None:
-    """Fill every per-shape cache the renderer reads for shape i: geom,
-    faces, face_triangles, face_uvs."""
-    face_uvs(i)   # builds geom, faces and face_triangles on the way
-
-
-def warm_order(first: int | None = None) -> list[int]:
-    """Every SHAPES index, `first` (when it is one) moved to the front."""
-    order = list(range(len(SHAPES)))
-    if first is not None and 0 <= first < len(SHAPES):
-        order.remove(first)
-        order.insert(0, first)
-    return order
-
-
-def warm_all(first: int | None = None) -> threading.Thread:
-    """Warm every shape's caches on a background thread, `first` first.
-
-    The first draw of a big shape otherwise builds its faces mid-frame —
-    the rectified 600-cell, the 600-cell, the 120-cell, the Clifford torus
-    each cost a visible stutter on the switch to them. It walks all of
-    SHAPES: the 4-polytopes, the solids, the surfaces and curves, the
-    scenes. A frame that reaches a shape first builds it itself, under the
-    same per-shape lock (see _locks), so nothing is built twice. A daemon,
-    so it never holds up quit."""
-    order = warm_order(first)
-
-    def run() -> None:
-        for i in order:
-            warm(i)
-
-    t = threading.Thread(target=run, name="geometry-warm", daemon=True)
-    t.start()
-    return t
-
-
 def _to3(V: np.ndarray, ang, d4: float):
     """4D rotate, then the 4D→3D perspective divide: (x, y, z, the rotated
     4D points, the divisor). project_h's first half and project3's whole."""
@@ -2024,14 +2389,14 @@ def _to3(V: np.ndarray, ang, d4: float):
 
 def project3(V: np.ndarray, ang, d4: float = 2.6) -> np.ndarray:
     """The (n, 3) cloud the renderer views: rotated in 4D and divided down
-    to 3D, before the camera. What the volume ratio is measured on."""
+    to 3D, before the shape's 3D turn. What the volume ratio is measured on."""
     x, y, z, _, _ = _to3(V, ang, d4)
     return np.stack([x, y, z], axis=1)
 
 
-def _camera(x, y, z, yaw: float, pitch: float):
-    """The 3D camera's turn: yaw about y, then pitch. (x1, y1, z1); the
-    larger z1, the nearer the camera. project_h's middle step."""
+def _turn3(x, y, z, yaw: float, pitch: float):
+    """The shape's 3D turn: yaw about y, then pitch. (x1, y1, z1); the
+    larger z1, the nearer the viewer. project_h's middle step."""
     cy, sy = math.cos(yaw), math.sin(yaw)
     cp, sp = math.cos(pitch), math.sin(pitch)
     x1 = x * cy + z * sy
@@ -2041,13 +2406,22 @@ def _camera(x, y, z, yaw: float, pitch: float):
     return x1, y1, z1
 
 
+def turn_matrix(yaw: float, pitch: float) -> np.ndarray:
+    """`_turn3` — the shape's yaw about y, then pitch — as a 3×3
+    (column vectors), so what is turned on the GPU (a point cloud)
+    turns exactly as the shape's vertices do on the CPU."""
+    e = np.eye(3)
+    x1, y1, z1 = _turn3(e[0], e[1], e[2], yaw, pitch)
+    return np.stack([x1, y1, z1])
+
+
 def view_depth(V: np.ndarray, ang, yaw: float, pitch: float, d4: float = 2.6) -> np.ndarray:
-    """How near each vertex is to the 3D camera, nearer larger: z after the
-    4D divide and the camera's yaw and pitch, the depth the 3D divide
+    """How near each vertex is to the viewer, nearer larger: z after the
+    4D divide and the shape's yaw and pitch, the depth the 3D divide
     reads. What a 3D shape's depth cue reads, as a 4D shape's reads w
     (the depth the 4D divide reads)."""
     x, y, z, _, _ = _to3(V, ang, d4)
-    return _camera(x, y, z, yaw, pitch)[2]
+    return _turn3(x, y, z, yaw, pitch)[2]
 
 
 def project_h(
@@ -2063,7 +2437,7 @@ def project_h(
     perspective-correct across that face.
     """
     x, y, z, v, div4 = _to3(V, ang, d4)
-    x1, y1, z1 = _camera(x, y, z, yaw, pitch)
+    x1, y1, z1 = _turn3(x, y, z, yaw, pitch)
     div3 = CAM3 - z1 * 0.9
     k2 = CAM3 / div3
     scale = min(w, h) * 0.30
@@ -2072,19 +2446,19 @@ def project_h(
     return px, py, v[:, 3].copy(), div4 * div3
 
 
-# ------------------------------------------------------------ the one camera
+# ------------------------------------------------------------ the camera path
 #
-# Plan 26 A2. The renderer's path is no longer project_h: the CPU takes a
-# vertex to 3D (`world_points`: rotate4, the 4D divide, the yaw/pitch
-# turntable) and the GPU takes it on to the clip through two 4×4s — the
-# shape's world transform (`model_matrix`: camera.zoom scales it about the
-# world origin, camera.pan moves it) and the eye (`eye_matrix`: a fixed
-# perspective camera, the `eye.*` params). The default eye IS project_h's
+# The renderer's path is not project_h: the CPU takes a
+# vertex to 3D (`model_points`: rotate4, the 4D divide, the turn of the
+# shape's pose) and the GPU takes it on to the clip through two 4×4s — the
+# rest of the shape's world pose (`posed_model`: its scale about the world
+# origin, its position and the world's offset on it) and the scene's camera (`eye_matrix`:
+# a perspective camera at its pose, `camera.<n>`). The default camera IS project_h's
 # 3D divide: CAM3 − 0.9·z1 is an eye at CAM3 / 0.9 on +z looking at the
 # origin, and min(w, h)·SCALE px per unit at the origin is a field of view
 # across the shorter side with tan(fov / 2) = 1 / (2·SCALE·distance). With
-# the default eye, zoom 1 and pan 0, `eye_project` lands every vertex
-# where project_h puts it (tests/test_camera.py: within a millionth of a
+# the default eye and the identity pose, `eye_project` lands every vertex
+# where project_h puts it (tests/render/test_camera_and_pose.py: within a millionth of a
 # pixel in float64, and the float32 the GPU sees well inside half a pixel);
 # project / project_h stay the parity oracle.
 
@@ -2093,34 +2467,43 @@ EYE_DISTANCE = CAM3 / 0.9            # world units from the eye to the origin
 EYE_FOV = math.degrees(2.0 * math.atan(1.0 / (2.0 * SCALE * EYE_DISTANCE)))   # ≈ 47.6°
 EYE_NEAR = 0.05                      # the eye's clip planes, world units: depth for
 EYE_FAR = 1000.0                     # the scene's depth test, nothing the picture shows
-# a preset/2 file's camera.pan is in logical px; through the default eye a
+# a preset/2 file's shape.1.position is in logical px; through the default eye a
 # px at the origin is min(w, h)·SCALE of a unit, and the reference screen
 # is the 1080p render cap (the projector the party runs on): 324 px a unit
 PAN_REF_PX = SCALE * 1080.0
 
 
-def world_points(V: np.ndarray, ang, yaw: float, pitch: float, d4: float = 2.6):
-    """The CPU's half of the one camera: (P, div4, w) — P (n, 3) the
+def model_points(V: np.ndarray, ang, yaw: float, pitch: float, d4: float = 2.6):
+    """The CPU's half of the camera path: (P, div4, w) — P (n, 3) the
     vertices after the 4D tumble, the 4D divide and the yaw/pitch
     turntable (x right, y up, z toward the eye), in the shape's own units
-    (the unit circumradius), before camera.zoom/pan; div4 the 4D divisor,
+    (the unit circumradius), before shape.1.scale/pan; div4 the 4D divisor,
     which the face shader multiplies into its clip w so the faces' uv
     stays perspective-correct across the 4D divide as well; w the rotated
     4D w, project_h's pd (the depth cue)."""
     x, y, z, v, div4 = _to3(V, ang, d4)
-    x1, y1, z1 = _camera(x, y, z, yaw, pitch)
+    x1, y1, z1 = _turn3(x, y, z, yaw, pitch)
     return np.stack([x1, y1, z1], axis=1), div4, v[:, 3].copy()
 
 
-def turned_depth(i: int, P: np.ndarray, pd: np.ndarray, offset) -> np.ndarray:
-    """`shape_world`'s depth cue `pd` for shape i with the world's offset (a 4×4,
-    `world.World.offset_matrix`) turning it (plan 60, register row 856): a 3D
-    shape's vertices (each 3D layer's, in a scene) cue and sort on their z
-    toward the eye after the offset's turn — what `view_depth` reads, turned; a
-    4D shape's stays its w. The offset's move shifts every depth alike and is
-    left out."""
+def turned_depth(i: int, P: np.ndarray, pd: np.ndarray, offset=None,
+                 back=None) -> np.ndarray:
+    """`shape_model`'s depth cue `pd` for shape i with the world's offset (a 4×4,
+    `world.aligned`; None the identity) turning it, seen by a
+    camera whose back axis is `back` (a world direction, `camera_axes`; None
+    the default camera's +z): a 3D shape's vertices (each 3D layer's, in a
+    scene) cue and sort on their depth toward that camera after the
+    offset's turn — what `view_depth` reads, turned; a 4D shape's stays its
+    w. The offset's move, and the shape's scale and position, shift or
+    scale every depth alike and are left out."""
     g = geom(i)
-    z = np.asarray(P, dtype=np.float64) @ np.asarray(offset, dtype=np.float64)[2, :3]
+    if back is None:
+        axis = np.asarray(offset, dtype=np.float64)[2, :3]
+    else:
+        axis = np.asarray(back, dtype=np.float64)
+        if offset is not None:
+            axis = np.asarray(offset, dtype=np.float64)[:3, :3].T @ axis
+    z = np.asarray(P, dtype=np.float64) @ axis
     out = np.array(pd, dtype=np.float64, copy=True)
     for a, b, j, _ in g.get("layers") or [(0, g["n"], i, 1.0)]:
         if is_3d(j):
@@ -2128,30 +2511,31 @@ def turned_depth(i: int, P: np.ndarray, pd: np.ndarray, offset) -> np.ndarray:
     return out
 
 
-def model_matrix(zoom: float = 1.0, pan=(0.0, 0.0), offset=None) -> np.ndarray:
-    """camera.zoom / camera.pan as the shape's world transform, 4×4
-    (column vectors): scale about the world origin, then move. pan is in
-    world units — the shape's unit circumradius — with pan.y positive
-    *down* the screen, as it always was (so a stored or routed pan keeps
-    its direction): world y is up, so it moves by −pan.y.
-
-    Plan 59: zoom and pan are the shape object's home pose; `offset` (a
-    4×4, `world.World.offset_matrix`) is the world's offset on it, composed
-    as home ∘ offset — in the home's frame, so it turns the shape about its
-    own centre. None (an identity offset) builds the matrix it always did,
-    multiplying by nothing, so every frame of before is byte for byte the same."""
+def posed_model(pose=None, offset=None) -> np.ndarray:
+    """A geometry's world transform as the scene pass takes it, 4×4 (column
+    vectors), from its pose (a `world.Pose`; None the identity): scale
+    about the world origin, then move to its position — not its turn, which
+    the CPU has already given the points (`model_points`, the pose's
+    orientation read as `yaw` and `pitch`) — then `offset`, the world's
+    offset on it in the world's axes about its position (a 4×4,
+    `world.aligned`; None nothing). With no offset the matrix is the
+    pose's scale and position alone, exactly."""
     m = np.eye(4)
-    m[0, 0] = m[1, 1] = m[2, 2] = float(zoom)
-    m[0, 3], m[1, 3] = float(pan[0]), -float(pan[1])
+    if pose is not None:
+        m[0, 0] = m[1, 1] = m[2, 2] = float(pose.scale)
+        m[:3, 3] = np.asarray(pose.position, dtype=np.float64)[:3]
     return m if offset is None else m @ np.asarray(offset, dtype=np.float64)
 
 
-def eye_matrix(w: float, h: float, fov: float = EYE_FOV, distance: float = EYE_DISTANCE,
+def eye_matrix(w: float, h: float, pose=None, fov: float = EYE_FOV,
                near: float = EYE_NEAR, far: float = EYE_FAR) -> np.ndarray:
-    """The eye's view-projection, 4×4 (column vectors): at `distance` on
-    +z looking at the world origin, y up, `fov` degrees across the
-    shorter side of a (w, h) picture (the longer side sees more), OpenGL
-    clip space. The defaults are project_h's divide (module comment)."""
+    """A camera's view-projection, 4×4 (column vectors): the camera at
+    `pose` (a 3D `world.Pose`: where it stands, `position`, and its
+    orientation, `rotation4`, looking down its own −z, y up; None the default
+    camera, `EYE_DISTANCE` on +z looking at the world origin) and its
+    projection, `fov` degrees across the shorter side of a (w, h) picture
+    (the longer side sees more), OpenGL clip space. The default camera is
+    project_h's divide (module comment)."""
     f = 1.0 / math.tan(math.radians(fov) / 2.0)
     aspect = max(float(w), 1e-6) / max(float(h), 1e-6)
     p = np.zeros((4, 4))
@@ -2163,22 +2547,29 @@ def eye_matrix(w: float, h: float, fov: float = EYE_FOV, distance: float = EYE_D
     p[2, 3] = 2.0 * far * near / (near - far)
     p[3, 2] = -1.0
     view = np.eye(4)
-    view[2, 3] = -float(distance)
+    if pose is None:
+        view[2, 3] = -EYE_DISTANCE
+    else:
+        back = np.asarray(pose.rotation4())[:3, :3].T     # the world into the camera's frame
+        view[:3, :3] = back
+        view[:3, 3] = -(back @ np.asarray(pose.position, dtype=np.float64)[:3])
     return p @ view
 
 
 def eye_project(V: np.ndarray, ang, yaw: float, pitch: float, d4: float = 2.6,
-                w: int = 1200, h: int = 800, *, zoom: float = 1.0, pan=(0.0, 0.0),
-                fov: float = EYE_FOV, distance: float = EYE_DISTANCE,
+                w: int = 1200, h: int = 800, *, place=None,
+                fov: float = EYE_FOV, pose=None,
                 dtype=np.float64, offset=None) -> tuple[np.ndarray, np.ndarray]:
-    """(px, py) in logical pixels, y down, through the one camera: what
+    """(px, py) in logical pixels, y down, through a camera (`fov`, `pose`): what
     the scene's vertex shader computes (`render.FACE_VS`, `LINE_VS`), on
-    the CPU. `dtype=np.float32` does the GPU's arithmetic (positions and
-    the matrix in float32). With the default eye, zoom 1 and pan 0 it is
-    project_h's (px, py). `offset`: the world's offset on the shape (plan 59,
-    `model_matrix`)."""
-    P, _, _ = world_points(V, ang, yaw, pitch, d4)
-    mvp = (eye_matrix(w, h, fov, distance) @ model_matrix(zoom, pan, offset)).astype(dtype)
+    the CPU, the points turned by `yaw` and `pitch` and placed by `place`
+    (the shape's `world.Pose`: its scale and position, `posed_model`; None
+    the identity) and `offset` (the world's offset on it, `world.aligned`).
+    `pose` and `fov` are the camera's. `dtype=np.float32` does the GPU's
+    arithmetic (positions and the matrix in float32). With the default eye
+    and no place it is project_h's (px, py)."""
+    P, _, _ = model_points(V, ang, yaw, pitch, d4)
+    mvp = (eye_matrix(w, h, pose, fov) @ posed_model(place, offset)).astype(dtype)
     q = np.concatenate([P, np.ones((len(P), 1))], axis=1).astype(dtype)
     c = q @ mvp.T
     nx, ny = c[:, 0] / c[:, 3], c[:, 1] / c[:, 3]
@@ -2193,71 +2584,111 @@ def px_per_unit(w: float, h: float, fov: float = EYE_FOV,
     return min(float(w), float(h)) / 2.0 / math.tan(math.radians(fov) / 2.0) / float(distance)
 
 
+def camera_axes(pose=None) -> tuple[np.ndarray, np.ndarray]:
+    """Where a camera stands and how it is turned: (its position (3,), the
+    3×3 whose columns are its right, up and back axes in the world). It
+    looks down its own −z, so the back axis points from what it sees toward
+    it. `pose` a 3D `world.Pose`; None the default camera (`EYE_DISTANCE` on
+    +z, unturned: the identity's axes)."""
+    if pose is None:
+        return np.array([0.0, 0.0, EYE_DISTANCE]), np.eye(3)
+    return (np.asarray(pose.position, dtype=np.float64)[:3].copy(),
+            np.asarray(pose.rotation4(), dtype=np.float64)[:3, :3].copy())
+
+
+def origin_depth(pose=None) -> float:
+    """How far in front of a camera at `pose` (`camera_axes`) the world
+    origin is, along its view axis: an orbit's distance for a camera that
+    orbits the origin, `EYE_DISTANCE` for the default one. Never below
+    `EYE_NEAR` (a camera level with the origin, or past it)."""
+    at, axes = camera_axes(pose)
+    return max(float(at @ axes[:, 2]), EYE_NEAR)
+
+
+def camera_px_per_unit(w: float, h: float, pose=None, fov: float = EYE_FOV) -> float:
+    """`px_per_unit` through a camera at `pose` and `fov` (`camera_axes`):
+    logical px a world unit spans at the world origin's depth before it
+    (`origin_depth`). The default camera's is `px_per_unit`'s, bit for bit."""
+    return px_per_unit(w, h, fov, origin_depth(pose))
+
+
 def pan_px_to_world(px: float) -> float:
-    """A preset/2 file's camera.pan (logical px) in world units, through
+    """A preset/2 file's shape.1.position (logical px) in world units, through
     the default eye at the reference screen (`PAN_REF_PX`): the shape's
     centre lands where it did on that screen."""
     return float(px) / PAN_REF_PX
-def shape_view(
-    i: int, ang, yaw: float, pitch: float, d4: float = 2.6, w: int = 1200, h: int = 800,
-    flat: bool = False, body=None,
-) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """What the renderer draws shape i at: project_h's (px, py, pd, wc) at
-    the shape's own angles (view_angles), with pd its depth cue — w for a
-    4D shape, the depth toward the 3D camera for a 3D one (view_depth). A
-    4D shape is turned to `body` first (ViewState.body: a 4×4 turn, None
-    for none), then by its angles; `flat` is the 3D switch holding it. A
-    scene (Shape.layers) projects each layer at its own angles: its
-    shape's, times its spin."""
+@functools.cache
+def spin_keys(i: int) -> tuple[tuple[float, bool], ...]:
+    """The ways shape i is drawn, as the spin keeps a turn for each
+    (`view.ShapeState.spins`): (the fraction of the shape's turn, whether
+    the part is 3D) — one shape's (1.0, 3D or not), a compound shape's one
+    per distinct layer (its `Layer.spin`, its shape's dims)."""
+    layers = SHAPES[i].layers
+    if not layers:
+        return ((1.0, is_3d(i)),)
+    return tuple(dict.fromkeys((float(L.spin), is_3d(shape_index(L.shape))) for L in layers))
+
+
+def turned_points(V: np.ndarray, spin, turn=None, d4: float = 2.6):
+    """`model_points` by matrices: (P, div4, w) — `V` turned by the 4×4
+    `spin` (column vectors), divided down to 3D by the 4D eye at `d4`, then
+    turned by the 3×3 `turn` (the pose's orientation; None none)."""
+    v = np.asarray(V, dtype=np.float64) @ np.asarray(spin, dtype=np.float64).T
+    div4 = d4 - v[:, 3]
+    k = d4 / div4
+    P = v[:, :3] * k[:, None]
+    if turn is not None:
+        P = P @ np.asarray(turn, dtype=np.float64).T
+    return P, div4, v[:, 3].copy()
+
+
+def _parts(i: int):
     g = geom(i)
-    out = [np.empty(g["n"]) for _ in range(4)]
-    for a, b, j, spin in g.get("layers") or [(0, g["n"], i, 1.0)]:
-        la = view_angles(j, ang, flat)
-        if spin != 1.0:
-            la = [float(x) * spin for x in la]
-        V = g["V"][a:b] if "layers" in g else g["V"]
-        if body is not None and not is_3d(j):
-            V = V @ np.asarray(body).T
-        px, py, pd, wc = project_h(V, la, yaw, pitch, d4=d4, w=w, h=h)
-        if is_3d(j):
-            # its w is 0 at every angle, so the depth cue (pd: fade, width,
-            # draw order) would sit flat at its dimmest; it cues on its
-            # depth toward the 3D camera (yaw and pitch included, so a
-            # camera turned round never puts the far side on top), as a 4D
-            # shape cues on its depth toward the 4D eye
-            pd = view_depth(V, la, yaw, pitch, d4=d4)
-        if "layers" not in g:
-            return px, py, pd, wc
-        for k, arr in enumerate((px, py, pd, wc)):
-            out[k][a:b] = arr
-    return out[0], out[1], out[2], out[3]
+    for a, b, j, f in g.get("layers") or [(0, g["n"], i, 1.0)]:
+        yield a, b, j, f, (g["V"][a:b] if "layers" in g else g["V"])
 
 
-def shape_world(
-    i: int, ang, yaw: float, pitch: float, d4: float = 2.6, flat: bool = False, body=None,
-) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """shape_view in the one camera (plan 26 A2): world_points' (P, div4,
-    pd) for shape i — what the renderer draws — at the shape's own angles,
-    the same rules as shape_view: a 4D shape turned to `body` first, `flat`
-    the 3D switch holding it, a 3D shape cueing on its depth toward the 3D
-    camera, a scene's layers each at its own angles × its spin."""
+def shape_model(i: int, spin, turn=None, d4: float = 2.6
+                ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """What the renderer draws shape i at, on the camera path: (P, div4, pd)
+    as `turned_points` gives them, each part turned by `spin(f, flat)` (a
+    4×4: the shape's spin for the fraction `f` of its turn a compound
+    shape's layer takes, `flat` a 3D part: `view.ShapeState.spin_matrix`)
+    and then by `turn`, the pose's orientation (3×3; None none). pd is the
+    depth cue: w for a 4D part; for a 3D part, whose w is 0 at every turn,
+    its depth toward the viewer (z after the turn, so a shape turned round
+    never puts the far side on top)."""
     g = geom(i)
     n = g["n"]
     P, div4, pd = np.empty((n, 3)), np.empty(n), np.empty(n)
-    for a, b, j, spin in g.get("layers") or [(0, n, i, 1.0)]:
-        la = view_angles(j, ang, flat)
-        if spin != 1.0:
-            la = [float(x) * spin for x in la]
-        V = g["V"][a:b] if "layers" in g else g["V"]
-        if body is not None and not is_3d(j):
-            V = V @ np.asarray(body).T
-        Pj, dj, wj = world_points(V, la, yaw, pitch, d4=d4)
+    for a, b, j, f, V in _parts(i):
+        Pj, dj, wj = turned_points(V, spin(f, is_3d(j)), turn, d4)
         if is_3d(j):
-            wj = view_depth(V, la, yaw, pitch, d4=d4)   # as shape_view's depth cue
+            wj = Pj[:, 2].copy()
         if "layers" not in g:
             return Pj, dj, wj
         P[a:b], div4[a:b], pd[a:b] = Pj, dj, wj
     return P, div4, pd
+
+
+def shape_screen(i: int, spin, turn=None, d4: float = 2.6, w: int = 1200, h: int = 800
+               ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """`shape_model` through project_h's 3D divide: (px, py, pd, wc) in
+    logical pixels of a (w, h) picture, wc the two divisors' product."""
+    P, div4, pd = shape_model(i, spin, turn, d4)
+    div3 = CAM3 - P[:, 2] * 0.9
+    k2 = CAM3 / div3
+    scale = min(w, h) * 0.30
+    return w / 2 + P[:, 0] * k2 * scale, h / 2 - P[:, 1] * k2 * scale, pd, div4 * div3
+
+
+def angles_spin(ang):
+    """A `shape_model` spin of plane angles `ang`: every part at
+    `rot_matrix` of its fraction of them, a 3D part's W planes left out
+    (`drawn_angles`) — the angle form's turn, for tools and tests that pose
+    a shape by angles."""
+    return lambda f, flat: rot_matrix([float(a) * f for a in
+                                       (list(ang[:3]) + [0.0] * 3 if flat else ang)])
 
 
 # ----------------------------------------------------------- volume ratio
@@ -2265,7 +2696,7 @@ def shape_world(
 # How much volume a shape keeps on screen: the projected 3D cloud's
 # smallest singular value over its largest (centred). 1 is a ball, 0 a
 # plane or a line. tools/turntable.py sweeps it through the W planes,
-# tests/test_shapes4d.py gates the 4D shapes on it.
+# tests/render/test_shapes.py gates the 4D shapes on it.
 
 # the floor a 4D shape keeps through a full turn of each W plane. The 18
 # polytopes' worst case — from rest and from generic poses, which 2000
@@ -2311,7 +2742,7 @@ def _sweep(i: int, plane: str, steps: int, pose, d4: float, measure) -> np.ndarr
     for k in range(steps):
         ang = list(base)
         ang[p] = 2 * math.pi * k / steps
-        out[k] = measure(V, project3(V, view_angles(i, ang), d4))
+        out[k] = measure(V, project3(V, drawn_angles(i, ang), d4))
     return out
 
 
@@ -2319,7 +2750,7 @@ def sweep_ratios(i: int, plane: str, steps: int = 72, pose=None,
                  d4: float = 2.6) -> np.ndarray:
     """volume_ratio of shape i at each of `steps` angles round one full
     turn of `plane`, the other planes held at `pose` (0 when None). Drawn
-    as the renderer draws it, through view_angles."""
+    as the renderer draws it, through drawn_angles."""
     return _sweep(i, plane, steps, pose, d4, lambda V, P: volume_ratio(P))
 
 

@@ -1,0 +1,7 @@
+the engine runs: pid 9958
+control: ipc://~/.hyperspace/control/cmd.sock
+log: ~/.hyperspace/control/engine.log
+clients: 2
+  panel (panel) on deck 1 · on air
+  panel.2 (panel) on deck 1 · on air
+panel: its own process, pid 9965, up 11 s

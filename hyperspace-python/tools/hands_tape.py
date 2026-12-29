@@ -6,18 +6,17 @@
     uv run python tools/hands_tape.py synth tests/fixtures/hands/synthetic.json
     uv run python tools/hands_tape.py styles tests/fixtures/hands/synthetic.json
 
-`record` needs the camera: it opens the tracker in `[hands] mode` (or
---mode) and keeps every frame for --seconds — features, confidence and
+`record` needs the camera: it opens the tracker in this Mac's Leap `mode`
+(``devices.leap`` in machine.json; or --mode) and keeps every frame for --seconds — features, confidence and
 the full skeleton of each hand — as JSON (hyperspace/hands/tape.py).
 Move both hands through the box, open and closed, in and out of it.
-Everyone else replays it: `[hands] tape = "<path>"` in config.toml plays
-it in the app instead of the camera (with `enabled = true`), and the
-tests replay every tape under tests/fixtures/hands/.
+The tests replay every tape under tests/fixtures/hands/. The app plays
+none: the Leap is not detected, so no hands run (DEBT `leap-not-listed`).
 
 `info` prints what a tape holds; `shots` renders it offscreen through
 the ghost hands over a running scene, a PNG every --every frames;
 `synth` writes a tape of the synthetic hands the tests use (no camera);
-`styles` renders the five `ghost.style`s side by side from a tape, the
+`styles` renders the five `hands.1.style`s side by side from a tape, the
 ghost alone on black, at two moments (--at, seconds into the tape).
 """
 
@@ -28,7 +27,9 @@ import sys
 from collections.abc import Iterable
 from pathlib import Path
 
+from hyperspace.ghost import OneTracker
 from hyperspace.hands import tape
+from hyperspace.view import SHAPE, ShapeState
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -39,7 +40,7 @@ def main() -> None:
     rec = sub.add_parser("record", help="record from the camera")
     rec.add_argument("path", type=Path)
     rec.add_argument("--seconds", type=float, default=5.0)
-    rec.add_argument("--mode", help="desktop | screentop | hmd (default: [hands] mode)")
+    rec.add_argument("--mode", help="desktop | screentop | hmd (default: devices.leap's mode)")
     rec.add_argument("--cues", help="pose names, comma-separated: each is called in turn, "
                                     "held --hold seconds, and its span kept in the tape")
     rec.add_argument("--hold", type=float, default=3.0, help="seconds a cue is held")
@@ -69,15 +70,15 @@ def main() -> None:
 
 
 def _record(args) -> None:
-    from hyperspace import config
+    from hyperspace import devicesettings, library
     from hyperspace.hands.core import LeapSource
 
-    mode = args.mode or config.load()["hands"]["mode"]
+    mode = args.mode or devicesettings.settings(library.home(), devicesettings.LEAP).get("mode", "desktop")
     try:
         src = LeapSource(mode)
     except ImportError as e:
         raise SystemExit(f"{e} — the Ultraleap bindings aren't installed; "
-                         "see Install in docs/plans/08-hands.md") from e
+                         "see The Ultraleap hands in docs/SETUP.md") from e
     src.connecting.join(5.0)
     if args.cues:
         t = _cued(src, [c.strip() for c in args.cues.split(",") if c.strip()], args, mode)
@@ -103,9 +104,8 @@ def _thinned(frames: list[dict], fps: float, keep_at: Iterable[float] = ()) -> l
     `keep_at` are times that must survive whatever the spacing says: a
     cue's bounds, both of them. Thinning across the whole tape could drop
     either, and a tape is replayed by taking the last frame at or before
-    a time (`hands.tape.TapeSource`), so a cue's own `t0` landed on the
-    pose before it (review of #449) and its `t1` on a frame it no longer
-    held (review of #450 — 53 of 60 cue lengths lost an end). A kept time
+    a time (`hands.tape.TapeSource`), so a cue's own `t0` would land on the
+    pose before it and its `t1` on a frame it no longer held. A kept time
     also restarts the spacing, so no cue is thinned against its
     neighbour.
     """
@@ -193,10 +193,10 @@ def _shots(args) -> None:
     from PIL import Image
 
     from hyperspace.fx import FxState
-    from hyperspace.graphmigrate import wiring_of
     from hyperspace.hands import HandSettings, HandsIO
     from hyperspace.render import Renderer
     from hyperspace.view import ViewState
+    from tools.migration.graphmigrate import wiring_of
 
     w, h = (int(v) for v in args.size.split("x"))
     clock = _Clock()
@@ -205,12 +205,13 @@ def _shots(args) -> None:
     ctx = moderngl.create_context(standalone=True)
     fx = FxState()
     for name in filter(None, args.fx.split(",")):
-        fx.values[name]["on"] = True
+        fx.values[f"{name}.1"]["on"] = True
     r = Renderer(ctx, fx=fx)
-    r.wiring = wiring_of(fx)  # plan 33 R23: its run as a load lands it
-    r.ghost.state.on, r.ghost.source = True, io
+    r.wiring = wiring_of(fx)  # its run as a load lands it
+    r.ghost_of("hands.1").state.on, r.hands_devices = True, OneTracker(io)
     fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((w, h))])
-    s = ViewState(ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25, faces=True)
+    s = ViewState(nodes={SHAPE: ShapeState.at(ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4,
+                                              pitch=0.25, faces=True)})
     args.out.mkdir(parents=True, exist_ok=True)
     n = int(io.source.length * 60)
     for k in range(n):
@@ -229,7 +230,8 @@ def _shots(args) -> None:
 
 def _styles(args) -> None:
     """A sheet: a column per style, a row per moment, the ghost alone on
-    black at full opacity — what the hands' layer holds, no scene."""
+    black at full opacity — the hands drawn solid with nothing else in the
+    scene (`Ghost.draw_solid`)."""
     import moderngl
     import numpy as np
     from PIL import Image, ImageDraw
@@ -240,31 +242,32 @@ def _styles(args) -> None:
     w, h = (int(v) for v in args.size.split("x"))
     moments = [float(v) for v in args.at.split(",")]
     ctx = moderngl.create_context(standalone=True)
-    fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((w, h), 4)])
+    fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((w, h), 4)],
+                          depth_attachment=ctx.depth_renderbuffer((w, h)))
     pad, head, top = 10, 24, 34
     sheet = Image.new("RGB", (pad + len(G.STYLES) * (w + pad), top + len(moments) * (head + h + pad)),
                       (18, 18, 22))
     d = ImageDraw.Draw(sheet)
     title, small = G._font(17), G._font(14)
-    d.text((pad, 8), f"ghost.style — the five styles from the same poses ({args.path.name}, "
+    d.text((pad, 8), f"hands.1.style — the five styles from the same poses ({args.path.name}, "
            "offscreen, the ghost alone on black)", fill=(225, 225, 230), font=title)
     for row, at in enumerate(moments):
         clock = _Clock()
         io = HandsIO(HandSettings.from_config({}), {"out": "", "tape": str(args.path)},
                      clock=clock)
         gh = G.Ghost(ctx)
-        gh.state.on, gh.state.alpha, gh.source = True, 1.0, io
+        gh.state.on, gh.source = True, io
         for k in range(int(at * 60) + 1):           # the tape played up to `at`: fades settle
             clock.t = k / 60
             io.poll(1 / 60)
-            gh.layer((w, h), clock.t)
+            now = gh.settle(clock.t, w / h)
         open_ = {p.side: G.openness(p) for p in (gh.poses(clock.t, w / h) or ([],))[0]}
         for col, name in enumerate(G.STYLES):
             gh.state.style = col
             fbo.use()
             ctx.viewport = (0, 0, w, h)
-            ctx.clear(0.0, 0.0, 0.0, 1.0)
-            gh.draw(fbo, (0, 0, w, h), clock.t)
+            ctx.clear(0.0, 0.0, 0.0, 1.0, depth=1.0)
+            gh.draw_solid(now)
             img = np.frombuffer(fbo.read(components=3), np.uint8).reshape(h, w, 3)[::-1]
             x, y = pad + col * (w + pad), top + row * (head + h + pad)
             sides = " · ".join(f"{s} open {o:.2f}" for s, o in sorted(open_.items()))

@@ -46,6 +46,8 @@ N_CANON = max(CANON.values()) + 1                # a decoded pad's button list l
 
 # what a pad may have beyond the Xbox's face
 CAPS = ("touch", "motion", "back", "fn", "light", "rumble", "triggers", "players", "mic")
+# the light bar by the pad's place, as a PlayStation colours its pads
+PLAYER_LIGHTS = ((0, 0, 255), (255, 0, 0), (0, 255, 0), (255, 0, 255), (0, 255, 255))
 OUTPUT_CAPS = frozenset({"light", "rumble", "triggers", "players", "mic"})
 
 SONY_VID = 0x054C
@@ -71,13 +73,13 @@ class Model:
     caps: frozenset[str] = frozenset()
     glyphs: dict[str, str] = field(default_factory=dict)
     controls: frozenset[str] | None = None
-    # a pad's own controls (the owner, 2026-11-04): (control, param, op, value)
+    # a pad's own controls: (control, param, op, value)
     # rows that stand in for every table row on that control, whichever table
     # is loaded (a controller is generic, with extensions by model)
     layout: tuple[tuple[str, str, str, float], ...] = ()
     # the totem's reset is a row of `layout`, and its sticks and triggers have
-    # no camera job but the one the totem leaves (a Joy-Con's). Apart from
-    # `layout`: having rows of its own says nothing of the camera job
+    # no steering job but the one the totem leaves (a Joy-Con's). Apart from
+    # `layout`: having rows of its own says nothing of the steering job
     totem_layout: bool = False
 
     def has(self, cap: str) -> bool:
@@ -102,7 +104,7 @@ _SONY_GLYPHS = {
 }
 _SONY_OUT = frozenset({"touch", "motion", "light", "rumble", "triggers", "players", "mic"})
 
-# A single Joy-Con (plan 43) is held like a Wii Remote — face up, the stick
+# A single Joy-Con is held like a Wii Remote — face up, the stick
 # under the thumb, pointing where the hand points — and is first of all
 # its six-axis sensor. What it has reads by position: its one stick is the
 # left stick (``axis:LX`` / ``LY``, its click ``pad:LSTICK``); the (L)'s
@@ -115,21 +117,27 @@ _SONY_OUT = frozenset({"touch", "motion", "light", "rumble", "triggers", "player
 # — no light bar, no trigger resistance, no mic light.
 _JOYCON_CAPS = frozenset({"motion", "back", "rumble", "players"})
 _JOYCON_COMMON = frozenset({"LX", "LY", "LSTICK", "S", "E", "W", "N", "LP", "RP"})
-# the Joy-Con's own layout (the owner, 2026-11-04): SL / SR the shape in every
+# the Joy-Con's own layout: SL / SR the shape in every
 # mode, the stick's click the view's reset; − (+ on the R) the totem's reset,
-# capture (HOME on the R) the totem on and off; L (R) holds the base chase
-# (register row 724). ZL (ZR) is free
-_JOYCON_ROWS = (("LP", "view.shape", "step", -1.0), ("RP", "view.shape", "step", 1.0),
-                ("LSTICK", "camera.reset", "fire", 1.0))
+# capture (HOME on the R) the totem on and off; L (R) holds the base chase.
+# ZL (ZR) is free
+_JOYCON_ROWS = (("LP", "shape.1.form", "step", -1.0), ("RP", "shape.1.form", "step", 1.0),
+                ("LSTICK", "shape.1.reset", "fire", 1.0))
 _JOYCON_L_LAYOUT = (*_JOYCON_ROWS, ("VIEW", "totem.reset", "fire", 1.0),
                     ("SHARE", "totem.on", "toggle", 1.0),
                     ("LB", "deck.chase", "momentary", 1.0))
 _JOYCON_R_LAYOUT = (*_JOYCON_ROWS, ("MENU", "totem.reset", "fire", 1.0),
                     ("GUIDE", "totem.on", "toggle", 1.0),
                     ("RB", "deck.chase", "momentary", 1.0))
-# hold-to-save is the Edge's alone (row 724): "the controller Dylan will be
-# using for VJ-style setups"
-_EDGE_LAYOUT = (("MENU", "preset.save_new", "hold", 1.0),)
+# Create, held, starts the recording on every Sony pad (a brush does
+# nothing) and, while it records, a press stops it, so Create is not the
+# base chase there. Hold-to-save is the
+# Edge's alone; its two back buttons and its two Fn buttons each hold the
+# base chase, as BACK does on a pad with no layout: a tap keeps what the pad
+# is pushing, a hold goes on keeping it
+_SONY_LAYOUT = (("VIEW", "record.on", "hold", 1.0),)
+_EDGE_LAYOUT = (*_SONY_LAYOUT, ("MENU", "preset.save_new", "hold", 1.0),
+                *((c, "deck.chase", "momentary", 1.0) for c in ("LP", "RP", "LFN", "RFN")))
 _JOYCON_L_GLYPHS = {
     "S": "↓", "E": "→", "W": "←", "N": "↑", "LB": "L", "LT": "ZL", "LP": "SL", "RP": "SR",
     "VIEW": "−", "SHARE": "◉", "LSTICK": "L3",
@@ -148,7 +156,7 @@ MODELS: dict[str, Model] = {m.id: m for m in (
     Model("xbox", "Xbox pad", "xbox", "glfw", ((MICROSOFT_VID, 0),)),
     Model("x360", "wired Xbox 360 pad", "xbox", "usb"),
     Model("dualsense", "DualSense", "sony", "hid", ((SONY_VID, 0x0CE6),),
-          _SONY_OUT, {**_SONY_GLYPHS}),
+          _SONY_OUT, {**_SONY_GLYPHS}, None, _SONY_LAYOUT),
     Model("edge", "DualSense Edge", "sony", "hid", ((SONY_VID, 0x0DF2),),
           _SONY_OUT | {"back", "fn"}, {**_SONY_GLYPHS}, None, _EDGE_LAYOUT),
     Model("joycon-l", "Joy-Con (L)", "nintendo", "hid", ((NINTENDO_VID, 0x2006),),
@@ -163,7 +171,7 @@ MODELS: dict[str, Model] = {m.id: m for m in (
     # (both sticks, a D-pad): the codec reads it; no hand has checked one
     Model("procon", "Pro Controller", "nintendo", "hid", ((NINTENDO_VID, 0x2009),),
           frozenset({"motion", "rumble", "players"}), {**_PRO_GLYPHS}),
-    # any other GLFW pad: read with the Xbox map, as every pad was before plan 42
+    # any other GLFW pad: read with the Xbox map, as the default
     Model("generic", "gamepad", "generic", "glfw"),
 )}
 SONY_IDS = {pid for m in MODELS.values() if m.family == "sony" for _, pid in m.ids}
@@ -174,7 +182,7 @@ for _m in MODELS.values():
         for _vid, _pid in _m.ids:
             HID_IDS.setdefault(_vid, set()).add(_pid)
 
-# Plan 56: the controls anyone reads as one degree of freedom with two poles,
+# The controls anyone reads as one degree of freedom with two poles,
 # (+ pole, − pole), up and right high as on a stick. The order is the lanes'
 # order on every pad, so it only grows at the end (`natural_pairs` says which
 # a model has). A single Joy-Con's four arrows are the face, so they are here
@@ -183,14 +191,16 @@ PAIRS: tuple[tuple[str, str], ...] = (
     ("N", "S"), ("E", "W"),
 )
 _POLE_CAP = {"LP": "back", "RP": "back", "LFN": "fn", "RFN": "fn"}
-# plan 57 (row 545, FQ7): the four-button cluster and the D-pad are each north, south, east and
+# the four-button cluster and the D-pad are each north, south, east and
 # west on every pad, since every pad is orientable. A row says which by its scheme (`pad:N`,
-# `hat:N`); a control's own name needs one more word for the D-pad, `hat.N` (row 836)
+# `hat:N`); a control's own name needs one more word for the D-pad, `hat.N`
 HAT_PREFIX = "hat."
 HAT_NAMES = frozenset(f"{HAT_PREFIX}{d}" for d in "NESW")
 HAT_WORDS = {"N": "up", "E": "right", "S": "down", "W": "left"}     # what a person reads
 FACE_WORDS = {"N": "north", "E": "east", "S": "south", "W": "west"}  # what a person reads
-# a face button's letter where the model prints none of its own: the Xbox pad's (row 552)
+# between a pair's two controls in its address, ``pair:hat.N/hat.S``
+PAIR_SEP = "/"
+# a face button's letter where the model prints none of its own: the Xbox pad's
 XBOX_FACE = {"S": "A", "E": "B", "W": "X", "N": "Y"}
 
 
@@ -209,7 +219,7 @@ def pole_name(source: str) -> str:
 
 def control_free(model: Model | None, name: str, skip=frozenset()) -> bool:
     """May the discrete control `name` be a pole on `model` right now? The one
-    question plan 56 asks, wherever a pair is offered, counted or read: not
+    question asked wherever a pair is offered, counted or read: not
     while something else holds it, `skip` (sources, as `Router.pad`'s: the
     totem's), nor a control the pad's own layout holds."""
     return pole_source(name) not in skip and not any(row[0] == name for row in getattr(model, "layout", ()))
@@ -235,6 +245,16 @@ def pair_label(model: Model | None, pos: str, neg: str) -> str:
             return f"D-pad {HAT_WORDS[n[-1]]}"
         return glyph(model, n, XBOX_FACE.get(n, n))
     return f"{one(pos)} / {one(neg)}"
+
+
+def pair_of(addr: str) -> tuple[str, str] | None:
+    """The two controls a pair's address names (``hat.N/hat.S`` →
+    ``("hat.N", "hat.S")``), or None unless two different controls a pad
+    can have."""
+    pos, sep, neg = addr.partition(PAIR_SEP)
+    if sep and pos != neg and all(n in HAT_NAMES or n in CANON for n in (pos, neg)):
+        return pos, neg
+    return None
 
 
 SPECS_WORDS = ("any",) + tuple(MODELS) + tuple(sorted({m.family for m in MODELS.values()}))
@@ -281,6 +301,25 @@ def parse_spec(spec) -> str | None:
     return None
 
 
+def shown_model(pad):
+    """The model the on-screen pad draws: the one read now, else the one
+    the entry's ``controller =`` names, else None (the Xbox face)."""
+    m = getattr(pad, "model", None) if getattr(pad, "on", False) else None
+    if is_model(m):
+        return m
+    spec = parse_spec(getattr(pad, "controller", "any") or "any")
+    return MODELS.get(spec) if spec else None
+
+
+def nintendo_kind(model_id: str) -> str:
+    """"l", "r" or "pro" for a Nintendo model id."""
+    if model_id == "joycon-r":
+        return "r"
+    if model_id == "procon":
+        return "pro"
+    return "l"
+
+
 def matches(spec: str | None, model: Model, vid: int | None = None,
             pid: int | None = None) -> bool:
     """May a pad entry with ``controller = spec`` read this controller?
@@ -310,13 +349,16 @@ def may_be_hid(spec: str | None) -> bool:
     return any(s.startswith(f"{vid:04x}:") for vid in HID_IDS)
 
 
-may_be_sony = may_be_hid       # plan 42's name, for a module loaded before plan 43
+may_be_sony = may_be_hid       # the Sony-only name, kept as an alias
 
 
-def glfw_ids(guid: str | None) -> tuple[int | None, int | None]:
+def glfw_ids(guid: str | bytes | None) -> tuple[int | None, int | None]:
     """(vendor, product) from a GLFW joystick GUID — SDL's layout: bus
     (LE16) 0000, vendor (LE16) 0000, product (LE16) 0000, version … —
-    or (None, None) for a GUID that does not carry them."""
+    or (None, None) for a GUID that does not carry them. GLFW hands the
+    GUID over as bytes; a str is read the same."""
+    if isinstance(guid, bytes):
+        guid = guid.decode("ascii", "replace")
     if not isinstance(guid, str) or len(guid) < 20:
         return None, None
     try:
@@ -330,7 +372,7 @@ def glfw_ids(guid: str | None) -> tuple[int | None, int | None]:
 def glyph_name(source: str) -> str:
     """The name `glyph` looks a source up by: a button's or axis's own (``pad:N`` → ``N``),
     a hat's with `HAT_PREFIX` (``hat:N`` → ``hat.N``), so the D-pad's north never reads as
-    the face's north button (plan 57 §7b)."""
+    the face's north button."""
     scheme, _, rest = source.partition(":")
     return f"{HAT_PREFIX}{rest}" if scheme.partition("@")[0] == "hat" else rest
 

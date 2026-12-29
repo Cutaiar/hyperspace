@@ -5,8 +5,7 @@ from __future__ import annotations
 from typing import Protocol
 
 from .frame import MediaFrame
-
-READY, FETCHING, MISSING, LOST = "ready", "fetching", "missing", "lost"
+from .spec import FETCHING, LOST, MISSING, READY  # noqa: F401 — read as source.READY
 
 
 def error(why: str) -> str:
@@ -23,7 +22,7 @@ class Latest:
     def __init__(self):
         self._f: MediaFrame | None = None
 
-    def put(self, f: MediaFrame) -> None:
+    def put(self, f: MediaFrame | None) -> None:
         self._f = f
 
     def get(self) -> MediaFrame | None:
@@ -37,7 +36,7 @@ class Source(Protocol):
     MediaFrame | None`, called only on the frame thread by the renderer
     (Syphon's `textureName()` needs the GL thread); sources without it are
     read with `latest()`. A video source also carries `audio`, a
-    `video.Soundtrack` (plan 45): its track in memory, following the same
+    `video.Soundtrack`: its track in memory, following the same
     `want`, read by sample position; a source without the attribute has
     no sound."""
 

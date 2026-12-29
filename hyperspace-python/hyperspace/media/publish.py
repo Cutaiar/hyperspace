@@ -1,4 +1,4 @@
-"""Out (plan 32 T9): a render output published to Resolume or
+"""Out: a render output published to Resolume or
 TouchDesigner — over Syphon on this Mac, over NDI to another machine.
 
 An output's ``syphon = "<name>"`` / ``ndi = "<name>"`` (config.py) give it
@@ -9,20 +9,23 @@ publisher: ``<kind> out <name> — <fps> fps, readback <ms> ms``.
 
 - **Syphon** (`SyphonOut`): the texture itself is handed to a Syphon
   server made once with the render context current; Syphon shares it
-  with the client app on the GPU — no readback, ~0.3 ms at 1080p
-  (m0-findings §1). It runs on the frame thread, which owns the context.
+  with the client app on the GPU — no readback. It runs on the frame
+  thread, which owns the context. Syphon copies the texture in a context
+  of its own that shares ours, which sees only what ours has flushed, so
+  the frame's drawing is flushed first (`glFlush`): without it a server
+  sends the picture as an earlier flush left it.
 - **NDI** (`NdiOut`): NDI takes host memory, so the picture is read back
   — asynchronously, through two pixel-pack buffers taken in turn: this
   frame's texture is read into one (a GPU command, no wait) and the
   other, filled a frame ago and long finished, is copied out for the
   sender. The send runs on the publisher's own thread,
-  ``media-ndi-out-<name>``: cyndilib's `write_video` releases the GIL
-  (the spike), so the frame thread never waits on the network. While the
+  ``media-ndi-out-<name>``: cyndilib's `write_video` releases the GIL,
+  so the frame thread never waits on the network. While the
   sender is still busy with the last frame, this one is dropped, never
   queued.
 
 Neither library is imported until a publisher of its kind is made (the
-app's boundary, tests/test_app_boundary.py). A publisher never raises
+app's boundary, tests/host/test_boundary.py). A publisher never raises
 into the frame: what goes wrong — on the frame thread, on the sender's,
 or in the renderer's copy for it (`fail`) — is its `status` (``error:
 …``, `media.source.error`), said once on stderr and in its `notes` (the
@@ -31,6 +34,8 @@ was sent for `RATE_S`, so a stalled publisher never reads as live."""
 
 from __future__ import annotations
 
+import importlib.util
+import socket
 import sys
 import threading
 import time
@@ -39,7 +44,9 @@ from typing import Protocol
 
 import numpy as np
 
+from .. import machinestore
 from . import live, pool
+from . import syphon as syphon_in
 from .source import error
 
 NDI_RATE = Fraction(60, 1)    # the frame rate an NDI sender announces (the loop's)
@@ -132,9 +139,13 @@ class SyphonOut(_Out):
     def __init__(self, name: str, ctx, clock=time.monotonic):
         super().__init__(name, ctx, clock)
         self._srv = None
+        self._uuid = ""
         try:
             syphon = live.need("syphon")
+            self._pool = live.need("objc").autorelease_pool
             self._srv = syphon.SyphonOpenGLServer(name)
+            self._uuid = _uuid_of(self._srv)
+            syphon_in.ours(self._uuid)        # its port is this process's: never swept
         except Exception as e:  # noqa: BLE001 — a publisher must not stop the launch
             self._failed(e)
 
@@ -143,7 +154,11 @@ class SyphonOut(_Out):
         if srv is None or tex is None:
             return
         try:
-            srv.publish_frame_texture(int(tex.glo), size=tuple(int(v) for v in tex.size))
+            from OpenGL import GL  # syphon-python's
+
+            GL.glFlush()
+            with self._pool():      # Syphon's messages to its clients: the frame thread's own pool is never drained
+                srv.publish_frame_texture(int(tex.glo), size=tuple(int(v) for v in tex.size))
         except Exception as e:  # noqa: BLE001 — said, and tried again next frame
             self._failed(e)
             return
@@ -152,8 +167,17 @@ class SyphonOut(_Out):
 
     def close(self) -> None:
         srv, self._srv = self._srv, None
+        syphon_in.ours(getattr(self, "_uuid", ""), publishing=False)
         if srv is not None:
             live._quiet(srv.stop)
+
+
+def _uuid_of(srv) -> str:
+    """The uuid Syphon lists server `srv` under ("" where it says none)."""
+    try:
+        return str(srv.server_description.uuid or "")
+    except Exception:  # noqa: BLE001 — a server that says no description: not kept from the sweeps
+        return ""
 
 
 def _ndi_sender(name: str, size: tuple[int, int]):
@@ -196,12 +220,11 @@ class NdiOut(_Out):
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._fault = ""
-        if make_sender is None:
-            try:
-                live.need("cyndilib")           # imported here, once: never on the frame thread
-            except Exception as e:  # noqa: BLE001 — a publisher must not stop the launch
-                self._fault = live._said(e)
-                self._failed(e)
+        if make_sender is None and not live.installed("cyndilib"):
+            # imported by the sender's thread (`_ndi_sender`), never here on the frame thread
+            e = live.Fault("cyndilib not installed")
+            self._fault = live._said(e)
+            self._failed(e)
 
     # ---- the frame thread
 
@@ -271,6 +294,9 @@ class NdiOut(_Out):
                     snd.write_video(flat)
                     self.status = "sending"
                     self._rate.tick()
+                except live.Fault as e:   # the library will not import: said, and no frame sent again
+                    self._fault = live._said(e)
+                    self._failed(e)
                 except Exception as e:  # noqa: BLE001 — said; the next frame tries again
                     self._failed(e)
                     if snd is not None:
@@ -311,6 +337,21 @@ def lines(slots) -> list[str]:
     return [line(p) for sl in slots or () for p in getattr(sl, "publishers", None) or ()]
 
 
+def rows(slots) -> list[dict]:
+    """`lines` as data, every output's publishers in order: ``kind``,
+    ``name``, ``fps``, ``readback_ms`` and ``error`` (its status while it
+    is one, else "")."""
+    out = []
+    for sl in slots or ():
+        for p in getattr(sl, "publishers", None) or ():
+            bad = str(p.status).startswith("error")
+            out.append({"kind": str(p.kind), "name": str(p.name),
+                        "fps": 0.0 if bad else float(p.fps),
+                        "readback_ms": 0.0 if bad else float(p.readback_ms),
+                        "error": str(p.status) if bad else ""})
+    return out
+
+
 def open_for(slot, ctx, makers=None, notes: list | None = None) -> list:
     """`slot`'s publishers, one per name its config gives (`syphon` then
     `ndi`), made with `ctx` current, saying their failures in `notes`.
@@ -333,3 +374,189 @@ def close_all(slots) -> None:
     for sl in slots or ():
         for p in getattr(sl, "publishers", None) or ():
             live._quiet(p.close)
+
+
+# ---- NDI and Syphon out while the app runs
+#
+# An output's NDI sender can be turned on and off while the app runs (MEDIA
+# ▸ Live, "Send over NDI"): the panel asks (`ask_ndi`), the frame takes the
+# ask with the render context current (`take_ask`, from `app._draw_render`).
+# Its Syphon server likewise (`ask_syphon`, the control API's `send_syphon`),
+# this Mac's choice kept as `SYPHON_CHOSEN` in the store's ``output``
+# namespace (`machinestore`), standing over its `syphon` at the next launch
+# (`apply_syphon`).
+# What this Mac chose is kept in its store, ``<home>/machine.json``'s
+# ``publish`` namespace (``{"ndi": {"<output>": "<sender name>"}}``) — this
+# Mac's alone, never the library's, so each Mac's choice is its own — and
+# stands over the output namespace's `ndi` at the next launch (`apply_here`).
+# A publish-only output keeps that namespace's word: it is drawn only for
+# what that gives it.
+
+NDI_KEY = "ndi"            # the `publish` namespace's key: output number → sender name
+SYPHON_CHOSEN = "syphon_chosen"   # the store's output.syphon_chosen: output number → name ("" off)
+
+
+def machine_name() -> str:
+    """This Mac's short network name ("Dans-MacBook-Pro"), "hyperspace" with none."""
+    return socket.gethostname().split(".")[0].strip() or "hyperspace"
+
+
+def default_syphon_name(n: int) -> str:
+    """The Syphon server name an output gets when it is turned on while the app runs."""
+    return f"Hyperspace out {n}"
+
+
+def default_ndi_name(n: int) -> str:
+    """The sender name an output gets when it is turned on from the panel:
+    the Mac's name in it, so the other Mac's list says whose picture it is
+    (`ndi:<Mac> out 1`) and two Macs never send one name."""
+    return f"{machine_name()} out {n}"
+
+
+def load_here(home) -> dict[int, str]:
+    """Output number → NDI sender name ("" = off), as this Mac last chose;
+    {} with none, or with one that will not read."""
+    if home is None:
+        return {}
+    ndi = machinestore.read(home, machinestore.PUBLISH).get(NDI_KEY)
+    if not isinstance(ndi, dict):
+        return {}
+    return {int(k): v for k, v in ndi.items() if str(k).isdigit() and isinstance(v, str)}
+
+
+def save_here(home, chosen: dict[int, str]) -> None:
+    """`chosen` into this Mac's store, whole; a write that fails is said on
+    stderr and costs only the memory (`machinestore.keep`)."""
+    machinestore.keep(home, machinestore.PUBLISH,
+                      {NDI_KEY: {str(k): v for k, v in sorted(chosen.items())}})
+
+
+def apply_here(slots, here: dict[int, str]) -> None:
+    """At launch, before the publishers open: this Mac's choice over the
+    config's, for each output the panel may ask for (`can_ask`)."""
+    for sl in slots or ():
+        if sl.n in here and can_ask(sl):
+            sl.ndi = here[sl.n]
+
+
+def can_ask(slot) -> bool:
+    """An output the panel may turn NDI on and off for: one with a window."""
+    return not slot.publish_only
+
+
+def ndi_of(slot) -> str:
+    """The name `slot` sends (or is about to send) over NDI, "" for none."""
+    asked = getattr(slot, "ndi_asked", None)
+    return asked if asked is not None else slot.ndi
+
+
+def ask_ndi(slot, on: bool, home=None, slots=None) -> str:
+    """Ask for `slot`'s NDI sender on or off; the next frame makes it so.
+    With `home`, this Mac's store is written on the pool (never the asking
+    thread), with every output of `slots` as it now stands. The name it
+    will send under ("" = off)."""
+    if not can_ask(slot):
+        return slot.ndi
+    name = (ndi_of(slot) or default_ndi_name(slot.n)) if on else ""
+    slot.ndi_asked = name
+    if home is not None:
+        chosen = {sl.n: ndi_of(sl) for sl in (slots or (slot,)) if can_ask(sl)}
+        pool.submit(save_here, home, chosen)
+    return name
+
+
+SYPHON_LIB = "syphon"
+NO_SYPHON = "Syphon is missing here: it runs on macOS, with the syphon-python package"
+
+
+def syphon_missing() -> str:
+    """Why no Syphon server can be made on this machine, "" when one can: its
+    library looked for, not imported."""
+    try:
+        found = importlib.util.find_spec(SYPHON_LIB) is not None
+    except (ImportError, ValueError):
+        found = False
+    return "" if found else NO_SYPHON
+
+
+def syphon_of(slot) -> str:
+    """The name `slot` publishes (or is about to) over Syphon, "" for none."""
+    asked = getattr(slot, "syphon_asked", None)
+    return asked if asked is not None else slot.syphon
+
+
+def ask_syphon(slot, on: bool, home=None, slots=None) -> str:
+    """Ask for `slot`'s Syphon server on or off; the next frame makes it so.
+    With `home`, this Mac's choice is written to its store on the pool (never
+    the asking thread), every output of `slots` as it now stands. The name it
+    will publish under ("" = off)."""
+    if not can_ask(slot):
+        return slot.syphon
+    name = (syphon_of(slot) or default_syphon_name(slot.n)) if on else ""
+    slot.syphon_asked = name
+    if home is not None:
+        chosen = {str(sl.n): syphon_of(sl) for sl in (slots or (slot,)) if can_ask(sl)}
+        pool.submit(machinestore.keep, home, machinestore.OUTPUT, {SYPHON_CHOSEN: chosen})
+    return name
+
+
+def load_syphon(home) -> dict[int, str]:
+    """Output number → Syphon name ("" = off), as this Mac last chose; {} with none."""
+    if home is None:
+        return {}
+    raw = machinestore.read(home, machinestore.OUTPUT).get(SYPHON_CHOSEN)
+    if not isinstance(raw, dict):
+        return {}
+    return {int(k): v for k, v in raw.items() if str(k).isdigit() and isinstance(v, str)}
+
+
+def apply_syphon(slots, chosen: dict[int, str]) -> None:
+    """At launch, before the publishers open: this Mac's Syphon choice over the
+    output namespace's, for each output a client may ask for (`can_ask`)."""
+    for sl in slots or ():
+        if sl.n in chosen and can_ask(sl):
+            sl.syphon = chosen[sl.n]
+
+
+def asked(slot) -> bool:
+    """An ask for `slot` waits for the frame."""
+    return getattr(slot, "ndi_asked", None) is not None or getattr(slot, "syphon_asked", None) is not None
+
+
+def take_ask(slot, ctx, make_tap, notes: list | None = None, make_ndi=None,
+             make_syphon=None) -> bool:
+    """The asks for `slot`, carried out — on the frame, with `ctx` (the render
+    context) current: its NDI sender and its Syphon server each closed or made
+    (by `make_ndi(name, ctx)`, `NdiOut` by default; `make_syphon`, `SyphonOut`).
+    A window with publishers gets a tap (`make_tap(ctx)`); one left with none
+    frees its tap. True when there was an ask."""
+    made = {"ndi": make_ndi or NdiOut, "syphon": make_syphon or SyphonOut}
+    wants = {kind: getattr(slot, f"{kind}_asked", None) for kind in made}
+    if all(w is None for w in wants.values()):
+        return False
+    keep = list(slot.publishers)
+    for kind, want in wants.items():
+        if want is None:
+            continue
+        setattr(slot, f"{kind}_asked", None)
+        kept = []
+        for p in keep:
+            if p.kind == kind and p.name != want:
+                live._quiet(p.close)
+            else:
+                kept.append(p)
+        if want and not any(p.kind == kind for p in kept):
+            p = made[kind](want, ctx)
+            if notes is not None and hasattr(p, "notes"):
+                p.notes = notes
+            kept.append(p)
+        keep = kept
+        setattr(slot, kind, want)
+    slot.publishers = keep
+    if not slot.publish_only:
+        if keep and slot.tap is None:
+            slot.tap = make_tap(ctx)
+        elif not keep and slot.tap is not None:
+            live._quiet(slot.tap.release)
+            slot.tap = None
+    return True

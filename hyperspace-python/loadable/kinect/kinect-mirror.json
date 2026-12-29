@@ -1,0 +1,312 @@
+{
+ "schema": "hyperspace.loadable/28",
+ "name": "kinect-mirror",
+ "note": "Stand 1 to 3 m from the Kinect. Look (switch select) 1 is everything; 2 you as a cloud of points around the tesseract, the picture bent by your depth; 3 a window cut to your body; 4 neon outlines that trail; 5 the raw depth. Channel B slot 2 puts the colour camera on the faces (colors = true); Cloud colours tints the points with it. Bass fattens the points, mids bend harder, treble spins the hue.",
+ "values": {
+  "switch.1.select": 1,
+  "shape.1.form": 3,
+  "shape.1.faces": true,
+  "shape.1.points": false,
+  "shape.1.speed": 0.2,
+  "shape.1.scale": 1.1,
+  "shape.1.face_map": 0,
+  "cloud.1.size": 1.5,
+  "cloud.1.scale": 0.8,
+  "cloud.1.bright": 0.9,
+  "cloud.1.colors": false,
+  "channel.a.fit": 0,
+  "channel.b.fit": 0,
+  "channel.b.slot": 0,
+  "matte.1.from": 0,
+  "matte.1.key": 0.1,
+  "matte.1.soft": 0.04,
+  "matte.1.feather": 3.0,
+  "edges.1.on": true,
+  "edges.1.threshold": 0.04,
+  "edges.1.glow": 2.0,
+  "edges.1.colour": 0,
+  "zoomblur.1.on": true,
+  "fade.1.on": true,
+  "fade.1.level": 0.86,
+  "plasma.1.on": true,
+  "plasma.1.level": 0.6,
+  "plasma.1.scale": 5.0,
+  "tofield.1.on": true,
+  "tofield.1.read": 0,
+  "tofield.1.about": 1,
+  "displace.1.on": true,
+  "displace.1.amount": 0.08,
+  "hueturn.1.on": true,
+  "hueturn.1.paint": 1.0,
+  "line.1.on": true,
+  "line.1.angle": 0.7853981633974483,
+  "line.1.scale": 1.4142135623730951,
+  "line.1.out": 0,
+  "rings.1.on": true,
+  "rings.1.scale": 2.0,
+  "rings.1.out": 0,
+  "scale.1.on": true,
+  "scale.1.mul": 0.5,
+  "scale.1.offset": 0.0,
+  "scale.2.on": true,
+  "scale.2.mul": 0.5,
+  "scale.2.offset": 0.0,
+  "combine.1.on": true,
+  "combine.1.how": 0,
+  "scale.3.on": true,
+  "scale.3.mul": 0.8,
+  "scale.3.offset": 0.0
+ },
+ "routes": [
+  {
+   "source": "lane@analyzer:0",
+   "target": "cloud.1.size",
+   "op": "push",
+   "value": 0.3
+  },
+  {
+   "source": "lane@analyzer:2",
+   "target": "displace.1.amount",
+   "op": "push",
+   "value": 0.2
+  },
+  {
+   "source": "lane@analyzer:4",
+   "target": "hueturn.1.speed",
+   "op": "push",
+   "value": 0.2
+  },
+  {
+   "source": "lane@analyzer:1",
+   "target": "shape.1.rate.XW",
+   "op": "push",
+   "value": 0.0625,
+   "scale": "band.analyzer.gain"
+  },
+  {
+   "source": "lane@analyzer:3",
+   "target": "shape.1.rate.YW",
+   "op": "push",
+   "value": -0.0625,
+   "scale": "band.analyzer.gain"
+  }
+ ],
+ "macros": {},
+ "units": {
+  "fx.depth": "taper"
+ },
+ "media": {
+  "channels": {
+   "a": [
+    "kinect:kinect-360/depth"
+   ],
+   "b": [
+    "kinect:kinect-360/depth",
+    "kinect:kinect-360/color"
+   ]
+  }
+ },
+ "graph": {
+  "frame": "wired",
+  "nodes": [
+   {
+    "kind": "hands"
+   },
+   {
+    "kind": "matte"
+   },
+   {
+    "kind": "cut"
+   },
+   {
+    "kind": "delay"
+   },
+   {
+    "kind": "composite"
+   },
+   {
+    "kind": "composite",
+    "instance": 2
+   },
+   {
+    "kind": "composite",
+    "instance": 3
+   },
+   {
+    "kind": "switch"
+   },
+   {
+    "kind": "effect",
+    "file": "line"
+   },
+   {
+    "kind": "effect",
+    "file": "rings"
+   },
+   {
+    "kind": "effect",
+    "file": "scale"
+   },
+   {
+    "kind": "effect",
+    "file": "scale",
+    "instance": 2
+   },
+   {
+    "kind": "effect",
+    "file": "combine"
+   },
+   {
+    "kind": "effect",
+    "file": "scale",
+    "instance": 3
+   },
+   {
+    "kind": "cloud",
+    "device": "kinect-360"
+   },
+   {
+    "kind": "camera"
+   }
+  ],
+  "wires": [
+   {
+    "from": "camera.1",
+    "to": "scene.camera"
+   },
+   {
+    "from": "cloud.1",
+    "to": "scene.geometry"
+   },
+   {
+    "from": "line.1.slot.1",
+    "to": "scale.1.slot.1.image"
+   },
+   {
+    "from": "rings.1.slot.1",
+    "to": "scale.2.slot.1.image"
+   },
+   {
+    "from": "scale.1.slot.1",
+    "to": "combine.1.slot.1.image"
+   },
+   {
+    "from": "scale.2.slot.1",
+    "to": "combine.1.slot.1.field"
+   },
+   {
+    "from": "combine.1.slot.1",
+    "to": "scale.3.slot.1.image"
+   },
+   {
+    "from": "scale.3.slot.1",
+    "to": "hueturn.1.turn",
+    "depth": 360.0
+   },
+   {
+    "from": "shape.1",
+    "to": "scene.geometry"
+   },
+   {
+    "from": "channel.b",
+    "to": "shape.1.faces"
+   },
+   {
+    "from": "channel.a",
+    "to": "edges.1.slot.1.image"
+   },
+   {
+    "from": "edges.1.slot.1",
+    "to": "hueturn.1.slot.1.image"
+   },
+   {
+    "from": "hueturn.1.slot.1",
+    "to": "composite.1.over"
+   },
+   {
+    "from": "composite.1",
+    "to": "delay.1.image"
+   },
+   {
+    "from": "delay.1",
+    "to": "zoomblur.1.slot.1.image"
+   },
+   {
+    "from": "zoomblur.1.slot.1",
+    "to": "fade.1.slot.1.image"
+   },
+   {
+    "from": "fade.1.slot.1",
+    "to": "composite.1.under"
+   },
+   {
+    "from": "channel.a",
+    "to": "plasma.1.slot.1.image"
+   },
+   {
+    "from": "plasma.1.slot.1",
+    "to": "cut.1.image"
+   },
+   {
+    "from": "channel.a",
+    "to": "matte.1.image"
+   },
+   {
+    "from": "matte.1",
+    "to": "cut.1.mask"
+   },
+   {
+    "from": "cut.1",
+    "to": "composite.2.over"
+   },
+   {
+    "from": "composite.1",
+    "to": "composite.2.under"
+   },
+   {
+    "from": "channel.a",
+    "to": "tofield.1.slot.1.image"
+   },
+   {
+    "from": "tofield.1.slot.1",
+    "to": "displace.1.slot.1.field"
+   },
+   {
+    "from": "scene",
+    "to": "displace.1.slot.1.image"
+   },
+   {
+    "from": "displace.1.slot.1",
+    "to": "composite.3.over"
+   },
+   {
+    "from": "composite.2",
+    "to": "composite.3.under"
+   },
+   {
+    "from": "composite.3",
+    "to": "switch.1.in1"
+   },
+   {
+    "from": "displace.1.slot.1",
+    "to": "switch.1.in2"
+   },
+   {
+    "from": "cut.1",
+    "to": "switch.1.in3"
+   },
+   {
+    "from": "composite.1",
+    "to": "switch.1.in4"
+   },
+   {
+    "from": "channel.a",
+    "to": "switch.1.in5"
+   },
+   {
+    "from": "switch.1",
+    "to": "output.all.image"
+   }
+  ]
+ }
+}
