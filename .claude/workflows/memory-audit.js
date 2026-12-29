@@ -76,9 +76,9 @@ for (let i = 0; i < audited.length; i += BATCH) batches.push(audited.slice(i, i 
 const challenged = (await parallel(batches.map((b, i) => () => run(
   `Challenge a batch of finished memory audits. ${PROC}
 
-You did not do these audits. For each claim marked stale, covered, outside or owner, ask: would a person or agent with only the repository now make a mistake this memory would have prevented? Check the named place for each covered claim that states a rule, trap or decision. Overturn a verdict only with evidence from the code; then act on the new verdict as the procedure says. Pure run history needs no check. Act on a claim the audit left out too, and return it under missed. Read the memory itself (${A.dir}/<name>) wherever the claim list looks thinner than the memory could be.
+You did not do these audits. For each claim marked stale, covered, outside or owner, ask: would a person or agent with only the repository now make a mistake this memory would have prevented? Check the named place for each covered claim that states a rule, trap or decision. Overturn a verdict only with evidence from the code; then act on the new verdict as the procedure says. Pure run history needs no check. Claims marked aligned are listed only so you know they are done: another agent reviews those edits. Act on a claim that is not in the list at all, and return it under missed. Read the memory itself (${A.dir}/<name>) wherever the claim list looks thinner than the memory could be.
 
-${JSON.stringify(b.map(a => ({ memory: a.memory, claims: a.claims.filter(c => c.verdict !== 'aligned') })))}`,
+${JSON.stringify(b.map(a => ({ memory: a.memory, claims: a.claims })))}`,
   { phase: 'Challenge', label: `challenge ${i + 1}/${batches.length}`, schema: CHALLENGED },
 )))).filter(Boolean)
 if (challenged.length < batches.length) log(`${batches.length - challenged.length} challenge batches did not finish`)
