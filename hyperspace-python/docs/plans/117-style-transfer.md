@@ -301,6 +301,19 @@ The scene and the falling mud stay readable for all 72 frames, and the dense mid
 laid on rather than grown, in one furry texture; places whose piece has no clear arm leave pale flat patches; shimmer, 10 to 13 a frame where
 the footage has under 5. These settings are not yet run on the ferns, where an earlier form of them was much milder than the full repaint.
 
+**The control suits the base** [T: the same 72 frames of the crane, controls out of the engine]. A spiral on a built scene looks stuck on. The Sierpinski
+tetrahedron (`frac_dive` 0.7, `frac_detail` 0.45, almost no turn) becomes trusswork that ties into the crane and barge and stays legible to the last
+frame. The Vicsek cross is boxier but its large pieces blur into slabs; the Menger sponge gives posts and beams, faintly; nested squares repeat
+the stamped look. What a control drawn in lines needs:
+
+- *Lines made into struts:* the nearer, brighter lines only, widened to 1/36 of the piece. Dense detail fills into plates.
+- *The control's own flow carries the picture,* not an assumed zoom: a shape with depth moves by parallax. Agreement between maps a frame
+  apart rose from 0.1 to 0.7 to 0.8, along with less detail and a slower dive. At 0.1 the struts were gone within four frames.
+- *The prompt names the control's geometry:* "everything built from triangular trusses and struts, triangles inside ever smaller triangles".
+
+Faults: shimmer is worse than the spirals', 19 to 23 a frame where the footage has under 5 (theirs 10 to 13); struts look like weathered timber
+and are part transparent over the trees.
+
 Footage with a fast camera needs places found again as they leave the frame; people need a mask that holds them to the footage. Neither is built.
 weak. So live use is open again, and recorded or baked use comes first. Not tested: motion, and speed on any GPU. No training is needed.
 
