@@ -120,10 +120,12 @@ STATUSES = ("connected", "lost", "off")     # …and "error: <why>"
 # fed by the LFOs, the envelopes and the sequencer, not a device (an
 # analyzer is a device: its lanes are ``lane@<id>``)
 BUILTIN_SCHEMES = ("lfo", "env", "seq")
+# the tempo clock's lanes (`modspec.CLOCK_SCHEME`, restated)
+CLOCK_SCHEME = "clock"
 # the schemes no device feeds, which `wants` never names — the
-# built-in lanes, the modifiers' outputs (modifiers.SCHEME, restated: this
+# built-in lanes, the clock's, the modifiers' outputs (modifiers.SCHEME, restated: this
 # module imports nothing of the app at its top) and the keyboard
-NO_DEVICE_SCHEMES = (*BUILTIN_SCHEMES, "mod", "key")
+NO_DEVICE_SCHEMES = (*BUILTIN_SCHEMES, CLOCK_SCHEME, "mod", "key")
 # a role-less row's role when no listed device publishes its scheme: the
 # meta controller's usual name for the kind behind it; a
 # scheme not here is a role of its own (an OSC device's scheme is its

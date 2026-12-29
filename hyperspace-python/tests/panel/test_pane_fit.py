@@ -40,6 +40,7 @@ from hyperspace import (
 from hyperspace.analyzer import N_MAX
 from hyperspace.app import CONTROL_SIZE
 from hyperspace.library import LOADABLE, NO_PRESETS
+from hyperspace.listening import Tag
 from hyperspace.players import Duty
 from hyperspace.playlist import Entry, Playing, Playlist
 from hyperspace.ui import PAGE_KEYS
@@ -53,6 +54,7 @@ FRACTAL_CONTROLS = ("shape.1.frac_detail", "shape.1.frac_far", "shape.1.frac_nea
                     "shape.1.frac_top")
 SECTION_CASES = [pytest.param(k, None, id=k) for k in ui_pane.KEYS if k != "selection"] + [
     pytest.param("hands", "grip open", id="hands with the grip open whole"),
+    pytest.param("routing", "listening", id="routing with params that listen"),
 ]
 # the shape's panel on a polytope with many copies on a lattice (every copies row), and on each
 # fractal (its section)
@@ -92,6 +94,9 @@ def test_every_section_stays_inside_the_pane_at_every_layout(tmp_path, monkeypat
         if variant == "grip open":
             r.reg["grip.on"].set(True)
             r.reg["grip.inertia"].set(True)
+        if variant == "listening":
+            r.router.table.set_tags([Tag("shape.1.bright", "audio:bass"), Tag("shape.1.position.x", "tempo"),
+                                     Tag("a.param.this.build.lacks", "audio")])
         d = _focus_rig(r, monkeypatch, layout)
         r.panel.go_page(PAGE_KEYS.index(key))
         d.run(d.wait(4))

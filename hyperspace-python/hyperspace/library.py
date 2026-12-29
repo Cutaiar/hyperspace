@@ -133,7 +133,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from . import filewatch, libraryspec, machinestore, metastore, undo
+from . import filewatch, libraryspec, listening, machinestore, metastore, undo
 from . import patches as patchdoc
 from . import schema as schemawords
 from .graphmodel import LayoutMap
@@ -873,6 +873,7 @@ class MetaState:  # DEBT: meta-state-in-an-install-files-shape
         self.osc: dict[str, dict] = {}
         self.midi_out: dict[str, dict] = {}
         self.clouds: dict[str, dict] = {}     # the recorded point clouds by role
+        self.inputs = listening.Inputs()      # the named inputs listening tags match against
         self.active = -1          # the slot last loaded, -1 until one is
         self.bank_error = ""
         self._saved: tuple = ([None] * SLOTS, None)   # bank and startup as on disk
@@ -923,6 +924,7 @@ class MetaState:  # DEBT: meta-state-in-an-install-files-shape
                          if isinstance(v, dict)}
         self.clouds = {str(k): dict(v) for k, v in (meta.get("clouds") or {}).items()
                        if isinstance(v, dict)}
+        self.inputs.put(meta.get("inputs"))
 
     def device_entries(self) -> list[dict[str, Any]]:
         """The meta controller's own devices as the registry's entries: the bridge
@@ -969,7 +971,8 @@ class MetaState:  # DEBT: meta-state-in-an-install-files-shape
                 "bridge": copy.deepcopy(getattr(self, "bridge", {})),
                 "osc": copy.deepcopy(getattr(self, "osc", {})),
                 "midi_out": copy.deepcopy(getattr(self, "midi_out", {})),
-                "clouds": copy.deepcopy(getattr(self, "clouds", {}))}
+                "clouds": copy.deepcopy(getattr(self, "clouds", {})),
+                "inputs": dict(self.inputs.pointed)}
 
     @property
     def stem(self) -> str:

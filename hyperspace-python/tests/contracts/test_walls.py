@@ -86,7 +86,7 @@ META_MODULES = _mods(
 # below stands guard over what a patch module takes from them. DEBT: both-layers-modules
 BOTH_LAYERS = _mods("params", "routing", "routing_sources", "library", "undo", "learn",
                     "outputs", "groupwords", "hot_slots", "writes", "libraryspec",
-                    "learnspec", "undospec")
+                    "learnspec", "undospec", "listening")
 # above both: the panel, the edit layer, the control API and the headless tools, which may
 # read either (`dkit`: the panel's component kit, imported by the panel alone, importing nothing of
 # the package's; `browser`: the browser bridge, a process of its own importing none of it;

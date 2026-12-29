@@ -2235,6 +2235,7 @@ def frame(h: Host, now: float, dt: float) -> bool:
         audio = h.audio
         audio.step(dt)
         audio.publish(sources)      # every analyzer's lanes and their names, like every source
+        h.clock.publish(sources)    # the clock's, a pulse a beat and one a bar
         if h.recorder is not None:
             h.recorder.hear(audio)  # this frame's samples of the recording's sound
         if devs is not None:

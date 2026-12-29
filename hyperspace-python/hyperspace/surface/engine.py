@@ -187,7 +187,7 @@ NOT_KIND = {
 
 # the verbs that land no undo step on any stack: a panel's batch of these alone
 # leaves the undo focus where it is
-NO_STEP = ("select", "disarm", "dismiss", "rename", "retap", "open_band", "save_band_patch", "pick", "surface_editor",
+NO_STEP = ("select", "rematch", "disarm", "dismiss", "rename", "retap", "open_band", "save_band_patch", "pick", "surface_editor",
            "crossfade", "point", "patch_out", "keep_layout", *FILE_VERBS, *SOURCE_VERBS)
 
 
@@ -1248,6 +1248,8 @@ class Surface:
                 stacks.add("bins")
             elif cmd.verb in NODE_MODE_VERBS or cmd.verb == "patch_in":   # an edit or a load: a load step
                 stacks.add("graph")
+            elif cmd.verb == "rematch":     # what the inputs fill themselves with is no edit
+                continue
             elif cmd.verb in TABLE_VERBS or cmd.verb in BANK_VERBS:   # the deck's stack
                 stacks.add(getattr(got, "stack", "deck"))     # a sink's: the meta controller's
             elif cmd.verb == "surface":     # the surfaces are the meta controller's
@@ -2112,7 +2114,7 @@ def _result(p: Param, deck: Any) -> dict[str, Any]:
         i = int(_json_value(p))
         out["choice"] = names[i] if 0 <= i < len(names) else None
     table = getattr(deck, "table", None)
-    b = table.owner(p.id) if table is not None else None
+    b = (table.owner(p.id) or table.listener(p.id)) if table is not None else None
     if b is not None:
         out["owner"] = (f"{deck.router.describe(b)}: the base is {p.text()}; "
                         "the performer rides on it")

@@ -296,6 +296,9 @@ class State:
     # then, those it had moved; and what lives beside the shape's placement (`beside`)
     drift: Any = None
     beside: Any = None
+    # the table's listening part: a deck's tags, or the meta controller's
+    # pointed inputs (`deck.MetaRows`); None: not taken
+    listens: Any = None
 
 
 @dataclass
@@ -521,13 +524,18 @@ class Undo:
         """Each bank's membership as a loadable patch holds it: scheme → ids."""
         return {scheme: list(b.doc()) for scheme, b in self._banks().items()}
 
+    def _listens(self):
+        """The table's listening part (`State.listens`); None for a table with none."""
+        doc = getattr(self.table, "listens_doc", None)
+        return doc() if doc is not None else None
+
     def _table_rows(self) -> list:
         """The meta controller's rows, for a table that has them (`deck.MetaRows`);
         none for a deck's, whose `routes` and `desk` are its own."""
         return getattr(self.table, "rows", ())
 
     def _fingerprint(self) -> tuple:
-        """(ids, bases, routes, desk, macros, tag, modifiers, banks, rows, moves, aside) as of now — the cheap
+        """(ids, bases, routes, desk, macros, tag, modifiers, banks, rows, moves, aside, listens) as of now — the cheap
         read `tick` makes every frame. The patch layer is read as the
         table's rows whose `layer` is "preset" (what `table.desk()`
         returns, without asking every row whether it is a MIDI row)."""
@@ -544,7 +552,7 @@ class Undo:
         return (self._ids, tuple(bases), _rows(table.routes()),
                 _rows([b for b in table.bindings if b.layer == "preset"]),
                 _macros(table), self._tag(), self._mods(), self._bank_ids(),
-                _rows(self._table_rows()), self._moves_doc(), self._aside_doc())
+                _rows(self._table_rows()), self._moves_doc(), self._aside_doc(), self._listens())
 
     def _saw(self) -> None:
         """The fingerprint just taken is this stack's now: what was marked by
@@ -577,7 +585,7 @@ class Undo:
         now = [*table.bindings, *rows]
         return (now == self._rowlist and _macros(table) == fp[4] and self._mods() == fp[6]
                 and self._bank_ids() == fp[7] and self._moves_doc() == fp[9]
-                and fp[10:] == (self._aside_doc(),))
+                and fp[10:] == (self._aside_doc(), self._listens()))
 
     def _follows_kept(self, then: State, now) -> bool:
         """Are the follows made since `then` to be kept on a restore to it
@@ -628,7 +636,7 @@ class Undo:
         if isinstance(getattr(settled, "aside", None), dict):
             self._settled = replace(settled, aside={**settled.aside, **moved})
         if len(self._fp) > 10 and isinstance(self._fp[10], dict):
-            self._fp = (*self._fp[:10], {**self._fp[10], **moved})
+            self._fp = (*self._fp[:10], {**self._fp[10], **moved}, *self._fp[11:])
 
     def holds(self, aside) -> None:
         """`aside` is a part of what each step from now holds (see the class): the state as
@@ -693,7 +701,7 @@ class Undo:
                      rows=tuple(replace(b) for b in self._table_rows()),
                      moves=self._moves_doc(), aside=self._aside_doc(),
                      drift={p.id: d for p in self._params() if (d := _drift(p))},
-                     beside=self._beside_take())
+                     beside=self._beside_take(), listens=self._listens())
 
     def _read_lands(self):
         lands = getattr(self.marks, "lands", None)
@@ -1030,6 +1038,8 @@ class Undo:
             parts.append("players")
         if getattr(then, "aside", None) is not None and then.aside != now.aside:
             parts.append(getattr(self.aside, "KEY", "aside"))
+        if getattr(then, "listens", None) is not None and then.listens != now.listens:
+            parts.append(getattr(self.table, "LISTENS", "listening"))
         if then.banks is not None and now.banks is not None:
             banks = self._banks()
             parts += [getattr(banks.get(scheme), "KEY", "") or scheme
@@ -1089,6 +1099,9 @@ class Undo:
             if (getattr(state, "aside", None) is not None and self.aside is not None
                     and self._aside_doc() != state.aside):
                 self.aside.put(state.aside)
+            # 4 3/7. the listening tags, or the inputs they match against
+            if getattr(state, "listens", None) is not None and self._listens() != state.listens:
+                table.set_listens(state.listens)
             # 4½. the modifiers and their params
             if state.modifiers is not None and not alike(self._mods(), state.modifiers):
                 table.set_modifiers(state.modifiers, reg)

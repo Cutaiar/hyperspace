@@ -1,6 +1,6 @@
 """The modulators' and the clock's words: each one's param group, the LFO's
 syncs and rest, an envelope's modes, stages and stage-time range, the
-sequencer's lane envelopes, and the clock's meters.
+sequencer's lane envelopes, and the clock's meters and lanes.
 
 A leaf of the standard library: what the modulators (`lfo`, `envelope`,
 `sequencer`) and the clock (`tempo`) run by and what the panel draws by."""
@@ -9,6 +9,7 @@ from __future__ import annotations
 
 # the LFOs: `lfo.<n>.*`
 LFO_GROUP = "lfo"
+CLOCK_SCHEME = "clock"     # the tempo clock's lanes (`tempo.Clock.publish`), every deck's
 LFO_SYNCS = ["Hz", "4 bars", "2 bars", "1 bar", "1/2", "1/4", "1/8", "1/16"]
 LFO_REST = 0.5
 

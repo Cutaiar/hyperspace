@@ -74,7 +74,7 @@ import math
 import time
 from typing import Protocol
 
-from .modspec import METERS, TEMPO_GROUP
+from .modspec import CLOCK_SCHEME, METERS, TEMPO_GROUP
 
 GAP = 2.0                # s between taps that starts a new burst
 TAPS = 8                 # the BPM is the mean of the burst's last this many
@@ -165,6 +165,16 @@ class Daw:
         if beat is not None:
             beat += (now - at) * bpm / 60.0
         return bpm, beat, meter
+
+
+PULSES = ("beat", "bar")             # the clock's lanes, by name
+_NAMES = {n: i for i, n in enumerate(PULSES)}   # one map: a router's lane cache is kept by it
+
+
+def pulse(phase: float) -> float:
+    """What a clock lane reads at `phase` (0 on the beat or the bar): 1 there,
+    falling to 0 by the next, fast at first."""
+    return (1.0 - phase) ** 2
 
 
 class Clock:
@@ -318,6 +328,14 @@ class Clock:
     def on_beat(self, t: float | None = None) -> bool:
         """The first LIT of every beat: the beat light and the METRONOME LED."""
         return self.beat(t) % 1.0 < LIT
+
+    def publish(self, sources) -> None:
+        """This clock's lanes to the shared sources, once a frame as every
+        source's: ``clock:beat``, a `pulse` a beat, and ``clock:bar``, one a
+        bar. They rest at 0, so a push from one adds nothing between them."""
+        sources.labels[CLOCK_SCHEME] = list(PULSES)
+        sources.names[CLOCK_SCHEME] = _NAMES
+        sources.feed(CLOCK_SCHEME, (pulse(self.phase()), pulse(self.bar() / self.beats_per_bar)))
 
 
 def register(reg, clock: Clock) -> None:

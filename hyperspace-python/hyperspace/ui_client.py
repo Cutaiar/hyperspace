@@ -1119,7 +1119,8 @@ class PanelClient:
         """What drives `pid`: its routes, desk and meta rows, macros and sinks
         (`Surface.rows`), read at once; each empty when refused."""
         got = self.api.rows(self.me, [pid])
-        empty: dict[str, Any] = {"routes": [], "desk": [], "meta": [], "macros": [], "sinks": []}
+        empty: dict[str, Any] = {"routes": [], "desk": [], "meta": [], "macros": [], "sinks": [],
+                                 "listens": None}
         return got.get(pid, empty) if isinstance(got, dict) else empty
 
     def gates(self, scheme: str) -> list[dict[str, str]]:
