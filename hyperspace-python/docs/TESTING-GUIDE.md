@@ -224,6 +224,7 @@ libraries gets `@pytest.mark.live` as well.
 | L38 | The ROUTING filter | 1 | laptop | 71 |
 | L207 | A param that listens keeps its sound across presets | 1 | laptop, music, the copy | none |
 | L208 | Drag a band, an LFO or a controller from the ribbon | 1 | laptop, music, a controller, the copy | none |
+| L209 | Open a controller in the tray and drag its knobs | 1 | laptop, a desk and a pad, the copy | none |
 | L40 | Rename a preset | 1 | laptop, the copy | 87 |
 | L41 | The trash | 1 | laptop, the copy | 53, 88 |
 | L42 | The unsaved dot from a step back | 1 | laptop, the copy | 89 |
@@ -1318,6 +1319,30 @@ behind a "+n", and the controllers stay clear of it.
 
 **Wrong if:** the graph pans, a node moves or a slider jumps during a drag; the
 row flickers; the frame rate falls while it is up.
+
+#### L209. Open a controller in the tray and drag its knobs
+
+**Needs:** laptop, a desk and a pad (a hands tracker if there is one), the
+copy. Nobody has judged the pictures' size or a real device against them.
+
+**Do:**
+1. Click the arrow at the ribbon's right end, then a card. Click ‹.
+2. Click the desk's chip in the ribbon. Turn a few knobs on the desk.
+3. Drag a knob from the picture onto Brightness, then turn that knob. ⌘Z.
+4. Drag a control onto a param the tray lies over.
+5. Open the pad. Drag a button, then a stick's axis, onto two params.
+6. Drag the desk's chip onto a param. Click a knob in the picture. Do it again
+   and turn a real knob.
+7. Click the desk's chip twice.
+
+**Right if:** (1) the tray grows from the corner. (2) the picture is of the
+desk in front of you, and moves with it. (3) the knob you dragged moves
+Brightness, and undo takes it off. (4) the tray clears while you hold the
+control. (5) both move their params. (6) either way the control is bound and
+the tray shuts. (7) it opens and shuts.
+
+**Wrong if:** you can't read a control's name; a drag moves the graph or a
+slider under the tray; a press in the tray moves what lies under it.
 
 #### L40. Rename a preset
 

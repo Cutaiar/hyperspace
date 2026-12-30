@@ -2,7 +2,8 @@
 ports.
 
 A band and an LFO dragged onto a param in the side pane, a controller onto a node (node mode) and
-onto a param (a learn its next knob completes). Run from `hyperspace-python/`:
+onto a param (a learn its next knob completes); then a knob from the tray's picture of the desk,
+and the picture up while a learn waits. Run from `hyperspace-python/`:
 
     uv run python tools/app_driver.py tools/drive_ribbon.py --out <scratch>/run --every 4
 
@@ -75,6 +76,10 @@ def pointed(e):
     return e.state.deck.loaded_patch.node_mode.of(1, "midi")
 
 
+def on(e, source):
+    return [b.target for b in e.state.deck.table.desk() if b.source == source and b.layer == "preset"]
+
+
 def turn(e, cc):
     for v in (20, 40, 60):
         e.state.inp.queue.append(mido.Message("control_change", channel=0, control=cc, value=v))
@@ -127,8 +132,18 @@ def script(d, panel, h):
     node = yield from h.engine("pointed")
     say(f"the desk is in node mode on {node}")
     assert node == NODE
+
+    yield from d.click("ribbon.tray")
+    yield from d.wait(40)
+    yield from d.click(f"ribbon.tray.{ROLE}")
+    yield from d.wait(40)
+    yield from _drag(d, f"ribbon.tray.{ROLE}.cc:0:48", BRIGHT, 20)
+    on = yield from h.engine("on", "cc:0:48")
+    say(f"K1 dragged from the tray's picture is on {on}")
+    assert on == [BRIGHT]
+    yield from _drag(d, f"ribbon.tray.whole.{ROLE}", SPEED, 4)
     yield from d.park()
-    yield from d.wait(20)
+    yield from d.wait(40)
     say("all good")
 
 

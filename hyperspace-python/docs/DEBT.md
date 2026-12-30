@@ -239,7 +239,7 @@ fix deletes the entry and its pointers.
 
 ### learn-steps-unlabelled
 
-- **Where:** `hyperspace/surface/learns.py` (`unbind`, `map`)
+- **Where:** `hyperspace/surface/learns.py` (`unbind`, `map`, `bind`)
 - **What it does now:** the undo step `unbind` or `map` lands in is the one `Learn.unbind` or `Learn.learn_control` pushes, labelled as the Learn labels it ("unbind shape.1.bright"), not with the client that sent it.
 - **The proper fix:** Learn's pushes take a label from their caller, and the control API passes `<client>: <label>`, as `questions.Asked.settle` does for a Replace.
 - **Cost while it stays:** with two panels on one deck the undo list does not say which panel unbound or mapped; a non-panel role could not undo such a step as its own, but none may send these verbs.

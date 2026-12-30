@@ -494,8 +494,9 @@ def _tilt(dl, pad, cx: float, cy: float, r: float, edge: int, on: bool) -> None:
 
 
 def _draw(panel, dl, pad, c: Control, b, said: str,
-          x0: float, y0: float, x1: float, y1: float) -> None:
-    """One control at the small size: its glyph on its face."""
+          x0: float, y0: float, x1: float, y1: float, dial: bool = True) -> None:
+    """One control at the small size: its glyph on its face; a stick's dial
+    where it is one, unless `dial` is False, for a pad the read is not of."""
     on = bool(said)
     down = held(pad, c)
     edge = ui_desk._edge(_wrapped(panel)["filled"], b, on)
@@ -518,7 +519,7 @@ def _draw(panel, dl, pad, c: Control, b, said: str,
     elif c.kind == "stick":
         r = min((x1 - x0) / 2, (y1 - y0) / 2) - 1
         _well(dl, pad, c, cx, y0 + r + 1, r, ui.u32(ui.RED) if down else edge, on,
-              _sectors(panel, c))
+              _sectors(panel, c) if dial else None)
         ui_desk._text(dl, c.glyph, cx, y1 - 5, ink, x1 - x0)
     else:
         gw = imgui.calc_text_size(f"{c.glyph} ").x

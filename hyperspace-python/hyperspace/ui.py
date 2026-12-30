@@ -61,6 +61,7 @@ from . import (
     ui_ribbon,
     ui_routing,
     ui_seq,
+    ui_tray,
     undospec,
 )
 
@@ -2600,6 +2601,7 @@ class Panel:
         imgui.end_child()
         imgui.pop_style_var()
         imgui.end()
+        ui_tray.draw(self)
         ui_env.drawer(self)     # over the canvas's foot, while an envelope is open in it
 
     def panel_rect(self) -> tuple[float, float, float, float]:
