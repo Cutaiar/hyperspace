@@ -350,13 +350,13 @@ def _cells(panel, client, cells: list[dict], who: str, used: set[str]) -> None:
 LANES = {"clock": ("beat", "bar")}      # the clock's lanes, in its feed's order
 
 
-def controllers(panel, client) -> list[Held]:
-    """The connected controllers, the players' in number order, then the rest."""
+def controllers(panel) -> list[Held]:
+    """The connected controllers, the players' in number order."""
     from . import ui_players
     out: dict[str, Held] = {}
-    view = client.players()
+    view = ui_players._view(panel)
     for p in (view or {}).get("players") or []:
-        for h in ui_players.learnable(panel, p["number"]):
+        for h in ui_players.held(panel, p["number"], view):
             if h.state == "on" and h.kind in KINDS:
                 out.setdefault(h.role, Held(f"controller.{h.role}", h.name, RED, role=h.role,
                                             kind=h.kind))
@@ -414,7 +414,7 @@ def draw(panel) -> None:
     lo, w = imgui.get_window_pos(), imgui.get_window_size()
     imgui.get_window_draw_list().add_line(lo, imgui.ImVec2(lo.x + w.x, lo.y), ui.u32(ui.LINE))
     used = set(got["used"])
-    chips = controllers(panel, client)
+    chips = controllers(panel)
     right = len(chips) * (CHIP_W + GAP) + PAD
     room = w.x - PAD - right - _group_w("Tempo", 2) - GROUP_GAP
     rows, waves = got["analyzers"], got["lfos"]
