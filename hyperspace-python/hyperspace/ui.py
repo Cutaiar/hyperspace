@@ -58,6 +58,7 @@ from . import (
     ui_pane,
     ui_players,
     ui_playlist,
+    ui_ribbon,
     ui_routing,
     ui_seq,
     undospec,
@@ -1300,7 +1301,7 @@ class Panel:
             extra()
         imgui.end_popup()
 
-    def _ctx_pick(self, a: ParamView) -> None:
+    def _ctx_pick(self, a: ParamView, label: bool = False) -> None:
         """"Click a control, then a param": while a
         desk control is picked the page is drawn disabled (`_draw`) and
         this stands in for the menu on every param widget, and on a
@@ -1310,7 +1311,13 @@ class Panel:
         `Learn.map_picked`, the knob learn's road. The widget itself takes
         no click: it is disabled. A param no desk control can go on
         (`_desk_target`) is not a target; and no click maps until the
-        mouse has left the spot of the click that picked (`ui_desk.armed`)."""
+        mouse has left the spot of the click that picked (`ui_desk.armed`).
+
+        While the ribbon holds something the item is that's target instead
+        (`ui_ribbon.over_param`)."""
+        if ui_ribbon.holding(self):
+            ui_ribbon.over_param(self, a, label)
+            return
         v = self._view_of(a)
         if v is None or not self._desk_target(v) \
                 or not imgui.is_item_hovered(imgui.HoveredFlags_.allow_when_disabled):
@@ -1337,7 +1344,7 @@ class Panel:
         `push_id`) to name the same popup. While a desk control is picked
         the label is the pick's target like the widget (`_ctx_pick`)."""
         if getattr(self, "_picking", False):
-            self._ctx_pick(a)
+            self._ctx_pick(a, label=True)
             return
         imgui.open_popup_on_item_click(self._ctx_id(a), imgui.PopupFlags_.mouse_button_right)
 
@@ -1357,6 +1364,12 @@ class Panel:
         c = ui_client.of(self)
         target = c.target(v.id) if c is not None else None
         return self._view_of(target) if target is not None and target != v.id else v
+
+    def _real_id(self, v: ParamView) -> str:
+        """The id of the param `v` stands for (`_real_view`), its own where it
+        stands for none the deck has."""
+        real = self._real_view(v)
+        return v.id if real is None else real.id
 
     def _route_source(self, source: str) -> str:
         """A route's source alone, in its adapter's words ("R height",
@@ -1757,18 +1770,19 @@ class Panel:
         x = x0 + span * p.eff_norm
         dl = imgui.get_window_draw_list()
         dl.add_rect_filled(imgui.ImVec2(x - 1.5, r0.y + 3), imgui.ImVec2(x + 1.5, r1.y - 3),
-                           u32(GHOST), 1.5)
+                           u32(ui_ribbon.ghost(self, p)), 1.5)
         self.ghosts += 1
 
     def _mod_dot(self, p: ParamView) -> None:
-        """A red dot in the corner of the last item: a discrete param is being driven."""
+        """A dot in the corner of the last item: a discrete param is being
+        driven, by what its colour says (`ui_ribbon.colour_of`)."""
         v = self._view_of(p)
         if v is None or not v.modulated:
             return
         p = v
         r0, r1 = imgui.get_item_rect_min(), imgui.get_item_rect_max()
         dl = imgui.get_window_draw_list()
-        dl.add_circle_filled(imgui.ImVec2(r1.x - 5, r0.y + 5), 3.5, u32(RED))
+        dl.add_circle_filled(imgui.ImVec2(r1.x - 5, r0.y + 5), 3.5, u32(ui_ribbon.ink(self, p)))
         if imgui.is_item_hovered():
             tooltip(self._mod_line(p))
         self.ghosts += 1
@@ -2006,7 +2020,7 @@ class Panel:
         if not inside:
             imgui.same_line(avail - tw - 2)
             imgui.set_cursor_pos_y(y0)
-            _readout(text, RED if p.modulated else None)
+            _readout(text, ui_ribbon.ink(self, p) if p.modulated else None)
         imgui.set_next_item_width(-1)
         imgui.push_style_var(imgui.StyleVar_.frame_padding, imgui.ImVec2(10, 8))
         imgui.push_font(_FONTS["num"], FONT_NUM)
@@ -2555,19 +2569,29 @@ class Panel:
         # frame's content would give it a scrollbar, and the canvas a narrower
         # second frame, which the editor answers by moving the view.
         foot = imgui.get_text_line_height_with_spacing() + pad[1]
-        if imgui.begin_child("##page", imgui.ImVec2(0, -foot), 0, imgui.WindowFlags_.no_scrollbar):
+        if imgui.begin_child("##page", imgui.ImVec2(0, -foot - ui_ribbon.HEIGHT), 0,
+                              imgui.WindowFlags_.no_scrollbar):
             # a desk control is picked and can be mapped: the
             # canvas and the sections are drawn disabled — dimmed, no widget
             # takes a click — and the click on a param is `_ctx_pick`'s. Never
             # the routing section: there the picked control's own line is what
             # the user came for. The pane's chips and the footer stay live:
             # the view moves, the line lets go (`ui_graph.page`, `ui_pane._body`)
-            self._picking = ui_desk.picking(self) is not None
+            # the ribbon's own hold is drawn the same way (`ui_ribbon`)
+            self._picking = ui_desk.picking(self) is not None or ui_ribbon.holding(self)
             try:
                 self._page_graph(dt)
             finally:
                 self._picking = False
         imgui.end_child()
+        # no gap: the page's height is all but the ribbon's and the footer's
+        imgui.set_cursor_pos_y(h - foot - ui_ribbon.HEIGHT)
+        if imgui.begin_child("##ribbon", imgui.ImVec2(0, ui_ribbon.HEIGHT), 0,
+                             imgui.WindowFlags_.no_scrollbar | imgui.WindowFlags_.no_scroll_with_mouse
+                             | imgui.WindowFlags_.no_background):
+            ui_ribbon.draw(self)
+        imgui.end_child()
+        imgui.set_cursor_pos_y(h - foot)
         imgui.push_style_var(imgui.StyleVar_.window_padding, imgui.ImVec2(pad[0], 0.0))
         if imgui.begin_child("##foot", imgui.ImVec2(0, 0),
                              imgui.ChildFlags_.always_use_window_padding,

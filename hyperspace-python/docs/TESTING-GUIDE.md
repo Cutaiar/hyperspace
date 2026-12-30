@@ -223,6 +223,7 @@ libraries gets `@pytest.mark.live` as well.
 | L37 | The big desk drawing | 1 | laptop | 69 |
 | L38 | The ROUTING filter | 1 | laptop | 71 |
 | L207 | A param that listens keeps its sound across presets | 1 | laptop, music, the copy | none |
+| L208 | Drag a band, an LFO or a controller from the ribbon | 1 | laptop, music, a controller, the copy | none |
 | L40 | Rename a preset | 1 | laptop, the copy | 87 |
 | L41 | The trash | 1 | laptop, the copy | 53, 88 |
 | L42 | The unsaved dot from a step back | 1 | laptop, the copy | 89 |
@@ -1290,6 +1291,33 @@ dashed cable changes source on its own; the beat pulse lands off the beat.
 ## On the copy: tidying presets
 
 Run L40–L42 in a terminal where `HYPERSPACE_HOME` points at the copy.
+
+#### L208. Drag a band, an LFO or a controller from the ribbon
+
+**Needs:** laptop, music, a desk or a pad, the copy. Nobody has judged the
+ribbon's size, its colours against a loud picture, or a drag by trackpad.
+
+**Do:**
+1. With music playing, watch the row under the page. Hover a square.
+2. Select the shape. Drag an analyzer's blue square onto Brightness. Drag an
+   LFO onto Brightness. ⌘Z twice.
+3. Click a square, open another section of the side pane, and click a param
+   there. Click a square and press Esc.
+4. Expand a node on GRAPH and drag a square onto one of its rows.
+5. Drag the controller's chip onto a param and turn a knob. Drag it onto a node.
+6. Make the window narrow, with two analyzers and six LFOs or more.
+
+**Right if:** (1) the squares move with the music, low to high from left to
+right, and you can tell the six colours apart from where you stand. (2) each
+drop moves Brightness at once with nothing asked, the footer says what it took
+the place of, and undo puts that back. (3) the page dims, the params that can
+take it are outlined, and nothing else is clicked by accident. (4) the row is
+outlined under the pointer, and its cable takes the square's colour. (5) the
+knob you turned is bound; the desk plays the node. (6) what has no room is
+behind a "+n", and the controllers stay clear of it.
+
+**Wrong if:** the graph pans, a node moves or a slider jumps during a drag; the
+row flickers; the frame rate falls while it is up.
 
 #### L40. Rename a preset
 

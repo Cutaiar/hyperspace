@@ -293,6 +293,7 @@ from . import (
     ui_players,
     ui_playlist,
     ui_record,
+    ui_ribbon,
     ui_routing,
     ui_shape,
     ui_shape_map,
@@ -1081,7 +1082,7 @@ def page(panel, dt: float) -> None:
     _fit_on_a_load(panel, st, view)
     sel = _selection(st, view)
     # Esc closes a channel's source picker, else the details: nothing selected
-    if sel is not None and escaped() and not ui_media.close_picker(panel):
+    if sel is not None and escaped() and not ui_ribbon.holding(panel) and not ui_media.close_picker(panel):
         st["deselect"], sel = True, None
     publish(panel, st, sel)
     # the one node selected, if it is a page node: the section its selection shows
@@ -3112,6 +3113,7 @@ def _canvas(panel, st: dict, view: graphmodel.View, size: imgui.ImVec2,
     _delete(panel, st, view)
     _menus(panel, st, view)
     _hover(st, view, panel)
+    _ribbon_over(panel, st, view)
     _moved(panel, st, view)
     imgui.internal.set_font_rasterizer_density(density)
     imgui.pop_font()
@@ -3536,18 +3538,18 @@ def _pin(st: dict, pin: str, kind, port: graphmodel.VPort, stub: str, drawn: set
     st["pin_xy"][pin] = (cx, cy)        # canvas units, inside the editor
 
 
-def lit_pins(singles, bundles) -> dict[str, imgui.ImVec4]:
+def lit_pins(singles, bundles, st: dict | None = None) -> dict[str, imgui.ImVec4]:
     """The pins a wire ends on this frame (`graphmodel.wiring`'s answer),
     each with the colour of the first wire on it: a pin is drawn lit only
     while it is one, in its wire's colour, so a port whose cable is not
     drawn (its other end off the canvas) does not read as wired."""
     lit: dict[str, imgui.ImVec4] = {}
     for c, a, b in singles:
-        k = KIND_COLOURS.get(c.kind) or COLOURS.get(c.type, ui.DIM)
+        k = _input_colour(st, c) or KIND_COLOURS.get(c.kind) or COLOURS.get(c.type, ui.DIM)
         lit.setdefault(a, k)
         lit.setdefault(b, k)
     for b in bundles:
-        k = _bundle_colour(b)
+        k = _bundle_colour(b, st)
         lit.setdefault(b.src_port, k)
         lit.setdefault(b.dst_port, k)
     return lit
@@ -3609,6 +3611,34 @@ def _stub(st: dict, pin: str, kind, drawn: set[str]) -> None:
     _pin(st, pin, kind, graphmodel.VPort(pin, "", ""), "", drawn,
          room=(STUB_REACH, graphmodel.HEAD_H),
          grow=GROW_LEFT if kind == ed.PinKind.input else GROW_RIGHT)
+
+
+def _ribbon_over(panel, st: dict, view: graphmodel.View) -> None:
+    """What the ribbon holds over the canvas (`ui_ribbon.over_canvas`): the
+    open nodes' param rows and the nodes themselves, by their boxes, and an
+    outline round the one it would land on."""
+    if not ui_ribbon.holding(panel) or st.get("over_details") or _menu_up():
+        return
+    at = imgui.get_mouse_pos()          # canvas units, inside the editor
+    (x0, y0), (x1, y1) = st["seen_rect"]
+    if not (x0 <= at.x < x1 and y0 <= at.y < y1):
+        return
+    rows, nodes = [], []
+    for n in view.nodes:
+        if not drawn_node(st, n):
+            continue
+        (x, y), (w, h) = _where(st, n.id)
+        nodes.append((n.id, n.label, (x, y, x + w, y + h)))
+        if is_open(st, n.id):
+            half = port_row() / 2
+            for p in n.ports:
+                xy = st["pin_xy"].get(p.pins[0]) if p.param is not None and p.pins else None
+                if xy is not None and p.direction == graphmodel.IN:
+                    rows.append((p.param, n.id, (x, xy[1] - half, x + w, xy[1] + half)))
+    box = ui_ribbon.over_canvas(panel, (at.x, at.y), rows, nodes)
+    if box is not None:
+        imgui.get_window_draw_list().add_rect(imgui.ImVec2(*box[:2]), imgui.ImVec2(*box[2:]),
+                                              ui.u32(ui.TEXT), 6.0, 2.0)
 
 
 def _node_boxes(st: dict, view: graphmodel.View) -> list[ui_graph_layout.Box]:
@@ -3676,7 +3706,7 @@ def _set_detail(st: dict, view: graphmodel.View) -> None:
     st["far"] = is_far(st.get("far", False), st["zoom"], imgui.get_font_size(),
                        imgui.is_mouse_down(0))
     st["fold_key"] = frozenset(st["unfolded"])
-    st["lit"] = lit_pins(*_wiring(st, view))
+    st["lit"] = lit_pins(*_wiring(st, view), st=st)
     own_sketches(st)
     if st.get("sketch_view") is not view or "wired" not in st:     # its nodes and ports are other objects
         st["sketch_view"], st["sketches"] = view, {}
@@ -5897,7 +5927,7 @@ def _cable(st: dict, c: graphmodel.VCable, a: str | None = None,
     was drawn in."""
     k = st.get("tints", {}).get(c.id)          # tinted while the switch is lit
     if k is None:
-        k = KIND_COLOURS.get(c.kind) or COLOURS.get(c.type, ui.DIM)
+        k = _input_colour(st, c) or KIND_COLOURS.get(c.kind) or COLOURS.get(c.type, ui.DIM)
     col = imgui.ImVec4(k.x, k.y, k.z, DORMANT_ALPHA if c.dormant else k.w)
     if c.type == graphmodel.VALUE:
         u = c.live if c.live is not None else 0.0
@@ -5920,17 +5950,31 @@ def _cable(st: dict, c: graphmodel.VCable, a: str | None = None,
     return col, thick
 
 
+def _input_colour(st: dict | None, c: graphmodel.VCable) -> imgui.ImVec4 | None:
+    """The named input's colour (`ui_ribbon.COLOURS`) where one moves the param
+    cable `c` ends on, else None."""
+    pid, panel = port_param(c.dst_port), (st or {}).get("map_panel")
+    if pid is None or panel is None or c.kind in KIND_COLOURS:
+        return None
+    rgb = ui_ribbon.cable_colour(panel, pid)
+    return None if rgb is None else imgui.ImVec4(*rgb, 1.0)
+
+
 def bundle_thickness(count: int) -> float:
     """A bundle's line: a single cable's resting width, a
     little more for each cable past the first, capped at `BUNDLE_MAX`."""
     return min(BUNDLE_MAX, WIRE + BUNDLE_STEP * max(0, count - 1))
 
 
-def _bundle_colour(b: graphmodel.VBundle) -> imgui.ImVec4:
+def _bundle_colour(b: graphmodel.VBundle, st: dict | None = None) -> imgui.ImVec4:
     """What a bundle carries: its kind's colour when every cable is of one kind
-    that has its own (`KIND_COLOURS`), else its type's."""
+    that has its own (`KIND_COLOURS`) or from one named input
+    (`_input_colour`), else its type's."""
     kinds = {c.kind for c in b.cables}
     k = KIND_COLOURS.get(kinds.pop()) if len(kinds) == 1 else None
+    heard = {None if t is None else (t.x, t.y, t.z) for t in (_input_colour(st, c) for c in b.cables)}
+    if len(heard) == 1 and (one := heard.pop()) is not None:
+        k = imgui.ImVec4(*one, 1.0)
     return k or COLOURS.get(b.type, ui.DIM)
 
 
@@ -5939,7 +5983,7 @@ def _bundle(st: dict, b: graphmodel.VBundle, a: str | None = None,
     """Several cables drawn as one wire (`graphmodel.VBundle`): coloured
     by what it carries, as thick as it is many, faint while dormant.
     Returns the colour and the width it was drawn in."""
-    k = _bundle_colour(b)
+    k = _bundle_colour(b, st)
     col = imgui.ImVec4(k.x, k.y, k.z, DORMANT_ALPHA if b.dormant else k.w)
     lit = st.get("onto_lit")
     thick = bundle_thickness(b.count)
@@ -5979,6 +6023,8 @@ def cable_tip(view: graphmodel.View, c: graphmodel.VCable) -> str:
 def _hover(st: dict, view: graphmodel.View, panel=None) -> None:
     if _menu_up():
         return          # a menu swallows the canvas under it, words and all
+    if panel is not None and ui_ribbon.holding(panel):
+        return          # what the ribbon holds says its own words
     if st.get("onto_lit") is not None:
         return          # a node drag's own words (`_drag_preview`) are not covered
     tip = None

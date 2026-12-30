@@ -80,7 +80,7 @@ from collections.abc import Callable
 
 from imgui_bundle import imgui
 
-from . import machinestore, ui, ui_kit, ui_loadable, ui_nav, ui_players
+from . import machinestore, ui, ui_kit, ui_loadable, ui_nav, ui_players, ui_ribbon
 
 
 # each body looked up as it is called, so a hot reload of its page lands; the
@@ -298,7 +298,7 @@ def _body(panel, st: dict, key: str, body, dt: float, selection, h: float,
     `Panel._ctx_pick`'s (ROUTING: the picked control's own line is what the
     user came for)."""
     picking = getattr(panel, "_picking", False)
-    dim = panel._picking = picking and key != ROUTING
+    dim = panel._picking = picking and (key != ROUTING or ui_ribbon.holding(panel))
     imgui.push_id(f"pane.{key}")
     if dim:
         imgui.begin_disabled()
