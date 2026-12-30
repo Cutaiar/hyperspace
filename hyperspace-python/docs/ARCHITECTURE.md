@@ -1976,6 +1976,12 @@ no analyzer takes the first that comes. The verbs and the read are
 `surface/listens.py`'s; GRAPH draws a match as a cable of kind
 `graphmodel.LISTEN`, dashed.
 
+A tag may name an analyzer by its label, `audio:bass@Kick`
+(`listening.parts`, `Tag.at`): it gets that analyzer's band nearest the input
+(`Inputs.fill_named`), and the input's own source on a Mac with no analyzer of
+that name. It is settled with the others, or as the tag is made where its
+analyzer is there by then.
+
 ### 3.9 Tempo, the LFOs, the envelopes and the sequencer
 
 `tempo.Clock` is one free-running clock; `tick(now)` once a frame makes

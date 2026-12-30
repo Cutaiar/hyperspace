@@ -205,7 +205,8 @@ The verbs and their arguments (`VERBS`):
   ``modifier_input``: modifier `id`'s input ``at`` reading ``source``
   (absent: none); ``remove_modifier``: modifier `id` taken out, the chain
   closed over it; ``listen``: param `id` tagged to listen ``to`` a kind of
-  source at ``depth``; ``unlisten``: its tag taken off; ``pin``: what its tag
+  source at ``depth``; ``drive``: param `id` following ``to`` or ``source`` in
+  place of what moves it, asking nothing; ``unlisten``: its tag taken off; ``pin``: what its tag
   matched made a route; ``rematch``: the named inputs filled again, no undo
   step; ``point_input``: named input `id` reading ``source`` (absent: it fills
   itself), a step on the meta controller's stack (`listens`). The table's verbs (`rows`), landed
@@ -340,6 +341,7 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "edit_sub": ((), ("at", "base", "route", "lo", "hi")),
     "remove_sub": ((), ("at",)),
     "listen": ((), ("to", "depth")),
+    "drive": (("to", "source"), ()),
     "unlisten": ((), ()),
     "pin": ((), ()),
     "rematch": ((), ()),
@@ -440,7 +442,7 @@ FILE_VERBS = ("rename_patch", "trash", "restore", "empty_trash", "move_patch", "
 LIBRARY_VERBS = ("load", "step", "reset", "new", "save", "save_as", *FILE_VERBS)
 PLAYLIST_VERBS = ("choose", "create", "append", "remove", "dwell", "play_at_launch")
 # the listening tags' verbs and the named inputs' (`listens`)
-LISTEN_VERBS = ("listen", "unlisten", "pin", "rematch", "point_input")
+LISTEN_VERBS = ("listen", "drive", "unlisten", "pin", "rematch", "point_input")
 TABLE_VERBS = ("route", "unroute", "enable", "gate", "move", "tune", "unmap", "label_macro",
                "add_sub", "edit_sub", "remove_sub", "add_modifier", "modifier_input",
                "remove_modifier", *LISTEN_VERBS)

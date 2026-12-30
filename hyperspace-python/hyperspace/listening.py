@@ -6,6 +6,8 @@ where that analyzer and that band are. A **tag** (`Tag`) names a *kind* of
 performer instead, in the words of `INPUTS`:
 
 - ``audio:bass`` … one named audio input; ``audio``, any of them;
+- ``audio:bass@Kick``, that input as the analyzer named Kick hears it; on a
+  Mac with no analyzer of that name, ``audio:bass``;
 - ``tempo:beat`` / ``tempo:bar``, one named tempo input; ``tempo``, any.
 
 The tags are the loaded patch's: saved in it (`KEY`), carried by its groups,
@@ -80,10 +82,25 @@ DEAL: dict[str, tuple[str, ...]] = {AUDIO: ("bass", "mid", "upper", "sub", "lowm
                                     TEMPO: ("beat", "bar")}
 
 
+def parts(to: str) -> tuple[str, str, str]:
+    """(the kind, the input's id, the analyzer's name) of what a tag listens
+    to, "" for what it does not say."""
+    kind, _, rest = to.partition(":")
+    name, _, at = rest.partition("@")
+    return kind, name, at
+
+
+def at_key(ident: str, analyzer: str) -> str:
+    """Input `ident` of the analyzer named `analyzer`, as `Inputs.fill` keys
+    it: a name is the same in any case."""
+    return f"{ident}@{analyzer.strip().casefold()}"
+
+
 def words(to: str) -> str:
     """What a tag listens to, as the panel says it: ``audio: bass``, ``audio: any``."""
-    kind, _, name = to.partition(":")
-    return f"{kind}: {BY_ID[name].label if name in BY_ID else name or 'any'}"
+    kind, name, at = parts(to)
+    said = f"{kind}: {BY_ID[name].label if name in BY_ID else name or 'any'}"
+    return f"{said} · {at}" if at else said
 
 
 def choices() -> list[tuple[str, str]]:
@@ -96,6 +113,17 @@ def choices() -> list[tuple[str, str]]:
 
 
 _CHOICES = frozenset(to for to, _ in choices())
+
+
+def known(to: object) -> bool:
+    """May a tag listen to `to`: one of `choices`, or a named audio input of
+    an analyzer by name (``audio:bass@Kick``)?"""
+    if not isinstance(to, str):
+        return False
+    kind, name, at = parts(to)
+    if "@" in to:
+        return kind == AUDIO and bool(name) and bool(at.strip()) and f"{kind}:{name}" in _CHOICES
+    return to in _CHOICES
 
 
 @dataclass(frozen=True)
@@ -113,7 +141,7 @@ class Tag:
     def __post_init__(self) -> None:
         if not isinstance(self.param, str) or not self.param:
             raise ValueError("a listening tag names no param")
-        if not isinstance(self.to, str) or self.to not in _CHOICES:
+        if not known(self.to):
             raise ValueError(f"{self.param} listens to {self.to!r}, which is nothing "
                              "this build knows")
         if self.op not in ("push", "position"):
@@ -129,7 +157,12 @@ class Tag:
     @property
     def name(self) -> str:
         """The input it names; "" for any of its kind."""
-        return self.to.partition(":")[2]
+        return parts(self.to)[1]
+
+    @property
+    def at(self) -> str:
+        """The analyzer it names; "" for whichever the input reads."""
+        return parts(self.to)[2]
 
     def to_json(self) -> dict[str, Any]:
         out: dict[str, Any] = {"param": self.param, "to": self.to, "op": self.op,
@@ -214,10 +247,13 @@ class Inputs:
     """The meta controller's list of named inputs, one for every deck.
     `pointed`: input id → the source a person pointed it at, replaced whole
     (`put`), so a reader compares it by identity. `controls` answers the
-    analyzer the desk controls (`audio.AudioEngine.controls`)."""
+    analyzer the desk controls (`audio.AudioEngine.controls`), `listed` every
+    analyzer there is (`audio.AudioEngine.listed`)."""
 
-    def __init__(self, controls: Callable[[], Any] | None = None):
+    def __init__(self, controls: Callable[[], Any] | None = None,
+                 listed: Callable[[], Iterable[Any]] | None = None):
         self.controls = controls
+        self.listed = listed
         self.pointed: dict[str, str] = {}
 
     def put(self, pointed: Any) -> None:
@@ -236,6 +272,22 @@ class Inputs:
         """What the inputs would fill themselves with now (`fill`)."""
         return fill(self.controls() if self.controls is not None else None)
 
+    def fill_named(self, tags: Iterable[Tag]) -> dict[str, str]:
+        """The inputs `tags` name an analyzer for, each under its `at_key`, of
+        the analyzers there are now; one with no such analyzer is left out.
+        Of two analyzers of one name, the first listed."""
+        want = {at_key(t.name, t.at): t for t in tags if t.at}
+        if not want or self.listed is None:
+            return {}
+        out: dict[str, str] = {}
+        for lst in self.listed():
+            keys = {k: t.name for k, t in want.items()
+                    if k not in out and k == at_key(t.name, lst.label)}
+            if keys:
+                got = fill(lst)
+                out.update({k: got[name] for k, name in keys.items() if name in got})
+        return out
+
 
 @dataclass(frozen=True)
 class Match:
@@ -248,11 +300,16 @@ class Match:
 
 
 def match(tags: Iterable[Tag], sources: Mapping[str, str]) -> tuple[Match, ...]:
-    """Each of `tags` with what it listens to, over `sources` (input id →
-    source): the same tags and sources make the same matches."""
+    """Each of `tags` with what it listens to, over `sources` (input id, or
+    the `at_key` of one an analyzer is named for → source): the same tags and
+    sources make the same matches."""
     tags = tuple(tags)
     dealt = deal(tags)
-    return tuple(Match(t, dealt[t.param], sources.get(dealt[t.param])) for t in tags)
+
+    def source(t: Tag) -> str | None:
+        own = sources.get(at_key(t.name, t.at)) if t.at else None
+        return sources.get(dealt[t.param]) if own is None else own
+    return tuple(Match(t, dealt[t.param], source(t)) for t in tags)
 
 
 def renamed(tag: Tag, param: str) -> Tag:

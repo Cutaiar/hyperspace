@@ -23,7 +23,7 @@ def rig(tmp_path):
     r.table.set_routes([])
     undo.install(r.undo)
     r.api = surface.Surface(deck=r.deck)
-    r.api.control = r.control
+    r.api.control, r.api.audio = r.control, r.audio
     r.cd = ClientsDevice(r.api)
     r.panel = r.api.hello("panel", role=surface.PANEL)
     _frame(r, SETTLE)
@@ -154,7 +154,7 @@ def test_the_reads_say_what_drives_a_listening_param(rig):
 def test_a_performer_and_a_plugin_send_none_of_the_listening_verbs(rig):
     for role in (surface.PERFORMER, surface.PLUGIN):
         c = rig.api.hello(role, role=role)
-        for verb in ("listen", "unlisten", "pin", "rematch", "point_input"):
+        for verb in ("listen", "drive", "unlisten", "pin", "rematch", "point_input"):
             assert c.may(verb).code == "role"
 
 
@@ -177,3 +177,99 @@ def test_graph_moves_the_cable_when_the_match_does_and_hides_it_under_a_route(ri
     assert kinds() == [("listen", BASS)]
     rig.table.add(Binding("lfo:1", BRIGHT, "push", 0.1))
     assert kinds() == [("route", "lfo:1")]
+
+
+# ---- drive, and what the ribbon lists ----
+
+def _kick(rig):
+    """A second analyzer, named Kick, beside the one the desk controls."""
+    lst = rig.audio.add_analyzer("zkick", "audio")
+    lst.name = "Kick"
+    return lst
+
+
+def test_drive_takes_the_place_of_a_route_in_one_step_and_undo_puts_it_back(rig):
+    rig.table.set_routes([Binding("lfo:0", BRIGHT, "push", 0.5)])
+    _frame(rig, SETTLE)
+    before = len(labels(rig))
+    got = _land(rig, "drive", BRIGHT, to="audio:bass")
+    assert got.ok and got.results[0]["said"].startswith("in place of ")
+    assert rig.table.routes() == [] and [t.to for t in rig.table.tags] == ["audio:bass"]
+    assert [b.source for b in rig.table.heard()] == [BASS]
+    _frame(rig, SETTLE)
+    assert len(labels(rig)) == before + 1
+    assert _land(rig, "undo").ok
+    assert [b.source for b in rig.table.routes()] == ["lfo:0"] and rig.table.tags == ()
+
+
+def test_drive_by_a_source_makes_the_learns_row_in_place_of_the_tag(rig):
+    _land(rig, "listen", BRIGHT, to="audio:bass")
+    got = _land(rig, "drive", BRIGHT, source="lfo:0")
+    assert got.ok and got.results[0]["said"] == "in place of audio: bass"
+    (b,) = rig.table.routes()
+    assert (b.source, b.op, b.motion) == ("lfo:0", "push", DEFAULT_ROUTE_FEEL)
+    assert rig.table.tags == ()
+
+
+def test_drive_clears_a_sleeping_route_so_the_tag_is_heard(rig):
+    rig.table.set_routes([Binding("lfo:0", BRIGHT, "push", 0.5, enabled=False)])
+    got = _land(rig, "drive", BRIGHT, to="tempo:beat")
+    assert got.ok and got.results[0]["said"] == ""
+    assert [b.source for b in rig.table.heard()] == ["clock:beat"]
+
+
+@pytest.mark.parametrize(("ident", "args", "code"), [
+    (BRIGHT, {}, "bad-value"), (BRIGHT, {"to": "audio:bass", "source": "lfo:0"}, "bad-value"),
+    (BRIGHT, {"to": "audio:smell@Kick"}, "bad-value"), (BRIGHT, {"source": "cc:0:16"}, "bad-value"),
+    ("gone.1.y", {"to": "audio"}, "no-param"), ("output.dim", {"source": "lfo:0"}, "refused")])
+def test_drive_refuses_and_leaves_what_was_there(rig, ident, args, code):
+    rig.table.set_routes([Binding("lfo:0", BRIGHT, "push", 0.5)])
+    assert _land(rig, "drive", ident, **args).refusal.code == code
+    assert [b.source for b in rig.table.routes()] == ["lfo:0"] and rig.table.tags == ()
+
+
+def test_the_automators_are_each_analyzers_inputs_the_clock_and_the_lfos(rig):
+    _kick(rig)
+    got = rig.api.automators(rig.panel)
+    assert [a["label"] for a in got["analyzers"]] == [rig.audio.controls().label, "Kick"]
+    main, kick = ({c["input"]: c for c in a["cells"]} for a in got["analyzers"])
+    assert (main["bass"]["to"], main["bass"]["lane"]) == ("audio:bass", BASS)
+    assert (kick["bass"]["to"], kick["bass"]["lane"]) == ("audio:bass@Kick", "lane@zkick:1")
+    assert [c["to"] for c in got["tempo"]] == ["tempo:beat", "tempo:bar"]
+    assert all(len(v["wave"]) == surface.engine.RIBBON_WAVE + 1 for v in got["lfos"])
+
+
+def test_a_cell_links_to_its_own_analyzer_even_where_the_input_is_pointed_away(rig):
+    _land(rig, "point_input", "bass", source="lane@analyzer:4")
+    (main,) = rig.api.automators(rig.panel)["analyzers"]
+    to = next(c["to"] for c in main["cells"] if c["input"] == "bass")
+    assert _land(rig, "drive", BRIGHT, to=to).ok
+    assert [b.source for b in rig.table.heard()] == [BASS]
+
+
+def test_driven_says_which_input_moves_a_param_by_a_tag_or_by_a_route(rig):
+    def kind(pid=BRIGHT):
+        return rig.api.automators(rig.panel)["driven"].get(pid)
+    assert kind() is None
+    _land(rig, "drive", BRIGHT, to="audio:air")
+    assert kind() == "air"
+    _land(rig, "drive", BRIGHT, source=BASS)
+    assert kind() == "bass"
+    _land(rig, "drive", BRIGHT, source="lfo:0")
+    assert kind() == "mod"
+    _land(rig, "drive", BRIGHT, source="hand:right.y")
+    assert kind() == "you"
+
+
+def test_only_the_panel_reads_the_automators(rig):
+    other = rig.api.hello("perf", role=surface.PERFORMER)
+    assert rig.api.automators(other).code == "role"
+
+
+def test_a_band_retuned_moves_the_cells_that_read_it(rig):
+    def lanes():
+        return [c["lane"] for c in rig.api.automators(rig.panel)["analyzers"][0]["cells"]]
+    before = lanes()
+    spec = rig.audio.controls().chain.spec
+    spec[0].f, spec[-1].f = spec[-1].f, spec[0].f
+    assert lanes() != before

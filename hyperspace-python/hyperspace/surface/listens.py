@@ -3,12 +3,16 @@ reads and edits them (`listening` says what each is).
 
 The verbs, the ``panel`` role's alone:
 
-- ``listen``: param `id` listens to ``to`` (`listening.choices`: ``audio``,
-  ``audio:bass``, ``tempo`` …) at ``depth``. Its op, and with no depth given
+- ``listen``: param `id` listens to ``to`` (`listening.known`: ``audio``,
+  ``audio:bass``, ``audio:bass@Kick``, ``tempo`` …) at ``depth``. Its op, and with no depth given
   its depth and feel, are those of a route from a band lane (`learn.row_for`);
   a tempo tag travels as its pulse does, with no feel of its own. On a param
   that listens already it changes only what is given, in the same place in the
   deal. Refused on a param no route may drive.
+- ``drive``: param `id` follows ``to``, as ``listen`` tags it, or a route from
+  ``source`` (a continuous one, at the op, depth and feel `learn.row_for`
+  gives it), **in place of** what moves it now: its routes, awake or not, and
+  its tag go in the same step, and nothing is asked. ``said`` names what went.
 - ``unlisten``: param `id`'s tag taken off.
 - ``pin``: what `id`'s tag matched becomes a route of the patch. The tag stays
   under it, so no other tag's match moves, and taking the route out goes back
@@ -20,17 +24,19 @@ The verbs, the ``panel`` role's alone:
   Mac; with none it fills itself again. A source is a continuous one no patch
   owns: a patch's own LFO is another thing under the next patch.
 
-All but the last two are a step on the deck's stack; ``point_input`` is one on
+All but ``rematch`` and ``point_input`` are a step on the deck's stack; ``point_input`` is one on
 the meta controller's.
 
 `read(deck, table, router, sources)` is what the pages draw; `row(table, pid)`
-one param's line. The deck and its table are duck-typed."""
+one param's line; `automators(table, audio, router, lfos)` everything there
+is to drive a param with, as the panel's ribbon lists it. The deck and its table are duck-typed."""
 
 from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import replace
 from typing import Any
+from weakref import WeakKeyDictionary
 
 from .. import listening
 from ..learn import row_for
@@ -76,6 +82,8 @@ def check(deck: Any, table: Any, cmd: Command, words: str) -> Landing | Refusal:
     tag = next((t for t in table.tags if t.param == cmd.id), None)
     if cmd.verb == "listen":
         return _listen(deck, table, cmd, tag, words)
+    if cmd.verb == "drive":
+        return _drive(deck, table, cmd, tag, words)
     if tag is None:                     # (a tag may outlive its param)
         return Refusal(REFUSED, f"{cmd.id} listens to nothing")
     if cmd.verb == "unlisten":
@@ -97,7 +105,8 @@ def check(deck: Any, table: Any, cmd: Command, words: str) -> Landing | Refusal:
     return pin
 
 
-def _listen(deck: Any, table: Any, cmd: Command, tag: Any, words: str) -> Landing | Refusal:
+def _target(deck: Any, cmd: Command, words: str) -> Any:
+    """The param `cmd` names, one a performer may drive, or why not."""
     p = deck.reg.get(cmd.id)
     if p is None:
         return Refusal(NO_PARAM, f"there is no param {cmd.id} on {words}")
@@ -105,8 +114,55 @@ def _listen(deck: Any, table: Any, cmd: Command, tag: Any, words: str) -> Landin
         return Refusal(REFUSED, why)
     if p.alias or not p.modulatable:
         return Refusal(REFUSED, f"no route may drive {cmd.id}, so it can listen to nothing")
+    return p
+
+
+def _drive(deck: Any, table: Any, cmd: Command, tag: Any, words: str) -> Landing | Refusal:
+    p = _target(deck, cmd, words)
+    if isinstance(p, Refusal):
+        return p
+    to, source = cmd.args.get("to"), cmd.args.get("source")
+    if (to is None) == (source is None):
+        return Refusal(BAD_VALUE, f"drive {cmd.id} takes to or source, one of them")
+    routes = [b for b in table.routes() if b.target == cmd.id]
+    b, land_tag = None, None
+    if source is not None:
+        scheme, _, lane = source.partition(":") if isinstance(source, str) else ("", "", "")
+        if not lane or not is_continuous(scheme) or base_scheme(scheme) == PAIR_SCHEME:
+            return Refusal(BAD_VALUE, f"{source!r} is no continuous source")
+        b = row_for(source, p)
+        if (why := table.refusal(b)) is not None:
+            return Refusal(REFUSED, why)
+    else:
+        land_tag = _listen(deck, table, Command("listen", cmd.id, {"to": to}), tag, words)
+        if isinstance(land_tag, Refusal):
+            return land_tag
+    router = getattr(deck, "router", None)
+    went = [router.describe(r) if router is not None else r.describe()
+            for r in routes if r.enabled and r.source != source]
+    if not went and tag is not None and tag.to != to:
+        went = [listening.words(tag.to)]
+
+    def drive() -> dict[str, Any]:
+        for r in routes:
+            table.remove(r)
+        if land_tag is not None:
+            land_tag()
+        else:
+            if tag is not None:
+                table.set_tags(listening.without(table.tags, cmd.id))
+            table.add(b)
+        return {"verb": cmd.verb, "id": cmd.id, "to": to, "source": source,
+                "said": f"in place of {', '.join(went)}" if went else ""}
+    return drive
+
+
+def _listen(deck: Any, table: Any, cmd: Command, tag: Any, words: str) -> Landing | Refusal:
+    p = _target(deck, cmd, words)
+    if isinstance(p, Refusal):
+        return p
     to, depth = cmd.args.get("to", tag.to if tag is not None else None), cmd.args.get("depth")
-    if to not in [c for c, _ in listening.choices()]:
+    if not listening.known(to):
         return Refusal(BAD_VALUE, f"listen {cmd.id} takes to as one of "
                                   f"{', '.join(c for c, _ in listening.choices())}, not {to!r}")
     if depth is not None and not finite(depth):
@@ -188,3 +244,59 @@ def read(deck: Any, table: Any, sources: list[list[str]]) -> dict[str, Any]:
                "at": addrs.index(src) if src in addrs else -1} for i in listening.INPUTS]
     return {"listens": listens, "inputs": inputs, "point_to": offered,
             "listen_to": [[to, w] for to, w in listening.choices()]}
+
+
+MOD, YOU = "mod", "you"     # what moves a param when no named input does: a modulator, a player
+# each analysis's inputs by its own bands, kept while its bands' centres stand
+_NEAR: WeakKeyDictionary = WeakKeyDictionary()
+
+
+def _near(lst: Any) -> dict[str, str]:
+    """What the audio inputs are on analyzer `lst` (`listening.fill`)."""
+    key = (lst.id, tuple(s.f for s in lst.chain.spec))
+    held = _NEAR.get(lst.chain)
+    if held is None or held[0] != key:
+        got = listening.fill(lst)
+        held = _NEAR[lst.chain] = (key, {i.id: got[i.id] for i in listening.INPUTS
+                                         if i.kind == listening.AUDIO and i.id in got})
+    return held[1]
+
+
+def automators(table: Any, audio: Any, router: Any, lfos: list[dict[str, Any]]) -> dict[str, Any]:
+    """Everything there is to drive a param with, and what drives each now:
+
+    - ``analyzers``, each its ``id``, its ``label`` and its ``cells``, one per
+      named audio input: the ``input``, the ``to`` that a ``drive`` takes (the
+      bare input where that is what it reads here, else the input at this
+      analyzer by name), and its ``lane``'s address;
+    - ``tempo``, the clock's cells, the same;
+    - ``lfos``, as given (`nodes.lfos`);
+    - ``driven``, param → what moves it: a named input's id, `MOD` or `YOU`;
+    - ``used``, each tag's ``to`` and each route's source that does."""
+    now = table.input_sources()
+    listed = audio.listed() if audio is not None else []
+    rows, inputs = [], {i.source: i.id for i in listening.INPUTS if i.source}
+    for lst in listed:
+        near = _near(lst)
+        for ident, lane in near.items():
+            inputs.setdefault(lane, ident)
+        rows.append({"id": lst.id, "label": lst.label, "cells": [
+            {"input": ident, "lane": lane,
+             "to": f"{listening.AUDIO}:{ident}" + ("" if now.get(ident) == lane else f"@{lst.label}")}
+            for ident, lane in near.items()]})
+    heard = {m.tag.param: m for m in table.matches() if state(table, m) == MATCHED}
+    driven = {pid: m.input for pid, m in heard.items()}
+    used = {m.tag.to for m in heard.values()}
+    for b in table.routes():
+        if b.enabled:
+            scheme = base_scheme(b.scheme)
+            source = b.source
+            if router is not None and (at := router.lane(source))[1] >= 0:
+                source = f"{at[0]}:{at[1]}"
+            driven[b.target] = inputs.get(b.source) or inputs.get(source) or (
+                MOD if scheme in MODULATOR_SCHEMES else YOU)
+            used |= {b.source, source}
+    return {"analyzers": rows,
+            "tempo": [{"input": i.id, "lane": i.source, "to": f"{listening.TEMPO}:{i.id}"}
+                      for i in listening.INPUTS if i.kind == listening.TEMPO],
+            "lfos": lfos, "driven": driven, "used": sorted(used)}

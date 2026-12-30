@@ -3046,6 +3046,11 @@ class Bindings:
                 continue
             kept[t.param] = t
         self.tags = tuple(kept.values())
+        if self._filled is not None:        # an analyzer named just now, and there
+            new = {k: s for k, s in self.meta_table.inputs.fill_named(self.tags).items()
+                   if k not in self._filled}
+            if new:
+                self._filled = {**self._filled, **new}
         writes.mark()
         return notes
 
@@ -3059,16 +3064,17 @@ class Bindings:
     def rematch(self) -> None:
         """Fill the named inputs again, for this deck: a load, or a person
         asking. Nothing else moves an input that has a source."""
-        self._filled = self.meta_table.inputs.fill()
+        inputs = self.meta_table.inputs
+        self._filled = {**inputs.fill(), **inputs.fill_named(self.tags)}
 
     def _fill(self) -> dict[str, str]:
         """What this deck's inputs filled themselves with, tried again while an
         analyzer is there and an input has none; the dict in hand while that
         changes nothing, for a reader compares it by identity."""
         inputs, held = self.meta_table.inputs, self._filled
-        if held is None or (len(held) < len(listening.INPUTS)
+        if held is None or (not all(i.id in held for i in listening.INPUTS)
                             and inputs.controls is not None and inputs.controls() is not None):
-            got = inputs.fill()
+            got = {**inputs.fill(), **inputs.fill_named(self.tags)}
             if got != held:
                 held = self._filled = got
         return held or {}

@@ -357,6 +357,7 @@ class Deck:
         if not beside:                         # the named inputs the listening tags match
             inputs = bindings.meta_table.inputs = library.meta_state.inputs
             inputs.controls = getattr(audio, "controls", None)
+            inputs.listed = getattr(audio, "listed", None)
         if attach:
             library.attach(reg)
             # a voice added later is fresh at its kind's defaults, not at the

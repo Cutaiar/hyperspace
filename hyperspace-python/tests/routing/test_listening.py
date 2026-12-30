@@ -78,6 +78,43 @@ def test_the_list_keeps_only_inputs_it_knows_and_an_unpointed_one_fills_itself_a
     assert it.pointed == {} and held == {"bass": "lane@mic:3"}
 
 
+# ---- an input at an analyzer by name ----
+
+def _named(ident, label, **kw):
+    a = _analyzer(ident, **kw)
+    a.label = label
+    return a
+
+
+def test_a_tag_that_names_an_analyzer_gets_its_band_and_else_the_inputs_own():
+    kick = _named("k", "Kick")
+    it = Inputs(lambda: _analyzer(), lambda: [_named("analyzer", "Mix"), kick])
+    tags = (Tag("a", "audio:bass@kick"), Tag("b", "audio:bass@Snare"), Tag("c", "audio:bass"))
+    got = match(tags, {**it.fill(), **it.fill_named(tags)})
+    assert [m.source for m in got] == ["lane@k:1", "lane@analyzer:1", "lane@analyzer:1"]
+    assert listening.words("audio:bass@Kick") == "audio: bass · Kick"
+
+
+@pytest.mark.parametrize("to", ["audio@Kick", "audio:bass@", "audio:smell@Kick", "tempo:beat@Kick", 3])
+def test_only_a_named_audio_input_can_name_an_analyzer(to):
+    assert not listening.known(to)
+
+
+def test_a_named_analyzer_is_settled_as_the_tag_is_made_and_a_late_one_waits_for_a_rematch(tmp_path):
+    r = boot(tmp_path / "home")
+    r.table.set_routes([])
+    r.table.input_sources()
+    kick = r.audio.add_analyzer("zkick", "audio")
+    kick.name = "Kick"
+    r.table.set_tags([Tag(BRIGHT, "audio:bass@Kick"), Tag(KALEIDO, "audio:bass@Hats")])
+    main = r.audio.controls().id
+    assert [m.source for m in r.table.matches()] == ["lane@zkick:1", f"lane@{main}:1"]
+    r.audio.add_analyzer("zz", "audio").name = "Hats"
+    assert [m.source for m in r.table.matches()] == ["lane@zkick:1", f"lane@{main}:1"]
+    r.table.rematch()
+    assert [m.source for m in r.table.matches()] == ["lane@zkick:1", "lane@zz:1"]
+
+
 # ---- the clock's lanes ----
 
 def test_the_clock_scheme_has_one_spelling_and_no_device_role_may_take_it():

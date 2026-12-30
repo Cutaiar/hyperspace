@@ -62,6 +62,7 @@ from . import (
     hands,
     kinects,
     learns,
+    listens,
     media,
     nodemodes,
     nodes,
@@ -168,6 +169,7 @@ MAX_OVER = 3600       # the longest ramp, in its unit: an hour, or that many bea
 SNAPSHOT_S = 0.25     # a client's snapshots are at least this far apart, in frame time
 DESCRIBE_S = 2.0      # …and its descriptions, which are larger and change with the graph
 DESCRIBED_MAX = 256   # the most params a client other than a panel asks to have described at once
+RIBBON_WAVE = 24      # the points of an LFO's cycle the automators read gives
 LFO_SAMPLES = 1024    # the most points an LFO read samples its shape at
 STACKS = ("deck", "meta")
 # the graph's nodes the meta controller owns: only the panel's role wires them
@@ -1067,6 +1069,19 @@ class Surface:
             return Refusal(ROLE, f"a {by.role} client may not read the analyzers")
         deck = self.deck_of(by)
         return analyzers.analyzer(self._audio(deck), self._listed(deck)[1], role)
+
+    def automators(self, by: Client) -> dict[str, Any] | None | Refusal:
+        """Everything `by`'s deck has to drive a param with, and what drives
+        each now (`listens.automators`); None with no table. The ``panel``
+        role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the automators")
+        deck = self.deck_of(by)
+        table = rows.table_of(deck)
+        if table is None:
+            return None
+        return listens.automators(table, self._audio(deck), getattr(deck, "router", None),
+                                  nodes.lfos(deck, RIBBON_WAVE))
 
     def band_patches(self, by: Client) -> list[str] | None | Refusal:
         """The library's band patches by name (`analyzers.band_patches`);
