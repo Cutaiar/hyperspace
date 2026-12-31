@@ -69,7 +69,7 @@ def draw(panel, pre: str, spec: dict, words: dict, veil) -> dict:
             continue
         key = (spec["file"], s["title"])
         shut = folds.get(key, s["folded"])
-        if _head(pre, s, shut):
+        if head(pre, s, shut):
             folds[key] = shut = not shut
         if shut:
             continue
@@ -81,7 +81,7 @@ def draw(panel, pre: str, spec: dict, words: dict, veil) -> dict:
     return rects
 
 
-def _head(pre: str, s: dict, shut: bool) -> bool:
+def head(pre: str, s: dict, shut: bool) -> bool:
     """Section `s`'s header, the whole line its fold; True when clicked."""
     T = ui_kit.mod("tokens")
     imgui.dummy(imgui.ImVec2(0.0, T.SPACE[1]))

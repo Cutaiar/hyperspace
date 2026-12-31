@@ -1930,7 +1930,7 @@ retired.
   beside); then the counts (nodes, wires drawn, cables, live) and the
   last edit's or refusal's words.
 - **Selection**: a route shows its ROUTING row (every control under its label,
-  in two columns: `ui_routing._route_row`), a bundle its rows, an
+  its set-up folded: `ui_routing._route_row`), a bundle its rows, an
   effect's node its FX strip, a modifier's node the MODIFIERS strip's
   editor for it, stacked (`ui_routing.modifier_block`: inputs, params,
   live output, × remove).
