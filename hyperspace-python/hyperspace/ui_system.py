@@ -1230,6 +1230,9 @@ def page(panel, dt: float) -> None:
     """The SYSTEM section, top to bottom (see the module)."""
     st = _status(panel)
     loud(panel, st)
+    from . import ui_actions
+    ui_actions.section(panel)
+    imgui.dummy(imgui.ImVec2(0, TIGHT))
     heading("Performance")
     engine_card(panel, st)
     panel_card(panel)

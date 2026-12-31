@@ -58,6 +58,7 @@ from imgui_bundle import imgui
 from . import (
     graphmodel,
     ui,
+    ui_actions,
     ui_browse,
     ui_client,
     ui_graph,
@@ -286,6 +287,10 @@ def command_entries(panel) -> list[Entry]:
         *(Entry(COMMAND, f"section.{key}", f"Show {title} in the side pane", icon="layers",
                 run=section(key), words=("section", "page", "view"))
           for key, title, _g, _d in ui_pane.SECTIONS),
+        *(Entry(COMMAND, f"actions.{what}", words, icon=icon,
+                run=lambda p, what=what: ui_actions.do(p, what),
+                words=("record", "training", "log"))
+          for what, words, icon in ui_actions.commands(panel)),
     ]
     return out
 
