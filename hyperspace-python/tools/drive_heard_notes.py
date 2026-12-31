@@ -4,6 +4,7 @@ into a `keys` modifier, and that into the shape's scale. Each note's value goes
 to stderr; one that is not its key's stops the run. The horn then slides from G
 to B, quieter as it goes, a flat Eb fades with the value following its loudness,
 and the wheel's D slice is dragged out to its rim.
+Last the cable is selected: its amount, spring and time.
 
     uv run python tools/app_driver.py tools/drive_heard_notes.py --out <scratch>/run --every 10
 """
@@ -76,3 +77,7 @@ def script(d, panel, h):
     yield from d.wait(12)
     yield from d.press(False)
     yield from d.wait(10)
+    wid = "bundle:mod.1>render:shape.1"
+    st["wire_click"] = {"ours": ui_graph._id(st, "c:" + wid), "theirs": 0, "add": False, "frames": 3}
+    yield from h.engine("play", 60)
+    yield from h.engine("play", 63)

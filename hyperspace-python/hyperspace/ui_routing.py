@@ -132,7 +132,7 @@ from types import SimpleNamespace
 
 from imgui_bundle import imgui
 
-from . import motion, ui, ui_client, ui_feel, ui_fields, ui_keywheel, ui_kit, ui_loadable
+from . import motion, ui, ui_client, ui_feel, ui_keywheel, ui_loadable
 from .graphmodel import RowRef
 from .learnspec import (
     CANCEL,
@@ -1930,72 +1930,6 @@ def modifier_block(panel, mid: str, stacked: bool = False) -> bool:
     return False if got is None else _modifier_block(panel, got, stacked)
 
 
-def _key_wires(panel, address: str) -> None:
-    """What a `keys` modifier drives, a block a wire (`_key_wire`)."""
-    rows = [r for r in table_read(panel)["routes"] if r["source"] == address]
-    imgui.separator()
-    if not rows:
-        imgui.text_wrapped("Wire this to a param: how it moves from one note to the next "
-                           "is set here, on the wire")
-    else:
-        ui._micro("drives")
-    for i, r in enumerate(rows):
-        if i:
-            imgui.separator()
-        m = Motion.from_json(r["feel"])
-        if m is not None and m.mode == "spring" and r["op"] != TURN_OP:
-            _key_wire(panel, r, m, i)
-        else:                                       # a feel these controls can't say
-            _route_row(panel, r, i)
-
-
-def _key_wire(panel, r: dict, m: Motion, i: int) -> None:
-    """Route `r` as a performer sets it: on or off by its target's name, how far
-    it moves the target, and its spring `m`: which one, how long it takes, and
-    the reading before and after it. Its rest, scale and gate are on the wire's
-    own row."""
-    target, key = r["target"], f"keywire.{i}"
-    if ui_fields.switch_row(panel, f"{key}.on", r["label"] or target, r["enabled"],
-                            "This wire on or off. Select it on the canvas for its rest, "
-                            "scale and gate"):
-        edit(panel, Command("enable", target, {**_route_args(r), "on": not r["enabled"]}),
-             label=f"{'sleep' if r['enabled'] else 'wake'} {target}")
-    k = ui_kit.begin(panel)
-    x, y, w, _ = ui_kit.block(0.0)
-    gap, h = 12.0, ui_fields.field_h()
-    half = (w - gap) / 2
-    with ui_kit.mod("uictx").chrome(k):
-        got = ui_fields.field(panel, k, f"{key}.depth", (x, y, w, h), "amount", r["depth"],
-                              -DEPTH_MOD, DEPTH_MOD, "%+.2f",
-                              "How far the wheel moves it; below 0, the other way")
-        if got.changed:
-            drag(panel, f"depth.{r['source']}.{target}",
-                 Command("tune", target, {**_row_args(r), "depth": got.value}), f"depth {target}")
-        y2 = y + h + gap
-        got = ui_fields.field(panel, k, f"{key}.dur", (x + half + gap, y2, half, h), "time",
-                              m.dur * 1000, motion.DUR_MIN * 1000, motion.DUR_MAX * 1000,
-                              "%.0f ms", "How long the move to a new note takes", log=True)
-        if got.changed:
-            drag(panel, f"feel.dur.{r['source']}.{target}",
-                 Command("tune", target, {**_row_args(r), "feel": _feel(
-                     replace(m, dur=got.value / 1000))}), f"feel {target}")
-        head = ui_fields.head_h()
-        ui_fields.text(k.dl, x, y2, head, "spring", "micro", ui.FONT_MICRO, ui.DIM)
-        imgui.set_cursor_screen_pos(imgui.ImVec2(x, y2 + head + 2))
-        picked = ui_feel.spring_picker(f"##{key}.spring", m, half)
-        if imgui.is_item_hovered():
-            ui.tooltip("How the move to a new note feels, each drawn as its curve: it "
-                       "lands, overshoots or rings")
-        if picked is not None:
-            dur, bounce = motion.SPRINGS[picked]
-            _tune(panel, r, f"feel {target}", feel=_feel(replace(m, dur=dur, bounce=bounce)))
-        foot = max(h, head + 2 + imgui.get_frame_height())
-    ui_kit.end_block((x, y, w, 2 * gap + h + foot))
-    trace = ui_feel.sample(panel, ("route", r["source"], target),
-                           r["reading"] if r["enabled"] else None, r["felt"])
-    ui_feel.live(m, trace, w, FEEL_PLOT_H)
-
-
 def _modifier_block(panel, m: dict, stacked: bool = False) -> bool:
     sp = imgui.get_style().item_spacing.x
     dead = False
@@ -2020,7 +1954,6 @@ def _modifier_block(panel, m: dict, stacked: bool = False) -> bool:
         if wheel:
             ui_keywheel.draw(panel, m)
             ui_keywheel.settings(panel, m)
-            _key_wires(panel, m["address"])
         for s in () if wheel else m["params"]:
             if s["kind"] == "toggle":
                 panel._check(s["pid"], s["label"])
