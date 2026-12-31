@@ -45,7 +45,10 @@ let light    = src.port("light/1", Port::value(1).out())?;   // engine → sourc
 
 src.set(knob, &[0.42]);
 src.event(pad, Down(0.8));
-if src.wanted(depth) { src.frame(depth, shot_at, &pixels); }
+if let Some(mut slot) = src.frame(depth) {      // None: nobody wants it now
+    sensor.read_into(&mut slot);                // straight into shared memory on one machine
+    slot.send(shot_at);
+}
 for (port, value) in src.received() { /* light it */ }
 ```
 
@@ -117,7 +120,11 @@ chosen when the link is slower than the pictures; lossless for depth. Which
 codec is to be measured.
 
 **On one machine pictures go through shared memory** and only their header
-travels. The engine publishes a random number in shared memory, and a source
+travels. ZeroMQ is not zero-copy between processes: `ipc` is a Unix socket, and
+the kernel copies in and out. So the source is handed the shared slot to write
+into, and the engine reads it where it lies, held until it lets go: the channel
+itself copies nothing. A library that only hands over its own buffer costs one
+copy. Between machines the same slot is an ordinary buffer. The engine publishes a random number in shared memory, and a source
 that can read it back is on the same machine: tried, not configured.
 
 ## When the link misbehaves
@@ -133,6 +140,8 @@ that can read it back is on the same machine: tried, not configured.
 - **Either end restarting** starts a new epoch: the source declares again and
   sends its state (every value, every total, every button held). The first
   total of an epoch is where counting starts, not a move.
+- **A press that arrives late still fires** (the owner's decision), in its place
+  in the order and with the time it happened.
 - **A command is never lost in silence.** It lands and is answered, or its
   sender is told it did not.
 - **Time.** Each change carries when it happened. The clock exchange turns that
@@ -198,11 +207,3 @@ queue, CURVE and ROUTER options used here. Two things to know:
 
 Stages 2 and 3 are plan 117's first stage. The delay with the real engine and on
 the show Mac is measured at stage 2, before any device depends on it.
-
-## Open
-
-- **A press that arrives late.** After a stall, should a press still fire? A
-  scene change landing two seconds late is worse than one that never came. The
-  channel always delivers it, with the time it happened; the proposal is that the
-  intake then drops a press older than 250 ms and counts it, and that releases
-  always land. Plan 117 says events are never dropped, so this is the owner's.
