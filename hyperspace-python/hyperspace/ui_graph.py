@@ -2975,23 +2975,31 @@ def _settle(st: dict, view: graphmodel.View, stored: dict, auto: dict, in_hand: 
             alone.pop(nid, None)
     blocks += [(None, [nid]) for nid in alone]
 
+    def spread(held: list[str], new: list[str], walls: list[ui_graph_layout.Box]) -> None:
+        """Members `new` at their own places or the nearest clear of `held`, each other and `walls`."""
+        inside = [node_box(nid) for nid in held] + walls
+        for nid in new:
+            at[nid] = wish[nid]
+            x0, y0, x1, y1 = node_box(nid)
+            at[nid] = sat[nid] = ui_graph_layout.nearest_free((x0, y0), (x1 - x0, y1 - y0), inside)
+            inside.append(node_box(nid))
+
     # A folded group's node is at its members' top-left, so what joins one that is drawn goes
     # right of and below that corner. One not drawn yet, some of its members placed by a layout
     # map, is where they and the others' own places put it, unless something is there.
+    wish = dict(at)
     for g, held, new in joined:
-        x0, y0, *_ = group_box(g, held)
-        walls: list[ui_graph_layout.Box] = []
-        x, y, x1, y1 = group_box(g, held + new)
-        if any(nid in was for nid in held) or ui_graph_layout.nearest_free(
-                (x, y), (x1 - x, y1 - y), [b for _, b in taken]) != (x, y):
+        drawn = any(nid in was for nid in held)
+        if not drawn:
+            spread(held, new, [])
+            x0, y0, x1, y1 = group_box(g, held + new)
+            clear = ui_graph_layout.nearest_free(
+                (x0, y0), (x1 - x0, y1 - y0), [b for _, b in taken]) == (x0, y0)
+        if drawn or not clear:
+            x0, y0, *_ = group_box(g, held)
             edge, far = ui_graph_layout.CLEAR, 1e7
-            walls = [(-far, -far, x0 - edge, far), (-far, -far, far, y0 - edge)]
-        inside = [node_box(nid) for nid in held]
-        for nid in new:
-            x, y, x1, y1 = node_box(nid)
-            at[nid] = sat[nid] = ui_graph_layout.nearest_free((x, y), (x1 - x, y1 - y), inside + walls)
-            inside.append(node_box(nid))
-        if not any(nid in was for nid in held):
+            spread(held, new, [(-far, -far, x0 - edge, far), (-far, -far, far, y0 - edge)])
+        if not drawn:
             taken.append((g.id, group_box(g, held + new)))
 
     def settle(g, ids: list[str], only_free: bool) -> bool:
