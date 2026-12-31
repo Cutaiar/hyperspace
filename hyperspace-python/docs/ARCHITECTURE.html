@@ -607,7 +607,7 @@
           <text class="ttl" x="613" y="100" text-anchor="middle" font-size="12.5">Live objects</text>
           <g class="mut" font-size="10">
             <text x="613" y="119" text-anchor="middle">ViewState · FxState</text>
-            <text x="613" y="134" text-anchor="middle">Analyzer · Lookback</text>
+            <text x="613" y="134" text-anchor="middle">Analyzer</text>
             <text x="613" y="149" text-anchor="middle">Ghost · Outputs</text>
           </g>
           <line class="fli" x1="488" y1="119" x2="526" y2="119" marker-end="url(#n-i)"/>
@@ -617,7 +617,7 @@
           <text class="ttl" x="613" y="214" text-anchor="middle" font-size="12.5">Render stack</text>
           <g class="mut" font-size="10">
             <text x="613" y="233" text-anchor="middle">geometry · view · GL</text>
-            <text x="613" y="248" text-anchor="middle">fx · lookback · dream</text>
+            <text x="613" y="248" text-anchor="middle">fx · dream</text>
             <text x="613" y="263" text-anchor="middle">outputs · overlay</text>
           </g>
           <line class="flr" x1="613" y1="164" x2="613" y2="188" marker-end="url(#n-r)"/>
@@ -727,7 +727,7 @@
         <div class="chip c-offset">Feed</div>
       </div>
       <div class="rrow">
-        <div><div class="name">Render stack</div><div class="mods">geometry · view · field · graph · render · glsl · fx · masks · lookback · dream · segment · ghost · outputs · overlay</div></div>
+        <div><div class="name">Render stack</div><div class="mods">geometry · view · field · graph · render · glsl · fx · masks · dream · segment · ghost · outputs · overlay</div></div>
         <div class="what">GL resources, the shared camera the shape and the hands are seen through, the instance field, the frame history, the dream worker, the segment workers and the mask passes, the faces' picture. <span>Imports no registry at all.</span></div>
         <div class="chip c-read">Reads</div>
       </div>
@@ -738,7 +738,7 @@
       </div>
       <div class="rrow">
         <div><div class="name">Graph</div><div class="mods">graph</div></div>
-        <div class="what">The frame as nodes — the shape, the hands and a point cloud as geometry, the scene, layers, composites, one node per effect, the look-back and the dream, the masks (a matte, a cut, a segment with its foreground, background and mask), the outputs — built from the preset's graph alone (every edge a drawn wire; a window shows its own wires, else All outputs' by the meta controller's bus cables), evaluated once a frame in dependency order. <span>Part of the render stack: reads, never writes.</span></div>
+        <div class="what">The frame as nodes — the shape, the hands and a point cloud as geometry, the scene, layers, composites, one node per effect (the dream among them), delays and resizes, the masks (a matte, a cut, a segment with its foreground, background and mask), the outputs — built from the preset's graph alone (every edge a drawn wire; a window shows its own wires, else All outputs' by the meta controller's bus cables), evaluated once a frame in dependency order. <span>Part of the render stack: reads, never writes.</span></div>
         <div class="chip c-read">Reads</div>
       </div>
       <div class="rrow">
@@ -891,14 +891,13 @@
         <span class="path">fx · graph · glsl · shaders/fx/*.glsl · ui_fx</span>
       </div>
       <div class="sub">
-        <h4>Look-back &amp; dream</h4>
-        <p>Two nodes since plan 36. The look-back records the picture wired
-        into it and puts out its trail of echoes; a composite lays it on. The
-        dream takes the picture wired into it and puts out a dreamed one
-        (<code>dream.on</code> off passes it through; one live dream): with
-        dreaming enabled, a worker thread runs frames through a network on the
-        GPU and hands back dreamed ones — without ever blocking the frame.</p>
-        <span class="path">lookback · dream</span>
+        <h4>History &amp; dream</h4>
+        <p>Both are picture in, picture out, and either works without the
+        other. The past is a delay, which keeps a stack of its pictures that
+        effects such as Trail and Read take. The dream is an effect: with dreaming
+        enabled, a worker thread runs its picture through a network on the GPU
+        and hands back dreamed ones, without ever blocking the frame.</p>
+        <span class="path">graph · stack · shaders/fx/trail.glsl · shaders/fx/dream.glsl · dreamhook · dream</span>
       </div>
       <div class="sub">
         <h4>Masks &amp; vision</h4>
@@ -968,7 +967,7 @@
       <div class="sub">
         <h4>The node editor</h4>
         <p>One canvas for both graphs: the controllers (the APC40 as two
-        nodes, a layer each; a desk template as one collapsible node; a
+        nodes, a layer each; a
         missing device as a grey placeholder by role), the LFOs, the
         envelopes, the sequencer (its lanes' envelopes as cables), the
         modifiers, the macros, the parameters under the render node that

@@ -602,6 +602,8 @@ class MidiDevice(Base):
         idle = getattr(io, "idle", None)            # its idle animation and app watch, too
         if idle is not None:
             out.append((idle, "idle_lights", "IdleLights"))
+            if idle.effect is not None:
+                out.append((idle.effect, "idle_effects", type(idle.effect).__name__))
             if idle.watch is not None:
                 out.append((idle.watch, "idle_lights", "AppWatch"))
         return out

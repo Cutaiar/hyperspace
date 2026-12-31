@@ -103,9 +103,11 @@ class CameraKind(live.LiveKind):
         live.need("av")                  # what a source opens with: said here, not on open
         _check_permission(avf)
         out: dict[str, str] = {}
-        for d in avf.AVCaptureDevice.devicesWithMediaType_(avf.AVMediaTypeVideo) or ():
-            name = str(d.localizedName())
-            out.setdefault(f"camera:{name}", name)
+        # (a pool thread has no autorelease pool of its own)
+        with live.need("objc").autorelease_pool():
+            for d in avf.AVCaptureDevice.devicesWithMediaType_(avf.AVMediaTypeVideo) or ():
+                name = str(d.localizedName())
+                out.setdefault(f"camera:{name}", name)
         return out
 
     def source(self, sid: str) -> live.LiveSource:

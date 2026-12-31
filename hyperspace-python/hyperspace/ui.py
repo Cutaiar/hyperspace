@@ -1,7 +1,7 @@
 """imgui control surface — every widget is a view onto one registry Param.
 
-Built to be read across a room (ENGINEERING.md, control-surface conventions): black ground, soft rounded
-controls, a rounded sans for words and a semibold mono for numbers, white
+Built to be read across a room (ENGINEERING.md §6): black ground, soft rounded
+controls, a medium-weight sans for words and a semibold mono for numbers, white
 text, red #ff2b2b as the only accent. A fader fills red up to its value so
 where it sits reads at a glance.
 The hint-readout system of the HTML is replaced by native tooltips.
@@ -1188,7 +1188,7 @@ class Panel:
         # GRAPH frames every node in what the pane leaves of the canvas when it opens
         # and on every load (`ui_graph.ask_fit`), never closer than the start zoom
         self.graph_fit = True
-        self.dream_error = ""  # from the engine's launch: why the dream worker is off (SYSTEM, the dream's node)
+        self.dream_error = ""  # from the engine's launch: why the dream worker is off (the banner, SYSTEM)
         self.hot_error = ""    # set by its host every frame: why a hot reload or a guarded step failed
         self.watchdog = None   # the stall log (watchdog.Watchdog), where its host set it
         self.render_watch = None   # the red banner (watchdog.RenderWatch), where its host set it
@@ -3393,7 +3393,7 @@ class Panel:
         if hot:                                 # live: gone once the file is fixed and saved
             out.append(HOT_ERROR.format(error=hot))
         if self.dream_error and not getattr(self, "_dream_waved", False):
-            out.append(self.dream_error)        # dismissible: SYSTEM and the dream's node keep it
+            out.append(self.dream_error)        # dismissible: SYSTEM keeps it
         return out
 
     def dismiss_alerts(self) -> None:

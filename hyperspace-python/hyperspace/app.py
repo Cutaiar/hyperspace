@@ -1375,8 +1375,8 @@ def dream_error(e: Exception) -> str:
 
 def _open_dream(cfg: dict) -> tuple[object | None, str]:
     """The dream worker (dream.py, torch), only when dream.enabled; with
-    the reason it is off when it would not start (the SYSTEM page and the
-    dream effect's node say it), "" otherwise. It reads no
+    the reason it is off when it would not start (the red banner and the
+    SYSTEM page say it), "" otherwise. It reads no
     registry — the dream effect hands it its knobs with each picture."""
     if not cfg.get("dream", {}).get("enabled", False):
         return None, ""

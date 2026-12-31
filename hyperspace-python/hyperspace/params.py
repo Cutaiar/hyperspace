@@ -3,9 +3,9 @@
 Every control the panel draws, every hotkey, every gamepad button and every
 MIDI binding resolves to a Param here, by a stable string id
 (``shape.1.bright``, ``band.2.atk``, ``preset.load.0``). The registry is the
-core's own contract (BLUEPRINT §3.6 inbound: "addressed by the same
-parameter registry the UI uses"), so nothing in it may import from an
-adapter — midi.py depends on this module, never the other way round.
+core's own contract: an adapter addresses a control by the same id the UI
+does, so nothing here may import from an adapter — midi.py depends on this
+module, never the other way round.
 
 Five kinds, one normalized interface:
 
