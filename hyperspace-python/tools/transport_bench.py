@@ -15,6 +15,11 @@ carries everything over 127.0.0.1 with no shared memory, standing for two
 machines; shape loopback with ``tc`` to stand for a slower link. A transport
 whose library is not installed is skipped. ``--json`` writes the rows.
 
+Pictures have a short queue, and each transport sheds what does not fit in its
+own way: ZeroMQ refuses the newest, iceoryx2 overwrites the oldest. So on a full
+link their pictures' delays do not compare. A picture whose shared slot was
+written again before it was copied out counts as lost.
+
 Transports: ``zmq`` (one socket a stream), ``zmq-one`` (one socket for all),
 ``zmq-shm`` (pictures through a shared ring, headers on ZeroMQ), ``zenoh``,
 ``zenoh-shm``, ``iceoryx2``."""
@@ -43,7 +48,7 @@ class Stream:
     name: str
     bytes: int
     hz: float
-    keep_all: bool     # every message in order; False: the newest wins
+    keep_all: bool     # every message in order; False: a short queue, shed as the transport sheds
 
     @property
     def depth(self) -> int:
@@ -57,6 +62,7 @@ STREAMS = (
     Stream("event", 32, 100.0, True),
 )
 HEAD = struct.Struct("<BQQ")      # stream, sequence, monotonic ns at send
+STAMP = struct.Struct("<Q")       # what a shared slot holds: its frame's sequence + 1, 0 while written
 SLOTS = 4                         # a shared ring's slots
 FPS = 60.0
 TRANSPORTS = ("zmq", "zmq-one", "zmq-shm", "zenoh", "zenoh-shm", "iceoryx2")
@@ -92,7 +98,7 @@ class Zmq:
             for i, st in enumerate(STREAMS):
                 if not st.keep_all:
                     name = f"{Path(where).name}_{i}"
-                    self.rings[i] = (shared_memory.SharedMemory(name, create=True, size=SLOTS * st.bytes)
+                    self.rings[i] = (shared_memory.SharedMemory(name, create=True, size=SLOTS * (STAMP.size + st.bytes))
                                      if role == "take" else shared_memory.SharedMemory(name))
         self.role = role
 
@@ -101,8 +107,10 @@ class Zmq:
         head = HEAD.pack(i, seq, time.monotonic_ns())
         if i in self.rings:
             n = STREAMS[i].bytes
-            at = (seq % SLOTS) * n
-            self.rings[i].buf[at:at + n] = body
+            ring, at = self.rings[i].buf, (seq % SLOTS) * (STAMP.size + n)
+            STAMP.pack_into(ring, at, 0)
+            ring[at + STAMP.size:at + STAMP.size + n] = body
+            STAMP.pack_into(ring, at, seq + 1)
             msg = head
         else:
             msg = head + body.tobytes()
@@ -126,8 +134,9 @@ class Zmq:
                 i, seq, t = HEAD.unpack_from(buf)
                 if i in self.rings:
                     n = STREAMS[i].bytes
-                    at = (seq % SLOTS) * n
-                    got(i, seq, t, self.rings[i].buf[at:at + n])
+                    ring, at = self.rings[i].buf, (seq % SLOTS) * (STAMP.size + n)
+                    got(i, seq, t, ring[at + STAMP.size:at + STAMP.size + n],
+                        lambda ring=ring, at=at, seq=seq: STAMP.unpack_from(ring, at)[0] == seq + 1)
                 else:
                     got(i, seq, t, buf[HEAD.size:])
 
@@ -316,8 +325,10 @@ def run(name: str, args) -> dict:
         seen: list[set] = [set() for _ in STREAMS]
         sinks = [np.empty(s.bytes, dtype=np.uint8) for s in STREAMS]
 
-        def got(i, seq, sent_ns, view) -> None:
+        def got(i, seq, sent_ns, view, whole=None) -> None:
             np.copyto(sinks[i], np.frombuffer(view, dtype=np.uint8, count=STREAMS[i].bytes))
+            if whole is not None and not whole():       # written again under the copy, or before it
+                return
             lat[i].append((time.monotonic_ns() - sent_ns) / 1e6)
             seen[i].add(seq)
 

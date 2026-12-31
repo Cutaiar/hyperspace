@@ -66,7 +66,8 @@ routes are not carried over.
 `tools/transport_bench.py`: two 640 × 480 pictures at 30 Hz (depth, colour),
 18 channels of audio in 128-frame blocks and 100 events a second, to a
 consumer running a 60 Hz loop. One ten-second run a case, a 4-core Linux VM,
-zenoh 1.10.2, iceoryx2 0.11.0. p99 delay in ms, events unless said.
+zenoh 1.10.2, iceoryx2 0.11.0. p99 delay in ms, events unless said. The same case
+moved by 1 to 2 ms from run to run, so nothing here rests on a gap that small.
 
 | One machine | idle | 8 ms of Python a frame | taken once a frame |
 |---|---|---|---|
