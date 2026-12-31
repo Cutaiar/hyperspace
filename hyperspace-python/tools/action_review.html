@@ -8,6 +8,7 @@
   header { display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-bottom:20px; }
   select,input,textarea,button { background:#18181b; color:inherit; border:1px solid #3d3d42; border-radius:8px; font:inherit; padding:6px 10px; }
   button { cursor:pointer; }
+  button:disabled { cursor:default; opacity:.4; }
   input[type=number] { width:70px; }
   .card { border:1px solid #26262b; background:#151517; border-radius:12px; padding:14px; margin-bottom:12px; }
   .card.discard { opacity:.45; }
@@ -32,15 +33,16 @@
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
-let data = null, name = "", saving = Promise.resolve(), timer = 0;
+const key = new URLSearchParams(location.search).get("key") || "";
+let data = null, turn = 0, saving = Promise.resolve(), timer = 0;
 
 const el = (tag, props = {}, ...kids) => {
   const e = Object.assign(document.createElement(tag), props);
   e.append(...kids);
   return e;
 };
-async function api(url, options) {
-  const r = await fetch(url, options);
+async function api(url, options = {}) {
+  const r = await fetch(url, {...options, headers: {...options.headers, "X-Key": key}});
   const got = await r.json();
   if (!r.ok) throw new Error(got.error || r.status);
   return got;
@@ -50,13 +52,14 @@ const note = start => (data.review.stretches[start] ||= {});
 function save(resplit, redraw) {
   clearTimeout(timer);
   timer = 0;
-  const to = name, body = JSON.stringify({review: data.review, resplit});
+  const to = data.name, body = JSON.stringify({review: data.review, resplit});
   saving = saving.then(async () => {
     const got = await api("/api/log?name=" + encodeURIComponent(to),
       {method: "POST", headers: {"Content-Type": "application/json"}, body});
-    if (to !== name) return;
+    if (!data || to !== data.name) return;
     $("status").textContent = "saved";
-    if (redraw) { data = got; draw(); }
+    if (redraw && timer) save(undefined, true);      // typed into meanwhile: that is saved first
+    else if (redraw) { data = got; draw(); }
   }).catch(e => { $("status").textContent = "not saved: " + e.message; });
   return saving;
 }
@@ -79,6 +82,7 @@ function card(s, i) {
   const n = () => note(s.start);
   const clock = t => Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0");
   const text = el("textarea", {rows: Math.max(2, s.text.split("\n").length + 1), value: s.text, placeholder: "e.g. kill the kaleidoscope and slow it down"});
+  text.dataset.start = s.start;
   text.oninput = () => { n().text = text.value; s.text = text.value; later(); };
   const discard = el("button", {textContent: s.discard ? "Keep" : "Discard"});
   discard.onclick = () => { n().discard = !s.discard; save(undefined, true); };
@@ -86,6 +90,8 @@ function card(s, i) {
   if (i) {
     const m = el("button", {textContent: "Merge into above"});
     m.onclick = () => merge(i);
+    if (data.stretches[i - 1].discard !== s.discard)
+      Object.assign(m, {disabled: true, title: "One of the two is discarded: keep or discard both first"});
     buttons.prepend(m, " ");
   }
   const table = el("table");
@@ -126,22 +132,29 @@ function card(s, i) {
 
 function draw() {
   const open = [...document.querySelectorAll("details")].map(d => d.open), y = scrollY;
+  const at = document.activeElement, start = at?.dataset?.start;      // the box being typed in
   $("idle").value = data.review.idle;
   $("list").replaceChildren(...data.stretches.map(card));
   document.querySelectorAll("details").forEach((d, i) => d.open = !!open[i]);
+  const again = start && document.querySelector(`textarea[data-start="${start}"]`);
+  if (again) { again.focus(); again.setSelectionRange(at.selectionStart, at.selectionEnd); }
   scrollTo(0, y);
 }
 async function load() {
-  if (timer) await save();
+  const mine = ++turn, want = $("log").value;
+  if (timer) save();
+  data = null;
+  $("list").replaceChildren();
   await saving;
-  name = $("log").value;
-  data = await api("/api/log?name=" + encodeURIComponent(name));
+  const got = await api("/api/log?name=" + encodeURIComponent(want));
+  if (mine !== turn) return;     // another log was picked meanwhile
+  data = got;
   draw();
-  if (!timer) save();        // a log looked at is a log reviewed: its cuts are kept
+  save();                        // a log looked at is a log reviewed: its cuts are kept
 }
 $("log").onchange = load;
 $("resplit").onclick = () => {
-  if (confirm("Cut the whole log again? Words stay with stretches that start at the same action."))
+  if (data && confirm("Cut the whole log again? Words stay with stretches that start at the same action."))
     save(Number($("idle").value) || 3, true);
 };
 $("export").onclick = async () => {

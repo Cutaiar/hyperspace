@@ -45,8 +45,13 @@ SILENT = frozenset({"actions", "light", "claim", "keep_layout", "dismiss", "surf
 
 
 def of(surface: Any) -> Recorder | None:
-    """The surface's running log, or None."""
-    return surface.__dict__.get("recorder_of_actions")
+    """The surface's running log, or None. One that can no longer be written
+    ends here, its error kept (`status`)."""
+    rec = surface.__dict__.get("recorder_of_actions")
+    if rec is not None and rec.log.error:
+        stop(surface)
+        return None
+    return rec
 
 
 def check(surface: Any, deck: Any, cmd: Command) -> Callable[[], dict[str, Any]] | Refusal:
@@ -54,7 +59,7 @@ def check(surface: Any, deck: Any, cmd: Command) -> Callable[[], dict[str, Any]]
     do = cmd.args.get("do")
     if do not in DO:
         return Refusal(BAD_VALUE, f"actions takes do as {', '.join(DO)}, not {do!r}")
-    if do != "start" and of(surface) is None:
+    if do != "start" and of(surface) is None and not (do == "stop" and status(surface)["error"]):
         return Refusal(NOTHING, "no actions are being logged")
     folder = _folder(deck)
     if do == "start" and of(surface) is None and folder is None:
@@ -68,8 +73,10 @@ def check(surface: Any, deck: Any, cmd: Command) -> Callable[[], dict[str, Any]]
         elif do == "mark" and rec is not None:
             rec.put({"t": "mark"})
             rec.marks += 1
-        elif do == "stop" and rec is not None:
-            stop(surface)
+        elif do == "stop":
+            if rec is not None:
+                stop(surface)
+            surface.__dict__.get("last_action_log", {})["error"] = ""     # it has been read
         return {"verb": "actions", "id": "", "do": do}
     return land
 
@@ -149,6 +156,16 @@ def _mark(deck: Any) -> tuple:
     return (id(deck), id(landing), getattr(gs, "epoch", 0)), landing
 
 
+def _marks(surface: Any) -> list[tuple]:
+    """`_mark` of every deck: a desk on one deck can load a patch on another."""
+    return [_mark(d)[0] for d in decks_of(surface)]
+
+
+def _number(surface: Any, deck: Any) -> int:
+    """Which deck it is, from 1, whichever is on air."""
+    return next((n for n, d in enumerate(decks_of(surface), 1) if d is deck), 1)
+
+
 class Take:
     """One landing being logged: made before its writes (`Recorder.take`),
     `done` after them."""
@@ -157,7 +174,7 @@ class Take:
                  ids: list[str], wide: bool):
         self.recorder, self.surface, self.deck = recorder, surface, deck
         self.record, self.wide = record, wide
-        self.mark = _mark(deck)[0]
+        self.mark = _marks(surface)
         self.before = (_values(deck) if wide
                        else {p.id: _value(p) for i in ids if (p := _real(deck, i)) is not None
                              and p.kind is not Kind.TRIGGER})
@@ -172,7 +189,7 @@ class Take:
                 after[g.param.id] = _bound_for(g.param, float(g.goal))
         self.record["changes"] = {i: [was, after[i]] for i, was in self.before.items()
                                   if i in after and after[i] != was}
-        self.record["reshaped"] = _mark(deck)[0] != self.mark
+        self.record["reshaped"] = _marks(self.surface) != self.mark
         self.record["failed"] = failed
         self.recorder.put(self.record)
 
@@ -187,7 +204,7 @@ class Recorder:
         self.start = time.monotonic()
         self.seq = self.marks = 0
         self.said: set[str] = set()        # the params a context has described
-        self.told: tuple | None = None     # the deck, patch and graph last said
+        self.told: dict[int, tuple] = {}   # each deck's patch and graph as last said
         self.put({"t": "start", "schema": actionlog.SCHEMA,
                   "when": time.strftime("%Y-%m-%dT%H:%M:%S", now)})
 
@@ -201,11 +218,12 @@ class Recorder:
                 "seconds": round(time.monotonic() - self.start, 1), "error": self.log.error}
 
     def context(self, surface: Any, deck: Any) -> None:
-        """Say the deck as it stands, unless it is the one last said."""
+        """Say the deck as it stands, unless its patch and graph are as last said."""
         mark, landing = _mark(deck)
-        if mark == self.told:
+        number = _number(surface, deck)
+        if self.told.get(number) == mark:
             return
-        self.told = mark
+        self.told[number] = mark
         params = {}
         for p in deck.reg:
             if p.id in self.said or p.kind is Kind.TRIGGER or p.alias:
@@ -217,7 +235,7 @@ class Recorder:
             params[p.id] = entry
         gs = getattr(getattr(deck, "loaded_patch", None), "graph", None)
         table = getattr(deck, "table", None)
-        self.put({"t": "context", "deck": surface.words(deck),
+        self.put({"t": "context", "deck": surface.words(deck), "deck_n": number,
                   "patch": landing[0] if isinstance(landing, tuple) and landing else None,
                   # `doc` is edited in place by the next graph verb: copied for the writer
                   "graph": _copied(getattr(gs, "doc", None)),
@@ -232,6 +250,7 @@ class Recorder:
             return None
         self.context(surface, deck)
         record = {"t": "do", "seq": self._next(), "via": "panel", "deck": surface.words(deck),
+                  "deck_n": _number(surface, deck),
                   "gesture": batch.gesture, "label": batch.label,
                   "commands": [{"verb": c.verb, "id": c.id, "args": dict(c.args)} for c in commands]}
         return Take(self, surface, deck, record,
@@ -261,13 +280,13 @@ class Heard:
         self.before: dict[str, tuple[Any, list[Any]]] = {}
         self.pressed_ids: list[str] = []
         self.all: dict[str, list[Any]] = {}     # every value, as at the first trigger
-        self.mark: tuple | None = None
+        self.mark: list[tuple] | None = None
         self.broke: Exception | None = None
 
     def _begin(self) -> None:
         if self.mark is None:
             self.recorder.context(self.surface, self.deck)
-            self.mark = _mark(self.deck)[0]
+            self.mark = _marks(self.surface)
 
     def wrote(self, p: Any) -> None:
         try:
@@ -299,14 +318,14 @@ class Heard:
         was = {**self.all, **{i: v for i, (_, v) in self.before.items()}}
         now = {**after, **{i: _value(p) for i, (p, _) in self.before.items()}}
         changes = {i: [v, now[i]] for i, v in was.items() if i in now and now[i] != v}
-        reshaped = _mark(self.deck)[0] != self.mark
+        reshaped = _marks(self.surface) != self.mark
         if not (changes or reshaped or self.pressed_ids):
             return
         commands = ([{"verb": "press", "id": i, "args": {}} for i in self.pressed_ids]
                     or [{"verb": "set", "id": i, "args": {}} for i in changes])
         self.recorder.put({
             "t": "do", "seq": self.recorder._next(), "via": self.via,
-            "deck": self.surface.words(self.deck),
+            "deck": self.surface.words(self.deck), "deck_n": _number(self.surface, self.deck),
             # a knob turning or a stick held is one gesture while it goes on
             "gesture": None if self.pressed_ids else f"{self.via}:{self.role}",
             "label": self.role, "commands": commands, "changes": changes,

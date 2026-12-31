@@ -40,6 +40,9 @@ SAID_BY_VALUES = frozenset({"set", "nudge", "ramp", "cancel", "undo", "redo", "s
 UNDO_KEYS = frozenset({"edit.undo", "edit.redo"})
 # verbs that put another patch on the deck: a stretch of their own
 LOADS = frozenset({"load", "step", "reset", "new", "patch_in"})
+# …and the params that do, set or pressed: the bank's
+LOADERS = ("preset.select", "preset.load.", "preset.next", "preset.prev", "preset.list.",
+           "preset.home")
 
 
 def units(records: list[dict]) -> list[dict]:
@@ -48,13 +51,13 @@ def units(records: list[dict]) -> list[dict]:
     came just before it, and whether it put another patch up."""
     out: list[dict] = []
     params: dict[str, dict] = {}
-    context: dict = {}
+    contexts: dict[Any, dict] = {}
     mark = False
     for rec in records:
         kind = rec.get("t")
         if kind == "context":
             params.update(rec.get("params") or {})
-            context = rec
+            contexts[deck_of(rec)] = rec
         elif kind == "mark":
             mark = True
         elif kind == "do":
@@ -62,31 +65,38 @@ def units(records: list[dict]) -> list[dict]:
             last = out[-1] if out else None
             # a panel's drag says when it ends; a controller's does not
             if (gesture and last and not mark and last["gesture"] == gesture
-                    and last["via"] == rec.get("via")
+                    and last["via"] == rec.get("via") and last["deck"] == deck_of(rec)
                     and (rec.get("via") == "panel" or rec["at"] - last["end"] <= TURN_S)):
                 last["records"].append(rec)
                 last["end"] = rec["at"]
             else:
                 out.append({"seq": rec["seq"], "records": [rec], "at": rec["at"],
                             "end": rec["at"], "gesture": gesture, "via": rec.get("via"),
-                            "context": context, "params": params, "mark": mark})
+                            "context": contexts.get(deck_of(rec), {}), "deck": deck_of(rec),
+                            "params": params, "mark": mark})
                 mark = False
     for u in out:
-        u["load"] = any(c["verb"] in LOADS or c["id"].startswith("preset.load.")
+        u["load"] = any(c["verb"] in LOADS or c["id"].startswith(LOADERS)
                         for r in u["records"] for c in r["commands"])
-        u["selects"] = all(c["verb"] == "select" for r in u["records"] for c in r["commands"])
+        u["selects"] = {c["verb"] for r in u["records"] for c in r["commands"]} == {"select"}
     return out
+
+
+def deck_of(rec: dict) -> Any:
+    """Which deck a record is about."""
+    return rec.get("deck_n") or rec.get("deck")
 
 
 def starts(us: list[dict], idle: float = IDLE_S) -> list[int]:
     """Where stretches start when nobody has said: at a mark, after a pause
-    of `idle` seconds, and on each side of a load. No pause cuts a selection
+    of `idle` seconds, on each side of a load, and where the deck changes. No pause cuts a selection
     from what is done to it."""
     out = []
     for i, u in enumerate(us):
         prev = us[i - 1] if i else None
         paused = prev is not None and not prev["selects"] and u["at"] - prev["end"] > idle
-        if prev is None or u["mark"] or u["load"] or prev["load"] or paused:
+        if (prev is None or u["mark"] or u["load"] or prev["load"] or paused
+                or u["deck"] != prev["deck"]):
             out.append(u["seq"])
     return out
 
@@ -128,11 +138,15 @@ def said(pid: str, kind: str, before: list, after: list, relative: bool) -> str 
 def blockers(us: list[dict]) -> list[str]:
     """What these units did that ``set`` cannot say, in words."""
     out: list[str] = []
+    if len({u["deck"] for u in us}) > 1:
+        out.append("two decks in one stretch")
     for u in us:
         for r in u["records"]:
             for c in r["commands"]:
                 verb, pid = c["verb"], c["id"]
-                if verb not in SAID_BY_VALUES and not (verb == "press" and pid in UNDO_KEYS):
+                if pid.startswith(LOADERS):
+                    out.append("loads a patch from the bank")
+                elif verb not in SAID_BY_VALUES and not (verb == "press" and pid in UNDO_KEYS):
                     out.append(f"{verb} {pid}".strip())
             if r.get("reshaped"):
                 out.append("changes the patch or its graph")

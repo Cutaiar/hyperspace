@@ -106,9 +106,10 @@ def section(panel) -> None:
 
 
 def badge(panel) -> None:
-    """The floating badge, while a log runs."""
+    """The floating badge, while a log runs, and when one could not be
+    written, until that is read."""
     log = now(panel)
-    if log is None or not log["on"]:
+    if log is None or not (log["on"] or log["error"]):
         return
     view = imgui.get_main_viewport()
     imgui.set_next_window_pos(
@@ -121,5 +122,8 @@ def badge(panel) -> None:
         imgui.align_text_to_frame_padding()
         imgui.text_colored(ui.RED, line(log))
         imgui.same_line()
-        _buttons(panel, True, ".badge")
+        if log["on"]:
+            _buttons(panel, True, ".badge")
+        elif ui.chip("OK##actions.stop.badge"):
+            do(panel, "stop")
     imgui.end()

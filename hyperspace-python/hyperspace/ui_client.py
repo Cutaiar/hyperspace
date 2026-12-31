@@ -553,8 +553,9 @@ class PanelClient:
 
     def action_log(self) -> dict[str, Any] | None:
         """The log of what the person does, as it stands (`Surface.actions`);
-        None: refused."""
-        got = self.api.actions(self.me)
+        None: refused, or an engine that has none."""
+        read = getattr(self.api, "actions", None)       # (an engine from before it)
+        got = read(self.me) if read is not None else None
         return got if isinstance(got, dict) else None
 
     def log_actions(self, do: str) -> bool:

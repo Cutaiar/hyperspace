@@ -5,12 +5,15 @@
 
 The logs are this Mac's, in ``<machine>/actions/`` (``--dir``: elsewhere);
 each log's review is saved beside it (`action_pairs`). The page is served on
-127.0.0.1 alone and needs no engine."""
+127.0.0.1 alone, to whoever has the key in the address this prints, and needs no
+engine."""
 
 from __future__ import annotations
 
 import argparse
+import hmac
 import json
+import secrets
 import sys
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -63,7 +66,7 @@ def view(path: Path, review: dict | None = None, resplit: float | None = None) -
             "stretches": action_pairs.stretches(us, review)}
 
 
-def handler(folder: Path) -> type[BaseHTTPRequestHandler]:
+def handler(folder: Path, key: str) -> type[BaseHTTPRequestHandler]:
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args) -> None:
             pass
@@ -78,12 +81,15 @@ def handler(folder: Path) -> type[BaseHTTPRequestHandler]:
             self.wfile.write(data)
 
         def _local(self) -> bool:
-            """Asked by this address: a page elsewhere that resolves its own
-            name to 127.0.0.1 is not."""
+            """Asked by this address, which a page elsewhere that resolves its own
+            name to 127.0.0.1 is not, and with the key, which another account on
+            this Mac has not."""
             port = self.server.server_address[1]
-            if self.headers.get("Host") in (f"127.0.0.1:{port}", f"localhost:{port}"):
+            given = self.headers.get("X-Key") or parse_qs(urlparse(self.path).query).get("key", [""])[0]
+            if (self.headers.get("Host") in (f"127.0.0.1:{port}", f"localhost:{port}")
+                    and hmac.compare_digest(given.encode(), key.encode())):
                 return True
-            self._send(403, '{"error":"not this address"}')
+            self._send(403, '{"error":"open the address action_review.py printed"}')
             return False
 
         def _log(self) -> Path | None:
@@ -150,8 +156,9 @@ def main(argv: list[str] | None = None) -> int:
         args.export.write_text(text, encoding="utf-8")
         print(f"{text.count(chr(10))} pairs → {args.export}; left out: {left}")
         return 0
-    server = ThreadingHTTPServer(("127.0.0.1", args.port), handler(folder))
-    url = f"http://127.0.0.1:{server.server_address[1]}/"
+    key = secrets.token_urlsafe(16)
+    server = ThreadingHTTPServer(("127.0.0.1", args.port), handler(folder, key))
+    url = f"http://127.0.0.1:{server.server_address[1]}/?key={key}"
     print(f"reviewing {folder} at {url} (Ctrl+C to stop)")
     if not args.no_open:
         webbrowser.open(url)

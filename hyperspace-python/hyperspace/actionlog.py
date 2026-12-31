@@ -5,13 +5,14 @@ The records, by their ``t`` (every one but ``start`` carries ``at``, seconds
 since the start):
 
 - ``start``: ``schema`` (`SCHEMA`) and ``when``, the local time it began.
-- ``context``: what the changes after it are read against: ``deck``,
+- ``context``: what the changes after it on its deck are read against: ``deck``
+  in words, ``deck_n`` (its number, which going on air leaves alone),
   ``patch`` (its name), ``graph`` (the loaded patch's graph section),
   ``routes``, ``values`` (each param's ``[norm, value]``) and ``params``
   (``label``, ``kind`` and a choice's ``choices``, for the ids no earlier
   context said).
 - ``do``: one batch or one frame's key row that landed: ``seq``, ``via``
-  (``panel`` or ``key``), ``gesture`` (the drag it is part of, or null),
+  (``panel``, ``key`` or ``device``), ``deck`` and ``deck_n``, ``gesture`` (the drag it is part of, or null),
   ``commands`` (each ``verb``, ``id``, ``args``), ``changes`` (id →
   ``[before, after]``, each ``[norm, value]``), ``reshaped`` (the graph or
   the loaded patch is another after it) and ``failed``.
@@ -55,12 +56,14 @@ class Log:
         atexit.register(self.close)
 
     def put(self, record: dict[str, Any]) -> None:
-        self._queue.put(record)
+        if not self.error:
+            self._queue.put(record)
 
     def close(self, timeout: float = 2.0) -> None:
         """Write what waits and end the thread."""
         atexit.unregister(self.close)
-        self._queue.put(None)
+        if not self.error:
+            self._queue.put(None)
         self._thread.join(timeout)
 
     def _open(self):
@@ -82,6 +85,8 @@ class Log:
                         f.flush()
         except (OSError, ValueError, TypeError) as e:
             self.error = f"{self.path.name}: {type(e).__name__}: {e}"
+            while not self._queue.empty():      # nothing will write what waits
+                self._queue.get()
 
 
 def read(path: Path) -> list[dict[str, Any]]:

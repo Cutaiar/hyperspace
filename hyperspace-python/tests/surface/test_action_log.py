@@ -16,7 +16,7 @@ import glfw
 import pytest
 from support.undo import boot, labels
 
-from hyperspace import actionlog, devices, surface, undo, writes
+from hyperspace import actionlog, devices, surface, ui_client, undo, writes
 from hyperspace.surface import Batch, Command
 from hyperspace.surface import actions as action_log
 from tools import action_pairs, action_review
@@ -226,17 +226,17 @@ def test_the_review_page_saves_and_exports_and_answers_this_address_alone(rig):
     start(rig)
     land(rig, ("set", BRIGHT, {"norm": 0.2}))
     path, _ = logged(rig)
-    server = ThreadingHTTPServer(("127.0.0.1", 0), action_review.handler(path.parent))
+    server = ThreadingHTTPServer(("127.0.0.1", 0), action_review.handler(path.parent, "k3y"))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{server.server_address[1]}"
 
     def ask(route, body=None, **headers):
-        req = urllib.request.Request(url + route, data=body, headers=headers)
+        req = urllib.request.Request(url + route, data=body, headers={"X-Key": "k3y", **headers})
         with urllib.request.urlopen(req, timeout=5) as got:
             return got.read().decode()
 
     try:
-        assert "Action review" in ask("/")
+        assert "Action review" in ask("/?key=k3y", **{"X-Key": ""})
         seen = json.loads(ask(f"/api/log?name={path.name}"))
         review = seen["review"]
         review["stretches"] = {"1": {"text": "dim it"}}
@@ -244,6 +244,8 @@ def test_the_review_page_saves_and_exports_and_answers_this_address_alone(rig):
         ask(f"/api/log?name={path.name}", body, **{"Content-Type": "application/json"})
         assert json.loads(ask("/api/export"))["pairs"] == 1
         for route, extra, sent in (("/api/logs", {"Host": "elsewhere.example"}, None),
+                                   ("/", {"X-Key": ""}, None),
+                                   (f"/api/log?name={path.name}", {"X-Key": "guess"}, None),
                                    ("/api/log?name=../x.jsonl", {}, None),
                                    (f"/api/log?name={path.name}", {"Content-Type": "text/plain"}, body)):
             with pytest.raises(urllib.error.HTTPError):
@@ -251,3 +253,72 @@ def test_the_review_page_saves_and_exports_and_answers_this_address_alone(rig):
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_a_log_that_cannot_be_written_ends_and_says_why_until_it_is_read(rig):
+    folder = rig.lib.machine / "actions"
+    folder.write_text("a file where the folder goes")
+    start(rig)
+    log = rig.api.__dict__["recorder_of_actions"].log
+    log._thread.join(5)
+    assert land(rig, ("set", BRIGHT, {"norm": 0.2})).ok
+    got = rig.api.actions(rig.panel)
+    assert got["on"] is False and "FileExistsError" in got["error"]
+    assert log._queue.empty()
+    assert land(rig, ("actions", "", {"do": "stop"})).ok
+    assert rig.api.actions(rig.panel)["error"] == ""
+    folder.unlink()
+    start(rig)
+    assert logged(rig)[1][0]["t"] == "start"
+
+
+def test_a_panel_on_an_engine_with_no_log_shows_none(rig):
+    client = ui_client.PanelClient.__new__(ui_client.PanelClient)
+    client.api, client.me = SimpleNamespace(), rig.panel
+    assert client.action_log() is None
+
+
+def _do(seq, deck, pid, before, after, at=0.0, via="device", kind="set"):
+    return {"t": "do", "seq": seq, "via": via, "deck_n": deck, "gesture": f"{via}:x", "at": at,
+            "commands": [{"verb": kind, "id": pid, "args": {}}],
+            "changes": {pid: [[before, before], [after, after]]}, "reshaped": False, "failed": False}
+
+
+def _context(deck, patch):
+    return {"t": "context", "deck_n": deck, "patch": patch, "at": 0.0,
+            "params": {SPEED: {"label": "Speed", "kind": "continuous"},
+                       "preset.select": {"label": "Patch", "kind": "enum"}}}
+
+
+def test_two_decks_are_two_stretches_and_joined_by_hand_are_not_exported():
+    us = action_pairs.units([_context(1, "one"), _context(2, "two"),
+                             _do(1, 1, SPEED, 0.2, 0.5), _do(2, 2, SPEED, 0.5, 0.2)])
+    assert action_pairs.starts(us) == [1, 2]
+    first, second = action_pairs.stretches(us, {"starts": [1, 2]})
+    assert (first["patch"], first["commands"]) == ("one", f"set {SPEED} 50")
+    assert (second["patch"], second["commands"]) == ("two", f"set {SPEED} 20")
+    (joined,) = action_pairs.stretches(us, {"starts": [1]})
+    assert joined["blockers"] == ["two decks in one stretch"]
+
+
+def test_a_bank_pad_is_a_load_and_no_choice_to_export():
+    us = action_pairs.units([_context(1, "one"), _do(1, 1, SPEED, 0.2, 0.5),
+                             _do(2, 1, "preset.select", 0.0, 0.5, at=2.0)])
+    assert action_pairs.starts(us) == [1, 2]
+    assert action_pairs.stretches(us, {"starts": [1, 2]})[1]["blockers"] == [
+        "loads a patch from the bank"]
+
+
+def test_each_decks_context_is_said_once_however_the_hands_alternate(tmp_path):
+    rec = action_log.Recorder(tmp_path)
+    decks = []
+    for name in ("one", "two"):
+        r = boot(tmp_path / name)
+        decks.append(r.deck)
+    room = SimpleNamespace(meta=SimpleNamespace(decks=decks), words=lambda d: "a deck")
+    for _ in range(3):
+        for d in decks:
+            rec.context(room, d)
+    rec.log.close()
+    undo.install(None)
+    assert [x["deck_n"] for x in actionlog.read(rec.log.path) if x["t"] == "context"] == [1, 2]
