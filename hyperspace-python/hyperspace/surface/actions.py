@@ -331,6 +331,7 @@ def _heard(surface: Any, deck: Any, via: str, role: str) -> Iterator[None]:
             fail(surface, e)
 
 
+# DEBT: action-log-taps-param-writes
 def watcher(surface: Any) -> Callable[..., contextlib.AbstractContextManager] | None:
     """What the frame enters around the writes that are the person's but no
     batch: ``watch(via, role, router)``, around the keys (``key``) and each
