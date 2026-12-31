@@ -147,7 +147,7 @@ input and `aux` is one; it can come later. *Lean*, the marks taking the control'
 **Set up once: Quality**, a choice of drawing sizes. It sets the cost, and it also changes the size of the marks (54–79%), so it is
 chosen before a show and not driven.
 
-**The panel**, drawn by the real side pane from a stand-in effect: knobs two to a row, in three sections.
+**The panel**, approved by the owner, drawn by the real side pane from a stand-in effect: knobs two to a row, in three sections.
 
 | Section | Holds | Its word |
 |---|---|---|
