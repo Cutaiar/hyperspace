@@ -88,9 +88,9 @@ On by default. torch and torchvision are the `dream` dependency group,
 on by default, so plain `uv sync` installs them. The first time the dream
 runs it downloads the pretrained weights (VGG16, or GoogLeNet for some
 layers) into `~/Hyperspace/weights` unless they are already there or in
-torch's hub cache. If the worker cannot start, the app runs the echoes
-alone and says why on the red banner, the SYSTEM page and the LOOKBACK
-page. To turn it off, in `machine.json`:
+torch's hub cache. If the worker cannot start, the dream passes its picture
+through, the app says why on the red banner and the SYSTEM page, and the
+dream's node says there is no worker. To turn it off, in `machine.json`:
 
 ```json
 "dream": {"enabled": false}
@@ -184,8 +184,8 @@ name contains "APC40" and listed as `apc40`. The desk map is
   drive, S7 dynamics, S8 trim). Without SHIFT the knobs and track faders
   are the loaded patch's.
 - **Points, lines, faces, rotate** are scene launch 1–4, the same with
-  or without SHIFT. The **MASTER** fader is the audio drive and the
-  **crossfader** the master dim, on both layers.
+  or without SHIFT. The **MASTER** fader is the master dim and the
+  **crossfader** fades between the two decks, on both layers.
 - **The track buttons, columns 1–6** (one per band): **select** (G7)
   opens that band's strip — the device knobs follow it under SHIFT;
   **solo** (G9) steps that band's transfer curve to the next one; **rec
@@ -228,9 +228,25 @@ In `machine.json`, under the desk's role:
 ```
 
 All the keys, with their defaults: `"lights": "ddj-flx4", "after": 30,
-"pattern": "wave", "yield_to": ["rekordbox"], "never": []`. `lights` is
+"pattern": "wave", "each": 20, "shape": "Tesseract", "dither": false,
+"yield_to": ["rekordbox"], "never": []`. `lights` is
 `"ddj-flx4"` or `"apc40"`; the APC40's can say just `"idle": true`.
-`pattern` is `"wave"` or `"breathe"`. `never` lists lights to leave alone,
+`pattern` is one name, a list played in turn (each for `each` seconds; the
+next idle spell starts on the one after), or `"all"`:
+
+- `wave` and `breathe`: a brightness per light;
+- `wash` (a diagonal band), `ripple`, `wobble` (wiggly ripples), `heat` (a
+  drifting heat map), `fireworks`, `hearts` (heart-shaped ripples),
+  `heartbeat`, and `zoom` (the outline of `shape`, any shape the app draws,
+  turning in 4D and growing from the centre): one animation over the whole
+  desk.
+
+On the APC40 the animations colour the clip grid green, yellow and red and
+run across every button below it. The knob rings keep showing their values,
+because drawing on a ring moves its knob. On the DDJ-FLX4 they run as shapes
+in its one colour. `dither` flickers lights fast to fake the brightness in
+between. `tools/idle_lights_demo.py` plays any of them on a desk with the
+app closed. `never` lists lights to leave alone,
 as a row's source names them without the role (`"note:0:11"` is deck 1's
 play, `"cc:0:2"` its level meter). With `"yield_to": []` the animation also
 runs while Rekordbox is open. Then put every light Rekordbox uses in
@@ -395,6 +411,18 @@ cannot pair them: do not pair them in System Settings.
    usb:2357:0604 --want 2` (a line a second per controller; Ctrl-C ends it
    and prints the timing). `--check --side left` walks one through every
    control.
+
+## The Xbox 360 Kinect
+
+It needs its 12 V adapter and `brew install libfreenect`. Logitech G Hub
+claims its camera, and the app then says another app holds the Kinect. Killing
+`lghub_agent` alone does not last, because G Hub's tray starts it again; stop
+the tray's launch agent first, and load it again afterwards:
+
+```bash
+launchctl bootout gui/$(id -u)/com.logi.ghub; pkill -x lghub_agent
+launchctl bootstrap gui/$(id -u) /Library/LaunchAgents/com.logi.ghub.plist   # G Hub back
+```
 
 ## The Kinect v2
 

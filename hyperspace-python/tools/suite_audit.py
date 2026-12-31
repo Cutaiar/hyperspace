@@ -63,7 +63,7 @@ AREAS: list[tuple[str, tuple[str, ...]]] = [
                  "hyperspace/pinch.py")),
     ("learn", ("hyperspace/learn.py",)),
     ("devices", ("hyperspace/devices.py", "hyperspace/detected.py", "hyperspace/midi",
-                 "hyperspace/apc40.py", "hyperspace/generic.py", "hyperspace/idle_lights.py",
+                 "hyperspace/apc40.py", "hyperspace/generic.py", "hyperspace/idle_effects.py", "hyperspace/idle_lights.py",
                  "hyperspace/gamepad.py", "hyperspace/pads/", "hyperspace/hands/",
                  "hyperspace/bridge.py", "hyperspace/osc.py", "hyperspace/kinect.py",
                  "hyperspace/hotplug.py", "hyperspace/poi", "hyperspace/totem.py")),

@@ -6,9 +6,8 @@ from the renderer's `Wiring` (a wired frame, every node of it an ordinary
 node a wire reaches; nothing else is built. `EMPTY` is the empty frame, and
 an old loadable patch's words are wired only by the one-way migration,
 `graphmigrate`) and `Graph.evaluate` runs the nodes once each, in an order
-computed when the graph is built, never per frame. Every golden frame is
-drawn byte for byte by the wires, proven node for node by `signature`
-against the recorded reference (`tests/fixtures/frame-signatures.json`).
+computed when the graph is built, never per frame. `signature` fingerprints
+what a graph shows, so two wirings compare without drawing.
 
 Node kinds:
 
@@ -357,7 +356,7 @@ EMPTY = Wiring()
 
 class GraphError(ValueError):
     """A loadable patch's `graph` section this build cannot read: the load notes
-    it and takes the default graph."""
+    it, draws black and keeps the section as written."""
 
 
 _INSTANCE = r"(?:[2-9]|[1-9][0-9]+)"

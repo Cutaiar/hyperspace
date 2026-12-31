@@ -1,7 +1,7 @@
 """Hyperspace — real-time 4D polytope visualizer.
 
-Python engine specified in docs/BLUEPRINT.md; behaviour ported from the
-reference implementation in hyperspace.html, which never runs at runtime.
+A Python engine. ``hyperspace-web/hyperspace.html`` is the reference
+implementation it was ported from: a test oracle, never run at runtime.
 """
 
 import time as _time

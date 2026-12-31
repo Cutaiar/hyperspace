@@ -100,6 +100,7 @@ def test_a_broken_adapter_is_a_note_not_a_crash(monkeypatch, capsys):
     adapter, and says why once on stderr and in the config notes — the
     show goes on without it (and the registry tries again on the Ports
     schedule, tests/devices/test_one_device_fails_alone.py)."""
+    import hyperspace
     import hyperspace.bridge
     import hyperspace.hands
     import hyperspace.midi
@@ -108,7 +109,11 @@ def test_a_broken_adapter_is_a_note_not_a_crash(monkeypatch, capsys):
     monkeypatch.setattr(hyperspace.midi, "MidiIO", _boom)
     monkeypatch.setattr(hyperspace.bridge, "Bridge", _boom)
     monkeypatch.setattr(hyperspace.hands, "HandsIO", _boom)
-    monkeypatch.setitem(sys.modules, "hyperspace.dream", SimpleNamespace(DreamWorker=_boom))
+    # both: `from . import dream` takes the package's attribute over sys.modules
+    # once any earlier test has imported the module
+    stub = SimpleNamespace(DreamWorker=_boom)
+    monkeypatch.setitem(sys.modules, "hyperspace.dream", stub)
+    monkeypatch.setattr(hyperspace, "dream", stub, raising=False)
     notes: list[str] = []
     rig = devices.DeviceRegistry(_entries(midi=True, bridge=True, hands=True),
                                  devices.Context(reg=reg, hand_settings=SimpleNamespace(),
@@ -121,7 +126,6 @@ def test_a_broken_adapter_is_a_note_not_a_crash(monkeypatch, capsys):
         None, "dream worker off: RuntimeError: boom")
     # torch missing (no `dream` extra): dream.py's own `import torch`
     # fails, and the reason names the fix
-    import hyperspace
     monkeypatch.delitem(sys.modules, "hyperspace.dream")
     monkeypatch.delattr(hyperspace, "dream", raising=False)
     monkeypatch.setitem(sys.modules, "torch", None)
