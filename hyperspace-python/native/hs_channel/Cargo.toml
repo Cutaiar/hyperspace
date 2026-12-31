@@ -6,9 +6,13 @@ publish = false
 description = "The one channel live input enters the engine by"
 
 [lib]
-crate-type = ["rlib"]
+crate-type = ["cdylib", "rlib"]
 
 [profile.release]
 opt-level = 3
 lto = true
 codegen-units = 1
+
+[dependencies]
+zmq = "0.10.0"
+zmq-sys = "0.12.0"      # for the one option of an XPUB the crate above has no call for

@@ -1,0 +1,453 @@
+//! The engine's end of the channel: one thread that keeps the door, and what waits between it
+//! and the frame. The thread takes what comes as it comes; the frame asks once for all of it
+//! (`Intake::take`) and never waits for a socket.
+//!
+//! **What waits is bounded, by who sent it.** Once one client has `MOST` requests waiting, or
+//! `MOST_BYTES`, the thread leaves the socket alone until the frame has taken some: what more
+//! comes waits in the socket, whose queues are each client's own and are read in turn. `take`
+//! takes from each client in turn too, so one that floods holds up no other.
+//!
+//! **A feed is only ever its newest.** Each topic keeps the last message given for it. It goes
+//! when someone has joined the topic and it has not gone since: at once, when they join, or as
+//! soon as their full queue takes it.
+//!
+//! **Sources come in by the same door.** A request that is a message of `wire`'s is a source's
+//! signal, and its thread answers it here, so a frame that is late delays no acknowledgement and
+//! no clock. What it brought waits for the frame merged (`signals::Inbox`). A source is let in by
+//! a token (`admit`), and is told nothing without one.
+
+use std::collections::{HashMap, VecDeque};
+use std::sync::mpsc;
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::thread::JoinHandle;
+use std::time::Duration;
+
+use crate::link::{Bell, Door, Limits, Reached, Ready};
+use crate::port::Port;
+use crate::signals::{EngineEnd, Got, Inbox};
+use crate::{now, wire};
+
+/// Requests of one client that wait for the frame, and their bytes, before no more are read.
+const MOST: usize = 256;
+const MOST_BYTES: usize = 4 << 20;
+/// Messages fed that wait for the frame, everyone's together.
+const MOST_FED: usize = 256;
+/// Requests read from the socket before the thread looks at what is to be sent.
+const AT_ONCE: usize = 64;
+/// A feed a full queue refused is tried again after this long.
+const RETRY_MS: i64 = 5;
+/// How long `reach` waits for the thread to say.
+const REACH: Duration = Duration::from_secs(1);
+/// Topics joined that nothing was given for, at most.
+const MOST_TOPICS: usize = 4096;
+
+/// Things heard from one source that wait for the frame, before no more is read.
+const MOST_HEARD: usize = 1 << 16;
+/// Sources remembered. Past it the one gone longest is forgotten, and what it sends again after
+/// that may land twice.
+const MOST_SOURCES: usize = 1024;
+
+type Whose = Vec<u8>;
+
+enum Send {
+    Answer(Whose, Vec<u8>),
+    Reach(Whose, Vec<u8>, mpsc::Sender<bool>),
+    Event(Vec<u8>),
+    /// A topic's length, and the message, which starts with the topic.
+    Feed(usize, Vec<u8>),
+    Forget(Vec<u8>),
+    Stop,
+}
+
+#[derive(Default)]
+struct From {
+    waiting: VecDeque<Vec<u8>>,
+    bytes: usize,
+}
+
+/// What waits between the thread and the frame.
+#[derive(Default)]
+struct Between {
+    requests: HashMap<Whose, From>,
+    /// The clients with something waiting, whose turn it is first.
+    turns: VecDeque<Whose>,
+    fed: VecDeque<Vec<u8>>,
+    gone: Vec<Whose>,
+    not_sent: u64,
+    to_send: VecDeque<Send>,
+    /// The thread waits to be woken: there was no room for more.
+    full: bool,
+    fault: Option<String>,
+    tokens: Vec<String>,
+    /// What each source said that the frame has not taken.
+    heard: HashMap<Whose, Inbox>,
+    /// Each source's name and ports, once it has declared them.
+    declared: HashMap<Whose, (String, Vec<Port>)>,
+}
+
+impl Between {
+    fn room(&self) -> bool {
+        self.requests.values().all(|f| f.waiting.len() < MOST && f.bytes < MOST_BYTES)
+            && self.heard.values().all(|i| i.len() < MOST_HEARD)
+    }
+
+    fn request(&mut self, whose: Whose, bytes: Vec<u8>) {
+        let from = self.requests.entry(whose.clone()).or_default();
+        if from.waiting.is_empty() {
+            self.turns.push_back(whose);
+        }
+        from.bytes += bytes.len();
+        from.waiting.push_back(bytes);
+    }
+
+    fn next(&mut self) -> Option<(Whose, Vec<u8>)> {
+        let whose = self.turns.pop_front()?;
+        let from = self.requests.get_mut(&whose).expect("a turn is a client with something waiting");
+        let bytes = from.waiting.pop_front().expect("something waits");
+        from.bytes -= bytes.len();
+        if from.waiting.is_empty() {
+            self.requests.remove(&whose);
+        } else {
+            self.turns.push_back(whose.clone());
+        }
+        Some((whose, bytes))
+    }
+}
+
+/// What a frame takes.
+#[derive(Default)]
+pub struct Taken {
+    pub requests: Vec<(Vec<u8>, Vec<u8>)>,
+    pub fed: Vec<Vec<u8>>,
+    /// Clients found gone as they were answered.
+    pub gone: Vec<Vec<u8>>,
+    /// Answers and events not sent since the door opened: the client was gone, or its queue full.
+    pub not_sent: u64,
+    /// What each source that said something said, in its order.
+    pub heard: Vec<(Vec<u8>, Vec<Got>)>,
+}
+
+pub struct Intake {
+    between: Arc<Mutex<Between>>,
+    bell: Mutex<Bell>,
+    thread: Option<JoinHandle<()>>,
+    /// Where each socket is, in `Door::open`'s order.
+    pub at: [String; 4],
+}
+
+impl Intake {
+    pub fn open(addresses: [&str; 4], limits: &Limits) -> Result<Intake, String> {
+        let (door, bell, at) = Door::open(addresses, limits).map_err(|e| e.to_string())?;
+        let between = Arc::new(Mutex::new(Between::default()));
+        let shared = between.clone();
+        let keep = move || {
+            let said = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| Keeper::new(door, &shared).keep()));
+            let fault = match said {
+                Ok(Ok(())) => return,
+                Ok(Err(e)) => e.to_string(),
+                Err(_) => "its thread failed: the message is on stderr".into(),
+            };
+            shared.lock().unwrap_or_else(|e| e.into_inner()).fault = Some(fault);
+        };
+        let thread = std::thread::Builder::new().name("hs-channel".into()).spawn(keep).map_err(|e| e.to_string())?;
+        Ok(Intake { between, bell: Mutex::new(bell), thread: Some(thread), at })
+    }
+
+    fn between(&self) -> MutexGuard<'_, Between> {
+        self.between.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn ring(&self) {
+        self.bell.lock().unwrap_or_else(|e| e.into_inner()).ring();
+    }
+
+    fn send(&self, what: Send) {
+        let first = {
+            let mut b = self.between();
+            b.to_send.push_back(what);
+            b.to_send.len() == 1
+        };
+        if first {                          // (behind another, the bell has rung)
+            self.ring();
+        }
+    }
+
+    /// What has come, at most so many of each; an error when the thread has stopped.
+    pub fn take(&self, requests: usize, fed: usize) -> Result<Taken, String> {
+        let mut b = self.between();
+        if let Some(fault) = &b.fault {
+            return Err(fault.clone());
+        }
+        let mut taken = Taken { not_sent: b.not_sent, gone: std::mem::take(&mut b.gone), ..Taken::default() };
+        taken.heard.extend(b.heard.iter_mut().filter(|(_, i)| !i.is_empty()).map(|(w, i)| (w.clone(), i.take())));
+        while taken.requests.len() < requests {
+            let Some(one) = b.next() else { break };
+            taken.requests.push(one);
+        }
+        let n = fed.min(b.fed.len());
+        taken.fed.extend(b.fed.drain(..n));
+        let room = std::mem::take(&mut b.full);
+        drop(b);
+        if room {
+            self.ring();
+        }
+        Ok(taken)
+    }
+
+    /// Let in a source that says one of these.
+    pub fn admit(&self, tokens: Vec<String>) {
+        self.between().tokens = tokens;
+    }
+
+    /// The name and the ports of the source `whose`; a port's number is its place.
+    pub fn declared(&self, whose: &[u8]) -> Option<(String, Vec<Port>)> {
+        self.between().declared.get(whose).cloned()
+    }
+
+    /// How many requests and messages fed wait.
+    pub fn waiting(&self) -> (usize, usize) {
+        let b = self.between();
+        (b.requests.values().map(|f| f.waiting.len()).sum(), b.fed.len())
+    }
+
+    pub fn answer(&self, whose: &[u8], bytes: &[u8]) {
+        self.send(Send::Answer(whose.into(), bytes.into()));
+    }
+
+    /// Send `bytes` and wait to hear whether the client is there.
+    pub fn reach(&self, whose: &[u8], bytes: &[u8]) -> bool {
+        let (say, said) = mpsc::channel();
+        self.send(Send::Reach(whose.into(), bytes.into(), say));
+        said.recv_timeout(REACH).unwrap_or(false)
+    }
+
+    pub fn event(&self, bytes: &[u8]) {
+        self.send(Send::Event(bytes.into()));
+    }
+
+    /// The newest message for `topic`, which goes to whoever joins it.
+    pub fn feed(&self, topic: &[u8], bytes: &[u8]) {
+        self.send(Send::Feed(topic.len(), [topic, bytes].concat()));
+    }
+
+    /// Nothing is to be said on `topic` until something is given for it again.
+    pub fn forget(&self, topic: &[u8]) {
+        self.send(Send::Forget(topic.into()));
+    }
+}
+
+impl Drop for Intake {
+    /// Everything given is handed to its socket first; what the socket has not put on its way by
+    /// the time it closes is lost.
+    fn drop(&mut self) {
+        self.send(Send::Stop);
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+}
+
+// ---- the thread ----
+
+#[derive(Default)]
+struct Topic {
+    newest: Option<Vec<u8>>,
+    joined: bool,
+    told: bool,
+}
+
+struct Keeper<'a> {
+    door: Door,
+    between: &'a Mutex<Between>,
+    topics: HashMap<Vec<u8>, Topic>,
+    sources: HashMap<Whose, EngineEnd>,
+}
+
+impl Keeper<'_> {
+    fn new(door: Door, between: &Mutex<Between>) -> Keeper<'_> {
+        Keeper { door, between, topics: HashMap::new(), sources: HashMap::new() }
+    }
+
+    fn between(&self) -> MutexGuard<'_, Between> {
+        self.between.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn keep(&mut self) -> Result<(), zmq::Error> {
+        loop {
+            let wanted = {
+                let mut b = self.between();
+                let wanted = Ready { requests: b.room(), joins: true, fed: b.fed.len() < MOST_FED };
+                b.full = !(wanted.requests && wanted.fed);
+                wanted
+            };
+            let untold = self.topics.values().any(|t| t.joined && !t.told && t.newest.is_some());
+            let due = self.sources.values().filter_map(EngineEnd::due).min();
+            let due = due.map_or(-1, |at| at.saturating_sub(now()).div_ceil(1000) as i64);
+            let ready = self.door.wait(wanted, match (untold, due) {
+                (true, -1) => RETRY_MS,
+                (true, due) => due.min(RETRY_MS),
+                (false, due) => due,
+            })?;
+            if ready.requests {
+                for _ in 0..AT_ONCE {
+                    let Some((whose, bytes)) = self.door.request() else { break };
+                    if wire::ours(&bytes) {
+                        self.signal(whose, &bytes);
+                        continue;
+                    }
+                    let mut b = self.between();
+                    b.request(whose, bytes);
+                    if !b.room() {
+                        break;
+                    }
+                }
+            }
+            if ready.fed {
+                while self.between().fed.len() < MOST_FED {
+                    let Some(bytes) = self.door.fed() else { break };
+                    self.between().fed.push_back(bytes);
+                }
+            }
+            if ready.joins {
+                while let Some((joined, topic)) = self.door.join() {
+                    self.joined(joined, topic);
+                }
+            }
+            self.watch();
+            let to_send = std::mem::take(&mut self.between().to_send);
+            for what in to_send {
+                if !self.send(what) {
+                    return Ok(());
+                }
+            }
+            for topic in self.topics.values_mut() {
+                if let (true, false, Some(newest)) = (topic.joined, topic.told, &topic.newest) {
+                    topic.told = self.door.feed(newest);
+                }
+            }
+        }
+    }
+
+    /// A source's message heard, and answered.
+    fn signal(&mut self, whose: Whose, bytes: &[u8]) {
+        if !self.sources.contains_key(&whose) {
+            let hello = match wire::read(bytes) {
+                Ok((h, body)) if h.kind == wire::Kind::Hello => wire::read_hello(body).ok(),
+                _ => None,
+            };
+            // (one this run has not met is asked for its hello; one without the token hears nothing)
+            if let Some(hello) = hello {
+                if !self.between().tokens.iter().any(|t| same(t, &hello.token)) {
+                    return;
+                }
+                if self.sources.len() >= MOST_SOURCES {
+                    self.forget_one();
+                }
+            } else {
+                let mut stranger = EngineEnd::default();
+                stranger.hear(bytes, now(), &mut vec![]);
+                while let Some(m) = stranger.next(now()) {
+                    self.door.answer(&whose, &m);
+                }
+                return;
+            }
+        }
+        let source = self.sources.entry(whose.clone()).or_default();
+        let (ports, mut got) = (source.declarations, vec![]);
+        source.hear(bytes, now(), &mut got);
+        if source.declarations != ports {
+            let declared = (source.name.clone(), source.ports().to_vec());
+            self.between.lock().unwrap_or_else(|e| e.into_inner()).declared.insert(whose.clone(), declared);
+        }
+        while let Some(m) = source.next(now()) {
+            if self.door.answer(&whose, &m) != Reached::Sent {
+                break;                      // (found missing at the next ping)
+            }
+        }
+        self.keep_heard(whose, got);
+    }
+
+    fn keep_heard(&self, whose: Whose, got: Vec<Got>) {
+        if !got.is_empty() {
+            let mut b = self.between();
+            let inbox = b.heard.entry(whose).or_default();
+            got.into_iter().for_each(|g| inbox.push(g));
+        }
+    }
+
+    /// What a source that is gone held, let go.
+    fn watch(&mut self) {
+        let mut let_go = vec![];
+        for (whose, source) in &mut self.sources {
+            let mut got = vec![];
+            source.watch(now(), &mut got);
+            let_go.push((whose.clone(), got));
+        }
+        let_go.into_iter().for_each(|(whose, got)| self.keep_heard(whose, got));
+    }
+
+    fn forget_one(&mut self) {
+        let oldest = self.sources.iter().min_by_key(|(_, s)| (s.open(), s.heard())).map(|(w, _)| w.clone());
+        if let Some(whose) = oldest {
+            self.sources.remove(&whose);
+            let mut b = self.between();
+            b.declared.remove(&whose);
+            b.heard.remove(&whose);
+        }
+    }
+
+    fn joined(&mut self, joined: bool, name: Vec<u8>) {
+        if !self.topics.contains_key(&name) && (!joined || self.topics.len() >= MOST_TOPICS) {
+            return;
+        }
+        let topic = self.topics.entry(name).or_default();
+        (topic.joined, topic.told) = (joined, false);
+        self.topics.retain(|_, t| t.joined || t.newest.is_some());
+    }
+
+    /// False: that was the last.
+    fn send(&mut self, what: Send) -> bool {
+        match what {
+            Send::Answer(whose, bytes) => {
+                self.reach(whose, &bytes);
+            }
+            Send::Reach(whose, bytes, say) => {
+                let _ = say.send(self.reach(whose, &bytes));
+            }
+            Send::Event(bytes) => {
+                if !self.door.event(&bytes) {
+                    self.between().not_sent += 1;
+                }
+            }
+            Send::Feed(n, bytes) => {
+                let topic = self.topics.entry(bytes[..n].into()).or_default();
+                (topic.newest, topic.told) = (Some(bytes), false);
+            }
+            Send::Forget(name) => {
+                if let Some(topic) = self.topics.get_mut(&name) {
+                    topic.newest = None;
+                }
+                self.topics.retain(|_, t| t.joined || t.newest.is_some());
+            }
+            Send::Stop => return false,
+        }
+        true
+    }
+
+    fn reach(&mut self, whose: Whose, bytes: &[u8]) -> bool {
+        let reached = self.door.answer(&whose, bytes);
+        if reached != Reached::Sent {
+            let mut b = self.between();
+            b.not_sent += 1;
+            if reached == Reached::Gone {
+                b.gone.push(whose);
+            }
+        }
+        reached != Reached::Gone
+    }
+}
+
+/// Whether two tokens are the same, in a time that does not say how far they agree.
+fn same(a: &str, b: &str) -> bool {
+    a.len() == b.len() && a.bytes().zip(b.bytes()).fold(0, |d, (x, y)| d | (x ^ y)) == 0
+}

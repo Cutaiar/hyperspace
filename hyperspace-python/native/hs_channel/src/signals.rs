@@ -79,6 +79,51 @@ pub struct Got {
     pub heard: Heard,
 }
 
+/// What was heard and waits to be taken: a value newer than one that waits takes its place, and
+/// moves add up, but never across a press, a release or a message.
+#[derive(Default)]
+pub struct Inbox {
+    got: Vec<Got>,
+    since: HashMap<PortId, usize>,
+}
+
+impl Inbox {
+    pub fn push(&mut self, new: Got) {
+        if !matches!(new.heard, Heard::Value { .. } | Heard::Moved(_)) {
+            self.since.clear();
+            self.got.push(new);
+            return;
+        }
+        let Some(&i) = self.since.get(&new.port) else {
+            self.since.insert(new.port, self.got.len());
+            self.got.push(new);
+            return;
+        };
+        let was = &mut self.got[i];
+        match (&mut was.heard, new.heard) {
+            (Heard::Moved(sum), Heard::Moved(by)) => {
+                sum.iter_mut().zip(by.iter()).for_each(|(s, b)| *s = s.wrapping_add(*b));
+            }
+            // where it stood, then moved: a move
+            (was, heard) => *was = heard,
+        }
+        was.at = new.at;
+    }
+
+    pub fn len(&self) -> usize {
+        self.got.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.got.is_empty()
+    }
+
+    pub fn take(&mut self) -> Vec<Got> {
+        self.since.clear();
+        std::mem::take(&mut self.got)
+    }
+}
+
 // ---- one direction ----
 
 struct Sent {
@@ -288,6 +333,7 @@ enum Link {
 /// The source's end. Its times are the source's own clock's.
 pub struct SourceEnd {
     name: String,
+    token: String,
     ports: Vec<Port>,
     totals: HashMap<PortId, Box<[i32]>>,
     to: Sender,
@@ -304,9 +350,9 @@ pub struct SourceEnd {
 
 impl SourceEnd {
     /// `epoch`: a random number, so that nothing sent by a run before can pass for this one's.
-    pub fn new(name: &str, epoch: u32) -> SourceEnd {
+    pub fn new(name: &str, token: &str, epoch: u32) -> SourceEnd {
         SourceEnd {
-            name: name.into(), ports: vec![], totals: HashMap::new(), to: Sender::default(),
+            name: name.into(), token: token.into(), ports: vec![], totals: HashMap::new(), to: Sender::default(),
             from: Receiver::default(), link: Link::Shut, epoch, began: None, heard: 0, pinged: 0,
             clock: Clock::default(), unread: 0,
         }
@@ -383,11 +429,20 @@ impl SourceEnd {
         }
     }
 
+    /// When `next` may have something to send though nothing was set or heard.
+    pub fn due(&self) -> Micros {
+        match self.link {
+            Link::Shut => self.began.map_or(0, |b| b + APART),
+            Link::Asked(at) => at + HELLO_AGAIN,
+            Link::Open => self.pinged + PING,
+        }
+    }
+
     fn hello(&mut self, now: Micros) -> Vec<u8> {
         self.link = Link::Asked(now);
         let header = Header { kind: Kind::Hello, at: now, epoch: self.epoch, seq: 0, ack: None, again: false };
         let mut m = header.write();
-        wire::write_hello(&mut m, &Hello { name: self.name.clone(), taken: self.from.before });
+        wire::write_hello(&mut m, &Hello { name: self.name.clone(), token: self.token.clone(), taken: self.from.before });
         m
     }
 
@@ -451,11 +506,18 @@ pub struct EngineEnd {
     again: Option<u32>,
     /// Messages that could not be read.
     pub unread: u64,
+    /// How many times it has declared ports.
+    pub declarations: u32,
 }
 
 impl EngineEnd {
     pub fn open(&self) -> bool {
         self.open
+    }
+
+    /// When it was last heard.
+    pub fn heard(&self) -> Micros {
+        self.heard
     }
 
     /// What the source has declared; a port's number is its place.
@@ -500,7 +562,12 @@ impl EngineEnd {
         })
     }
 
-    /// Let go of what a source held that has said nothing for `GONE`. Ask every so often.
+    /// When `watch` is to be asked next.
+    pub fn due(&self) -> Option<Micros> {
+        self.open.then_some(self.heard + GONE + 1)
+    }
+
+    /// Let go of what a source held that has said nothing for `GONE`. Ask when it is `due`.
     pub fn watch(&mut self, now: Micros, got: &mut Vec<Got>) {
         if self.open && now.saturating_sub(self.heard) > GONE {
             self.open = false;
@@ -563,6 +630,7 @@ impl EngineEnd {
         }
         self.ports.truncate(first as usize);
         self.ports.extend(ports);
+        self.declarations = self.declarations.wrapping_add(1);
         Ok(())
     }
 }

@@ -74,6 +74,8 @@ pub type Taken = Option<(u32, u32)>;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Hello {
     pub name: String,
+    /// What the engine gave this user's programs to be let in by.
+    pub token: String,
     pub taken: Taken,
 }
 
@@ -117,6 +119,7 @@ fn write_taken(to: &mut Vec<u8>, taken: Taken) {
 pub fn write_hello(to: &mut Vec<u8>, hello: &Hello) {
     write_taken(to, hello.taken);
     write_text(to, &hello.name);
+    write_text(to, &hello.token);
 }
 
 pub fn write_welcome(to: &mut Vec<u8>, welcome: &Welcome) {
@@ -249,6 +252,11 @@ impl<'a> Read<'a> {
     }
 }
 
+/// Is this one of these messages? Not one is a JSON text, whose first byte is none of `Kind`'s.
+pub fn ours(message: &[u8]) -> bool {
+    message.first().is_some_and(|&b| Kind::read(b).is_some())
+}
+
 /// The header, and what follows it.
 pub fn read(message: &[u8]) -> Result<(Header, &[u8]), Bad> {
     let mut r = Read(message);
@@ -263,8 +271,8 @@ pub fn read(message: &[u8]) -> Result<(Header, &[u8]), Bad> {
 
 pub fn read_hello(body: &[u8]) -> Result<Hello, Bad> {
     let mut r = Read(body);
-    let (taken, name) = (r.taken()?, r.text()?);
-    r.end(Hello { name, taken })
+    let (taken, name, token) = (r.taken()?, r.text()?, r.text()?);
+    r.end(Hello { name, token, taken })
 }
 
 pub fn read_welcome(body: &[u8]) -> Result<Welcome, Bad> {
@@ -383,7 +391,7 @@ mod tests {
             assert_eq!(read(&h.write()), Ok((h, &[][..])));
         }
         let mut b = Vec::new();
-        let hello = Hello { name: "apc40".into(), taken: Some((3, 4)) };
+        let hello = Hello { name: "apc40".into(), token: "f00".into(), taken: Some((3, 4)) };
         write_hello(&mut b, &hello);
         assert_eq!(read_hello(&b), Ok(hello));
         let mut b = Vec::new();

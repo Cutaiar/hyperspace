@@ -193,7 +193,7 @@ LOADS: dict[str, tuple[set[str], str]] = {
     "media/video.py": ({"av"}, "a file"), "media/mixer.py": ({"sounddevice"}, "sound out"),
     "media/record.py": ({"av"}, "a recording written"),
     "media/publish.py": ({"cyndilib", "objc", "socket", "syphon"}, "pictures sent out"),
-    "surface/wire/server.py": ({"zmq"}, "the channel"), "surface/wire/client.py": ({"zmq"}, "the channel"),
+    "channelnative.py": ({"ctypes.CDLL"}, "the channel"), "surface/wire/client.py": ({"zmq"}, "the channel"),
     "surface/wire/remote.py": ({"zmq"}, "the channel"),
 }
 # the engine's own readers of live input: file → libraries, whose input it is

@@ -198,13 +198,11 @@ class Inline:
         return media_remote.Pictures(self.loop.source, ctx=self.gl, clock=self.clock)
 
     def serve(self) -> None:
-        """The control server's share of a frame: the gone sessions ended,
-        the events and feeds published, the requests read and answered."""
+        """The control server's share of a frame: the events and feeds published, the requests read and answered."""
         if self.serving:                # a landing's reply that pumps: served already
             return
         self.serving = True
         try:
-            self.server.settle(self.api)
             self.server.serve(self.clients, self.t)
             self.read += self.server.reads
         finally:

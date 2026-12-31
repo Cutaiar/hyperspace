@@ -2015,7 +2015,7 @@ def kinds() -> dict[str, type[Base]]:
     from .media.ndi import NdiKind
     from .media.syphon import SyphonKind
     from .osc import OscDevice  # (osc.py imports pythonosc only when a server opens)
-    from .surface.wire.server import ControlDevice  # (imports zmq only when it opens)
+    from .surface.wire.server import ControlDevice  # (opens its sockets only when it opens)
     return {
         "midi": MidiDevice,
         "gamepad": PadDevice,

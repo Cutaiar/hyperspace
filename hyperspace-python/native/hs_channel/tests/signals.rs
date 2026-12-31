@@ -70,7 +70,7 @@ struct Source {
 
 impl Source {
     fn new(run: u32) -> Source {
-        let mut end = SourceEnd::new("desk", 1000 * run);
+        let mut end = SourceEnd::new("desk", "", 1000 * run);
         for (name, kind) in [("knob", Kind::Value(1)), ("wheel", Kind::Total(1)), ("fine", Kind::Event),
                              ("pad", Kind::Event), ("say", Kind::Message)] {
             end.port(Port::new(name, kind));
