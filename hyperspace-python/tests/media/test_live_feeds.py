@@ -521,8 +521,23 @@ def test_a_real_syphon_server_is_read_without_upload(gl_window_ok):
 
 def test_cameras_are_listed_by_name(monkeypatch):
     names = [SimpleNamespace(localizedName=lambda n=n: n) for n in ("FaceTime HD", "Cam Link")]
+    pooled, listed_in_pool = [], []
+
+    @contextlib.contextmanager
+    def pool():
+        pooled.append(True)
+        try:
+            yield
+        finally:
+            pooled.pop()
+
+    def devices(t):
+        listed_in_pool.append(bool(pooled))
+        return names
+
     dev = SimpleNamespace(authorizationStatusForMediaType_=lambda t: 3,
-                          devicesWithMediaType_=lambda t: names)
+                          devicesWithMediaType_=devices)
+    monkeypatch.setitem(sys.modules, "objc", SimpleNamespace(autorelease_pool=pool))
     monkeypatch.setitem(sys.modules, "AVFoundation",
                         SimpleNamespace(AVCaptureDevice=dev, AVMediaTypeVideo="vide"))
     k = CameraKind("camera", {})
@@ -531,6 +546,7 @@ def test_cameras_are_listed_by_name(monkeypatch):
         k._scan()
         assert sorted(k.media_sources()) == ["camera:Cam Link", "camera:FaceTime HD"]
         assert k.media_sources()["camera:Cam Link"].reader.name == "Cam Link"
+        assert listed_in_pool == [True]
     finally:
         k.close()
 

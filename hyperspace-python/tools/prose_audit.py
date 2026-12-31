@@ -72,7 +72,8 @@ NARRATION = re.compile(
     | \bworkaround\b
     | \bkludge\b
     | \bcompromise[sd]?\b
-    | \b(?:TODO|FIXME|XXX)\b
+    | \b(?:TODO|FIXME)\b
+    | (?<!\.)\bXXX\b                            # not a row of dot-and-X art ("..XXX..")
     """
 )
 

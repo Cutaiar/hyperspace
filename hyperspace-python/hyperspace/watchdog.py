@@ -31,12 +31,12 @@ frame. The ways to it are logged from the main thread:
   (`output_failed`), is a ``warning`` naming it ("output 2 (projector):
   …"), once per message, with its window state or traceback.
 - ``stranded target`` — a render frame started with an offscreen
-  framebuffer still bound (`app.draw_render` checks before it binds the
+  framebuffer still bound (`app._draw_render` checks before it binds the
   window). `Renderer.draw` draws into whatever is bound, so a frame that
-  left the look-back's atlas bound would make every later frame draw
+  left an offscreen pass's target bound would make every later frame draw
   there while the window swapped a stale picture, with no error anywhere.
-  `Renderer.draw` and `Lookback.capture` put their target back on every
-  exit; the check is the alarm.
+  `Renderer.draw` and `Renderer.draw_outputs` put their target back on
+  every exit; the check is the alarm.
 - ``non-finite`` — a param dropped a NaN / inf offset or value
   (`Registry.nonfinite`), once per param.
 - ``warning`` — a show problem worth a banner, once per message (a
