@@ -28,9 +28,9 @@ import math
 
 import numpy as np
 
-NOTE_TOP = 127                 # the note lane's 1.0, a MIDI number
-LANES = ("note", "gate", "level", "bend")
-REST = (0.0, 0.0, 0.0, 0.5)
+NOTE_TOP = 127                 # the pitch and note lanes' 1.0, a MIDI number
+LANES = ("pitch", "note", "gate", "level", "bend")
+REST = (0.0, 0.0, 0.0, 0.0, 0.5)
 
 F_LO, F_HI = 60.0, 1400.0      # the pitches looked for, Hz
 WINDOW_S = 0.040               # the samples read, seconds: two periods of F_LO and more
@@ -38,6 +38,7 @@ DIP = 0.15                     # a lag this unlike or less is a period (YIN's th
 CLEAR = 0.80                   # the least clarity a pitch is believed at
 SETTLE = 0.030                 # seconds a new note is agreed on before it starts
 LET_GO = 0.060                 # seconds without a pitch before a note ends
+SLIDE = 1.0                    # semitones the pitch may move in a frame and still be the same sound
 STAY = 0.65                    # semitones a held note keeps to either side
 FLOOR_DB = -45.0               # the default quietest level heard, dBFS
 LEVEL_LO = -60.0
@@ -77,7 +78,7 @@ def pitch(x: np.ndarray, rate: float) -> tuple[float, float]:
 
 class NoteTracker:
     """One instrument's note, a frame at a time. `floor` is the quietest
-    window heard, dBFS RMS; `lanes` the four values as of the last `step`."""
+    window heard, dBFS RMS; `lanes` the values as of the last `step`."""
 
     def __init__(self, floor: float = FLOOR_DB):
         self.floor = floor
@@ -90,6 +91,7 @@ class NoteTracker:
         self._next: int | None = None         # the note the last frames agree on
         self._agreed = 0.0                    # …for this many seconds
         self._lost = 0.0                      # seconds since the held note was heard
+        self._pitch = 0.0                     # the sound as it moves, a MIDI number
         self.lanes[:] = REST
 
     def step(self, x: np.ndarray | None, rate: float, dt: float) -> np.ndarray:
@@ -104,15 +106,19 @@ class NoteTracker:
                 hz, clear = pitch(x, rate)
                 if clear >= CLEAR:
                     at = 69.0 + 12.0 * math.log2(hz / 440.0)
+        held = self.note
         self._follow(at, dt)
         if self.note is None:
             self.lanes[:] = REST
         else:
-            self.lanes[0] = self.note / NOTE_TOP
-            self.lanes[1] = 1.0
-            self.lanes[2] = min(max(1.0 - db / LEVEL_LO, 0.0), 1.0)
+            if at is not None and (self.note != held or abs(at - self._pitch) <= SLIDE):
+                self._pitch = at
+            self.lanes[0] = self._pitch / NOTE_TOP
+            self.lanes[1] = self.note / NOTE_TOP
+            self.lanes[2] = 1.0
+            self.lanes[3] = min(max(1.0 - db / LEVEL_LO, 0.0), 1.0)
             if at is not None and abs(at - self.note) <= 1.0:
-                self.lanes[3] = 0.5 + 0.5 * (at - self.note)
+                self.lanes[4] = 0.5 + 0.5 * (at - self.note)
         return self.lanes
 
     def _follow(self, at: float | None, dt: float) -> None:

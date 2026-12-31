@@ -15,7 +15,7 @@ and never in `meta.desk`.
                      balance
   threshold  1       on, off (hysteresis), hold        trigger
   delay      1       —                                 value (last frame's input)
-  keys       1       a value per key C … B, glide,     value
+  keys       1       a value per key C … B, blend,     value
                      hold
 
 `step(m, inputs, state, dt)` is pure but for `state` (the smoother's
@@ -24,7 +24,7 @@ Router steps each modifier once a frame and feeds the output into its
 ``mod`` lane (`routing.Router._step_modifier`). The registry params
 ``mod.<n>.<p>`` are the router module's to declare — this module is a
 leaf and imports nothing from the package but `motion`, `tapers` and
-`routespec` (the kinds' names): it says what each kind's params are
+`routespec` (the kinds' names, the keys of the octave): it says what each kind's params are
 (`PARAMS`), the declaration is `routing.declare_modifiers`.
 
 Ids follow the naming rule: ``mod.1``, ``mod.2``… (`next_id`: one past
@@ -39,7 +39,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 
 from .motion import Follower, Motion
-from .routespec import MODIFIER_KINDS
+from .routespec import KEYS, MODIFIER_KINDS, keys_at
 from .tapers import clamp
 
 SCHEME = "mod"              # the output lanes' scheme: ``mod:<n>``
@@ -54,10 +54,6 @@ VALUE, TRIGGER = "value", "trigger"     # the two signal kinds
 OUT = {"threshold": TRIGGER}            # every other kind's output is a value
 REST = 0.0                  # where every modifier's lane rests (`Router.rests`)
 CURVE_POW = 4.0             # `curve`'s shape ±1 is an exponent of 4^±1
-NOTE_TOP = 127              # a note lane's 1.0 as a MIDI number (`tones.NOTE_TOP`, restated)
-# the keys of an octave: a `keys` modifier's param and what the panel calls it
-KEYS = (("c", "C"), ("cs", "C#"), ("d", "D"), ("eb", "Eb"), ("e", "E"), ("f", "F"),
-        ("fs", "F#"), ("g", "G"), ("ab", "Ab"), ("a", "A"), ("bb", "Bb"), ("b", "B"))
 SPRING_BOUNCE = 0.4         # `smooth` with spring on: motion.Motion's bounce (ζ 0.6)
 
 
@@ -111,8 +107,10 @@ PARAMS: dict[str, tuple[Spec, ...]] = {
         *(Spec(key, name, round(k / (len(KEYS) - 1), 2),
                tip=f"The output while {name} is played, in any octave")
           for k, (key, name) in enumerate(KEYS)),
-        Spec("glide", "glide", 0.05, 0.0, 2.0,
-             tip="Seconds to move to a new key's value (a one-pole's time constant); 0 jumps"),
+        Spec("blend", "blend", 0.5,
+             tip="How a slide between two keys crosses over: 1 all the way from one to the "
+                 "next, 0 a step halfway. Between them a key holds steady about its centre, "
+                 "so vibrato doesn't move it. What a jump does is each wire's own feel"),
         Spec("hold", "hold", 1.0, kind="toggle",
              tip="Keep the last key's value between notes; off, it falls to 0"),
     ),
@@ -309,18 +307,14 @@ def _threshold(x: float, p: dict, state: ModState, dt: float) -> float:
     return 0.0
 
 
-def _keys(x: float, p: dict, state: ModState, dt: float) -> float:
-    """`x` is a note lane: a MIDI number / `NOTE_TOP`, 0 while no note sounds."""
-    note = round(clamp(x, 0.0, 1.0) * NOTE_TOP)
-    if note > 0:
-        to = p.get(KEYS[note % len(KEYS)][0], 0.0)
-    else:
-        to = REST if state.held is None or p.get("hold", 1.0) < 0.5 else state.held
-    state.held = to
-    if state.follower is None:
-        state.follower = Follower(to)
-    glide = max(0.0, p.get("glide", 0.0))
-    return state.follower.step(to, dt, Motion("follow", atk=glide, rel=glide))
+def _keys(x: float, p: dict, state: ModState) -> float:
+    """`x` is a pitch lane: a MIDI number / `NOTE_TOP`, 0 while no note sounds."""
+    on = keys_at(x, p.get("blend", 0.5))
+    if on:
+        state.held = sum(share * p.get(KEYS[k][0], 0.0) for k, share in on)
+    elif state.held is None or p.get("hold", 1.0) < 0.5:
+        state.held = REST
+    return state.held
 
 
 def step(m: Modifier, inputs: tuple[float, ...], state: ModState, dt: float) -> float:
@@ -340,7 +334,7 @@ def step(m: Modifier, inputs: tuple[float, ...], state: ModState, dt: float) -> 
     if k == "threshold":
         return _threshold(x, p, state, dt)
     if k == "keys":
-        return _keys(x, p, state, dt)
+        return _keys(x, p, state)
     # delay: last frame's input — at its rest on the first frame
     out = REST if state.held is None else state.held
     state.held = x

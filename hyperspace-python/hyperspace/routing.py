@@ -34,8 +34,8 @@ Sources are one string, ``scheme:address``:
   cc:<ch>:<n>      MIDI control change n on 0-based channel ch, or * for any
   note:<ch>:<n>    MIDI note n
   pitch:<ch>       MIDI pitch bend
-  tone@<id>:<name> the note analyzer `id` hears: note, gate, level, bend
-                   (`tones.LANES`), fed while it hears notes
+  tone@<id>:<name> the note analyzer `id` hears: pitch, note, gate, level,
+                   bend (`tones.LANES`), fed while it hears notes
   lane@<id>:<i>    analyzer `id`'s lane i (an analyzer device's, `audio.Listener`) —
                    continuous, held every frame it is live
   ext:<i>          an external MIDI lane

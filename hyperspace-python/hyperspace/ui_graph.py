@@ -6552,6 +6552,8 @@ def _node_side(panel, st: dict, view: graphmodel.View, n: graphmodel.VNode) -> N
         _name_line(panel, n, "")                # (its editor names it: "mod 1")
         if ui_routing.modifier_block(panel, n.id, stacked=True):    # the MODIFIERS strip's editor
             ui_routing.remove_modifier(panel, n.id)
+        elif (m := ui_routing._modifier(panel, n.id)) is not None and m["kind"] == "keys":
+            _fed_rows(panel, m["address"])
         return
     if graphmodel.is_a(n.ref, "Shape"):
         _wireframe(panel, n.ref.name)
@@ -7308,6 +7310,20 @@ def _route_row(panel, view: graphmodel.View, c: graphmodel.VCable) -> None:
             return
     if view is not None:                        # else GRAPH's view not heard yet: nothing to say
         imgui.text_wrapped(cable_tip(view, c))
+
+
+def _fed_rows(panel, address: str) -> None:
+    """The routes `address` feeds, each with its feel: how it moves from one
+    value to the next is the wire's own."""
+    rows = [SimpleNamespace(**{k: r[k] for k in ("source", "target", "op", "enabled")})
+            for r in ui_routing.table_read(panel)["routes"] if r["source"] == address]
+    imgui.separator()
+    if rows:
+        ui._micro("drives, each on its own spring")
+        route_rows(panel, rows)
+    else:
+        imgui.text_wrapped("Wire this to a param: the wire's spring smooths the jump from "
+                           "one note to the next")
 
 
 def route_rows(panel, rows) -> None:

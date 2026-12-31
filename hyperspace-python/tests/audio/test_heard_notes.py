@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from hyperspace import devices as D
-from hyperspace import modifiers, tones
+from hyperspace import modifiers, routespec, tones
 from hyperspace.audio import AudioEngine, Bus
 from hyperspace.control import Control
 from hyperspace.graphmodel import OUT, VNode, VPort, summary
@@ -97,18 +97,34 @@ def test_a_note_holds_through_vibrato_and_reports_the_bend():
     tr, notes, bends = tones.NoteTracker(), set(), []
     for i in range(0, len(x) - 4096, HOP):
         lanes = tr.step(x[i : i + 4096], RATE, DT)
-        if lanes[1]:
+        if lanes[2]:
             notes.add(tr.note)
-            bends.append(lanes[3])
+            bends.append(lanes[4])
     assert notes == {63}
     assert min(bends) < 0.4 and max(bends) > 0.6
+
+
+@pytest.mark.parametrize("seconds", [0.25, 1.0, 3.0])
+def test_the_pitch_follows_a_slide_without_a_jump(seconds):
+    """Up a fifth: `note` steps, `pitch` moves through what is between."""
+    n = int(seconds * RATE)
+    line = np.concatenate([np.full(12_000, 60.0), np.linspace(60, 67, n), np.full(12_000, 67.0)])
+    x = 0.3 * np.sin(2 * np.pi * np.cumsum(hz(line)) / RATE)
+    tr, heard = tones.NoteTracker(), []
+    for i in range(0, len(x) - 4096, HOP):
+        lanes = tr.step(x[i : i + 4096], RATE, DT)
+        if lanes[2]:
+            heard.append(lanes[0] * tones.NOTE_TOP)
+    most = 7 / (seconds / DT)
+    assert max(np.abs(np.diff(heard))) < 2 * most + 0.05
+    assert heard[0] == pytest.approx(60, abs=0.1) and heard[-1] == pytest.approx(67, abs=0.1)
 
 
 def test_a_sound_under_the_floor_starts_no_note():
     quiet = brass([63], amp=0.001)
     tr = tones.NoteTracker(floor=-50.0)
     for i in range(0, len(quiet) - 4096, HOP):
-        assert tr.step(quiet[i : i + 4096], RATE, DT)[1] == 0
+        assert tr.step(quiet[i : i + 4096], RATE, DT)[2] == 0
     tr.floor = -80.0
     for i in range(0, len(quiet) - 4096, HOP):
         tr.step(quiet[i : i + 4096], RATE, DT)
@@ -124,8 +140,9 @@ def test_the_lanes_are_fed_by_name_only_while_the_analyzer_hears_notes():
     lst.notes = True
     play(eng, bus, brass([63]))
     eng.publish(src)
-    assert src.names["tone@horn"] == {"note": 0, "gate": 1, "level": 2, "bend": 3}
-    note, gate, level, bend = src.feeds["tone@horn"]
+    assert src.names["tone@horn"] == {"pitch": 0, "note": 1, "gate": 2, "level": 3, "bend": 4}
+    pitch, note, gate, level, bend = src.feeds["tone@horn"]
+    assert pitch * tones.NOTE_TOP == pytest.approx(63, abs=0.1)
     assert round(note * tones.NOTE_TOP) == 63 and gate == 1 and 0 < level < 1
     assert bend == pytest.approx(0.5, abs=0.05)
     lst.notes = False
@@ -157,7 +174,7 @@ def test_the_switch_and_the_floor_are_the_analyzers_own_saved_settings():
         assert pid in reg.snapshot() and not reg[pid].modulatable
 
 
-def test_the_device_offers_the_four_lanes_while_it_hears_notes():
+def test_the_device_offers_its_note_lanes_while_it_hears_notes():
     eng, _bus = engine()
     dev = D.AnalyzerDevice("horn", {"source": "scarlett", "taps": [[2, 1.0]]}, D.Context(audio=eng))
     dev.open()
@@ -191,10 +208,9 @@ def test_a_played_note_reaches_a_param_through_its_own_key():
     src = Sources()
     router = Router(reg, Bindings(), sources=src)
     table = router.table
-    table.add_modifier("keys", ("tone@horn:note",), reg)
+    table.add_modifier("keys", ("tone@horn:pitch",), reg)
     reg["mod.1.eb"].set(0.9)
     reg["mod.1.bb"].set(0.2)
-    reg["mod.1.glide"].set(0.0)
 
     def frame():
         eng.publish(src)
@@ -207,6 +223,6 @@ def test_a_played_note_reaches_a_param_through_its_own_key():
     assert router.feeds["mod"][1] == 0.0
 
 
-def test_the_note_lane_and_the_keys_modifier_count_notes_alike():
-    assert modifiers.NOTE_TOP == tones.NOTE_TOP
+def test_the_pitch_lane_and_the_keys_modifier_count_notes_alike():
+    assert routespec.NOTE_TOP == tones.NOTE_TOP
     assert len(modifiers.KEYS) == 12 and Modifier("mod.1", "keys").out == modifiers.VALUE

@@ -2894,8 +2894,8 @@ def build_meta(control, audio, restart=None, media=None) -> MetaRegistry:
 
         r.toggle(f"{pre}.notes", f"{lst.label} hear notes", lambda: lst.notes, set_notes,
                  group=g, modulatable=False,
-                 tip="Also name the note one instrument plays here, at concert pitch: four "
-                     "more outputs, note, gate, level and bend. Wire note into a keys "
+                 tip="Also name the note one instrument plays here, at concert pitch: five "
+                     "more outputs, pitch, note, gate, level and bend. Wire pitch into a keys "
                      "modifier to give each key its own value. One note at a time.")
         r.continuous(f"{pre}.floor", f"{lst.label} note floor", lambda: lst.tone.floor,
                      lambda v: setattr(lst.tone, "floor", v), lo=-80.0, hi=-10.0,

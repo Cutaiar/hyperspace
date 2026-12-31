@@ -132,7 +132,7 @@ from types import SimpleNamespace
 
 from imgui_bundle import imgui
 
-from . import motion, ui, ui_client, ui_feel, ui_loadable
+from . import motion, ui, ui_client, ui_feel, ui_keywheel, ui_loadable
 from .graphmodel import RowRef
 from .learnspec import (
     CANCEL,
@@ -143,8 +143,8 @@ from .learnspec import (
 )
 from .libraryspec import LOADABLE
 from .motion import Motion
+from .routespec import KEYS, TURN_OP
 from .routespec import MODIFIER_KINDS as MOD_KINDS
-from .routespec import TURN_OP
 from .surface import Command, picks
 from .surface.picks import undriven
 from .surface.questions import wire_sides
@@ -1788,6 +1788,7 @@ def macros(panel) -> None:
 MOD_KIND_W = 96.0        # the "+ modifier" kind combo
 MOD_IN_W = 150.0         # an input's source combo
 MOD_ID_W = 52.0          # "mod 2" beside the block
+KEY_PARAMS = frozenset(key for key, _ in KEYS)
 MOD_STACK_W = 76.0       # a stacked block's label column (GRAPH's side pane)
 
 
@@ -1950,7 +1951,12 @@ def _modifier_block(panel, m: dict, stacked: bool = False) -> bool:
         imgui.same_line()
         _input_combo(panel, m, k, srcs, MOD_IN_W)
     if stacked:
+        wheel = m["kind"] == "keys"
+        if wheel:
+            ui_keywheel.draw(panel, m, float(panel._view(f"{m['id']}.blend").value or 0.0))
         for s in m["params"]:
+            if wheel and s["pid"].rpartition(".")[2] in KEY_PARAMS:
+                continue                            # (a slice of the wheel)
             if s["kind"] == "toggle":
                 panel._check(s["pid"], s["label"])
                 continue
