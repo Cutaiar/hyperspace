@@ -66,6 +66,7 @@ A page moved onto the API reaches the engine through `PanelClient` alone:
 - **The displays' rows** (`displays`): what each connected display shows
   and the windows open on it, read at once; and one display's surface and
   the editor on it (`projection`), read at once, which keeps the editor open.
+- **The automators** (`automators`): what the ribbon lists, and what drives each param.
 - **The analyzers** (`analyzers`, `analyzer`, `band_patches`): every
   analyzer the audio engine runs, one as its pane draws it, and the
   library's band patches, read at once.
@@ -256,6 +257,7 @@ class PanelClient:
     _status: tuple[dict[str, Any] | None, ...]
     _decks: tuple[dict[str, Any] | None, ...]
     _wants: tuple[dict[str, Any], ...]
+    _automators: tuple[dict[str, Any] | None, ...]
     _groups: dict[tuple[str, str], dict[str, Any] | None]
     _waiting: set[str]
     _fed: set[str]
@@ -366,7 +368,7 @@ class PanelClient:
         self._routing = ()
         self._status = ()
         self._graph = ()
-        self._decks = self._wants = ()
+        self._decks = self._wants = self._automators = ()
         self._groups = {}
         self._stale(got["events"])
         asked, self.asked = tuple(sorted(self.asked)), set()
@@ -919,6 +921,14 @@ class PanelClient:
         got = self.api.analyzer(self.me, role)
         return got if isinstance(got, dict) else None
 
+    def automators(self) -> dict[str, Any] | None:
+        """Everything there is to drive a param with, and what drives each
+        now (`Surface.automators`), read once a frame; None with no table."""
+        if not self._automators:
+            got = self.api.automators(self.me)
+            self._automators = (got if isinstance(got, dict) else None,)
+        return self._automators[0]
+
     def band_patches(self) -> list[str] | None:
         """The library's band patches by name (`Surface.band_patches`), read
         at once; None with none to open."""
@@ -1130,7 +1140,8 @@ class PanelClient:
         """What drives `pid`: its routes, desk and meta rows, macros and sinks
         (`Surface.rows`), read at once; each empty when refused."""
         got = self.api.rows(self.me, [pid])
-        empty: dict[str, Any] = {"routes": [], "desk": [], "meta": [], "macros": [], "sinks": []}
+        empty: dict[str, Any] = {"routes": [], "desk": [], "meta": [], "macros": [], "sinks": [],
+                                 "listens": None}
         return got.get(pid, empty) if isinstance(got, dict) else empty
 
     def gates(self, scheme: str) -> list[dict[str, str]]:

@@ -284,6 +284,7 @@ def read(surface: Any, deck: Any, meta: Any, regs: Any) -> dict[str, Any]:
     page = getattr(table, "page", None)
     return {
         "table": True,
+        "role": table.primary_role(),
         "mark": mark,
         "layer": table.layer,
         "layer_words": {lay: layer_word(lay) for lay in (*LAYER_WORDS, "global")},

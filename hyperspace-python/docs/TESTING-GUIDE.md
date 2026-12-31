@@ -222,6 +222,7 @@ libraries gets `@pytest.mark.live` as well.
 | L36 | The right-click menu from labels and meters | 1 | laptop | 68 |
 | L37 | The big desk drawing | 1 | laptop | 69 |
 | L38 | The ROUTING filter | 1 | laptop | 71 |
+| L207 | A param that listens keeps its sound across presets | 1 | laptop, music, the copy | none |
 | L40 | Rename a preset | 1 | laptop, the copy | 87 |
 | L41 | The trash | 1 | laptop, the copy | 53, 88 |
 | L42 | The unsaved dot from a step back | 1 | laptop, the copy | 89 |
@@ -1252,6 +1253,39 @@ say what Esc, backspace and ⌘Z did.
 scrolls; a typed key also fires its shortcut.
 
 *(check 71)*
+
+#### L207. A param that listens keeps its sound across presets
+
+**Needs:** laptop, music, the copy. Nobody has judged by eye or ear how the
+tempo pulse feels, or whether the depths suit.
+
+**Do:**
+1. With music playing, right-click Brightness → **Listen to ▸ audio: bass**.
+   Right-click another param of the shape → **Listen to ▸ tempo: beat**.
+2. Look at GRAPH, then at ROUTING's **listening** and **inputs** sections.
+   Drag the tempo tag's depth.
+3. Save as a new preset. Load another preset, then the new one again.
+4. In **inputs**, point **bass** at another band. Load the other preset and
+   come back. Set **bass** to auto.
+5. On GRAPH, right-click the dashed cable → **Pin as a route**. Then delete
+   the solid cable it became.
+6. Unplug the interface, or stop its source, while Brightness is moving, and
+   bring it back.
+7. Load the preset on deck 2 and crossfade slowly.
+
+**Right if:** (1) both params move at once, with nothing wired. (2) each
+match is a dashed cable you can tell from a solid one at your usual zoom, in
+every wire style; a drag of the depth does not make the motion jump. (3) the
+params move again as soon as the preset is back. (4) Brightness follows the
+band you pointed at after every load, and the old one after auto. (5) the
+cable turns solid and moves the same; deleting it brings the dashed one back.
+(6) Brightness rests while nothing is heard and picks up where it was, on the
+same band. (7) neither deck's mapping changes during the fade.
+
+**Wrong if:** a preset you did not tag moves differently than before; a
+dashed cable changes source on its own; the beat pulse lands off the beat.
+
+**Changes:** the copy's new preset; ROUTING → **inputs**: set each to auto.
 
 ## On the copy: tidying presets
 

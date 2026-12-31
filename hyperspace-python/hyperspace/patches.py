@@ -89,7 +89,7 @@ from typing import Any
 from . import envelope as envmod
 from . import graph as G
 from . import lfo as lfomod
-from . import modbank
+from . import listening, modbank
 from . import modifiers as modmod
 from . import schema as schemawords
 from .groupwords import group_word
@@ -701,6 +701,9 @@ class _Renamer:
             out["when"] = self.lane(out["when"])
         return out
 
+    def tag(self, t: listening.Tag) -> listening.Tag:
+        return listening.renamed(t, self.param(t.param))
+
     def modifier(self, m: Mapping) -> dict:
         out = dict(m)
         n = modmod.number(out.get("id"))
@@ -776,6 +779,8 @@ class Patch:
     devices: tuple[dict, ...] = ()
     # the meta members (`ANALYZERS`), by id, as the file holds them
     analyzers: dict[str, dict] = field(default_factory=dict)
+    # the members' listening tags (`listening.KEY`), in the order they deal
+    listens: tuple[listening.Tag, ...] = ()
 
     @property
     def members(self) -> _Members:
@@ -892,7 +897,7 @@ def read(doc: Mapping) -> Patch:
                  devices=tuple(dict(e) for e in doc.get(DEVICES) or () if isinstance(e, Mapping)),
                  analyzers={str(k): dict(v) for k, v in (doc.get(ANALYZERS) or {}).items()
                             if isinstance(v, Mapping)} if isinstance(doc.get(ANALYZERS), Mapping)
-                 else {})
+                 else {}, listens=listening.read(doc.get(listening.KEY))[0])
 
 
 def _check_devices(entries: Iterable) -> list[str]:
@@ -1108,7 +1113,7 @@ def check(doc: Any) -> list[str]:
         out.append(f"schema {doc.get('schema')!r} is not {SCHEMA}")
     if GROUP_KEY in doc:                  # a patch of one param group
         return out + _check_group(doc)
-    extra = sorted(set(doc) - set(KEYS) - {KEYED, MEDIA, DEVICES, ANALYZERS})
+    extra = sorted(set(doc) - set(KEYS) - {KEYED, MEDIA, DEVICES, ANALYZERS, listening.KEY})
     if extra:
         out.append(f"no key {', '.join(map(repr, extra))} in a patch")
     if not isinstance(doc.get("name", ""), str) or not isinstance(doc.get("note", ""), str):
@@ -1116,7 +1121,8 @@ def check(doc: Any) -> list[str]:
     for key, typ in (("nodes", list), ("wires", list), ("values", dict), ("modifiers", list),
                      ("routes", list), ("desk", list), ("macros", dict), ("lfos", list),
                      ("envs", list), ("ports", list), ("layout", dict), (UNITS_KEY, dict),
-                     (KEYED, list), (DEVICES, list), (ANALYZERS, dict)):
+                     (KEYED, list), (DEVICES, list), (ANALYZERS, dict),
+                     (listening.KEY, list)):
         if key in doc and not isinstance(doc[key], typ):
             out.append(f"{key} is not a {'list' if typ is list else 'map'}")
     if out:
@@ -1214,6 +1220,13 @@ def check(doc: Any) -> list[str]:
                 out.append(f"{key} row {b.source} → {b.target}: nothing of the patch's")
             elif (why := meta_refusal(b.target)) is not None:
                 out.append(f"{key} row {b.source} → {b.target}: {why}")
+    tags, tag_notes = listening.read(doc.get(listening.KEY))
+    out += tag_notes
+    for t in tags:
+        if not m.owns(t.param):
+            out.append(f"the listening tag on {t.param}: nothing of the patch's")
+        elif (why := meta_refusal(t.param)) is not None:
+            out.append(f"the listening tag on {t.param}: {why}")
     for mid, mac in (doc.get("macros") or {}).items():
         if not (isinstance(mid, str) and is_macro(mid) and 1 <= _macro_n(mid) <= MACROS):
             out.append(f"macros: {mid!r} is no macro (macro.1 … macro.{MACROS})")
@@ -1558,6 +1571,9 @@ def lift(spec: G.GraphSpec | None, table, values: Mapping[str, Any],
     keyed = sorted(rn.name(n) for n in getattr(spec, "keys", ()) if _node_of(n) in render)
     if keyed:                                     # only when a member is keyed
         doc[KEYED] = keyed
+    tags = [rn.tag(t).to_json() for t in getattr(table, "tags", ()) if members.owns(t.param)]
+    if tags:                                      # only when a member listens
+        doc[listening.KEY] = tags
     # a member channel's bin, under its new letter (only one that holds anything)
     held = {}
     for name in render:
@@ -1715,6 +1731,8 @@ class Landing:
     devices: tuple[dict, ...] = ()
     # the meta members (`ANALYZERS`), by id, as the file holds them
     analyzers: dict[str, dict] = field(default_factory=dict)
+    # the members' listening tags, renamed: they deal after the host's
+    listens: tuple[listening.Tag, ...] = ()
 
     @property
     def refusal(self) -> str | None:
@@ -1968,7 +1986,9 @@ def spawn(doc: Mapping, host: Host, at: tuple[float, float] = (0.0, 0.0), *,
                                      if _node_of(k) in m.render)),
                    bins={_letter(rn.name(G.channel_name(c))): list(b)
                          for c, b in p.bins.items()},
-                   devices=devices, analyzers={k: dict(v) for k, v in p.analyzers.items()})
+                   devices=devices, analyzers={k: dict(v) for k, v in p.analyzers.items()},
+                   listens=tuple(rn.tag(t) for t in p.listens
+                                 if m.owns(t.param) and not lost.owns(t.param)))
 
 
 def is_control_source(addr: str) -> bool:

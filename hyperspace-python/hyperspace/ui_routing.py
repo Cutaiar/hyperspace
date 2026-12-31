@@ -202,7 +202,8 @@ pad_target = picks.pad_target
 
 EMPTY = {"routes": [], "sources": [], "gates": [], "macros": {}, "shared": {}, "modifiers": [],
          "mod_sources": [], "sinks": [], "dropped": [],
-         "notes": {"dropped": [], "table": [], "loops": []}, "router": False}
+         "notes": {"dropped": [], "table": [], "loops": []}, "router": False,
+         "listens": [], "inputs": [], "listen_to": [], "point_to": []}
 NO_LINES = {"layer": "preset", "picked": None, "away": "", "desk": [], "dark": [],
             "invariant": [], "global": []}
 
@@ -408,7 +409,8 @@ def macro_hay(panel, mid: str) -> tuple[str, ...]:
 def found(panel) -> tuple[int, int]:
     """(lines the filter leaves, lines there are) over the whole page: the
     desk's rows and its dark controls, the macros, the meta controller's rows,
-    the sinks (the routes and the modifiers are GRAPH's)."""
+    the sinks, the listening tags and the named inputs (the routes and the
+    modifiers are GRAPH's)."""
     text, lines = _state(panel)["find"], desk_lines(panel)
     read = table_read(panel)
     hays = [control_hay(panel, ln) for ln in lines["desk"]]
@@ -416,6 +418,8 @@ def found(panel) -> tuple[int, int]:
     hays += [macro_hay(panel, mid) for mid in read["macros"]]
     hays += [control_hay(panel, ln) for ln in (*lines["invariant"], *lines["global"])]
     hays += [sink_hay(panel, s) for s in read["sinks"]]
+    hays += [listen_hay(panel, r) for r in read["listens"]]
+    hays += [input_hay(panel, i) for i in read["inputs"]]
     return sum(matches(panel, text, *h) for h in hays), len(hays)
 
 
@@ -2080,6 +2084,155 @@ def sinks(panel) -> None:
         imgui.pop_id()
 
 
+# ---- the listening tags, and the inputs they match against ----
+
+LISTEN_TO = "Listen to"                 # the param menu's submenu
+PIN_WORDS, UNLISTEN_WORDS = "Pin as a route", "Stop listening"
+TO_W = 120.0                            # a tag's combo
+INPUT_W = 64.0                          # an input's name
+ITSELF = "auto"                         # an input that fills itself
+LISTEN_STATE = {"held": "a route has it", "waiting": "nothing yet"}
+
+
+def listen(panel, pid: str, to: str) -> ui_client.Asked:
+    """Param `pid` listens to `to` (``listen``)."""
+    return edit(panel, Command("listen", pid, {"to": to}), label=f"listen {pid}")
+
+
+def unlisten(panel, pid: str) -> ui_client.Asked:
+    return edit(panel, Command("unlisten", pid), label=f"stop listening {pid}")
+
+
+def pin(panel, pid: str) -> ui_client.Asked:
+    """What `pid`'s tag matched, made a route of the patch (``pin``)."""
+    return edit(panel, Command("pin", pid), label=f"pin {pid}")
+
+
+def listen_menu(panel, p, m) -> None:
+    """Describe "Listen to ▸" for the real param `p` in the open param menu
+    (`ui_menu.Menu`): what a tag may take, the one it has checked, a kind to a
+    run; and, on a param that listens, pin and stop. Nothing on a param no
+    route may drive."""
+    c = ui_client.of(panel)
+    choices = table_read(panel)["listen_to"]
+    if c is None or not choices or not route_target(p):
+        return
+    now = c.rows(p.id).get("listens")
+    with m.sub(LISTEN_TO):
+        kind = None
+        for to, words in choices:
+            if kind not in (None, to.partition(":")[0]):
+                m.sep()
+            kind = to.partition(":")[0]
+            on = now is not None and now["to"] == to
+            m.item(words, None if on else (lambda to=to: listen(panel, p.id, to)),
+                   id=f"listen.{to}", checked=on)
+        if now is not None:
+            m.sep()
+            if now["state"] == "matched":
+                m.item(PIN_WORDS, lambda: pin(panel, p.id))
+            m.item(UNLISTEN_WORDS, lambda: unlisten(panel, p.id))
+
+
+def listen_hay(panel, r: dict) -> tuple[str, ...]:
+    return (r["param"], r["label"], r["words"], r["source"] or "", r["source_words"])
+
+
+def input_hay(panel, i: dict) -> tuple[str, ...]:
+    return (i["label"], i["kind"], i["source"] or "", i["source_words"])
+
+
+def listening(panel) -> None:
+    """The loaded patch's listening tags: each its param, what it listens to
+    (a pick changes it), the depth, and what it matched on this Mac — or that
+    a route has the param, or that nothing answers yet. Pin makes the match a
+    route; × takes the tag off."""
+    read = table_read(panel)
+    _heading("listening", "the patch's — right-click a param: Listen to")
+    rows = [r for r in read["listens"]
+            if _shown(panel, ("listen", r["param"]), listen_hay, r)]
+    if not read["listens"]:
+        imgui.text_disabled("nothing listens")
+    elif not rows:
+        imgui.text_disabled(NO_MATCH)
+    for r in rows:
+        imgui.push_id(f"listen.{r['param']}")
+        _listen_row(panel, r, read["listen_to"])
+        imgui.pop_id()
+
+
+def _listen_row(panel, r: dict, choices: list) -> None:
+    pid, sp = r["param"], imgui.get_style().item_spacing.x
+    chips = ui.chip_w("Pin", "×") + sp
+    name = r["label"] if r["exists"] else f"{pid} (no such param)"
+    room = imgui.get_content_region_avail().x - chips - sp
+    (imgui.text if r["state"] == "matched" else imgui.text_disabled)(ui.fit_text(name, room))
+    if imgui.is_item_hovered():
+        ui.tooltip(pid)
+    imgui.same_line()
+    ui.flush_right(chips)
+    imgui.begin_disabled(r["state"] != "matched")
+    if ui.chip("Pin"):
+        pin(panel, pid)
+    imgui.end_disabled()
+    if imgui.is_item_hovered(imgui.HoveredFlags_.allow_when_disabled):
+        ui.tooltip("Make this match a route of the patch: it stays the same on every Mac")
+    imgui.same_line()
+    if ui.chip("×"):
+        unlisten(panel, pid)
+    if imgui.is_item_hovered():
+        ui.tooltip("Stop listening")
+    imgui.set_next_item_width(TO_W)
+    if imgui.begin_combo("##to", r["words"], imgui.ComboFlags_.no_arrow_button):
+        for to, words in choices:
+            sel, _ = imgui.selectable(words, to == r["to"])
+            if sel and to != r["to"]:
+                listen(panel, pid, to)
+        imgui.end_combo()
+    imgui.same_line()
+    changed, v = panel._raw_slider("depth", r["depth"], -DEPTH_MOD, DEPTH_MOD, "%+.2f",
+                                   "Depth, signed" + DEPTH_TIP.get(r["op"], DEPTH_TIP["push"])
+                                   + "\nctrl-click to type", DEPTH_W)
+    if changed:
+        drag(panel, f"listen.{pid}", Command("listen", pid, {"depth": v}), f"depth {pid}")
+    said = LISTEN_STATE.get(r["state"]) or r["source_words"]
+    imgui.text_disabled(ui.fit_text(f"→ {said}", imgui.get_content_region_avail().x))
+
+
+def inputs(panel) -> None:
+    """The named inputs the tags match against, the meta controller's: each
+    with what it reads, which fills itself (`ITSELF`) until a person points it
+    at a source, for every patch on this Mac."""
+    read = table_read(panel)
+    _heading("inputs", "the meta controller's — what the tags find on this Mac")
+    if ui.chip("Rematch"):
+        edit(panel, Command("rematch"), label="rematch")
+    if imgui.is_item_hovered():
+        ui.tooltip("Fill the inputs again from the analyzer connected now")
+    rows = [i for i in read["inputs"] if _shown(panel, ("input", i["id"]), input_hay, i)]
+    if not rows:
+        imgui.text_disabled(NO_MATCH if read["inputs"] else "none")
+    for i in rows:
+        imgui.push_id(f"input.{i['id']}")
+        panel._label_cell(i["label"], width=INPUT_W)
+        imgui.set_next_item_width(-1)
+        said = i["source_words"] if i["pointed"] else f"{ITSELF}: {i['source_words']}"
+        if imgui.begin_combo("##source", said, imgui.ComboFlags_.no_arrow_button):
+            if imgui.selectable(ITSELF, not i["pointed"])[0] and i["pointed"]:
+                _point(panel, i["id"], None)
+            for k, (addr, words) in enumerate(read["point_to"]):
+                on = i["pointed"] and k == i["at"]
+                if imgui.selectable(f"{words}##{addr}", on)[0] and not on:
+                    _point(panel, i["id"], addr)
+            imgui.end_combo()
+        imgui.pop_id()
+
+
+def _point(panel, ident: str, source: str | None) -> ui_client.Asked:
+    args = {} if source is None else {"source": source}
+    return edit(panel, Command("point_input", ident, args), label=f"input {ident}")
+
+
 # ---- the page ----
 
 def _find_w(on: bool) -> float:
@@ -2147,8 +2300,8 @@ def page(panel, dt: float) -> None:
             ui.tooltip(POINTER_TIP)
     _find_field(panel)
     imgui.dummy(imgui.ImVec2(0, 0))             # ends the line the field leaves open
-    # the desk, the macros, the meta controller and the sinks scroll together if
-    # they must; the head and the pointer stay put
+    # the desk, the macros, the meta controller, the sinks and the listening
+    # tags scroll together if they must; the head and the pointer stay put
     if imgui.begin_child("##routes", imgui.ImVec2(0, 0)):
         # a child does not inherit its parent's wrap: a long target wraps at this one's edge
         imgui.push_text_wrap_pos(0.0)
@@ -2159,6 +2312,10 @@ def page(panel, dt: float) -> None:
         meta_rows(panel)
         imgui.separator()
         sinks(panel)
+        imgui.separator()
+        listening(panel)
+        imgui.separator()
+        inputs(panel)
         imgui.pop_text_wrap_pos()
         # every line is drawn: a control with no line (dark on the global
         # layer) has nothing to scroll to

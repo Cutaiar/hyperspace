@@ -3175,7 +3175,10 @@ def _canvas(panel, st: dict, view: graphmodel.View, size: imgui.ImVec2,
     lanes = wire_lanes(view, st["pin_xy"], ends) if style in (TRACK, STEP) else {}
     for c, a, b in singles:
         if a in drawn and b in drawn:
-            if style == CURVE or not _wire_points(st, c.id, a, b, boxes, lanes):
+            own = style != CURVE and _wire_points(st, c.id, a, b, boxes, lanes)
+            if c.kind == graphmodel.LISTEN:
+                _dash_stroke(st, c.id, a, b, *_cable(st, c, a, b))
+            elif not own:
                 _cable(st, c, a, b)
             else:
                 _wire_stroke(st, c.id, *_cable(st, c, a, b))
@@ -5838,6 +5841,56 @@ def _wire_pointer(st: dict) -> None:
                             thick.get(wid, WIRE) + WIRE_HALO, 0)
 
 
+DASH, DASH_GAP = 9.0, 6.0   # a listening tag's cable: canvas units on, and off
+
+
+def dashes(curve: list[tuple], on: float = DASH, off: float = DASH_GAP) -> list[list[tuple]]:
+    """`curve` (points) cut into dashes `on` long, `off` apart, along its
+    length, each the points it runs through; the first begins at its start."""
+    out: list[list[tuple]] = []
+    run: list[tuple] = [curve[0]] if curve else []
+    left, lit = on, True
+    for (x0, y0), (x1, y1) in itertools.pairwise(curve):
+        length = math.hypot(x1 - x0, y1 - y0)
+        at = 0.0
+        while length - at > left:
+            at += left
+            p = (x0 + (x1 - x0) * at / length, y0 + (y1 - y0) * at / length)
+            if lit:
+                out.append([*run, p])
+            lit, left = not lit, off if lit else on
+            run = [p]
+        left -= length - at
+        if lit:
+            run.append((x1, y1))
+    if lit and len(run) > 1:
+        out.append(run)
+    return out
+
+
+def _dash_stroke(st: dict, wid: str, a: str, b: str, col: imgui.ImVec4, thick: float) -> None:
+    """Draw wire `wid` from pin `a` to pin `b` dashed, under the nodes: along
+    the page's own points, else the curve the widget lays its (clear) link on.
+    The dashes are kept while the wire lies where it did; whole when zoomed
+    out (`st["far"]`), where they are too small to see."""
+    xy = st["pin_xy"]
+    own = st["curves"].get(wid)
+    if own is None and (a not in xy or b not in xy):
+        return
+    if own is not None:
+        st.setdefault("wire_thick", {})[wid] = thick
+    key = (xy.get(a), xy.get(b), own[len(own) // 2] if own else None, bool(st.get("far")))
+    held = st.setdefault("dash_runs", {}).get(wid)
+    if held is None or held[0] != key:
+        curve = own or ui_graph_layout.bezier(xy[a], xy[b], steps=48)
+        runs = [curve] if st.get("far") else dashes(curve)
+        held = st["dash_runs"][wid] = (key, [[imgui.ImVec2(*p) for p in run] for run in runs])
+    colour = ui.u32(col)
+    with _under_nodes() as dl:
+        for run in held[1]:
+            dl.add_polyline(run, colour, thick, 0)
+
+
 def _wire_stroke(st: dict, wid: str, col: imgui.ImVec4, thick: float) -> None:
     """Draw wire `wid` along its points (`_wire_points`), under the nodes."""
     points = st["curves"].get(wid)
@@ -5961,6 +6014,8 @@ def _cable(st: dict, c: graphmodel.VCable, a: str | None = None,
             # could (`cold`) keeps its colour
             col = imgui.ImVec4(col.x, col.y, col.z, min(col.w, SPOT_ALPHA))
     col, link = _link_colour(st, c.id, col)
+    if c.kind == graphmodel.LISTEN:         # stroked dashed by the page (`_dash_stroke`)
+        link = imgui.ImVec4(col.x, col.y, col.z, WIRE_CLEAR)
     ed.link(ed.LinkId(_id(st, "c:" + c.id)), ed.PinId(_id(st, a or c.src_port)),
             ed.PinId(_id(st, b or c.dst_port)), link, thick)
     return col, thick
@@ -8638,7 +8693,7 @@ def _node_mode_cut(panel, st: dict, view: graphmodel.View, c: graphmodel.VCable)
 
 
 # a delete's handler by the cable's kind
-DELETE = {"route": _value_cut, "setter": _value_cut, "sub": _value_cut,
+DELETE = {"route": _value_cut, graphmodel.LISTEN: _value_cut, "setter": _value_cut, "sub": _value_cut,
           "input": _value_cut, "render": _delete_render_cable,
           graphmodel.NODE_MODE: _node_mode_cut}
 
@@ -9008,7 +9063,8 @@ def _pin_menu(panel, view: graphmodel.View, pin: str, m: ui_menu.Menu) -> None:
 
 def _cable_menu(panel, view: graphmodel.View, c: graphmodel.VCable, at,
                 m: ui_menu.Menu) -> None:
-    """A cable's menu: insert ▸ — a modifier of a kind on a route or a
+    """A cable's menu: on a listening tag's match pin and stop
+    listening, no more; insert ▸ — a modifier of a kind on a route or a
     modifier's input; on a picture cable effects ▸ and every
     other picture node kind (`graphmodel.INSERT_MENU`), made and spliced
     in one undo step, a composite or a switch asked its inlet — the
@@ -9018,6 +9074,11 @@ def _cable_menu(panel, view: graphmodel.View, c: graphmodel.VCable, at,
         role = c.ref[0] if c.ref is not None else None
         if role is not None:
             m.item(f"{role}: leave node mode", lambda: leave_node_mode(panel, role))
+        return
+    if c.kind == graphmodel.LISTEN and c.ref is not None:
+        pid = c.ref.target
+        m.item(ui_routing.PIN_WORDS, lambda: ui_routing.pin(panel, pid))
+        m.item(ui_routing.UNLISTEN_WORDS, lambda: ui_routing.unlisten(panel, pid))
         return
     if c.kind in ("route", "input"):
         with m.sub("insert"):

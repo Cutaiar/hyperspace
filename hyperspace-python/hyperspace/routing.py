@@ -269,7 +269,18 @@ from typing import Any, NamedTuple, Protocol
 
 import numpy as np
 
-from . import apc40, envelope, lfo, machinestore, modgraph, modifiers, motion, seq_page, writes
+from . import (
+    apc40,
+    envelope,
+    lfo,
+    listening,
+    machinestore,
+    modgraph,
+    modifiers,
+    motion,
+    seq_page,
+    writes,
+)
 from . import undo as undo_steps
 from .bands import BANDS, CEIL
 from .modifiers import Modifier, ModState
@@ -299,6 +310,7 @@ from .routespec import MOD_OPS, TURN_OP
 from .routing_sources import (  # noqa: F401
     _NO_LANES,
     BUILTIN_LANES,
+    CLOCK_SCHEME,
     DECK_SCHEMES,
     MIDI_SCHEMES,
     MODULATOR_SCHEMES,
@@ -851,6 +863,8 @@ def row_words(row: Binding | str, names=None) -> str:
         return f"{scheme.upper() if scheme == 'lfo' else scheme} {k if k is not None else addr}"
     if scheme == "seq":
         return f"seq lane {k}" if k is not None else f"seq {addr}"
+    if scheme == CLOCK_SCHEME:
+        return f"every {addr}"
     if scheme == modifiers.SCHEME:
         return modifiers.id_of(f"{scheme}:{addr}") or source
     if scheme == "pad":
@@ -1945,6 +1959,20 @@ class MetaTable:
     # table's own kinds, and any a listed device adds (`Router.use`)
     row_schemes: tuple[str, ...] = ROW_SCHEMES
 
+    @property
+    def inputs(self) -> listening.Inputs:
+        """The named inputs every deck's listening tags match against: the
+        library's (`library.MetaState.inputs`, handed over by `Deck.build`),
+        else a list of its own."""
+        got = self.__dict__.get("_inputs")
+        if got is None:
+            got = self.__dict__["_inputs"] = listening.Inputs()
+        return got
+
+    @inputs.setter
+    def inputs(self, inputs: listening.Inputs) -> None:
+        self.__dict__["_inputs"] = inputs
+
     def __init__(self, path: Path | None = None, profile: str = "apc40"):
         self.path = path
         self.profile = profile
@@ -2141,6 +2169,14 @@ class Bindings:
     # road leaves its GRAPH group in the same call (class-level: an
     # instance from before a hot reload has it)
     on_modifiers: Callable[[], None] | None = None
+    # the loaded patch's listening tags (`listening.Tag`), in the order they
+    # deal, one a param; always replaced whole (`set_tags`). `_filled` is what
+    # the named inputs filled themselves with at this deck's last match
+    # (`rematch`), None before the first
+    tags: tuple[listening.Tag, ...] = ()
+    _filled: dict[str, str] | None = None
+    _places: dict[str, listening.Place] = {}  # noqa: RUF012 — replaced whole, never mutated
+    _matched_by: object = None      # which load settled them (`listening.Matched.load`)
     # the surface page up on the first MIDI role's desk: an
     # object with `rows()` (seq_page.SeqPage), or None. Its rows shadow
     # every row on their controls, invariant ones included, while it is up;
@@ -3002,6 +3038,146 @@ class Bindings:
         self.bindings = [b for b in self.bindings if b.op not in MOD_OPS] + kept
         self.routes_replaced_n += 1
 
+    # ---- the listening tags ----
+
+    def set_tags(self, tags: Iterable[listening.Tag]) -> list[str]:
+        """Replace every listening tag; returns a note for each left out: one
+        on a meta param (`meta_refusal`), or a second on a param."""
+        notes: list[str] = []
+        kept: dict[str, listening.Tag] = {}
+        for t in tags:
+            why = meta_refusal(t.param)
+            if why is None and t.param in kept:
+                why = "it listens already"
+            if why is not None:
+                notes.append(f"dropped the listening tag on {t.param}: {why}")
+                continue
+            kept[t.param] = t
+        self.tags = tuple(kept.values())
+        if self._filled is not None:        # an analyzer named just now, and there
+            new = {k: s for k, s in self.meta_table.inputs.fill_named(self.tags).items()
+                   if k not in self._filled}
+            if new:
+                self._filled = {**self._filled, **new}
+                self._places = {**self._places, **self.meta_table.inputs.places(new)}
+        writes.mark()
+        return notes
+
+    def listens_doc(self) -> tuple[listening.Tag, ...]:
+        """The tags as the undo holds them (`undo.Undo`)."""
+        return self.tags
+
+    def set_listens(self, doc: Iterable[listening.Tag]) -> None:
+        self.set_tags(doc)
+
+    def rematch(self) -> None:
+        """Fill the named inputs again, for this deck: a load, or a person
+        asking. Nothing else moves an input that has a source."""
+        inputs = self.meta_table.inputs
+        self._settle({**inputs.fill(), **inputs.fill_named(self.tags)})
+
+    def _settle(self, filled: dict[str, str]) -> None:
+        self._filled, self._places = filled, self.meta_table.inputs.places(filled)
+
+    def matched(self) -> listening.Matched:
+        """What this deck's inputs are settled on, for `set_matched`: a load's
+        undo step holds it, and a copy of the deck starts from it."""
+        filled = self._fill()
+        dealt = listening.deal(self.tags)
+        return listening.Matched(filled, self._places, tuple(
+            filled.get(listening.at_key(t.name, t.at) if t.at else "", filled.get(dealt[t.param]))
+            for t in self.tags), self._matched_by)
+
+    def set_matched(self, was: listening.Matched) -> None:
+        """Settle on `was` and not on what a match would find now."""
+        self._filled, self._places = dict(was.filled), dict(was.places)
+        self._matched_by = was.load
+
+    def match_as(self, other: Bindings) -> None:
+        """Settle on what `other`, the table of the deck copied, is settled on."""
+        self.set_matched(replace(other.matched(), load=self._matched_by))
+
+    def match_load(self) -> None:
+        """`rematch` for a load: its undo step puts back what was settled before."""
+        self.rematch()
+        self._matched_by = object()
+
+    def _fill(self) -> dict[str, str]:
+        """What this deck's inputs filled themselves with, each at its band's
+        index now (`listening.Place`), tried again while an
+        analyzer is there and an input has none; the dict in hand while that
+        changes nothing, for a reader compares it by identity."""
+        inputs, held = self.meta_table.inputs, self._filled
+        if held is None or (not all(i.id in held for i in listening.INPUTS)
+                            and inputs.controls is not None and inputs.controls() is not None):
+            got = {**inputs.fill(), **inputs.fill_named(self.tags)}
+            if got != held:
+                self._settle(got)
+        moved = {k: now for k, p in self._places.items() if (now := p.now()) is not p}
+        if moved:
+            self._places = {**self._places, **moved}
+            self._filled = {**(self._filled or {}), **{k: p.source for k, p in moved.items()}}
+        return self._filled or {}
+
+    def input_sources(self) -> dict[str, str]:
+        """Input id → source on this deck: what a person pointed, over what
+        each filled itself with at the last match. While the deck has found no
+        analyzer, the first to come fills the audio inputs."""
+        inputs, filled = self.meta_table.inputs, self._fill()
+        held = self.__dict__.get("_sources_held")
+        if held is None or held[0] is not filled or held[1] is not inputs.pointed:
+            held = self.__dict__["_sources_held"] = (filled, inputs.pointed,
+                                                     {**filled, **inputs.pointed})
+        return held[2]
+
+    def matches(self) -> tuple[listening.Match, ...]:
+        """Each tag with the input it got and that input's source, whether or
+        not a route holds its param (`listening.match`)."""
+        if not self.tags:
+            return ()
+        sources = self.input_sources()
+        held = self.__dict__.get("_matches")
+        if held is None or held[0] is not self.tags or held[1] is not sources:
+            got = listening.match(self.tags, sources)
+            held = self.__dict__["_matches"] = (self.tags, sources, got, self._heard_rows(got))
+        return held[2]
+
+    def _heard_rows(self, matches: Iterable[listening.Match]) -> list[Binding]:
+        """A performer row per match that has a source. A param still on the
+        same source by the same op keeps its row, so a depth dragged under a
+        playing lane keeps its follower."""
+        held = self.__dict__.get("_matches")
+        old = {b.target: b for b in held[3]} if held is not None else {}
+        out = []
+        for m in matches:
+            t = m.tag
+            if m.source is None:
+                continue
+            b = old.get(t.param)
+            if b is None or (b.source, b.op) != (m.source, t.op):
+                b = Binding(m.source, t.param, t.op, t.depth, motion=t.motion)
+            else:
+                if b.value != t.depth:
+                    b.value = t.depth
+                if b.motion != t.motion:
+                    b.motion = t.motion
+            out.append(b)
+        return out
+
+    def heard(self) -> list[Binding]:
+        """The rows the listening tags run on this deck, in the tags' order:
+        each match's, but on a param a route of the patch names, awake or
+        asleep, whose tag waits. Never in `bindings`, so not in `mods`,
+        `routes` or the file; `Router.performers` joins them."""
+        if not self.matches():
+            return []
+        held = {b.target for b in self.bindings if b.op in MOD_OPS}
+        return [b for b in self.__dict__["_matches"][3] if b.target not in held]
+
+    def listener(self, pid: str) -> Binding | None:
+        """The row `pid`'s listening tag runs now, or None (`heard`)."""
+        return next((b for b in self.heard() if b.target == pid), None)
+
     # ---- the modifiers ----
 
     def modifier(self, mid: str) -> Modifier | None:
@@ -3573,21 +3749,25 @@ class Router:
 
     def performers(self, *, switched_off: bool = False) -> list[Binding]:
         """The rows the pass runs, in order: the table's performer rows (`switched_off`: those
-        that are off too, as a graph draws them), then those node mode derives on this deck
-        (`Bindings.node_routes`), in no file. Everything here that asks what runs, asks this."""
+        that are off too, as a graph draws them), then those its listening tags match
+        (`Bindings.heard`) and those node mode derives on this deck (`Bindings.node_routes`),
+        both in no file. Everything here that asks what runs, asks this."""
         t = self.table
         rows = t.routes() if switched_off else t.mods()
-        node = getattr(t, "node_routes", None)      # (a `Router` may be handed a shim)
-        return [*rows, *node()] if node is not None else rows
+        for name in ("heard", "node_routes"):       # (a `Router` may be handed a shim)
+            derived = getattr(t, name, None)
+            if derived is not None:
+                rows = [*rows, *derived()]
+        return rows
 
     def performer_of(self, pid: str) -> Binding | None:
         """The row performing `pid` now, for the panel's words: a filled stick's, ahead of any
-        modulator's riding with it, else the table's owner."""
+        modulator's riding with it, else the table's owner, else what its tag listens to."""
         node = getattr(self.table, "node_routes", None)
         for b in node() if node is not None else ():
             if b.target == pid:
                 return b
-        return self.table.owner(pid)
+        return self.table.owner(pid) or self.table.listener(pid)
 
     def _code(self, b: Binding) -> int | None:
         """The key / button / hat constant a source names; None if there is none."""
