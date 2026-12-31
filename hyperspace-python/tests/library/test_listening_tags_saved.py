@@ -78,6 +78,39 @@ def test_undoing_a_load_brings_the_tags_back(rig):
     assert rig.undo.redo() and rig.table.tags == ()
 
 
+def _retune(rig):
+    """Bass is now nearest another band than the one the tags on it matched."""
+    chain = rig.audio.controls().chain
+    chain.set_band(1, f=5000.0)
+    chain.set_band(0, f=90.0)
+
+
+@pytest.mark.parametrize("then", ["Quiet", "Loud"])
+def test_undoing_a_load_brings_back_what_the_tags_had_matched(rig, then):
+    rig.lib.load(LOADABLE, "Loud")
+    settle(rig)
+    _retune(rig)
+    settle(rig)
+    assert _heard(rig.table)[0][0] == BASS
+    rig.lib.load(LOADABLE, then)
+    after = _heard(rig.table)
+    settle(rig)
+    assert rig.undo.undo() and _heard(rig.table)[0][0] == BASS
+    assert rig.undo.redo() and _heard(rig.table) == after
+    assert then == "Quiet" or after[0][0] == "lane@analyzer:0"
+
+
+def test_a_rematch_before_a_load_is_what_its_undo_brings_back(rig):
+    rig.lib.load(LOADABLE, "Loud")
+    settle(rig)
+    _retune(rig)
+    rig.table.rematch()
+    settle(rig)
+    rig.lib.load(LOADABLE, "Quiet")
+    settle(rig)
+    assert rig.undo.undo() and _heard(rig.table)[0][0] == "lane@analyzer:0"
+
+
 def test_a_save_writes_the_tags_not_the_matches_and_no_key_without_any(rig):
     rig.lib.load(LOADABLE, "Loud")
     doc = rig.lib.loaded_patch.document("Loud")

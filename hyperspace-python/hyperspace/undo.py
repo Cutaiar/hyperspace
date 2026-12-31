@@ -299,6 +299,9 @@ class State:
     # the table's listening part: a deck's tags, or the meta controller's
     # pointed inputs (`deck.MetaRows`); None: not taken
     listens: Any = None
+    # a load's step alone: what the table's tags were settled on
+    # (`routing.Bindings.matched`), which a load settles again; None: not taken
+    matched: Any = None
 
 
 @dataclass
@@ -529,6 +532,11 @@ class Undo:
         doc = getattr(self.table, "listens_doc", None)
         return doc() if doc is not None else None
 
+    def _matched(self):
+        """What the table's tags are settled on (`State.matched`); None for a table with none."""
+        read = getattr(self.table, "matched", None)
+        return read() if read is not None else None
+
     def _table_rows(self) -> list:
         """The meta controller's rows, for a table that has them (`deck.MetaRows`);
         none for a deck's, whose `routes` and `desk` are its own."""
@@ -701,7 +709,8 @@ class Undo:
                      rows=tuple(replace(b) for b in self._table_rows()),
                      moves=self._moves_doc(), aside=self._aside_doc(),
                      drift={p.id: d for p in self._params() if (d := _drift(p))},
-                     beside=self._beside_take(), listens=self._listens())
+                     beside=self._beside_take(), listens=self._listens(),
+                     matched=self._matched() if marks else None)
 
     def _read_lands(self):
         lands = getattr(self.marks, "lands", None)
@@ -929,7 +938,7 @@ class Undo:
         self._quiet = self._quiet_take()
         before = self._settled
         if load and self.marks is not None:
-            before = replace(before, marks=self.marks.take())
+            before = replace(before, marks=self.marks.take(), matched=self._matched())
         self._begin(Step(label, before, load=load, action=True, lands=self._read_lands()))
         self._changed_at = self._now
         self._action_frame = self._frame
@@ -952,7 +961,9 @@ class Undo:
             ids, parts, left = self._differs(step.before, now, tagged=True)
             relabel = (step.load and self.marks is not None
                        and not self._marks_equal(step.before.marks))
-            if not (ids or parts or left or relabel):
+            was = getattr(step.before, "matched", None)
+            rematched = was is not None and now.matched is not None and was.tags != now.matched.tags
+            if not (ids or parts or left or relabel or rematched):
                 continue                      # nothing to put back: dropped
             then = getattr(step, "then", None)
             why = self.moves.refuses(step.before.moves, then) if "players" in parts else None
@@ -1102,6 +1113,8 @@ class Undo:
             # 4 3/7. the listening tags, or the inputs they match against
             if getattr(state, "listens", None) is not None and self._listens() != state.listens:
                 table.set_listens(state.listens)
+            if load and getattr(state, "matched", None) is not None:
+                table.set_matched(state.matched)
             # 4½. the modifiers and their params
             if state.modifiers is not None and not alike(self._mods(), state.modifiers):
                 table.set_modifiers(state.modifiers, reg)

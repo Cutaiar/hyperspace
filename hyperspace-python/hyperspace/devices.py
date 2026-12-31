@@ -121,7 +121,7 @@ STATUSES = ("connected", "lost", "off")     # …and "error: <why>"
 # analyzer is a device: its lanes are ``lane@<id>``)
 BUILTIN_SCHEMES = ("lfo", "env", "seq")
 # the tempo clock's lanes (`modspec.CLOCK_SCHEME`, restated)
-CLOCK_SCHEME = "clock"
+CLOCK_SCHEME = "tempo.clock"
 # the schemes no device feeds, which `wants` never names — the
 # built-in lanes, the clock's, the modifiers' outputs (modifiers.SCHEME, restated: this
 # module imports nothing of the app at its top) and the keyboard

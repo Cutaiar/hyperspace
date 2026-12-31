@@ -23,7 +23,9 @@ whether or not a route holds its param, so pinning one moves no other.
 
 Which source an input fills itself with is settled when a patch loads, or when
 a person asks (`Bindings.rematch`), per deck: an analyzer that comes or goes
-between moves nothing, and a load on one deck moves nothing on the other. An
+between moves nothing, and a load on one deck moves nothing on the other. What
+is settled is the band, not its index (`Place`): it is followed as bands are
+added, moved and removed. An
 input with nothing yet takes the first analyzer that comes.
 
 What a match becomes is a row the router runs (`routing.Bindings.heard`):
@@ -237,10 +239,55 @@ def fill(analyzer: Any) -> dict[str, str]:
     spec = list(analyzer.chain.spec)
     for i in INPUTS:
         if i.kind == AUDIO:
-            k = min(range(len(spec)),
-                    key=lambda k: (abs(math.log2(max(spec[k].f, 1e-6) / i.centre)), k))
-            out[i.id] = f"lane@{analyzer.id}:{k}"
+            out[i.id] = f"lane@{analyzer.id}:{_nearest(spec, i.centre)}"
     return out
+
+
+def _nearest(spec: list[Any], f: float) -> int:
+    """The index of the band of `spec` whose centre is nearest `f` by ear, the
+    lower of two as near."""
+    return min(range(len(spec)),
+               key=lambda k: (abs(math.log2(max(spec[k].f, 1e-6) / max(f, 1e-6))), k))
+
+
+@dataclass(frozen=True)
+class Place:
+    """The band an input filled itself with. A lane's address is the band's
+    index, which moves as the bands before it come and go; this is the band
+    itself: `band` of `analyzer` (an `audio.Listener`), read at `index` of its
+    `count` bands, where `at` is, which is another band while `band` is gone."""
+
+    analyzer: Any
+    band: Any
+    at: Any
+    index: int
+    count: int
+
+    @property
+    def source(self) -> str:
+        return f"lane@{self.analyzer.id}:{self.index}"
+
+    def now(self) -> Place:
+        """The place after the analyzer's bands changed; itself while they have
+        not. Its band where that is now. Bands put back whole (a layout
+        applied, an undo) are new objects, so then the band that says the same,
+        else, with as many bands as before, the one at its index. With none of
+        those its band is gone: the nearest by ear, until it comes back."""
+        spec = self.analyzer.chain.spec
+        i = self.index
+        if (i < len(spec) and spec[i] is self.at) or not len(spec):
+            return self
+        spec = list(spec)
+        order = sorted(range(len(spec)), key=lambda k: k != i)      # its own index first
+        k = next((k for k in order if spec[k] is self.band), None)
+        if k is None:
+            k = next((k for k in order if spec[k] == self.band), None)
+        if k is None and self.at is self.band and len(spec) == self.count:
+            k = i
+        if k is None:
+            k = _nearest(spec, self.band.f)
+            return replace(self, at=spec[k], index=k, count=len(spec))
+        return Place(self.analyzer, spec[k], spec[k], k, len(spec))
 
 
 class Inputs:
@@ -287,6 +334,32 @@ class Inputs:
                 got = fill(lst)
                 out.update({k: got[name] for k, name in keys.items() if name in got})
         return out
+
+    def places(self, filled: Mapping[str, str]) -> dict[str, Place]:
+        """The band behind each analyzer's lane in `filled`, under its key."""
+        there = list(self.listed()) if self.listed is not None else []
+        main = self.controls() if self.controls is not None else None
+        by_id = {a.id: a for a in (*there, *(() if main is None else (main,)))}
+        out = {}
+        for key, source in filled.items():
+            scheme, _, lane = source.rpartition(":")
+            a = by_id.get(scheme.removeprefix("lane@"))
+            if a is not None and lane.isdecimal() and int(lane) < len(a.chain.spec):
+                band = a.chain.spec[int(lane)]
+                out[key] = Place(a, band, band, int(lane), len(a.chain.spec))
+        return out
+
+
+@dataclass(frozen=True)
+class Matched:
+    """What a deck's inputs are settled on: `filled`, what each filled itself
+    with; `places`, the band behind each that is an analyzer's; `tags`, what
+    each tag gets of `filled`, the part of it that is heard. No field is
+    changed in place, so one deck's may be another's."""
+
+    filled: Mapping[str, str]
+    places: Mapping[str, Place]
+    tags: tuple[str | None, ...]
 
 
 @dataclass(frozen=True)

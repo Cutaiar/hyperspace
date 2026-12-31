@@ -331,7 +331,7 @@ class Clock:
 
     def publish(self, sources) -> None:
         """This clock's lanes to the shared sources, once a frame as every
-        source's: ``clock:beat``, a `pulse` a beat, and ``clock:bar``, one a
+        source's: ``tempo.clock:beat``, a `pulse` a beat, and ``tempo.clock:bar``, one a
         bar. They rest at 0, so a push from one adds nothing between them."""
         sources.labels[CLOCK_SCHEME] = list(PULSES)
         sources.names[CLOCK_SCHEME] = _NAMES

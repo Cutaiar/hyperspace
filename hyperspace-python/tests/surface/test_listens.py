@@ -126,7 +126,7 @@ def test_point_input_is_the_meta_controllers_step_and_no_step_of_the_deck(rig):
 def test_an_input_reads_no_source_that_belongs_to_a_patch(rig):
     for source in ("lfo:1", "env:2", "mod:1", "seq:0", "cc:7", "pair:N/S", "bass", "", None, 3):
         assert not pointable(source)
-    for source in (BASS, "clock:beat", "hand:right.y", "control:daw.kick"):
+    for source in (BASS, "tempo.clock:beat", "hand:right.y", "control:daw.kick"):
         assert pointable(source)
     assert _land(rig, "point_input", "bass", source="lfo:1").refusal.code == "bad-value"
     assert _land(rig, "point_input", "smell", source=BASS).refusal.code == "bad-value"
@@ -172,7 +172,7 @@ def test_graph_moves_the_cable_when_the_match_does_and_hides_it_under_a_route(ri
     _land(rig, "listen", BRIGHT, to="tempo:bar")
     kinds = lambda: [(c.kind, c.ref.source) for c in rig.api.graph(rig.panel).cables
                      if c.dst_port == f"mod:{BRIGHT}"]
-    assert kinds() == [("listen", "clock:bar")]
+    assert kinds() == [("listen", "tempo.clock:bar")]
     _land(rig, "point_input", "bar", source=BASS)
     assert kinds() == [("listen", BASS)]
     rig.table.add(Binding("lfo:1", BRIGHT, "push", 0.1))
@@ -215,7 +215,7 @@ def test_drive_clears_a_sleeping_route_so_the_tag_is_heard(rig):
     rig.table.set_routes([Binding("lfo:0", BRIGHT, "push", 0.5, enabled=False)])
     got = _land(rig, "drive", BRIGHT, to="tempo:beat")
     assert got.ok and got.results[0]["said"] == ""
-    assert [b.source for b in rig.table.heard()] == ["clock:beat"]
+    assert [b.source for b in rig.table.heard()] == ["tempo.clock:beat"]
 
 
 @pytest.mark.parametrize(("ident", "args", "code"), [

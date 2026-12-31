@@ -4,6 +4,7 @@ on a load or when asked."""
 
 from __future__ import annotations
 
+import math
 from types import SimpleNamespace as NS
 
 import pytest
@@ -55,7 +56,7 @@ def test_the_stock_bands_fill_the_six_inputs_one_each():
 
 
 def test_with_no_analyzer_only_the_tempo_inputs_have_a_source():
-    assert fill(None) == {"beat": "clock:beat", "bar": "clock:bar"}
+    assert fill(None) == {"beat": "tempo.clock:beat", "bar": "tempo.clock:bar"}
     (m,) = match([Tag("a", "audio:bass")], fill(None))
     assert m.source is None
 
@@ -220,6 +221,45 @@ def test_an_analyzer_that_drops_out_moves_no_match_until_asked(rig):
         assert _heard(rig) == was
     rig.table.rematch()
     assert _heard(rig) == [("lane@other:1", BRIGHT)]
+
+
+def _bass_f(rig):
+    """The centre of the band Brightness follows, read as the router reads it."""
+    lane = rig.table.heard()[0].source
+    return rig.audio.controls().chain.spec[int(lane.rpartition(":")[2])].f
+
+
+def test_a_match_follows_its_band_as_the_bands_around_it_come_and_go(rig):
+    chain = rig.audio.controls().chain
+    rig.table.set_tags([Tag(BRIGHT, "audio:bass")])
+    was, whole = _bass_f(rig), chain.layout()
+    chain.remove_band(0)
+    assert _bass_f(rig) == was
+    chain.move_band(0, 2)
+    assert _bass_f(rig) == was
+    chain.apply_layout(whole)                     # as an undo puts the bands back
+    assert _bass_f(rig) == was
+
+
+def test_a_match_whose_band_is_deleted_takes_the_nearest_and_goes_back_with_it(rig):
+    chain = rig.audio.controls().chain
+    rig.table.set_tags([Tag(BRIGHT, "audio:bass")])
+    was, whole = _bass_f(rig), chain.layout()
+    chain.remove_band(1)
+    near = min((s.f for s in chain.spec), key=lambda f: abs(math.log2(f / was)))
+    assert _bass_f(rig) == near
+    chain.apply_layout(whole)
+    assert _bass_f(rig) == was
+
+
+def test_a_match_stays_with_a_band_retuned_and_with_its_place_when_that_is_undone(rig):
+    chain = rig.audio.controls().chain
+    rig.table.set_tags([Tag(BRIGHT, "audio:bass")])
+    was, whole = _heard(rig), chain.layout()
+    chain.set_band(1, f=5000.0)
+    assert _heard(rig) == was
+    chain.apply_layout(whole)
+    assert _heard(rig) == was
 
 
 def test_the_first_analyzer_to_come_fills_inputs_that_had_none(rig):

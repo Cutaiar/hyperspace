@@ -71,7 +71,7 @@ def test_a_match_is_drawn_dashed_and_pinned_from_its_cable(rig):
     ui_graph._cable_menu(rig.panel, st["view"], c, None, m)
     assert ui_routing.PIN_WORDS in m.labels()
     answered(rig.panel, ui_routing.pin(rig.panel, BRIGHT))
-    assert [b.source for b in rig.router.table.routes()] == ["clock:beat"]
+    assert [b.source for b in rig.router.table.routes()] == ["tempo.clock:beat"]
 
 
 def test_dashes_cover_the_wire_in_even_runs():

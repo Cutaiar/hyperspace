@@ -2169,6 +2169,7 @@ class Bindings:
     # (`rematch`), None before the first
     tags: tuple[listening.Tag, ...] = ()
     _filled: dict[str, str] | None = None
+    _places: dict[str, listening.Place] = {}  # noqa: RUF012 — replaced whole, never mutated
     # the surface page up on the first MIDI role's desk: an
     # object with `rows()` (seq_page.SeqPage), or None. Its rows shadow
     # every row on their controls, invariant ones included, while it is up;
@@ -3051,6 +3052,7 @@ class Bindings:
                    if k not in self._filled}
             if new:
                 self._filled = {**self._filled, **new}
+                self._places = {**self._places, **self.meta_table.inputs.places(new)}
         writes.mark()
         return notes
 
@@ -3065,10 +3067,27 @@ class Bindings:
         """Fill the named inputs again, for this deck: a load, or a person
         asking. Nothing else moves an input that has a source."""
         inputs = self.meta_table.inputs
-        self._filled = {**inputs.fill(), **inputs.fill_named(self.tags)}
+        self._settle({**inputs.fill(), **inputs.fill_named(self.tags)})
+
+    def _settle(self, filled: dict[str, str]) -> None:
+        self._filled, self._places = filled, self.meta_table.inputs.places(filled)
+
+    def matched(self) -> listening.Matched:
+        """What this deck's inputs are settled on, for `set_matched`: a load's
+        undo step holds it, and a copy of the deck starts from it."""
+        filled = self._fill()
+        dealt = listening.deal(self.tags)
+        return listening.Matched(filled, self._places, tuple(
+            filled.get(listening.at_key(t.name, t.at) if t.at else "", filled.get(dealt[t.param]))
+            for t in self.tags))
+
+    def set_matched(self, was: listening.Matched) -> None:
+        """Settle on `was` and not on what a match would find now."""
+        self._filled, self._places = dict(was.filled), dict(was.places)
 
     def _fill(self) -> dict[str, str]:
-        """What this deck's inputs filled themselves with, tried again while an
+        """What this deck's inputs filled themselves with, each at its band's
+        index now (`listening.Place`), tried again while an
         analyzer is there and an input has none; the dict in hand while that
         changes nothing, for a reader compares it by identity."""
         inputs, held = self.meta_table.inputs, self._filled
@@ -3076,8 +3095,12 @@ class Bindings:
                             and inputs.controls is not None and inputs.controls() is not None):
             got = {**inputs.fill(), **inputs.fill_named(self.tags)}
             if got != held:
-                held = self._filled = got
-        return held or {}
+                self._settle(got)
+        moved = {k: now for k, p in self._places.items() if (now := p.now()) is not p}
+        if moved:
+            self._places = {**self._places, **moved}
+            self._filled = {**(self._filled or {}), **{k: p.source for k, p in moved.items()}}
+        return self._filled or {}
 
     def input_sources(self) -> dict[str, str]:
         """Input id → source on this deck: what a person pointed, over what
