@@ -65,6 +65,7 @@ def units(records: list[dict]) -> list[dict]:
             last = out[-1] if out else None
             # a panel's drag says when it ends; a controller's does not
             if (gesture and last and not mark and last["gesture"] == gesture
+                    and not is_load(rec) and not is_load(last["records"][-1])
                     and last["via"] == rec.get("via") and last["deck"] == deck_of(rec)
                     and (rec.get("via") == "panel" or rec["at"] - last["end"] <= TURN_S)):
                 last["records"].append(rec)
@@ -76,10 +77,16 @@ def units(records: list[dict]) -> list[dict]:
                             "params": params, "mark": mark})
                 mark = False
     for u in out:
-        u["load"] = any(c["verb"] in LOADS or c["id"].startswith(LOADERS)
-                        for r in u["records"] for c in r["commands"])
+        u["load"] = any(is_load(r) for r in u["records"])
         u["selects"] = {c["verb"] for r in u["records"] for c in r["commands"]} == {"select"}
     return out
+
+
+def is_load(rec: dict) -> bool:
+    """Did this record put another patch up? A key or a controller that changed
+    a deck's patch or graph did, whatever it wrote."""
+    return (any(c["verb"] in LOADS or c["id"].startswith(LOADERS) for c in rec["commands"])
+            or bool(rec.get("reshaped")) and rec.get("via") != "panel")
 
 
 def deck_of(rec: dict) -> Any:

@@ -33,7 +33,7 @@ from .commands import Batch, Command
 from .read import decks_of, real
 from .refusal import BAD_VALUE, NOTHING, Refusal
 
-DO = ("start", "mark", "stop")
+DO = ("start", "mark", "stop", "read")       # (read: the person has read why the last one failed)
 # verbs whose params are the ones they name
 VALUE = frozenset({"set", "nudge", "ramp", "cancel"})
 # verbs that may move any param: every one is read before and after
@@ -59,7 +59,8 @@ def check(surface: Any, deck: Any, cmd: Command) -> Callable[[], dict[str, Any]]
     do = cmd.args.get("do")
     if do not in DO:
         return Refusal(BAD_VALUE, f"actions takes do as {', '.join(DO)}, not {do!r}")
-    if do != "start" and of(surface) is None and not (do == "stop" and status(surface)["error"]):
+    if (do in ("mark", "stop") and of(surface) is None
+            and not (do == "stop" and status(surface)["error"])):     # it failed as Stop was on its way
         return Refusal(NOTHING, "no actions are being logged")
     folder = _folder(deck)
     if do == "start" and of(surface) is None and folder is None:
@@ -73,10 +74,11 @@ def check(surface: Any, deck: Any, cmd: Command) -> Callable[[], dict[str, Any]]
         elif do == "mark" and rec is not None:
             rec.put({"t": "mark"})
             rec.marks += 1
-        elif do == "stop":
-            if rec is not None:
-                stop(surface)
-            surface.__dict__.get("last_action_log", {})["error"] = ""     # it has been read
+        elif do == "stop" and rec is not None:
+            stop(surface)
+        elif do == "read" and rec is None:
+            surface.__dict__.get("last_action_log", {})["error"] = ""
+            surface.__dict__.pop("last_log_written", None)
         return {"verb": "actions", "id": "", "do": do}
     return land
 
@@ -86,6 +88,7 @@ def stop(surface: Any) -> None:
     if rec is not None:
         rec.put({"t": "stop"})
         surface.__dict__["last_action_log"] = rec.status() | {"on": False}
+        surface.__dict__["last_log_written"] = rec.log      # what waits may yet fail to be
         rec.log.close(timeout=0)       # its thread writes what waits and ends
 
 
@@ -96,9 +99,11 @@ def status(surface: Any) -> dict[str, Any]:
     rec = of(surface)
     if rec is not None:
         return rec.status()
-    return dict(surface.__dict__.get("last_action_log") or
+    last = dict(surface.__dict__.get("last_action_log") or
                 {"on": False, "file": "", "folder": "", "actions": 0, "marks": 0, "seconds": 0.0,
                  "error": ""})
+    last["error"] = last["error"] or getattr(surface.__dict__.get("last_log_written"), "error", "")
+    return last
 
 
 def _folder(deck: Any) -> Path | None:

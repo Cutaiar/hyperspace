@@ -265,7 +265,9 @@ def test_a_log_that_cannot_be_written_ends_and_says_why_until_it_is_read(rig):
     got = rig.api.actions(rig.panel)
     assert got["on"] is False and "FileExistsError" in got["error"]
     assert log._queue.empty()
-    assert land(rig, ("actions", "", {"do": "stop"})).ok
+    assert land(rig, ("actions", "", {"do": "stop"})).ok       # sent before the failure was seen
+    assert "FileExistsError" in rig.api.actions(rig.panel)["error"]
+    assert land(rig, ("actions", "", {"do": "read"})).ok
     assert rig.api.actions(rig.panel)["error"] == ""
     folder.unlink()
     start(rig)
@@ -307,6 +309,28 @@ def test_a_bank_pad_is_a_load_and_no_choice_to_export():
     assert action_pairs.starts(us) == [1, 2]
     assert action_pairs.stretches(us, {"starts": [1, 2]})[1]["blockers"] == [
         "loads a patch from the bank"]
+
+
+def test_a_load_is_a_unit_of_its_own_between_moves_of_one_controller():
+    us = action_pairs.units([_context(1, "one"), _do(1, 1, SPEED, 0.2, 0.5),
+                             _do(2, 1, "preset.select", 0.0, 0.5, at=0.2),
+                             _do(3, 1, SPEED, 0.5, 0.7, at=0.4)])
+    assert [u["seq"] for u in us] == action_pairs.starts(us) == [1, 2, 3]
+    first, load, last = action_pairs.stretches(us, {"starts": [1, 2, 3]})
+    assert (first["blockers"], last["blockers"]) == ([], []) and load["blockers"]
+    assert (first["commands"], last["commands"]) == (f"set {SPEED} 50", f"set {SPEED} 70")
+
+
+def test_a_write_that_fails_after_stop_is_still_said(rig):
+    start(rig)
+    log = action_log.of(rig.api).log
+    assert land(rig, ("actions", "", {"do": "stop"})).ok
+    log._thread.join(5)
+    log.error = "disk full"                     # as the writer says it, after the stop landed
+    assert rig.api.actions(rig.panel)["error"] == "disk full"
+    start(rig)
+    logged(rig)
+    assert rig.api.actions(rig.panel)["error"] == ""
 
 
 def test_each_decks_context_is_said_once_however_the_hands_alternate(tmp_path):

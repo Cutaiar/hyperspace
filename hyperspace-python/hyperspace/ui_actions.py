@@ -124,6 +124,6 @@ def badge(panel) -> None:
         imgui.same_line()
         if log["on"]:
             _buttons(panel, True, ".badge")
-        elif ui.chip("OK##actions.stop.badge"):
-            do(panel, "stop")
+        elif ui.chip("OK##actions.read.badge"):
+            do(panel, "read")
     imgui.end()

@@ -246,8 +246,8 @@ The verbs and their arguments (`VERBS`):
   roles.
 
 - ``actions``, named by no id: the log of what the person does at the panel
-  (`actions`), ``do`` one of ``start``, ``mark`` (a stretch ends here) and
-  ``stop``. A batch of its own and no undo step, in the ``panel`` role alone.
+  (`actions`), ``do`` one of ``start``, ``mark`` (a stretch ends here),
+  ``stop`` and ``read`` (why the last one failed has been read). A batch of its own and no undo step, in the ``panel`` role alone.
 
 A **gesture** is a batch's `gesture` id and `phase`: ``begin`` opens one
 undo step the gesture holds, ``perform`` lands under it (a client's newer
