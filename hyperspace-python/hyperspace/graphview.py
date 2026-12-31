@@ -2914,7 +2914,7 @@ def group_params(g: VGroup) -> list[str]:
 
 def kept_words(row: Any) -> str:
     """A row a spawn's conflict sheet kept for the loadable patch (the
-    `kept_by_host` entries), in words: "K1 kept by the preset" — the
+    `kept_by_host` entries), in words: "K1 kept by the loadable patch" — the
     entry's own `words` (the control as the sheet said it: a desk knob by
     its glyph) where it has them."""
     if isinstance(row, Mapping):

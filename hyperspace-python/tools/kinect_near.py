@@ -14,6 +14,8 @@ rest. The registers are put back at the end. Quit Hyperspace first.
 Put something flat and matte at 30–40 cm, filling part of the view, and
 another thing at 1–2 m, and leave both alone. ``<45cm`` and ``45-80cm`` are the
 shares of the picture read there: near mode works if they grow.
+
+On a 1414 the answer is no: the write to 0x2ef does not stick (it reads 0).
 """
 
 from __future__ import annotations

@@ -66,7 +66,7 @@ axis); param ids are 1-based (``lfo.1.depth``, ``macro.1``).
 
 Ops — what a row does to its target. The first group is the *scene-
 setters*: they write the param's base, the value a performer works from
-and returns to. The last two are the *performer* ops:
+and returns to. The last three are the *performer* ops:
 
   fire       fire a trigger
   toggle     flip a toggle, next enum choice, or fire a trigger
@@ -135,7 +135,7 @@ One performer per parameter — the model::
                                    ▲
                                    │  ONE route row, ONE per-frame path: Router.modulate
               performer ───────────┘
-    lane@<id>:<i> · hand:<name> · ext:<i> · lfo:<i>   op = push | position
+    lane@<id>:<i> · hand:<name> · ext:<i> · lfo:<i>   op = push | position | turn
                                                   depth · scale (a shared meta param: band.<id>.gain)
                                                   rest (push; the source's, or a number) · when (a gate)
 
@@ -657,8 +657,8 @@ class Binding(writes.Observed):
 
     @property
     def is_performer(self) -> bool:
-        """An enabled push / position row from a continuous source — what
-        owns a target. A disabled row keeps its settings and owns nothing."""
+        """An enabled performer row (`MOD_OPS`) from a continuous source —
+        what owns a target. A disabled row keeps its settings and owns nothing."""
         return self.enabled and is_continuous(self.scheme) and self.op in MOD_OPS
 
     @staticmethod
