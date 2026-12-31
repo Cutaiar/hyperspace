@@ -1993,7 +1993,9 @@ param arms a learn only it completes (`learnspec.ONLY`); on a node,
 ``enter_node_mode``. While something is held the page is dimmed as for a picked
 desk control (`Panel._picking`), and the params say they are under the pointer
 through `Panel._ctx_pick`, GRAPH's rows and nodes through
-`ui_graph._ribbon_over`.
+`ui_graph._ribbon_over`. Of two
+analyzers of one name a tag by name is the first's, so a band of the later one
+is dropped as its lane, a route.
 
 **The tray** (`ui_tray.py`) is a window over the page's bottom right corner,
 opened by the arrow at the ribbon's end: a card per connected controller, or

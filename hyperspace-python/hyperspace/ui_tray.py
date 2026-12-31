@@ -31,7 +31,6 @@ from . import apc40spec, ui, ui_client, ui_desk, ui_kit, ui_pad, ui_players, ui_
 from .pads.layout import LAYOUT_H, LAYOUT_W, layout_for
 from .surface import Command
 from .ui_diagram import GLYPH_PX
-from .ui_ribbon import RED, Held
 
 EDGE = 12.0                 # from the page's right edge, and above the ribbon
 PAD = 12.0
@@ -104,7 +103,7 @@ def _follow_learn(panel, client) -> None:
 
 # ---- the window ----
 
-def _target(held: Held | None, plain: bool, count: int) -> tuple[float, float]:
+def _target(held: ui_ribbon.Held | None, plain: bool, count: int) -> tuple[float, float]:
     if held is not None and plain:          # a line of words, no picture
         return (max(imgui.calc_text_size(NO_PICTURE).x + 2 * PAD, VIEW_W / 2),
                 HEAD_H + imgui.get_text_line_height() + 2 * PAD)
@@ -177,7 +176,7 @@ def _keep(panel) -> None:
         imgui.invisible_button(f"##ribbon.{now.key}", imgui.ImVec2(1.0, 1.0))
 
 
-def _cards(panel, listed: list[Held]) -> None:
+def _cards(panel, listed: list[ui_ribbon.Held]) -> None:
     if not listed:
         imgui.text_disabled(NOTHING)
         return
@@ -185,7 +184,7 @@ def _cards(panel, listed: list[Held]) -> None:
     for i, held in enumerate(listed):
         imgui.set_cursor_pos(imgui.ImVec2(o.x + (i % COLUMNS) * (CARD_W + CARD_GAP),
                                           o.y + (i // COLUMNS) * (CARD_H + CARD_GAP)))
-        card = Held(f"tray.{held.role}", held.words, RED, role=held.role, kind=held.kind)
+        card = ui_ribbon.Held(f"tray.{held.role}", held.words, ui_ribbon.RED, role=held.role, kind=held.kind)
         lo, hi, lit = ui_ribbon.button(panel, card, (CARD_W, CARD_H),
                                        tap=lambda role=held.role: show(panel, role))
         dl = imgui.get_window_draw_list()
@@ -198,21 +197,21 @@ def _cards(panel, listed: list[Held]) -> None:
         dl.add_text(imgui.ImVec2((lo.x + hi.x - imgui.calc_text_size(words).x) / 2,
                                  hi.y - imgui.get_text_line_height() - 8.0), ui.u32(ui.TEXT), words)
         if lit:
-            dl.add_rect(lo, hi, ui_ribbon.rgba(RED), 10.0, 1.5)
+            dl.add_rect(lo, hi, ui_ribbon.rgba(ui_ribbon.RED), 10.0, 1.5)
 
 
-def _controller(panel, client, held: Held) -> None:
+def _controller(panel, client, held: ui_ribbon.Held) -> None:
     st = _state(panel)
     if ui.chip("‹##tray.back"):
         show(panel)
     imgui.same_line()
-    whole = Held(f"tray.whole.{held.role}", held.words, RED, role=held.role, kind=held.kind)
+    whole = ui_ribbon.Held(f"tray.whole.{held.role}", held.words, ui_ribbon.RED, role=held.role, kind=held.kind)
     size = (imgui.calc_text_size(held.words).x + 20.0, imgui.get_frame_height())
     lo, hi, lit = ui_ribbon.button(panel, whole, size)
     dl = imgui.get_window_draw_list()
     dl.add_rect_filled(lo, hi, ui_ribbon.rgba((1.0, 1.0, 1.0), 0.07), ui_ribbon.ROUND)
     if lit:
-        dl.add_rect(lo, hi, ui_ribbon.rgba(RED), ui_ribbon.ROUND, 1.5)
+        dl.add_rect(lo, hi, ui_ribbon.rgba(ui_ribbon.RED), ui_ribbon.ROUND, 1.5)
     dl.add_text(imgui.ImVec2(lo.x + 10.0, (lo.y + hi.y - imgui.get_text_line_height()) / 2),
                 ui.u32(ui.TEXT), held.words)
     if st["learn"] is not None:
@@ -243,7 +242,7 @@ def _controller(panel, client, held: Held) -> None:
         imgui.pop_font()
 
 
-def _control(panel, client, held: Held, at: tuple[float, float, float, float],
+def _control(panel, client, held: ui_ribbon.Held, at: tuple[float, float, float, float],
              paint: Callable[..., None]) -> None:
     """One control of a picture: drawn, and the ribbon's to drag."""
     x0, y0, x1, y1 = at
@@ -258,7 +257,7 @@ def _control(panel, client, held: Held, at: tuple[float, float, float, float],
                     ui.u32(ui.TEXT if st["learn"] is None else ui.RED), 4.0, 1.5)
 
 
-def _may(panel, client, held: Held) -> bool:
+def _may(panel, client, held: ui_ribbon.Held) -> bool:
     """Is a press on `held` the start of a drag? Not on a control that can go
     on nothing now, which says why, nor while a learn waits for it: that takes it."""
     if held.kind == "midi":
@@ -284,14 +283,14 @@ def _may(panel, client, held: Held) -> bool:
 
 # ---- the pictures: (the grid's size, each control as (Held, its box in the grid, its painter)) ----
 
-Control = tuple[Held, tuple[float, float, float, float], Callable[..., None]]
-Picture = tuple[tuple[float, float], Iterator[Control]]
+type Control = tuple[ui_ribbon.Held, tuple[float, float, float, float], Callable[..., None]]
+type Picture = tuple[tuple[float, float], Iterator[Control]]
 
 
-def _one(role: str, name: str, source: str, kind: str, tip: str) -> Held:
+def _one(role: str, name: str, source: str, kind: str, tip: str) -> ui_ribbon.Held:
     """The control `source` in hand: `kind` its device's where it is a row's,
     "" where it is a route's continuous source."""
-    return Held(f"tray.{role}.{source}", name, RED, (("source", source),), kind=kind,
+    return ui_ribbon.Held(f"tray.{role}.{source}", name, ui_ribbon.RED, (("source", source),), kind=kind,
                 verb="bind" if kind else "drive", tip=tip)
 
 
@@ -299,7 +298,7 @@ def _tip(name: str, says: str) -> str:
     return f"{name}\n{says}" if says else name
 
 
-def _apc40(panel, client, held: Held) -> Picture | None:
+def _apc40(panel, client, held: ui_ribbon.Held) -> Picture | None:
     d = client.desk()
     if d is None or not d.get("table") or d.get("role") != held.role or not _is_apc40(client, held):
         return None
@@ -322,12 +321,12 @@ def _device(client, role: str) -> dict[str, Any]:
     return (((client.players() or {}).get("devices") or {}).get(role)) or {}
 
 
-def _is_apc40(client, held: Held) -> bool:
+def _is_apc40(client, held: ui_ribbon.Held) -> bool:
     d = _device(client, held.role)
     return bool(d) and ui_players._glyph_key(d)[0] == "apc40"
 
 
-def _gamepad(panel, client, held: Held) -> Picture | None:
+def _gamepad(panel, client, held: ui_ribbon.Held) -> Picture | None:
     """The pad's face. What its controls do and where they are now is read of
     one pad (`PanelClient.pad`): another is drawn at rest and unlabelled."""
     d = _device(client, held.role)
@@ -353,7 +352,7 @@ def _gamepad(panel, client, held: Held) -> Picture | None:
     return (LAYOUT_W, LAYOUT_H), controls()
 
 
-def _hands(panel, client, held: Held) -> Picture | None:
+def _hands(panel, client, held: ui_ribbon.Held) -> Picture | None:
     read = client.hands()
     if read is None:
         return None
@@ -377,7 +376,7 @@ def _hands(panel, client, held: Held) -> Picture | None:
                     dl.add_rect_filled(lo, hi, ui_ribbon.rgba((1.0, 1.0, 1.0), 0.07), 4.0)
                     if v > 0.005:
                         dl.add_rect_filled(lo, imgui.ImVec2(x0 + (x1 - x0) * v, y1),
-                                           ui_ribbon.rgba(RED, 0.45), 4.0)
+                                           ui_ribbon.rgba(ui_ribbon.RED, 0.45), 4.0)
                     dl.add_text(imgui.ImVec2(x0 + 8.0, (y0 + y1 - imgui.get_text_line_height()) / 2),
                                 ui.u32(ui.TEXT), words)
                 yield (_one(held.role, words, f"hand:{read['axes'][i]['name']}", "", ""),
@@ -385,5 +384,5 @@ def _hands(panel, client, held: Held) -> Picture | None:
     return (2.0, float(len(rows))), controls()
 
 
-VIEWS: dict[str, Callable[[Any, Any, Held], Picture | None]] = {
+VIEWS: dict[str, Callable[[Any, Any, ui_ribbon.Held], Picture | None]] = {
     "midi": _apc40, "gamepad": _gamepad, "hands": _hands}

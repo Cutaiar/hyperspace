@@ -158,3 +158,22 @@ def test_an_unplugged_controllers_picture_gives_way_to_the_cards(rig, d):
     del d.held[0]
     d.run(d.wait(2))
     assert ui_tray.is_open(rig.panel) and not ui_tray.is_open(rig.panel, DESK)
+
+
+def test_a_card_opens_on_a_still_press_away_from_its_middle(rig, d):
+    d.run(d.click("ribbon.tray"), d.wait(40))
+    x0, _, _, y1 = d.rect(f"ribbon.tray.{DESK}")
+    d.run(d.move((x0 + 4.0, y1 - 4.0)), d.press(True), d.wait(2), d.press(False), d.wait(40))
+    assert ui_tray.is_open(rig.panel, DESK)
+
+
+def test_the_hands_picture_draws_with_a_hand_out_of_sight(rig, d, monkeypatch):
+    client = ui_client.of(rig.panel)
+    monkeypatch.setattr(client, "hands", lambda *_: {"axes": [
+        {"name": f"{s}.y", "side": s, "feature": "y"} for s in ("left", "right")]})
+    entry = client.entry
+    monkeypatch.setattr(client, "entry", lambda sid, *a: (
+        {"values": [0.4, None], "names": ["left.y", "right.y"]} if sid == "hand:*" else entry(sid, *a)))
+    _open(d, HANDS)
+    assert f"ribbon.tray.{HANDS}.hand:right.y" in d.rects
+    assert ui_ribbon._levels(client, "hand") == [0.4, 0.0]

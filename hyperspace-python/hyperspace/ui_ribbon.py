@@ -280,8 +280,8 @@ def _settle(panel, on_ribbon: bool) -> None:
         let_go(panel)
         return
     if press is not None:
-        held, at, tap = press
-        if st["held"] is None and max(abs(mouse.x - at[0]), abs(mouse.y - at[1])) > DRAG_PX:
+        held, at, tap, down = press
+        if st["held"] is None and max(abs(mouse.x - down[0]), abs(mouse.y - down[1])) > DRAG_PX:
             st["held"], st["from"] = held, at
         if not imgui.is_mouse_down(0):
             st["press"] = None
@@ -318,7 +318,8 @@ def button(panel, held: Held, size: tuple[float, float], tap: Callable[[], None]
         now = st["held"]
         st["again"] = now.key if now is not None else None     # a click on what is held puts it back
         st["held"] = None
-        st["press"] = (held, ((lo.x + hi.x) / 2, (lo.y + hi.y) / 2), tap)
+        mouse = imgui.get_mouse_pos()
+        st["press"] = (held, ((lo.x + hi.x) / 2, (lo.y + hi.y) / 2), tap, (mouse.x, mouse.y))
     hot = imgui.is_item_hovered()
     if hot and st["held"] is None:
         ui.tooltip(held.tip or held.words)
@@ -364,8 +365,9 @@ def _lfo(v: dict) -> Held:
 
 
 def _levels(client, scheme: str) -> list[float]:
+    """The feed `scheme`'s lanes, in its order; 0 for one with no reading (a hand out of sight)."""
     got = client.entry(f"{scheme}:*")
-    return [float(v) for v in (got or {}).get("values") or []]
+    return [0.0 if v is None else float(v) for v in (got or {}).get("values") or []]
 
 
 def _name(text: str, width: float) -> None:
@@ -376,19 +378,39 @@ def _name(text: str, width: float) -> None:
     imgui.same_line(0.0, 8.0)
 
 
-def _cells(panel, client, cells: list[dict], who: str, used: set[str]) -> None:
+def _band(c: dict, who: str, own: str | None = None) -> Held:
+    """The input `c` of the analyzer `who`, or with none the clock's. `own` is the
+    analyzer's id where another listed before it has its name: a tag by name
+    would be that one's, so the drop is this one's lane itself."""
+    word = LABELS.get(c["input"], c["input"])
+    by_lane = own is not None and "@" in c["to"]
+    return Held(f"{own or who or 'tempo'}.{c['input']}", f"{who} {word}".strip(), COLOURS[c["input"]],
+                (("source", c["lane"]) if by_lane else ("to", c["to"]),))
+
+
+def _again(analyzers: list[dict]) -> set[str]:
+    """The ids of the analyzers whose name one listed before them has, in any case."""
+    seen: set[str] = set()
+    out = set()
+    for a in analyzers:
+        name = a["label"].strip().casefold()
+        if name in seen:
+            out.add(a["id"])
+        seen.add(name)
+    return out
+
+
+def _cells(panel, client, cells: list[dict], who: str, used: set[str], own: str | None = None) -> None:
     levels: dict[str, list[float]] = {}
     for i, c in enumerate(cells):
         scheme, _, lane = c["lane"].rpartition(":")
         vals = levels.setdefault(scheme, _levels(client, scheme))
         k = int(lane) if lane.isdigit() else list(LANES.get(scheme, ())).index(lane)
-        word = LABELS.get(c["input"], c["input"])
-        held = Held(f"{who or 'tempo'}.{c['input']}", f"{who} {word}".strip(), COLOURS[c["input"]],
-                    (("to", c["to"]),))
+        held = _band(c, who, own)
         if i:
             imgui.same_line(0.0, GAP)
         _cell(panel, held, vals[k] if k < len(vals) else 0.0,
-              c["to"] in used or c["lane"] in used)
+              held.args[0][1] in used or c["lane"] in used)
 
 
 LANES = {"clock": ("beat", "bar")}      # the clock's lanes, in its feed's order
@@ -489,17 +511,30 @@ def draw(panel) -> None:
                                            // (WAVE_W + GAP))))
         waves, hidden = waves[:count], waves[count:]
         room -= _group_w("LFO", count, WAVE_W) + GROUP_GAP + (more_w if hidden else 0.0)
+    again = _again(rows)
     fits, rest = shown(rows, widths, room, st["first"])
     if rest:
-        fits, rest = shown(rows, widths, room - more_w, st["first"])
+        room -= more_w
+        fits, rest = shown(rows, widths, room, st["first"])
     imgui.set_cursor_pos_x(PAD)
     for a in fits:
         _name(a["label"], NAME_MAX)
-        _cells(panel, client, a["cells"], a["label"], used)
+        _cells(panel, client, a["cells"], a["label"], used, a["id"] if a["id"] in again else None)
         imgui.same_line(0.0, GROUP_GAP)
     if rest:
-        got_id = _more("analyzers", rest)
-        st["first"] = got_id or st["first"]
+        # one no room could be made for gives its bands themselves
+        wide = {a["id"] for a, aw in zip(rows, widths, strict=True) if aw + GROUP_GAP > room}
+        bands = {f"{a['id']}.{c['input']}": _band(c, a["label"], a["id"] if a["id"] in again else None)
+                 for a in rest if a["id"] in wide for c in a["cells"]}
+        listed = [it for a in rest for it in (
+            [{"id": k, "label": bands[k].words} for k in (f"{a['id']}.{c['input']}" for c in a["cells"])]
+            if a["id"] in wide else [a])]
+        got_id = _more("analyzers", listed, len(rest))
+        if got_id in bands:
+            at = imgui.get_item_rect_min()
+            st["held"], st["from"] = bands[got_id], (at.x, at.y)
+        else:
+            st["first"] = got_id or st["first"]
         imgui.same_line(0.0, GROUP_GAP)
     _name("Tempo", NAME_MAX)
     _cells(panel, client, got["tempo"], "", used)
@@ -523,11 +558,12 @@ def draw(panel) -> None:
     st["why"] = ""
 
 
-def _more(key: str, rest: list[dict]) -> str | None:
-    """Those of a group with no room, behind a chip; the id of the one picked."""
+def _more(key: str, rest: list[dict], count: int | None = None) -> str | None:
+    """Those of a group with no room, behind a chip that says how many (`count`,
+    else a row each); the id of the one picked."""
     popup, got = f"##ribbon.rest.{key}", None
     imgui.set_cursor_pos_y((HEIGHT - imgui.get_frame_height()) / 2)
-    if ui.chip(f"+{len(rest)}##ribbon.more.{key}"):
+    if ui.chip(f"+{count or len(rest)}##ribbon.more.{key}"):
         imgui.open_popup(popup)
     if imgui.begin_popup(popup):
         for a in rest:

@@ -1315,7 +1315,8 @@ the place of, and undo puts that back. (3) the page dims, the params that can
 take it are outlined, and nothing else is clicked by accident. (4) the row is
 outlined under the pointer, and its cable takes the square's colour. (5) the
 knob you turned is bound; the desk plays the node. (6) what has no room is
-behind a "+n", and the controllers stay clear of it.
+behind a "+n", an analyzer too wide for the row lists its bands there, and the
+controllers stay clear of it.
 
 **Wrong if:** the graph pans, a node moves or a slider jumps during a drag; the
 row flickers; the frame rate falls while it is up.

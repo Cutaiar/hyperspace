@@ -71,6 +71,12 @@ def test_a_click_picks_a_cell_up_and_the_next_on_a_param_puts_it_there(rig, d):
     assert _tags(rig) == [(BRIGHT, "tempo:beat")] and not ui_ribbon.holding(rig.panel)
 
 
+def test_a_still_press_away_from_a_cells_middle_is_a_click(rig, d):
+    x0, _, _, y1 = d.rect("ribbon.tempo.beat")
+    d.run(d.move((x0 + 2.0, y1 - 2.0)), d.press(True), d.wait(2), d.press(False), d.wait(2))
+    assert ui_ribbon.holding(rig.panel)
+
+
 def test_esc_or_a_second_click_lets_go_and_a_drop_on_nothing_does_nothing(rig, d):
     d.run(d.click("ribbon.tempo.beat"), d.wait(2), d.key(imgui.Key.escape), d.wait(1))
     assert not ui_ribbon.holding(rig.panel)
@@ -93,6 +99,31 @@ def test_analyzers_with_no_room_wait_behind_a_chip_and_the_picked_one_shows_firs
     assert [a["id"] for a in fits] == ["0", "1"] and [a["id"] for a in rest] == ["2", "3"]
     fits, _ = ui_ribbon.shown(rows, [100.0] * 4, 250.0, "3")
     assert [a["id"] for a in fits] == ["0", "3"]
+
+
+def test_an_analyzer_the_row_can_never_fit_gives_its_bands_from_the_menu(rig, d, monkeypatch):
+    monkeypatch.setattr(ui_ribbon, "controllers", lambda *_: [
+        ui_ribbon.Held(f"controller.{r}", r, ui_ribbon.RED, role=r, kind="midi") for r in "abc"])
+    imgui.get_io().display_size = imgui.ImVec2(900, 1400)
+    d.run(d.wait(3))
+    assert _bass(rig) not in d.rects
+    d.run(d.click("ribbon.more.analyzers"), d.wait(2))
+    ident = rig.panel.audio.controls().id
+    d.run(d.click(f"ribbon.rest.{ident}.bass"), d.wait(2))
+    assert ui_ribbon._state(rig.panel)["held"].args == (("to", "audio:bass"),)
+
+
+def test_a_band_of_the_second_of_two_analyzers_of_one_name_is_that_analyzers(rig, d):
+    imgui.get_io().display_size = imgui.ImVec2(2600, 1400)
+    for ident, name in (("zone", "Kick"), ("ztwo", "kick ")):
+        rig.panel.audio.add_analyzer(ident, "audio").name = name
+    d.run(d.wait(3))
+    rows = {a["id"]: a for a in ui_client.of(rig.panel).automators()["analyzers"]}
+    lane = next(c["lane"] for c in rows["ztwo"]["cells"] if c["input"] == "bass")
+    _drag(d, "ribbon.ztwo.bass", BRIGHT)
+    assert [(b.source, b.target) for b in rig.router.table.routes()] == [(lane, BRIGHT)]
+    _drag(d, "ribbon.Kick.bass", BRIGHT)
+    assert _tags(rig) == [(BRIGHT, "audio:bass@Kick")]
 
 
 def test_lfos_with_no_room_wait_behind_a_chip_and_a_pick_there_picks_one_up(rig, monkeypatch, d):
