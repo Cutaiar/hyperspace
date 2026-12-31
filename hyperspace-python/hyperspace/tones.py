@@ -1,8 +1,8 @@
 """Which note one instrument is playing: a window of samples in, four lanes out.
 
 `pitch` is YIN (de Cheveigné and Kawahara, 2002): the window is compared
-with itself shifted by every lag, and the first lag it nearly repeats at is
-the period. The fundamental need not be strong, only the period, which is
+with itself shifted by every lag, and the first lag it repeats at about as
+well as at any is the period. The fundamental need not be strong, only the period, which is
 what a brass note with quiet low partials has. It hears one note at a time;
 a chord has no one period, so it reads as no note or as a wrong one.
 
@@ -35,6 +35,7 @@ REST = (0.0, 0.0, 0.0, 0.0, 0.5)
 F_LO, F_HI = 60.0, 1400.0      # the pitches looked for, Hz
 WINDOW_S = 0.040               # the samples read, seconds: two periods of F_LO and more
 DIP = 0.15                     # a lag this unlike or less is a period (YIN's threshold)
+NEAR = 0.02                    # …unless a longer one is less unlike by more than this
 CLEAR = 0.80                   # the least clarity a pitch is believed at
 SETTLE = 0.030                 # seconds a new note is agreed on before it starts
 LET_GO = 0.060                 # seconds without a pitch before a note ends
@@ -68,15 +69,20 @@ def pitch(x: np.ndarray, rate: float) -> tuple[float, float]:
     lo = max(2, int(rate / F_HI))
     mid = d[2 : top - 1]
     dips = np.nonzero((mid <= d[1 : top - 2]) & (mid < d[3 : top]))[0] + 2
-    deep = dips[d[dips] <= DIP]
-    dips = dips[dips >= lo]
-    if not len(dips) or (len(deep) and deep[0] < lo):
+    if not len(dips):
         return 0.0, 0.0
-    k = int(deep[0]) if len(deep) else int(dips[np.argmin(d[dips])])
-    a, b, c = float(d[k - 1]), float(d[k]), float(d[k + 1])
-    curve = a - 2.0 * b + c
-    lag = k + (0.5 * (a - c) / curve if curve > 0.0 else 0.0)
-    return rate / lag, max(0.0, 1.0 - b)
+    # each dip's bottom, between the samples: a parabola through its three
+    a, b, c = d[dips - 1], d[dips], d[dips + 1]
+    curve = np.maximum(a - 2.0 * b + c, 1e-300)
+    off = 0.5 * (a - c) / curve
+    depth = np.maximum(b - 0.25 * (a - c) * off, 0.0)
+    best = int(np.argmin(depth))
+    if depth[best] <= DIP:
+        # a strong harmonic alone dips early, but not as deep as the period
+        best = int(np.argmax(depth <= min(depth[best] + NEAR, DIP)))
+    if dips[best] < lo:
+        return 0.0, 0.0
+    return float(rate / (dips[best] + off[best])), float(max(0.0, 1.0 - depth[best]))
 
 
 class NoteTracker:

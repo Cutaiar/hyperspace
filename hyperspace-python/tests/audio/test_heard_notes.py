@@ -76,6 +76,28 @@ def test_a_sound_over_the_range_is_no_note_rather_than_one_octaves_down(rate):
         assert clear < tones.CLEAR, note
 
 
+@pytest.mark.parametrize("note", [45, 63, 81])
+@pytest.mark.parametrize("harmonic, strength", [(2, 4.0), (2, 6.0), (4, 5.0)])
+def test_a_strong_harmonic_is_not_taken_for_the_note(note, harmonic, strength):
+    t = 2 * np.pi * hz(note) * np.arange(tones.window(48_000.0)) / 48_000.0
+    got, clear = tones.pitch(np.sin(t) + strength * np.sin(harmonic * t), 48_000.0)
+    assert clear >= tones.CLEAR and got == pytest.approx(hz(note), rel=0.01)
+
+
+def test_an_analyzer_from_before_a_hot_reload_goes_on_and_can_hear_notes():
+    eng, bus = engine()
+    lst = eng.analyzer("horn")
+    del lst.notes, lst.tone
+    lst.on_reload()
+    play(eng, bus, brass([63]))
+    assert not lst.notes and lst.live
+    lst.notes = True
+    play(eng, bus, brass([63]))
+    held = lst.tone
+    lst.on_reload()
+    assert lst.tone is held and held.note == 63, "a later reload keeps the note"
+
+
 def test_a_low_note_is_heard_from_a_high_rate_interface():
     rate = 192_000.0
     eng, bus = AudioEngine(), Bus(1, rate)

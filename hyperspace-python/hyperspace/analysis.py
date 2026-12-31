@@ -30,31 +30,30 @@ def to_db(mag: np.ndarray) -> np.ndarray:
 class Analyser:
     """Feed it samples; read the smoothed dB spectrum like an AnalyserNode."""
 
-    def __init__(self, sample_rate: float = 48_000.0, keep: int = 0):
+    def __init__(self, sample_rate: float = 48_000.0):
         self.sample_rate = sample_rate
         self.bins = FFT_SIZE // 2
         self._window = _blackman(FFT_SIZE)
-        # the newest samples: the FFT's, or `keep` where a reader needs more
-        self.samples = np.zeros(max(FFT_SIZE, keep))
+        self._buf = np.zeros(FFT_SIZE)       # the newest samples; `keep` holds more
         self._smooth = np.zeros(self.bins)
 
-    def feed(self, samples: np.ndarray) -> None:
-        """Append mono samples; keeps the most recent `len(self.samples)`."""
-        n, held = len(samples), len(self.samples)
-        if n >= held:
-            self.samples = samples[-held:].astype(np.float64)
-        else:
-            self.samples = np.concatenate([self.samples[n:], samples.astype(np.float64)])
+    def keep(self, n: int) -> None:
+        """Keep the newest `n` samples from here on, where that is more than
+        are kept now; the spectrum still reads the newest `FFT_SIZE`."""
+        self._buf = np.concatenate([np.zeros(max(n - len(self._buf), 0)), self._buf])
 
-    @property
-    def _buf(self) -> np.ndarray:
-        """The FFT's window."""
-        return self.samples[-FFT_SIZE:]
+    def feed(self, samples: np.ndarray) -> None:
+        """Append mono samples; keeps as many of the most recent as before."""
+        n, held = len(samples), len(self._buf)
+        if n >= held:
+            self._buf = samples[-held:].astype(np.float64)
+        else:
+            self._buf = np.concatenate([self._buf[n:], samples.astype(np.float64)])
 
     def transform(self) -> np.ndarray:
         """The window's complex spectrum, normalised by 1/N, length fftSize/2.
         Linear: a mix's transform is the same mix of its channels'."""
-        return np.fft.rfft(self._buf * self._window)[: self.bins] / FFT_SIZE
+        return np.fft.rfft(self._buf[-FFT_SIZE:] * self._window)[: self.bins] / FFT_SIZE
 
     def smooth(self, mag: np.ndarray) -> np.ndarray:
         """One smoothing step toward the magnitude `mag`; the smoothed
@@ -68,7 +67,7 @@ class Analyser:
 
     def magnitude(self) -> np.ndarray:
         """The smoothed linear magnitude spectrum, length fftSize/2."""
-        return self.smooth(np.abs(np.fft.rfft(self._buf * self._window))[: self.bins] / FFT_SIZE)
+        return self.smooth(np.abs(np.fft.rfft(self._buf[-FFT_SIZE:] * self._window))[: self.bins] / FFT_SIZE)
 
     def float_frequency_data(self) -> np.ndarray:
         """Smoothed spectrum in dB, length fftSize/2 (like getFloatFrequencyData)."""

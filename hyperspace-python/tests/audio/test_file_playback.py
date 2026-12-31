@@ -26,7 +26,7 @@ def test_a_file_attaches_once_at_its_own_rate_with_its_duration(fake_sd, track, 
     a, lst = engine(sr=48_000.0)              # its analyzer idle, at the capture rate
     built = []
     real = A.Analyser
-    monkeypatch.setattr(A, "Analyser", lambda rate, **_: built.append(rate) or real(rate))
+    monkeypatch.setattr(A, "Analyser", lambda rate: built.append(rate) or real(rate))
     assert a.start_file(path)
     assert built == [], "attaching builds no analyser"
     assert a.rate == sr and a.sr == 48_000.0

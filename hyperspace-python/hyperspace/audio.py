@@ -218,6 +218,11 @@ class Listener:
         self.live = False
         self.listed = True
 
+    def on_reload(self) -> None:
+        """A listener made by a class that heard no notes gets its tracker."""
+        if not hasattr(self, "tone"):
+            self.notes, self.tone = False, NoteTracker()
+
     @property
     def label(self) -> str:
         """What a person reads: its name, else its id."""
@@ -264,7 +269,8 @@ class Channel:
     once a frame however many analyzers tap it."""
 
     def __init__(self, rate: float):
-        self.an = Analyser(rate, keep=window(rate))     # enough for a note, whatever the rate
+        self.an = Analyser(rate)
+        self.an.keep(window(rate))   # enough for a note, whatever the rate
         self.quiet = 0.0             # seconds its peak has stayed under SILENT_DB
         self.mag: np.ndarray | None = None     # this frame's smoothed magnitude
         self.spec: np.ndarray | None = None    # this frame's complex spectrum
@@ -733,7 +739,7 @@ class AudioEngine:
         for ch, g in lst.audible(channels):
             c = self.channels[(lst.source, ch)]
             if not c.silent:
-                x = g * c.an.samples if x is None else x + g * c.an.samples
+                x = g * c.an._buf if x is None else x + g * c.an._buf
         lst.tone.step(x, lst.an.sample_rate, dt)
 
     def _hear_audio(self) -> None:
