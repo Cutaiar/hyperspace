@@ -2700,7 +2700,8 @@ class Panel:
         """`_standing` as the status line draws it with `room` px for it and
         the message: each warning in words while together they leave the
         message `STANDING_SHARE` of that room, else one count ("·  3
-        warnings") whose hover lists them all. A lone warning has the whole
+        warnings") whose hover lists them all and whose click is the first
+        one's that has a click. A lone warning has the whole
         room while nothing is said (`noted` False); cut, it is whole on its
         hover."""
         got: list[Standing] = list(self._standing())
@@ -2708,7 +2709,10 @@ class Panel:
         most = room * (1.0 - STANDING_SHARE)
         if len(got) > 1 and sum(imgui.calc_text_size(t).x + gap for t, _, _ in got) > most:
             lines = [t.removeprefix("·  ") for t, _, _ in got]
-            got = [(f"·  {len(got)} warnings", "\n".join(lines), None)]
+            tap = next(((t, click) for t, _, click in got if click is not None), None)
+            if tap is not None:
+                lines += ["", f"click: {tap[0].removeprefix('·  ')}"]
+            got = [(f"·  {len(got)} warnings", "\n".join(lines), tap[1] if tap is not None else None)]
         if len(got) == 1:
             text, hover, click = got[0]
             cut = fit_text(text, max((most if noted else room) - gap, 0.0))

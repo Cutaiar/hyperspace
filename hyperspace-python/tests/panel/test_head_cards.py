@@ -201,6 +201,21 @@ def test_too_many_standing_warnings_fold_into_a_count(pane, monkeypatch):  # noq
     assert r.panel._standing_shown(1.0e6) == lines              # all the room: every one in words
 
 
+def test_the_count_on_a_narrow_page_still_takes_the_click_of_a_warning_it_folded(pane, monkeypatch):  # noqa: F811
+    r, d = pane
+    went = []
+    monkeypatch.setattr(ui.Panel, "_standing", lambda self: [
+        ("·  1 device missing", "leap", None),
+        ("·  1 channel missing media", "C: clip", ("media.missing", lambda: went.append("c")))])
+    imgui.get_io().display_size = imgui.ImVec2(480, 900)
+    assert "·  2 warnings" in [t for t, _c in _status_texts(d, monkeypatch)]
+    d.run(d.click("media.missing"), d.wait(1))
+    assert went == ["c"]
+    ((_words, hover, _click),) = r.panel._standing_shown(300.0)
+    assert hover.splitlines() == ["1 device missing", "1 channel missing media", "",
+                                  "click: 1 channel missing media"]
+
+
 def test_a_hot_reloads_error_is_a_line_of_the_banner_while_it_stands(pane):  # noqa: F811
     r, _d = pane
     assert r.panel.alerts() == []
