@@ -2019,10 +2019,16 @@ def _shape_look(r: Registry, st: ShapeState, sid: str = SHAPE) -> None:
                  "over the morph time, the way the morph mode says. Off: the new shape is "
                  "there at once. A fractal never morphs.")
     r.enum(f"{sid}.morph_mode", "Morph mode", *_attr(st, "morph_mode"), MORPH_MODES, group=g,
-           tip="Vertices: each corner of the old shape travels to a corner of the new one, "
-               "the lines staying joined, the old wireframe fading out as the new one "
-               "grows out of it. Points: a cloud of points along the old shape's lines "
-               "flies to the new shape's lines (shown only while Points is on).")
+           tip="Vertices: each corner of the old shape travels to the nearest free corner "
+               "of the new one, the lines staying joined, the old wireframe fading out as "
+               "the new one grows out of it. Optimal: the same, the corners paired for the "
+               "least travel in all. Points: a cloud of points along the old shape's lines "
+               "flies to the new shape's lines (shown only while Points is on). "
+               "Wythoff: two shapes of one family (cube, octahedron, cuboctahedron...) "
+               "truncate into each other. Compatible: two convex solids share one mesh that "
+               "slides from one to the other. Progressive: the old shape collapses to a "
+               "few points and the new one splits out of them. A pair Wythoff or "
+               "Compatible cannot join morphs as Vertices.")
     r.continuous(f"{sid}.morph_time", "Morph time", *_attr(st, "morph_time"), lo=0.05,
                  hi=5.0, log=True, fmt=lambda x: f"{x:.2f} s", group=g,
                  tip="How long a morph takes from the old shape to the new one.")

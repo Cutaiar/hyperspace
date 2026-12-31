@@ -14,8 +14,11 @@ what it is.
   the cloud is drawn as the shape's points, so it shows only while they
   are on. *Vertices*: the node's swarm (`morph.Swarm`, `swarm_frame`), one
   particle a vertex, the new shape's wireframe joined on them from the
-  first frame and the old one's fading on theirs. Either is one frame whose per-row
-  weights are its `style` (as a compound shape's are).
+  first frame and the old one's fading on theirs (*optimal* the same, paired
+  for the least travel). *Wythoff*, *compatible*, *progressive*: the node's
+  `morphpath.Path`, a whole shape at each fraction of the way (`path_frame`).
+  Each is one frame whose per-row weights are its `style` (as a compound
+  shape's are).
 - **A fractal** (fractal.py) is made for the frame: `fractal.walk` picks the
   cells the eye can see. Sorted, the CPU makes their geometry
   (`fractal.geometry_of`) and the pass painter-sorts it as any shape's;
@@ -46,8 +49,10 @@ from .geometry import (
     is_3d,
     shape_model,
     turned_depth,
+    turned_points,
 )
 from .morph import Swarm
+from .morphpath import Path
 from .world import aligned
 
 
@@ -403,6 +408,39 @@ def swarm_frame(sw: Swarm, offset=None, eye=None) -> ShapeFrame:
     return ShapeFrame(gg, sw.X, sw.W, pd, dens_m=g["m"], _faces=faces)
 
 
+
+def path_frame(s, path: Path, u: float, offset=None, eye=None) -> ShapeFrame:
+    """A path morph's frame (`morphpath.Path`): the path's shape `u` of the
+    way, turned by the node's spin and pose as a shape of its own (3D or 4D
+    as `path.flat` says), in plain weights × the path's edge and vertex
+    weights; no faces. Seen through a turned camera or offset, a 3D path
+    cues on its depth toward that camera, as `Fixed.frame`'s rows do."""
+    # DEBT: morph-paths-prototype
+    V, E, ea, pa = path.at(u)
+    V = np.asarray(V, dtype=np.float64)
+    E = np.asarray(E, dtype=np.int64).reshape(-1, 2)
+    P, w4, pd = turned_points(V, s.spin_matrix(1.0, path.flat), s.turn(), s.depth4)
+    if path.flat:
+        pd = P[:, 2].copy()
+        back = seen_from(eye)
+        if back is not None or offset is not None:
+            if back is None:
+                axis = np.asarray(offset, dtype=np.float64)[2, :3]
+            else:
+                axis = np.asarray(back, dtype=np.float64)
+                if offset is not None:
+                    axis = np.asarray(offset, dtype=np.float64)[:3, :3].T @ axis
+            pd = P @ axis
+    dens = max(geom(path.start)["m"], geom(path.end)["m"])
+    g = {"V": P, "E": E.astype(np.int32), "n": len(P), "m": len(E)}
+    st = _plain_weights(g, len(P), dens)
+    st["e_alpha"] = st["e_alpha"] * np.asarray(ea, dtype=np.float64)
+    st["p_alpha"] = st["p_alpha"] * np.asarray(pa, dtype=np.float64)
+    g["style"] = st
+    z3 = np.zeros((0, 4), np.int32)
+    return ShapeFrame(g, P, w4, pd, dens_m=dens,
+                      _faces=lambda: (z3, np.zeros((0, 3, 2)), None))
+
 def seen_from(eye) -> np.ndarray | None:
     """The back axis of camera `eye` (a `view.CameraState`; None the
     default camera) in the world, or None while it is the default camera's
@@ -454,8 +492,12 @@ def frame(s, w: int, h: int, offset=None, eye=None) -> ShapeFrame:
     `eye` (a `view.CameraState`: the camera of the scene it is drawn for;
     None the default camera), which its painter sort, its depth cue and a
     fractal's cull read — `provider(s.form).frame`; while a vertices morph
-    runs its swarm's (`swarm_frame`), while a points morph runs
+    runs its swarm's (`swarm_frame`), while a path morph runs its path's
+    (`path_frame`), while a points morph runs
     (`view.ShapeState.morph_progress`) `Morph`'s."""
+    path = getattr(s, "path", None)
+    if path is not None:
+        return path_frame(s, path, s.morph_path_u(), offset, eye)
     sw = getattr(s, "swarm", None)
     if sw is not None:
         return swarm_frame(sw, offset, eye)
