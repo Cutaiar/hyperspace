@@ -238,7 +238,7 @@ MAX_COSTS = 4096           # the reads whose last cost is remembered (`_cost_key
 # Each is asked of the session's client but those in `UNASKED`, which take none (a
 # selection names its client by id).
 READS = frozenset({
-    "alerts", "analyzer", "analyzers", "ask_pictures", "audio_source", "band_patch",
+    "actions", "alerts", "analyzer", "analyzers", "ask_pictures", "audio_source", "band_patch",
     "band_patches", "black_outputs", "cloud_crop", "costs", "deck_id", "deck_number", "decks",
     "describe", "desk", "desk_control", "desk_lines", "desk_offer", "displays", "dive",
     "dream_rate", "editable", "effect", "effect_ends", "effect_errors", "effects", "events",
