@@ -190,7 +190,7 @@ DEVICE_KINDS = ("audio-in", "analyzer")
 # what is a name but no node of a wired frame (`fx`, `frame`)
 MAY_HOLD = ("effect", "composite", "switch", "delay", "resize", "matte", "cut",
             "segment", "hands", "guide", "scene", "shape", "pattern",
-            "cloud", "handmask", "bodymask", "channel", "camera", "instances")
+            "cloud", "handmask", "bodymask", "intersect", "channel", "camera", "instances")
 # the modulation banks a patch carries voices of, and the canvas ids
 LFO, ENV, MOD, MACRO = "lfo", "env", modmod.SCHEME, "macro"
 VOICES = (LFO, ENV)

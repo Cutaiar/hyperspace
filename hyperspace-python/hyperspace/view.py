@@ -176,7 +176,8 @@ class SwitchState:
 # (`node_owner`). A keyed node's black is clear is stored under
 # `<node id>.key` (`key_state_id`), its knobs `<node id>.key.<knob>`.
 ID_RULE_KINDS = ("composite", "switch", "delay", "resize", "matte", "cut", "segment",
-                 "handmask", "bodymask", "cloud", "shape", "pattern", "camera", "instances")
+                 "handmask", "bodymask", "intersect", "cloud", "shape", "pattern", "camera",
+                 "instances")
 # the shape node, `shape.1`: a frame holds one (`patches.ONE_PER_FRAME`), and its
 # params are `shape.1.<key>` (its form, look, spin, pose, fractal controls)
 SHAPE = "shape.1"
@@ -193,7 +194,8 @@ _ID_RULE_PARAM = re.compile(rf"(?:{'|'.join(ID_RULE_KINDS)})\.[1-9][0-9]*(?=\.)"
 # its own name), `copy` (an old frame's, now an effect's slot), the source
 # word `ground`, the composite, the mask nodes `matte` (`matte.<n>`), `cut` (`cut.<n>`)
 # and `segment` (`segment.<n>`), the hand mask (`handmask.<n>`), the body
-# mask (`bodymask.<n>`) and the instancing node (`instances.<n>`); and the
+# mask (`bodymask.<n>`), the intersection (`intersect.<n>`) and the instancing
+# node (`instances.<n>`); and the
 # kinds whose numbered names are their own (`hands.2`, `scene.2`, `output.1`,
 # `channel.a`, the canvas, the old table's `ghost`, `history` and `media`),
 # so `hands.1` is no effect node;
@@ -201,7 +203,7 @@ _ID_RULE_PARAM = re.compile(rf"(?:{'|'.join(ID_RULE_KINDS)})\.[1-9][0-9]*(?=\.)"
 # `mod.3`, `macro.1`, `group.1`)
 GRAPH_WORDS = ("frame", "fx", "pattern", "shape", "switch", "delay", "resize", "echo",
                "lookback", "copy", "ground", "matte", "cut", "segment", "cloud", "handmask",
-               "bodymask", "composite", "hands", "scene", "output", "channel", "camera",
+               "bodymask", "intersect", "composite", "hands", "scene", "output", "channel", "camera",
                "canvas", "ghost", "history", "media", "lfo", "env", "mod", "macro", "group",
                "seq", "band", "key", "slot", "instances")
 # A hands node is `hands.<n>` by the same rule, its params `<node id>.<key>`
@@ -879,6 +881,30 @@ class BodyMaskState:
     body: int = 0
     grow: float = 0.0
     feather: float = 0.0
+    invert: bool = False
+
+
+INTERSECT_TILT = 90.0     # the most degrees an intersection's plane tips from facing the eye
+INTERSECT_ZOOM = (0.25, 4.0)   # an intersection's zoom: 1 fits the shape's reach to the height
+INTERSECT_DEPTH = (1, 5)  # the carvings an intersection cuts a fractal shape to
+
+
+@dataclass
+class IntersectState:
+    """One intersection's values (`intersect.<n>.*`: `params.declare_nodes`),
+    read once a frame by the renderer (`ViewState.nodes`,
+    `graph.Frame.state`): `slice` where the plane is along its normal, −1 … 1
+    end to end of the shape; `tilt` and `turn` the degrees its normal is
+    tipped about the picture's horizontal and vertical from facing the eye;
+    `zoom` how large the cut shows (1: the shape's reach fits the frame's
+    height); `depth` how many times a fractal shape is carved (none else
+    reads it); `invert`. A value, never a rebuild."""
+
+    slice: float = 0.0
+    tilt: float = 0.0
+    turn: float = 0.0
+    zoom: float = 1.0
+    depth: int = 3
     invert: bool = False
 
 
