@@ -272,10 +272,12 @@ class Place:
         not. Its band where that is now. Bands put back whole (a layout
         applied, an undo) are new objects, so then the band that says the same,
         else, with as many bands as before, the one at its index. With none of
-        those its band is gone: the nearest by ear, until it comes back."""
+        those its band is gone: the nearest by ear, until it comes back. That
+        one holds while a band is retuned, so a knob on one band never moves
+        what listens to another."""
         spec = self.analyzer.chain.spec
         i = self.index
-        if (i < len(spec) and spec[i] is self.at) or not len(spec):
+        if (len(spec) == self.count and spec[i] is self.at) or not len(spec):
             return self
         spec = list(spec)
         order = sorted(range(len(spec)), key=lambda k: k != i)      # its own index first
@@ -354,12 +356,14 @@ class Inputs:
 class Matched:
     """What a deck's inputs are settled on: `filled`, what each filled itself
     with; `places`, the band behind each that is an analyzer's; `tags`, what
-    each tag gets of `filled`, the part of it that is heard. No field is
-    changed in place, so one deck's may be another's."""
+    each tag gets of `filled`, the part of it that is heard; `load`, a token
+    of the load that settled them. No field is changed in place, so one deck's
+    may be another's."""
 
     filled: Mapping[str, str]
     places: Mapping[str, Place]
     tags: tuple[str | None, ...]
+    load: object = None
 
 
 @dataclass(frozen=True)

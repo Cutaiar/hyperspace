@@ -300,8 +300,17 @@ class State:
     # pointed inputs (`deck.MetaRows`); None: not taken
     listens: Any = None
     # a load's step alone: what the table's tags were settled on
-    # (`routing.Bindings.matched`), which a load settles again; None: not taken
+    # (`routing.Bindings.matched`), put back where a patch was loaded since
+    # (`_loaded_since`); None: not taken
     matched: Any = None
+
+
+def _loaded_since(before: State, now: State) -> bool:
+    """Was a patch loaded between the two, so its tags settled again? A step
+    of the load kind may be an edit of what the patch says instead (its node
+    mode), and a rematch since that is no part of it."""
+    was, is_now = getattr(before, "matched", None), getattr(now, "matched", None)
+    return was is not None and is_now is not None and was.load is not is_now.load
 
 
 @dataclass
@@ -961,8 +970,8 @@ class Undo:
             ids, parts, left = self._differs(step.before, now, tagged=True)
             relabel = (step.load and self.marks is not None
                        and not self._marks_equal(step.before.marks))
-            was = getattr(step.before, "matched", None)
-            rematched = was is not None and now.matched is not None and was.tags != now.matched.tags
+            loaded = _loaded_since(step.before, now)
+            rematched = loaded and step.before.matched.tags != now.matched.tags
             if not (ids or parts or left or relabel or rematched):
                 continue                      # nothing to put back: dropped
             then = getattr(step, "then", None)
@@ -978,7 +987,8 @@ class Undo:
                             lands=self._read_lands(), then=self._then(), link=step.link))
             del dst[:-LIMIT]
             _moved()
-            left = self._restore(step.before, load=step.load, lands=step.lands, then=then)
+            left = self._restore(step.before, load=step.load, lands=step.lands, then=then,
+                                 matched=loaded)
             trouble = self.moves.trouble() if "players" in parts else ""
             self._say(f"{verb} {step.label}" + (f" ({LEFT})" if left else "")
                       + (f". {trouble}" if trouble else ""))
@@ -1078,8 +1088,10 @@ class Undo:
                                      if f.name in runtime}))
         return out
 
-    def _restore(self, state: State, *, load: bool, lands=None, then=None) -> bool:
-        """Put `state` back, touching only what differs. Returns whether
+    def _restore(self, state: State, *, load: bool, lands=None, then=None,
+                 matched: bool = False) -> bool:
+        """Put `state` back, touching only what differs; `matched`, with what
+        its tags had matched. Returns whether
         tagged ids were left because the bands have changed."""
         reg, table, marks = self.reg, self.table, self.marks
         mend = getattr(marks, "mend", None) if not load and lands is not None else None
@@ -1113,7 +1125,7 @@ class Undo:
             # 4 3/7. the listening tags, or the inputs they match against
             if getattr(state, "listens", None) is not None and self._listens() != state.listens:
                 table.set_listens(state.listens)
-            if load and getattr(state, "matched", None) is not None:
+            if matched and state.matched is not None:
                 table.set_matched(state.matched)
             # 4½. the modifiers and their params
             if state.modifiers is not None and not alike(self._mods(), state.modifiers):

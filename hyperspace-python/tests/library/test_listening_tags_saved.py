@@ -111,6 +111,19 @@ def test_a_rematch_before_a_load_is_what_its_undo_brings_back(rig):
     assert rig.undo.undo() and _heard(rig.table)[0][0] == "lane@analyzer:0"
 
 
+def test_undoing_a_node_mode_edit_leaves_a_rematch_since_it(rig):
+    rig.lib.load(LOADABLE, "Loud")
+    settle(rig)
+    undo.push_on(rig.reg, "an edit of what the patch says", load=True)
+    rig.table.set_tags(rig.table.tags[:1])
+    settle(rig)
+    _retune(rig)
+    rig.table.rematch()
+    settle(rig)
+    assert rig.undo.undo() and len(rig.table.tags) == 2
+    assert _heard(rig.table)[0][0] == "lane@analyzer:0"
+
+
 def test_a_save_writes_the_tags_not_the_matches_and_no_key_without_any(rig):
     rig.lib.load(LOADABLE, "Loud")
     doc = rig.lib.loaded_patch.document("Loud")

@@ -710,7 +710,7 @@ def _carry(src: Deck, dst: Deck) -> None:
     clocks. One clock steps both
     banks, so nothing here is a lock: each deck runs on from where the copy left it.
     A clip's place and the trails are not carried: a load's start empty."""
-    dst.table.set_matched(src.table.matched())      # before the graph: its rows are the matches
+    dst.table.match_as(src.table)      # before the graph: its rows are the matches
     dst.router.modgraph                  # noqa: B018 — its lost rows forgotten first
     sv, dv = src.view, dst.view
     for name, c in dv.nodes.items():

@@ -262,6 +262,30 @@ def test_a_match_stays_with_a_band_retuned_and_with_its_place_when_that_is_undon
     assert _heard(rig) == was
 
 
+def test_a_layout_of_as_many_bands_as_there_once_were_is_matched_by_ear(rig):
+    chain = rig.audio.controls().chain
+    whole = chain.layout()
+    rig.table.set_tags([Tag(BRIGHT, "audio:bass")])
+    chain.set_band(1, f=650.0)
+    rig.table.heard()
+    chain.remove_band(len(chain.spec) - 1)
+    rig.table.heard()
+    chain.apply_layout(whole)
+    near = min((s.f for s in chain.spec), key=lambda f: abs(math.log2(f / 650.0)))
+    assert _bass_f(rig) == near
+
+
+def test_a_stand_in_holds_while_another_band_is_retuned(rig):
+    chain = rig.audio.controls().chain
+    rig.table.set_tags([Tag(BRIGHT, "audio:bass")])
+    was = _bass_f(rig)
+    chain.remove_band(1)
+    held = _heard(rig)
+    other = next(k for k in range(len(chain.spec)) if held[0][0] != f"lane@analyzer:{k}")
+    chain.set_band(other, f=was)
+    assert _heard(rig) == held
+
+
 def test_the_first_analyzer_to_come_fills_inputs_that_had_none(rig):
     inputs = rig.table.meta_table.inputs
     inputs.controls = lambda: None

@@ -2170,6 +2170,7 @@ class Bindings:
     tags: tuple[listening.Tag, ...] = ()
     _filled: dict[str, str] | None = None
     _places: dict[str, listening.Place] = {}  # noqa: RUF012 — replaced whole, never mutated
+    _matched_by: object = None      # which load settled them (`listening.Matched.load`)
     # the surface page up on the first MIDI role's desk: an
     # object with `rows()` (seq_page.SeqPage), or None. Its rows shadow
     # every row on their controls, invariant ones included, while it is up;
@@ -3079,11 +3080,21 @@ class Bindings:
         dealt = listening.deal(self.tags)
         return listening.Matched(filled, self._places, tuple(
             filled.get(listening.at_key(t.name, t.at) if t.at else "", filled.get(dealt[t.param]))
-            for t in self.tags))
+            for t in self.tags), self._matched_by)
 
     def set_matched(self, was: listening.Matched) -> None:
         """Settle on `was` and not on what a match would find now."""
         self._filled, self._places = dict(was.filled), dict(was.places)
+        self._matched_by = was.load
+
+    def match_as(self, other: Bindings) -> None:
+        """Settle on what `other`, the table of the deck copied, is settled on."""
+        self.set_matched(replace(other.matched(), load=self._matched_by))
+
+    def match_load(self) -> None:
+        """`rematch` for a load: its undo step puts back what was settled before."""
+        self.rematch()
+        self._matched_by = object()
 
     def _fill(self) -> dict[str, str]:
         """What this deck's inputs filled themselves with, each at its band's
