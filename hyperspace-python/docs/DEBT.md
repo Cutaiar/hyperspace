@@ -20,6 +20,20 @@ fix deletes the entry and its pointers.
 
 ## Entries
 
+### app-unsigned
+
+- **Where:** `tools/make_dist.py:sign`, `bundle`; `.github/workflows/app.yml`
+- **What it does now:** the distributed app is signed ad hoc, not with a Developer ID, not notarised and without the hardened runtime; the panel's bundle sits under `Contents/Resources`, and there is no updater.
+- **The proper fix:** sign with a Developer ID and the hardened runtime with its entitlements, move the nested bundle to `Contents/Helpers`, notarise and staple the disk image, and add an updater.
+- **Cost while it stays:** a downloaded copy is blocked until its quarantine flag is removed, macOS may ask for the camera and microphone again after each build, and each update is a download by hand.
+
+### app-dream-stand-in
+
+- **Where:** `hyperspace/dreamhook.py:carried`
+- **What it does now:** the distributed app carries GoogLeNet alone, so a VGG16 layer draws a GoogLeNet layer of like depth, while the Layer choice still shows the VGG16 name and description.
+- **The proper fix:** offer only the layers of the nets the install has, or let it fetch a second net when asked.
+- **Cost while it stays:** a patch made with a VGG16 layer looks different in the distributed app, and the panel does not say so.
+
 ### config-toml-reader
 
 - **Where:** `hyperspace/config.py:read_toml`, `loads`, `older_form`, `MIGRATE_WORDS`, `OLDER_SECTIONS`, `OLDER_KEYS`, `OLDER_SCREEN_KEYS`, `FILE`; the tests that build a config from TOML text (`config.loads`, `config.read_toml`)

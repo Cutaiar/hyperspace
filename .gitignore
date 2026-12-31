@@ -32,3 +32,6 @@ hyperspace-python/*-check.jsonl
 
 # the Kinect v2 probe's output (tools/kinect2_probe.py); evidence worth keeping is copied to docs/plans/assets/
 hyperspace-python/kinect2-spike/
+
+# tools/make_dist.py
+/dist/

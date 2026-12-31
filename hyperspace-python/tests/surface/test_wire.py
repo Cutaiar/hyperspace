@@ -976,7 +976,8 @@ def test_a_route_on_a_lane_its_client_stopped_feeding_or_left_reads_stale(rig, d
     from hyperspace import ingest, surface
     from hyperspace.routing import Binding
 
-    monkeypatch.setattr(ingest, "STALE_S", 0.2)
+    fresh, soon = 60.0, 0.2     # a lane stays fresh however slow the machine, or goes stale in a moment
+    monkeypatch.setattr(ingest, "STALE_S", fresh)
     with rig.held() as r:
         r.table.add(Binding("control:daw.x", "shape.1.bright", "push"))
         rig.api.devices = rig.devices                         # as the app hands its registry over
@@ -990,8 +991,10 @@ def test_a_route_on_a_lane_its_client_stopped_feeding_or_left_reads_stale(rig, d
         _arrived(rig)
     rig.frames(1)
     assert stale()["control:daw.x"] is False and not any(stale().values())
+    monkeypatch.setattr(ingest, "STALE_S", soon)
     time.sleep(0.3)
     assert stale()["control:daw.x"] is True                  # stopped sending
+    monkeypatch.setattr(ingest, "STALE_S", fresh)
     with rig.held():
         daw.ingest("x", 0.6)
         _arrived(rig)

@@ -32,6 +32,7 @@ imports torch.
 
 from __future__ import annotations
 
+import os
 from typing import Any, Protocol, cast, runtime_checkable
 
 import moderngl
@@ -127,12 +128,28 @@ class Source(Protocol):
     def latest(self) -> tuple[np.ndarray, int] | None: ...
 
 
+# "GoogLeNet" or "VGG16": the one net an install carries, unset where any may be
+# downloaded
+ONLY_NET = "HYPERSPACE_DREAM_NET"
+# a VGG16 block's layers → the GoogLeNet layer drawn where GoogLeNet is the only net
+_GOOGLENET_FOR = {"conv1": "conv2", "conv2": "inception3a", "conv3": "inception3b",
+                  "conv4": "inception4c", "conv5": "inception5a"}
+
+
+def carried(layer: str) -> str:
+    """`layer`, or its stand-in of like depth where `ONLY_NET` says GoogLeNet is
+    the only net here and `layer` is VGG16's."""
+    if os.environ.get(ONLY_NET) == "GoogLeNet" and LAYER_INFO[layer][0] == "VGG16":
+        return _GOOGLENET_FOR[layer.split("_")[0]]
+    return layer
+
+
 def params_of(values: dict[str, Any]) -> dict[str, Any]:
     """The worker's knobs from an instance's values (`dream.<n>.*`)."""
     layer = int(values.get("layer", 1))
     octaves = int(values.get("octaves", 0))
     return {"k": float(values.get("k", 1.0)),
-            "layer": LAYERS[min(max(layer, 0), len(LAYERS) - 1)],
+            "layer": carried(LAYERS[min(max(layer, 0), len(LAYERS) - 1)]),
             "steps": max(1, int(values.get("steps", 2))),
             "step": float(values.get("step", 0.03)),
             "jitter": max(0, int(values.get("jitter", 8))),
