@@ -907,3 +907,10 @@ fix deletes the entry and its pointers.
 - **What it does now:** it follows a picture to a composite's `over` through effects, cuts and segments only. A scene that gets there through a switch, a delay or a resize clears to the window's ground, and an effect before one of them does not keep see-through.
 - **The proper fix:** follow those three nodes' picture paths too, make the ground each paints when it has no picture see-through where it is laid over, and pin each path in `tests/graph/test_scenes_and_composites.py`.
 - **Cost while it stays:** on an opaque window such a scene covers the whole of the composite's `under`, so the layering looks like a replace.
+
+### morph-paths-prototype
+
+- **Where:** `hyperspace/view.py:ShapeState.step_morph` (the path branch), `hyperspace/morphpath.py:build`, `hyperspace/shapeframe.py:path_frame`
+- **What it does now:** the wythoff, compatible and progressive morph modes are built to be tried, not finished. A change of shape mid-path starts the next path from the shape the last was heading to, so the drawing jumps. A path is built on the frame thread the first time a pair is seen (most pairs in under 25 ms; progressive between the 120-cell and the 600-cell about 250 ms). A path frame draws plain weights (no per-shape colours, no faces). Each path is kept in a cache of 256 pairs.
+- **The proper fix:** carry a path's current shape into the next morph (restart a Wythoff slide from the seed where it is; a swarm from the path frame's points for the others); build paths off the frame thread or ahead of time for the shapes a patch uses; give a path frame the end shapes' style weights, faces where both shapes have them.
+- **Cost while it stays:** an interrupted path morph pops; a first switch between large shapes in progressive mode hitches; a styled or faced shape loses its look while a path morph runs.

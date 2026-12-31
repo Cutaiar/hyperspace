@@ -115,6 +115,72 @@ def match(A: np.ndarray, B: np.ndarray, D: np.ndarray | None = None
     return np.concatenate(ia), np.concatenate(ib)
 
 
+
+# above this many rows on either side `least_travel` hands over to `match`:
+# the assignment's work grows as n²·m, ~30 ms at 600 rows
+OPTIMAL_MOST = 600
+
+
+def _assign(C: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The assignment of least total cost of cost matrix `C` (n × m, n ≤ m):
+    (rows, their columns), every row assigned. Shortest augmenting paths
+    with potentials (Kuhn–Munkres in the Jonker–Volgenant form), one row
+    added a pass, the inner scan over the columns in numpy."""
+    n, m = C.shape
+    u, v = np.zeros(n + 1), np.zeros(m + 1)
+    p, way = np.zeros(m + 1, np.int64), np.zeros(m + 1, np.int64)
+    Cp = np.zeros((n + 1, m + 1))
+    Cp[1:, 1:] = C
+    for i in range(1, n + 1):
+        p[0], j0 = i, 0
+        minv, used = np.full(m + 1, np.inf), np.zeros(m + 1, bool)
+        while True:
+            used[j0] = True
+            i0 = p[j0]
+            cur = Cp[i0] - u[i0] - v
+            free = ~used
+            free[0] = False
+            better = free & (cur < minv)
+            minv[better] = cur[better]
+            way[better] = j0
+            cand = np.where(free, minv, np.inf)
+            j1 = int(cand.argmin())
+            delta = cand[j1]
+            u[p[used]] += delta
+            v[used] -= delta
+            minv[free] -= delta
+            j0 = j1
+            if p[j0] == 0:
+                break
+        while True:
+            j1 = way[j0]
+            p[j0] = p[j1]
+            j0 = j1
+            if j0 == 0:
+                break
+    r = p[1:]
+    cols = np.flatnonzero(r > 0)
+    return r[cols] - 1, cols
+
+
+def least_travel(A: np.ndarray, B: np.ndarray, D: np.ndarray | None = None
+                 ) -> tuple[np.ndarray, np.ndarray]:
+    """`match`'s pairs, min(n, m) of them, chosen for the least total squared
+    travel rather than nearest first, so no pair is left a long trip across
+    the shape (the optimal assignment). Above `OPTIMAL_MOST` rows on either
+    side it is `match`. Pairs come in order of their rows of A."""
+    D = distances(A, B) if D is None else np.asarray(D, dtype=np.float64)
+    n, m = D.shape
+    if not n or not m or max(n, m) > OPTIMAL_MOST:
+        return match(A, B, D)
+    C = D * D
+    if n <= m:
+        ia, ib = _assign(C)
+    else:
+        ib, ia = _assign(C.T)
+    o = np.argsort(ia, kind="stable")
+    return ia[o].astype(np.int64), ib[o].astype(np.int64)
+
 def _rates(n: int, seed: int) -> np.ndarray:
     return 1.0 + np.random.default_rng(seed).uniform(-RATE_SPREAD, RATE_SPREAD, n)
 
@@ -161,19 +227,20 @@ class Swarm:
                    np.zeros(n), np.zeros(n))
 
     def retarget(self, form: int, P: np.ndarray, w4: np.ndarray, pd: np.ndarray,
-                 edges: np.ndarray) -> None:
+                 edges: np.ndarray, pair=None) -> None:
         """Hand shape `form`'s rows (`P`, `w4`, `pd`, as drawn this frame) to the
         particles where they are now (`match`), every particle a candidate,
         a fading one too; a row left over gets a particle split off the
         nearest one, and a particle left over chases the nearest row and
         fades. `edges`: the shape being left's edges, as rows of it, which
-        stay on their particles as the ghost."""
+        stay on their particles as the ghost. `pair`: how particles and rows
+        are paired, `match` (nearest first, the default) or `least_travel`."""
         E = np.asarray(edges, dtype=np.int64).reshape(-1, 2)
         self.ghost, self.ghost_w = self.own[E], 1.0
         self.ghost_form, self.ghost_edges = self.form, np.arange(len(E))
         T = np.asarray(P, dtype=np.float64)
         Dxt = distances(self.X, T)
-        ip, ir = match(self.X, T, Dxt)
+        ip, ir = (pair or match)(self.X, T, Dxt)
         m = len(T)
         own = np.full(m, -1, np.int64)
         own[ir] = ip

@@ -25,7 +25,7 @@ from typing import Any
 import numpy as np
 
 from . import flight as flights
-from . import fractal, writes
+from . import fractal, morphpath, writes
 from .field import LEVELS_MOST, RATIO_LEAST, RATIO_MOST  # noqa: F401 — a nest's ends
 from .fractal import Dive
 from .geometry import (
@@ -41,7 +41,7 @@ from .geometry import (
 )
 from .lfo import cycles_gone
 from .modspec import CLOCK_FREE, DIVISION_DEFAULT
-from .morph import Swarm
+from .morph import Swarm, least_travel
 from .nodespec import (  # noqa: F401 — the node kinds' words, read as view.SHAPE_KIND
     CAMERA_KIND,
     INSTANCES_KIND,
@@ -49,6 +49,7 @@ from .nodespec import (  # noqa: F401 — the node kinds' words, read as view.SH
     RED,
     SHAPE_KIND,
 )
+from .paramspec import OPTIMAL_MORPH, PATH_MORPHS, VERTICES_MORPH
 from .world import (
     W_PLANES,
     Pose,
@@ -1014,6 +1015,10 @@ class ShapeState(Placed, writes.Observed):
     morph_seen: int | None = field(default=None, repr=False, compare=False)
     # the vertices morph's particles while it runs (`morph.Swarm`), else None
     swarm: Swarm | None = field(default=None, repr=False, compare=False)
+    # a path morph while it runs (`morphpath.Path`), else None, and how far
+    # along it is, in seconds
+    path: morphpath.Path | None = field(default=None, repr=False, compare=False)
+    path_age: float = field(default=0.0, repr=False, compare=False)
     three_d: bool = False        # the 3D switch: only XY, XZ and YZ turn the spin
     playing: bool = True         # the spin's own play switch (`shape.1.rotate`)
     planes: list[bool] = field(default_factory=lambda: [False, False, True, True, False, False])
@@ -1176,6 +1181,14 @@ class ShapeState(Placed, writes.Observed):
         they chase the shape as drawn, over a time constant of a fifth of
         `morph_time` (99 % of the way by then), and the swarm is let go once it stands as the shape.
 
+        Optimal: the vertices morph, its particles paired with the new rows
+        for the least travel in all (`morph.least_travel`).
+
+        Wythoff, compatible, progressive (`paramspec.PATH_MORPHS`): the change
+        builds the pair's path (`morphpath.build`), which runs `morph_time` ×
+        its `span`; a change mid-path starts the next from the shape it was
+        heading to; a pair the path cannot join morphs as vertices.
+
         Points (0): the change starts a morph from the shape left that ages
         by `dt` and ends at `morph_time`; a change mid-morph starts afresh
         from the shape it was heading to."""
@@ -1183,20 +1196,28 @@ class ShapeState(Placed, writes.Observed):
         left = seen if seen is not None and seen != self.form else None
         if not self.morph or fractal.spec_of(self.form) is not None or (
                 left is not None and fractal.spec_of(left) is not None):
-            self.morph_from, self.swarm = None, None
+            self.morph_from, self.swarm, self.path = None, None, None
             return
-        if self.morph_mode == 1:
+        if self.morph_mode in PATH_MORPHS:
             self.morph_from = None
             if left is not None:
-                if self.swarm is None:
-                    self.swarm = Swarm.at_rest(left, *self._posed(left))
-                self.swarm.retarget(self.form, *self._posed(self.form),
-                                    geom(self.swarm.form)["E"])
-            if self.swarm is not None:
-                P, w4, pd = self._posed(self.form)
-                self.swarm.step(dt, P, w4, pd, self.morph_time / 5.0)
-                if self.swarm.settled(P):
+                # a change mid-path starts the next from the shape it was heading to
+                # DEBT: morph-paths-prototype
+                start = self.path.end if self.path is not None else left
+                self.path, self.path_age = morphpath.build(self.morph_mode, start, self.form), 0.0
+                if self.path is not None:
                     self.swarm = None
+            if self.path is not None:
+                self.path_age += dt
+                if self.path_age >= self.morph_time * self.path.span:
+                    self.path = None
+                return
+            self._step_swarm(dt, left, least_travel if self.morph_mode == OPTIMAL_MORPH else None)
+            return
+        self.path = None
+        if self.morph_mode in (VERTICES_MORPH, OPTIMAL_MORPH):
+            self.morph_from = None
+            self._step_swarm(dt, left, least_travel if self.morph_mode == OPTIMAL_MORPH else None)
             return
         self.swarm = None
         if left is not None:
@@ -1208,6 +1229,28 @@ class ShapeState(Placed, writes.Observed):
         if self.morph_age >= self.morph_time:
             self.morph_from = None
 
+    def _step_swarm(self, dt: float, left: int | None, pair) -> None:
+        """The swarm's frame: on a change from `left`, retarget it (made
+        standing as `left` if there is none), its particles paired with the
+        new rows by `pair` (`morph.Swarm.retarget`); then a chase step, and
+        the swarm let go once it stands as the shape."""
+        if left is not None:
+            if self.swarm is None:
+                self.swarm = Swarm.at_rest(left, *self._posed(left))
+            self.swarm.retarget(self.form, *self._posed(self.form),
+                                geom(self.swarm.form)["E"], pair)
+        if self.swarm is not None:
+            P, w4, pd = self._posed(self.form)
+            self.swarm.step(dt, P, w4, pd, self.morph_time / 5.0)
+            if self.swarm.settled(P):
+                self.swarm = None
+
+    def morph_path_u(self) -> float | None:
+        """How far the path morph under way has run, 0 to 1, or None."""
+        if self.path is None:
+            return None
+        return min(1.0, self.path_age / max(self.morph_time * self.path.span, 1e-9))
+
     def _posed(self, i: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Shape `i` as this node draws it now: (P, w4, pd) at its spin, turn
         and 4D depth (`geometry.shape_model`)."""
@@ -1217,7 +1260,7 @@ class ShapeState(Placed, writes.Observed):
         """No morph under way, and the form as it is now the one seen, so
         the next frame starts none, no swarm: what a patch load does to each
         shape."""
-        self.morph_from, self.morph_seen, self.swarm = None, self.form, None
+        self.morph_from, self.morph_seen, self.swarm, self.path = None, self.form, None, None
 
     def morph_progress(self) -> float | None:
         """How far the points morph under way has run, 0 to 1, or None

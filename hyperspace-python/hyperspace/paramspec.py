@@ -46,9 +46,14 @@ GUIDE_KIND = "guide"
 FACE_TURNS = ["fixed", "upright", "hand-off"]
 FIXED_TURN, UPRIGHT_TURN, HANDOFF_TURN = range(3)
 # how a shape's morph carries one shape to the next (`shape.<n>.morph_mode`,
-# `shapeframe.Morph`): a cloud of points sampled along the edges, or each
-# vertex matched to one of the new shape's, the edges staying joined
-MORPH_MODES = ["points", "vertices"]
-POINTS_MORPH, VERTICES_MORPH = range(2)
+# `shapeframe.Morph`): a cloud of points sampled along the edges; each vertex
+# matched to one of the new shape's, the edges staying joined (nearest first,
+# or the matching of least total travel); or a path between the two shapes
+# (`morphpath`): a seed slid between a family's mirrors, one mesh that is both
+# shapes, or collapsing to a few vertices and splitting out again
+MORPH_MODES = ["points", "vertices", "optimal", "wythoff", "compatible", "progressive"]
+(POINTS_MORPH, VERTICES_MORPH, OPTIMAL_MORPH, WYTHOFF_MORPH, COMPATIBLE_MORPH,
+ PROGRESSIVE_MORPH) = range(6)
+PATH_MORPHS = (WYTHOFF_MORPH, COMPATIBLE_MORPH, PROGRESSIVE_MORPH)
 
 PAN_FLIP = "y"   # a pan's y runs down the screen: a pad over it shows y reversed (`ui_fields.pad`)
