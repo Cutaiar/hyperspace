@@ -20,6 +20,20 @@ fix deletes the entry and its pointers.
 
 ## Entries
 
+### action-log-reads-every-param
+
+- **Where:** `hyperspace/surface/actions.py:_values` (a `WIDE` command, a key's or a controller's trigger, and a context record)
+- **What it does now:** while the action log runs, a button, a load, an undo and a key or controller that fires a trigger read every param of the deck twice on the frame thread (about 1.5 ms a read for 700 params on a Linux container) to find what moved, and a new patch or graph reads them once more.
+- **The proper fix:** take the changed bases from the write marks (`writes`) or from the undo step the command pushed, and read those alone.
+- **Cost while it stays:** a few milliseconds on a frame that already does a button's or a load's work, only while logging.
+
+### action-log-taps-param-writes
+
+- **Where:** `hyperspace/writes.py:tap`, told by `hyperspace/params.py:Param.set` and `Registry.trigger`; `hyperspace/surface/actions.py:watcher`, `Heard`; the ``watch`` argument of `hyperspace/devices.py:DeviceRegistry.poll`
+- **What it does now:** keys and controllers write params without a command (DECISIONS, "Everything live enters the engine by one channel"), so the action log hears them by being told of every write and trigger made during the keys' and each controller's turn.
+- **The proper fix:** as each input comes to send commands, `Surface.land` logs it as it logs a panel's batches; with the last one, delete the tap, the watcher and the ``watch`` argument.
+- **Cost while it stays:** the log takes a controller's move from its effect, not from what was asked, and every `Param.set` looks for a tap.
+
 ### config-toml-reader
 
 - **Where:** `hyperspace/config.py:read_toml`, `loads`, `older_form`, `MIGRATE_WORDS`, `OLDER_SECTIONS`, `OLDER_KEYS`, `OLDER_SCREEN_KEYS`, `FILE`; the tests that build a config from TOML text (`config.loads`, `config.read_toml`)
@@ -239,7 +253,7 @@ fix deletes the entry and its pointers.
 
 ### learn-steps-unlabelled
 
-- **Where:** `hyperspace/surface/learns.py` (`unbind`, `map`)
+- **Where:** `hyperspace/surface/learns.py` (`unbind`, `map`, `bind`)
 - **What it does now:** the undo step `unbind` or `map` lands in is the one `Learn.unbind` or `Learn.learn_control` pushes, labelled as the Learn labels it ("unbind shape.1.bright"), not with the client that sent it.
 - **The proper fix:** Learn's pushes take a label from their caller, and the control API passes `<client>: <label>`, as `questions.Asked.settle` does for a Replace.
 - **Cost while it stays:** with two panels on one deck the undo list does not say which panel unbound or mapped; a non-panel role could not undo such a step as its own, but none may send these verbs.
@@ -257,6 +271,13 @@ fix deletes the entry and its pointers.
 - **What it does now:** a panel in its own process never waits for a read while it draws: a read its mirror lacks answers "not yet" and is asked with the frame's other first asks once the frame is drawn. So a section's first open, and a page come back to after `LAPSE_S`, draws its reads as nothing until their answers come, a frame later: a param as an unlabelled, empty continuous control (whatever its kind), a listing empty, a reading's block not drawn. A read a page asks only once another's answer is in (a description's family after the HANDS reading, a folder's listing after the library's) waits a frame more, so a section fills in over as many frames as its reads are deep (up to four in the cloud's wire tests: GRAPH and HANDS).
 - **The proper fix:** read a section's reads ahead before it opens (on hover over its chip, or the sections' descriptions as the panel connects), so the first frame it draws already holds them.
 - **Cost while it stays:** a section's first open fills in over a few frames (16–80 ms), its controls drawn empty, and in the wrong shape for an enum or a toggle, until their descriptions come. The panel's frame never stalls for it.
+
+### shape-map-laid-out-in-a-panel-frame
+
+- **Where:** `hyperspace/ui_shape_map.py:model` (`build`, `layout`)
+- **What it does now:** the first frame that draws the shape map (the shape node's side pane, the atlas or the node view) runs the whole force layout of the catalog in the panel's draw, once a panel process.
+- **The proper fix:** lay the map out before it is first drawn, off the panel's loop or a few steps a frame, the map left undrawn until it is ready.
+- **Cost while it stays:** the panel freezes for hundreds of milliseconds the first time the map is drawn.
 
 ### wire-spectrum-whole
 
@@ -369,6 +390,13 @@ fix deletes the entry and its pointers.
 - **The proper fix:** decide whether a patch may move the panel at all; if so, the panel reads a loaded patch's rows on navigation ids as its own while the patch is loaded; if not, the tool drops them with a note and a loadable schema bump.
 - **Cost while it stays:** such a row, if any library holds one, silently does nothing.
 
+### undo-reads-everything-while-a-dive-moves
+
+- **Where:** `hyperspace/params.py:Param.follow` (called by `fractal._land`), `hyperspace/undo.py:Undo._still`
+- **What it does now:** `follow` marks a write, so in every frame a fractal's view moves (a dive rate, a zoom, a pan) `Undo.tick` takes its whole fingerprint, though the follows make no step.
+- **The proper fix:** let a follow move a base without moving `writes.serial`, and keep the fingerprint undo holds right about the drift some other way.
+- **Cost while it stays:** inside a moving fractal the frame pays for a read of every watched setting, which the marks exist to avoid.
+
 ### undo-tag-unused
 
 - **Where:** `hyperspace/undo.py:Undo.__init__` (`tag`, `tagged`; `State.tag`, `_differs`, `_restore`)
@@ -378,7 +406,7 @@ fix deletes the entry and its pointers.
 
 ### private-multitouch
 
-- **Where:** `hyperspace/multitouch.py` (the whole module), read by `hyperspace/ui_graph.py:_scroll`, switched on by `trackpad.multitouch` in `machine.json` (`hyperspace/config.py`), started in `hyperspace/app.py:main`
+- **Where:** `hyperspace/multitouch.py` (the whole module), read by `hyperspace/ui_graph.py:_scroll`, switched on by `trackpad.multitouch` in `machine.json` (`hyperspace/config.py`), started in `hyperspace/panelmain.py:main`
 - **What it does now:** the GRAPH canvas can pan and zoom from one trackpad gesture, which it does by binding the private `MultitouchSupport.framework` through `ctypes` and reading every contact's position out of an undocumented per-contact record, 96 bytes on this Mac, at about 125 Hz. The public API cannot do it: macOS arbitrates a touch into a scroll or a magnify and never both, holds that lane until the fingers lift, and sends magnify events with no touches on them, so there is no centroid to pan by. Because the record is undocumented, every frame is checked before it is read — the frame number and timestamp the callback is handed must also be in the record's bytes and a position must be in [0, 1] — and the first frame that fails is the last one read for the rest of the run.
 - **The proper fix:** there may not be one. No public API reports simultaneous contacts on a trackpad; `NSEvent`'s touches are only on gesture events, and magnify events carry none. The fix would be Apple shipping a trackpad API that does not arbitrate, or the canvas going without simultaneous pan and zoom. Until then the only honest improvement is narrowing what is believed: the module already reads four fields of the record and ignores the rest. The pad's own dimensions come from `MTDeviceGetSensorSurfaceDimensions`, which is the same private framework but a documented-shaped call, and a device that will not answer it leaves distances unscaled rather than guessed.
 - **Cost while it stays:** a macOS update that moves a field in the record is a silent change in a private struct. What it looks like here is one line on stderr (`multitouch: a contact frame is not the layout this build knows`) and the trackpad behaving exactly as it does with the flag off — the two-finger scroll pans and the pinch zooms, one at a time — so a show does not stop, but the feature is gone until the offsets are measured again against a real trackpad. The flag is off by default, so nothing ships depending on it, and a machine that never sets it runs no private code at all. The canvas also ignores the turn the module reports, since `imgui_node_editor` has no canvas rotation to give it.
@@ -462,7 +490,7 @@ fix deletes the entry and its pointers.
 
 ### both-layers-modules
 
-- **Where:** `tests/contracts/test_walls.py:BOTH_LAYERS` and `META_NAMES`; the modules listed in `BOTH_LAYERS`: `hyperspace/params.py`, `routing.py`, `routing_sources.py`, `library.py`, `undo.py`, `learn.py`, `outputs.py`, `groupwords.py`, `hot_slots.py`, `writes.py`
+- **Where:** `tests/contracts/test_walls.py:BOTH_LAYERS` and `META_NAMES`; the modules listed in `BOTH_LAYERS`: `hyperspace/params.py`, `routing.py`, `routing_sources.py`, `library.py`, `undo.py`, `learn.py`, `outputs.py`, `groupwords.py`, `hot_slots.py`, `writes.py`, `listening.py` (the patch's `Tag` and the meta controller's `Inputs`)
 - **What it does now:** each of these modules holds classes of both the patch layer and the meta layer (for example `params.MetaRegistry`, `routing.MetaTable`, `library.MetaMarks`), which an import cannot tell apart. The boundary test cannot classify them as one side, so `META_NAMES` lists the meta layer's names and `test_a_patch_module_reaches_the_meta_controller_only_through_the_surface` checks what a patch module takes from them.
 - **The proper fix:** split each module by layer, so the boundary test can check imports directly and `BOTH_LAYERS` and `META_NAMES` go away.
 - **Cost while it stays:** the guard is by name prefix, so a meta-layer name that does not start with a `META_NAMES` prefix crosses unseen; the attribute-handle test covers only the listed handles.
@@ -509,6 +537,13 @@ fix deletes the entry and its pointers.
 - **What it does now:** a joint's depth is the median of the readings in a 7 × 7 square of the depth picture round it. A joint at a limb's edge (a wrist, an ankle, a hand against the body) can take its square's median from what is behind or in front of it; only a depth more than `depth_gate` (1 m) off the torso's is dropped.
 - **The proper fix:** take each joint's depth from the person's own pixels: the nearest cluster of the square's readings, or a person mask (Vision's instance mask stops at four people, so a depth segmentation seeded at the torso), then measure on recorded takes of real people against a tape.
 - **Cost while it stays:** a limb's joint can sit up to a metre behind or in front of where it is, on the edge of an arm or a leg; a body mask's polygon and anything reading that joint jump with it. Unmeasured on real people.
+
+### people-false-finds-inside-the-far
+
+- **Where:** `hyperspace/people.py:cut_picture`, `lift`, `Tracks.step`
+- **What it does now:** depth is what tells the pose model's false people from real ones: the cut (`Settings.cut`) hides what lies outside its range or reads no depth, and the lift asks for enough confident joints whose depth is in range and near the torso's. Furniture or a plant inside the far that reads depth is still shown to the model and can be kept as a person, and a surface that reads none is cut from a real person as much as from a chair.
+- **The proper fix:** tell a person from a thing that stands still (a learned background of the room's depth, or a track dropped when no joint ever moves), and measure it on takes (`tools/kinect2_people_take.py`) that include clothes dark in infrared.
+- **Cost while it stays:** a false person can be seen in the pane, take a track number and, while it is the one found in the most frames (`people.first`), be the one the body mask and the joint lanes follow.
 
 ### people-identity-by-nearest-centroid
 
@@ -634,6 +669,13 @@ fix deletes the entry and its pointers.
 - **What it does now:** the band rig's players are voices on the one shape a frame may hold (`world-shape-is-a-singleton`): drums drive its scale, position, speed, faces and tilt, the bass the W turns, the guitar the 3D turns, the vocals the phases, the backing track the copies. Each analyzer keeps the default six bands and every route picks its lane by what that band hears; the group cannot carry an analyzer's band layout or strips (`band.<id>.*` are the meta controller's), so a mic is not tuned to its instrument.
 - **The proper fix:** after several shapes land, one shape per player, each its own state and pose, the rows retargeted from `shape.1.*` to `shape.<n>.*`; an analyzer device's band layout and strips carried by the group that brings it, so a kick's bands sit on the kick.
 - **Cost while it stays:** the players share one body, so a hit from one reads on all of it; a kick's fast lane is the default bass band at 98 Hz, not a band tuned to the drum, and a sustained player's lanes are as slow as the default strips make them.
+
+### sliders-in-older-strips
+
+- **Where:** `hyperspace/paramspec.py:Widget`, `hyperspace/params.py:Param.widget`, and the effect files counted in `tests/contracts/test_no_new_sliders.py`
+- **What it does now:** a continuous param that says nothing is drawn as a slider, and most effect files say nothing, so their strips are rows of sliders in file order.
+- **The proper fix:** each strip gone through by hand (knobs, sections, squares for positions), looked at at the side pane's width, and its count lowered; then a knob where nothing is said, and a `slider` flag for the few that should slide.
+- **Cost while it stays:** the older strips are harder to read and play than the new ones, and a change that copies its neighbour copies a slider.
 
 ### palette-hue-rows-stay-sliders
 
@@ -796,6 +838,13 @@ fix deletes the entry and its pointers.
 - **The proper fix:** keep the walk and `default_name`'s answer while `filewatch.serial("library", …)` stands still, once every write into the tree goes through `Library._sync`, so a write of the app's own is listed at once; read the log's size where it is written. Then `hyperspace probe sample` on the Mac for what is left.
 - **Cost while it stays:** a slow disk or a cloud-synced folder can stretch a frame by the length of a `stat` while the library's list is on screen.
 
+### library-files-read-on-the-frame-thread
+
+- **Where:** `hyperspace/library.py:Library.load`, `read`, `_doc`
+- **What it does now:** a load, and any read of a patch file that is new or whose mtime moved, opens and parses the file on the thread that asks, which for the app's commands is the frame thread.
+- **The proper fix:** read and parse on a worker (as `filework.Worker` keeps a stalled disk off the frame), and land the parsed document between frames.
+- **Cost while it stays:** a stalled cloud-synced library (a file not yet downloaded, a drive not answering) freezes the picture until the read returns.
+
 ### stall-log-blind-below-two-seconds
 
 - **Where:** `hyperspace/watchdog.py` (`LIMIT`), `hyperspace/app.py:main`
@@ -887,3 +936,9 @@ fix deletes the entry and its pointers.
 - **The proper fix:** find what in the tree marks the master deck (or take the faders and crossfader for the audible one) and follow it; copy the library again when a title is not found.
 - **Cost while it stays:** through a transition the clock holds the outgoing deck's tempo until it stops; a track imported after linking gives its tempo alone.
 
+### laid-over-stops-at-switch-delay-resize
+
+- **Where:** `hyperspace/graph.py:_Build.laid_over`
+- **What it does now:** it follows a picture to a composite's `over` through effects, cuts and segments only. A scene that gets there through a switch, a delay or a resize clears to the window's ground, and an effect before one of them does not keep see-through.
+- **The proper fix:** follow those three nodes' picture paths too, make the ground each paints when it has no picture see-through where it is laid over, and pin each path in `tests/graph/test_scenes_and_composites.py`.
+- **Cost while it stays:** on an opaque window such a scene covers the whole of the composite's `under`, so the layering looks like a replace.

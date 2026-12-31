@@ -151,6 +151,7 @@ ORDER = [
     "output.apply",                                  # reads last frame's objects
     "mouse.poll",                                    # relative writers, to the base
     "audio.step", "audio.publish",                   # new lanes, and their names
+    "clock.publish",                                 # the clock's, a pulse a beat and one a bar
     "hands.poll",                                    # devices.feed: the hands feed hand
     "bridge.receive", "bridge.publish",              #   …the bridge feeds ext, its labels
     "router.modulate", "reg.apply",                  # the pass (the LFOs step inside it,

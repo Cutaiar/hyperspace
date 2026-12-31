@@ -1,8 +1,7 @@
 """DAW bridge — the analyzer's lanes out as MIDI, external MIDI lanes in.
 
-BLUEPRINT §3.6: the pluggable edge that
-keeps FL Studio (or another Hyperspace, a lighting rig) connectable
-without the core knowing. Off by default; the meta controller's
+The pluggable edge that keeps FL Studio (or another Hyperspace, a
+lighting rig) connectable without the core knowing. Off by default; the meta controller's
 ``bridge`` (``meta.bridge`` in ``machine.json``, `MetaState.device_entries`),
 enabled, opens it. Nothing in the core imports this module — app.py
 attaches it the way it attaches midi.py — and absent it costs nothing.
@@ -62,7 +61,7 @@ Don't open `in` on the bus `out` sends to: IAC echoes, and the lanes
 would come straight back as ext lanes. Use two buses.
 
 There is no MIDI clock out: nothing here derives 24 ppqn ticks from a beat
-source (the DJ Link BPM, start/stop with beat-grid lock).
+source.
 
 **Sinks.** On the device registry the bridge is one device
 with two halves (devices.BridgeDevice): its `receive` stays a source (the

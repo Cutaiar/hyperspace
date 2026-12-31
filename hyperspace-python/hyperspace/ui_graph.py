@@ -2864,8 +2864,8 @@ def _inset(client, dl, origin, avail, deck: str) -> None:
 
 def _place(panel, st: dict, view: graphmodel.View) -> None:
     """Every node where it belongs this frame: the loadable patch's or the meta controller's
-    position, else where it already sits on the canvas, else its place in
-    the flow layout (`laid_out`); set on the canvas
+    position, else where it already sits on the canvas, else the free spot
+    nearest its place in the flow layout (`_settle`); set on the canvas
     only when that differs from what was last set, so a node being dragged
     is left alone. The layout never moves a node that is on the canvas: a
     node dragged away leaves its spot empty (no layout runs on
@@ -2897,10 +2897,11 @@ def _place(panel, st: dict, view: graphmodel.View) -> None:
     applied = st["applied"]
     px, py = panned(st)                        # the canvas as the fingers moved it
     in_hand = (st.get("carry") or {}).get("at", {})
+    _settle(st, view, stored, auto, in_hand)
     for n in view.nodes:
         if not drawn_node(st, n):              # an idle node is not on the canvas
             continue
-        xy = stored.get(n.id) or sat.get(n.id) or auto.get(n.id) or (0.0, 0.0)
+        xy = stored.get(n.id) or sat[n.id]
         sat.setdefault(n.id, (float(xy[0]), float(xy[1])))
         xy = in_hand.get(n.id, xy)             # carried: under the pointer
         target = (float(xy[0]) + px, float(xy[1]) + py)
@@ -2908,6 +2909,106 @@ def _place(panel, st: dict, view: graphmodel.View) -> None:
             ed.set_node_position(ed.NodeId(_id(st, "n:" + n.id)), imgui.ImVec2(*target))
             applied[n.id] = target
     _place_groups(panel, st, view, applied, px, py)
+
+
+def _settle(st: dict, view: graphmodel.View, stored: dict, auto: dict, in_hand: dict) -> None:
+    """A place in `st["sat"]` for every node that appeared since the last
+    frame and that no layout map (`stored`) places: where it sat when it was
+    last drawn, else its place in the flow layout (`auto`) — or the nearest
+    spot to that (`ui_graph_layout.nearest_free`) clear of what is drawn. No
+    node already on the canvas moves. A folded group's members are on the
+    canvas as its node (one with no place anywhere, an idle one, has no part
+    in it), and a group that appears whole takes its place as one block.
+    Nothing is searched in a frame where no node appears."""
+    sat, fold = st["sat"], graphmodel.folded(view)
+    on = {n.id: n for n in view.nodes if drawn_node(st, n) or (
+        n.id in fold and any(m.get(n.id) for m in (in_hand, stored, sat, auto)))}
+    was = st.get("on_canvas")
+    was = sat.keys() if was is None else was
+    st["on_canvas"] = frozenset(on)
+    fresh = {nid for nid in on if not stored.get(nid) and not (nid in was and nid in sat)}
+    if not fresh:
+        return
+    at = {nid: in_hand.get(nid) or stored.get(nid) or sat.get(nid) or auto.get(nid) or (0.0, 0.0)
+          for nid in on}
+
+    def size(nid: str) -> tuple[float, float]:
+        h = ui_graph_layout.height(on[nid], st["unfolded"], collapsed(st, nid))
+        if nid in fresh:
+            return NODE_W, h
+        w, drawn = _size(st, nid)
+        return max(NODE_W, w), max(h, drawn)
+
+    def node_box(nid: str) -> ui_graph_layout.Box:
+        (x, y), (w, h) = at[nid], size(nid)
+        return float(x), float(y), x + w, y + h
+
+    def group_box(g, ids: list[str]) -> ui_graph_layout.Box:
+        """`g` as it is drawn with its members `ids`: its region, or its folded node."""
+        if g.open and (area := group_area(st, g, {nid: at[nid] for nid in ids}, size)):
+            return area
+        x, y = (min(float(at[nid][i]) for nid in ids) for i in (0, 1))
+        w, h = _size(st, g.id)
+        return x, y, x + max(NODE_W, w), y + max(ui_graph_layout.folded_height(g), h)
+
+    # what is taken, each box with the group whose region it is: no bar to its own members
+    taken = [(None, node_box(nid)) for nid in on if nid not in fresh and nid not in fold]
+    # what is to be placed: a whole group, or a node; and a folded group's new members
+    blocks: list[tuple[graphmodel.VGroup | None, list[str]]] = []
+    joined: list[tuple[graphmodel.VGroup, list[str], list[str]]] = []
+    alone: dict[str, str | None] = {nid: None for nid in on if nid in fresh}
+    for g in view.groups:
+        ids = [m.id for m in g.members if m.id in on]
+        held = [nid for nid in ids if nid not in fresh]
+        new = [nid for nid in ids if nid in fresh]
+        if held and g.open:
+            taken.append((g.id, group_box(g, held)))
+            alone.update(dict.fromkeys(new, g.id))
+            continue
+        if held and new:
+            joined.append((g, held, new))
+        if held and (not new or any(nid in was for nid in held)):
+            taken.append((g.id, group_box(g, held)))
+        elif new and not held:
+            blocks.append((g, new))
+        for nid in new:
+            alone.pop(nid, None)
+    blocks += [(None, [nid]) for nid in alone]
+
+    # A folded group's node is at its members' top-left, so what joins one that is drawn goes
+    # right of and below that corner. One not drawn yet, some of its members placed by a layout
+    # map, is where they and the others' own places put it, unless something is there.
+    for g, held, new in joined:
+        x0, y0, *_ = group_box(g, held)
+        walls: list[ui_graph_layout.Box] = []
+        x, y, x1, y1 = group_box(g, held + new)
+        if any(nid in was for nid in held) or ui_graph_layout.nearest_free(
+                (x, y), (x1 - x, y1 - y), [b for _, b in taken]) != (x, y):
+            edge, far = ui_graph_layout.CLEAR, 1e7
+            walls = [(-far, -far, x0 - edge, far), (-far, -far, far, y0 - edge)]
+        inside = [node_box(nid) for nid in held]
+        for nid in new:
+            x, y, x1, y1 = node_box(nid)
+            at[nid] = sat[nid] = ui_graph_layout.nearest_free((x, y), (x1 - x, y1 - y), inside + walls)
+            inside.append(node_box(nid))
+        if not any(nid in was for nid in held):
+            taken.append((g.id, group_box(g, held + new)))
+
+    def settle(g, ids: list[str], only_free: bool) -> bool:
+        x0, y0, x1, y1 = group_box(g, ids) if g is not None else node_box(ids[0])
+        own = alone.get(ids[0])
+        x, y = ui_graph_layout.nearest_free(
+            (x0, y0), (x1 - x0, y1 - y0), [b for gid, b in taken if gid is None or gid != own])
+        if only_free and (x, y) != (x0, y0):
+            return False
+        for nid in ids:
+            at[nid] = sat[nid] = (float(at[nid][0]) + x - x0, float(at[nid][1]) + y - y0)
+        taken.append((None, (x, y, x + x1 - x0, y + y1 - y0)))
+        return True
+
+    # those whose own place is free take it before any other looks for one
+    for g, ids in [b for b in blocks if not settle(*b, only_free=True)]:
+        settle(g, ids, only_free=False)
 
 
 def _moved(panel, st: dict, view: graphmodel.View) -> None:
@@ -3074,7 +3175,10 @@ def _canvas(panel, st: dict, view: graphmodel.View, size: imgui.ImVec2,
     lanes = wire_lanes(view, st["pin_xy"], ends) if style in (TRACK, STEP) else {}
     for c, a, b in singles:
         if a in drawn and b in drawn:
-            if style == CURVE or not _wire_points(st, c.id, a, b, boxes, lanes):
+            own = style != CURVE and _wire_points(st, c.id, a, b, boxes, lanes)
+            if c.kind == graphmodel.LISTEN:
+                _dash_stroke(st, c.id, a, b, *_cable(st, c, a, b))
+            elif not own:
                 _cable(st, c, a, b)
             else:
                 _wire_stroke(st, c.id, *_cable(st, c, a, b))
@@ -4336,11 +4440,11 @@ def _size(st: dict, nid: str) -> tuple[float, float]:
             (float(sz.y) if sz.y > 0 else graphmodel.HEAD_H))
 
 
-def group_area(st: dict, g, positions) -> tuple[float, float, float, float] | None:
+def group_area(st: dict, g, positions, size=None) -> tuple[float, float, float, float] | None:
     """An open group's region on the canvas from its members' `positions`
-    (canvas units): their rect, `graphmodel.GAP` round it and the title bar
-    above."""
-    area = graphmodel.region(g.rect(positions, lambda nid: _size(st, nid)))
+    (canvas units) and `size(node id)` → (w, h) (as drawn, by default): their
+    rect, `graphmodel.GAP` round it and the title bar above."""
+    area = graphmodel.region(g.rect(positions, size or (lambda nid: _size(st, nid))))
     if area is None:
         return None
     return (area[0], area[1] - GROUP_BAR, area[2], area[3])
@@ -5737,6 +5841,56 @@ def _wire_pointer(st: dict) -> None:
                             thick.get(wid, WIRE) + WIRE_HALO, 0)
 
 
+DASH, DASH_GAP = 9.0, 6.0   # a listening tag's cable: canvas units on, and off
+
+
+def dashes(curve: list[tuple], on: float = DASH, off: float = DASH_GAP) -> list[list[tuple]]:
+    """`curve` (points) cut into dashes `on` long, `off` apart, along its
+    length, each the points it runs through; the first begins at its start."""
+    out: list[list[tuple]] = []
+    run: list[tuple] = [curve[0]] if curve else []
+    left, lit = on, True
+    for (x0, y0), (x1, y1) in itertools.pairwise(curve):
+        length = math.hypot(x1 - x0, y1 - y0)
+        at = 0.0
+        while length - at > left:
+            at += left
+            p = (x0 + (x1 - x0) * at / length, y0 + (y1 - y0) * at / length)
+            if lit:
+                out.append([*run, p])
+            lit, left = not lit, off if lit else on
+            run = [p]
+        left -= length - at
+        if lit:
+            run.append((x1, y1))
+    if lit and len(run) > 1:
+        out.append(run)
+    return out
+
+
+def _dash_stroke(st: dict, wid: str, a: str, b: str, col: imgui.ImVec4, thick: float) -> None:
+    """Draw wire `wid` from pin `a` to pin `b` dashed, under the nodes: along
+    the page's own points, else the curve the widget lays its (clear) link on.
+    The dashes are kept while the wire lies where it did; whole when zoomed
+    out (`st["far"]`), where they are too small to see."""
+    xy = st["pin_xy"]
+    own = st["curves"].get(wid)
+    if own is None and (a not in xy or b not in xy):
+        return
+    if own is not None:
+        st.setdefault("wire_thick", {})[wid] = thick
+    key = (xy.get(a), xy.get(b), own[len(own) // 2] if own else None, bool(st.get("far")))
+    held = st.setdefault("dash_runs", {}).get(wid)
+    if held is None or held[0] != key:
+        curve = own or ui_graph_layout.bezier(xy[a], xy[b], steps=48)
+        runs = [curve] if st.get("far") else dashes(curve)
+        held = st["dash_runs"][wid] = (key, [[imgui.ImVec2(*p) for p in run] for run in runs])
+    colour = ui.u32(col)
+    with _under_nodes() as dl:
+        for run in held[1]:
+            dl.add_polyline(run, colour, thick, 0)
+
+
 def _wire_stroke(st: dict, wid: str, col: imgui.ImVec4, thick: float) -> None:
     """Draw wire `wid` along its points (`_wire_points`), under the nodes."""
     points = st["curves"].get(wid)
@@ -5860,6 +6014,8 @@ def _cable(st: dict, c: graphmodel.VCable, a: str | None = None,
             # could (`cold`) keeps its colour
             col = imgui.ImVec4(col.x, col.y, col.z, min(col.w, SPOT_ALPHA))
     col, link = _link_colour(st, c.id, col)
+    if c.kind == graphmodel.LISTEN:         # stroked dashed by the page (`_dash_stroke`)
+        link = imgui.ImVec4(col.x, col.y, col.z, WIRE_CLEAR)
     ed.link(ed.LinkId(_id(st, "c:" + c.id)), ed.PinId(_id(st, a or c.src_port)),
             ed.PinId(_id(st, b or c.dst_port)), link, thick)
     return col, thick
@@ -8537,7 +8693,7 @@ def _node_mode_cut(panel, st: dict, view: graphmodel.View, c: graphmodel.VCable)
 
 
 # a delete's handler by the cable's kind
-DELETE = {"route": _value_cut, "setter": _value_cut, "sub": _value_cut,
+DELETE = {"route": _value_cut, graphmodel.LISTEN: _value_cut, "setter": _value_cut, "sub": _value_cut,
           "input": _value_cut, "render": _delete_render_cable,
           graphmodel.NODE_MODE: _node_mode_cut}
 
@@ -8907,7 +9063,8 @@ def _pin_menu(panel, view: graphmodel.View, pin: str, m: ui_menu.Menu) -> None:
 
 def _cable_menu(panel, view: graphmodel.View, c: graphmodel.VCable, at,
                 m: ui_menu.Menu) -> None:
-    """A cable's menu: insert ▸ — a modifier of a kind on a route or a
+    """A cable's menu: on a listening tag's match pin and stop
+    listening, no more; insert ▸ — a modifier of a kind on a route or a
     modifier's input; on a picture cable effects ▸ and every
     other picture node kind (`graphmodel.INSERT_MENU`), made and spliced
     in one undo step, a composite or a switch asked its inlet — the
@@ -8917,6 +9074,11 @@ def _cable_menu(panel, view: graphmodel.View, c: graphmodel.VCable, at,
         role = c.ref[0] if c.ref is not None else None
         if role is not None:
             m.item(f"{role}: leave node mode", lambda: leave_node_mode(panel, role))
+        return
+    if c.kind == graphmodel.LISTEN and c.ref is not None:
+        pid = c.ref.target
+        m.item(ui_routing.PIN_WORDS, lambda: ui_routing.pin(panel, pid))
+        m.item(ui_routing.UNLISTEN_WORDS, lambda: ui_routing.unlisten(panel, pid))
         return
     if c.kind in ("route", "input"):
         with m.sub("insert"):

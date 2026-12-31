@@ -39,8 +39,20 @@ struct HostValue
     }
 };
 
+/** The DAW's playhead at the last audio block, in quarter notes; `at` is this
+    machine's monotonic clock in seconds then, 0 before any. */
+struct Transport
+{
+    double bpm = 0, ppq = 0, bar = 0, at = 0;
+    int num = 4, den = 4;
+    bool playing = false;
+};
+
 struct HostValues
 {
+    juce::SpinLock transportLock; // the audio thread only tries it
+    Transport transport;
+    std::atomic<bool> followTempo { true }; // Hyperspace takes the DAW's tempo
     std::array<HostValue, kSlots> slots;
     HostValue patch; // 0: none; (place + 1) / kPatches
     std::atomic<bool> offline { false }; // the host renders faster or slower than real time
@@ -187,6 +199,7 @@ private:
     int targetPlace() const;
 
     void feedLanes (double now);
+    juce::var transportNow (double now);
     juce::var lanesNow (uint32_t mask, double now);
     const ParamInfo* info (const juce::String& id) const;
     static double seconds() { return juce::Time::getMillisecondCounterHiRes() * 0.001; }
@@ -244,5 +257,6 @@ private:
     std::array<float, kSlots> fedValue {};
     uint32_t fedMask = 0;
     double fedAt = -1e9;
+    double toldAt = 0; // the `at` of the last transport sent
 };
 } // namespace hs

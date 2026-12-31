@@ -131,8 +131,7 @@ changes brightness or volume instead).
 20. The WYSIWYG graph: L169–L172 on the laptop (L171 with the dream
     worker, L169 with the TV for two windows).
 21. Nodes as pictures and the faces: L174, L176 and L178 on the laptop,
-    and L175 on the show Mac. L177's first half, naming the face
-    patterns to keep, is the owner's and can happen any time.
+    and L175 on the show Mac.
 22. Hold the projector: L179 and L180 on the laptop with a second screen
     as the projector, L181 on the show Mac with music, and A48 with the
     APC40 (Part 2).
@@ -223,6 +222,7 @@ libraries gets `@pytest.mark.live` as well.
 | L36 | The right-click menu from labels and meters | 1 | laptop | 68 |
 | L37 | The big desk drawing | 1 | laptop | 69 |
 | L38 | The ROUTING filter | 1 | laptop | 71 |
+| L207 | A param that listens keeps its sound across presets | 1 | laptop, music, the copy | none |
 | L40 | Rename a preset | 1 | laptop, the copy | 87 |
 | L41 | The trash | 1 | laptop, the copy | 53, 88 |
 | L42 | The unsaved dot from a step back | 1 | laptop, the copy | 89 |
@@ -347,7 +347,6 @@ libraries gets `@pytest.mark.live` as well.
 | L174 | Every node shows its picture; the tint switch | 1 | laptop, the copy | 370 |
 | L175 | What the pictures cost; a hidden node stops being made | 1 | the show Mac, the copy | 371, 374 |
 | L176 | Expand and collapse; hover a picture | 1 | laptop, the copy | 372, 373 |
-| L177 | Pick the face patterns to keep; the pattern panel after | 1 | laptop, then the show Mac, music | 375 |
 | L178 | `acid-scene` draws forward | 1 | laptop, a scratch home | 376 |
 | L179 | Hold, then build a new look behind GRAPH | 1 | laptop, a second screen, the copy, music | 377, 378 |
 | L180 | Take and drop | 1 | laptop, a second screen, the copy | 379, 380 |
@@ -412,16 +411,16 @@ libraries gets `@pytest.mark.live` as well.
 | A34 | Learn from a pin, with the desk | 2a | APC40 | 248 |
 | A35 | The APC40 as two boxes, SHIFT latched and released | 2a | APC40, hand camera | 256 |
 | A36 | Whose cable is it; a missing device | 2a | APC40, the copy | 258 |
-| A37 | SEND A turns the pads into the pattern, and back | 2a | APC40, the copy, `plan-31-a1` | 286 |
-| A38 | Yellow over green | 2a | APC40, `plan-31-a1` | 287 |
-| A39 | No flicker at speed | 2a | APC40, `plan-31-a1` | 288 |
-| A40 | The bottom row is the playhead and the length | 2a | APC40, `plan-31-a1` | 289 |
-| A41 | Scene buttons pick and mute a lane | 2a | APC40, `plan-31-a1` | 290 |
-| A42 | A held bank pad across SEND A saves nothing | 2a | APC40, the copy, `plan-31-a1` | 291 |
-| A43 | SHIFT with the pattern up | 2a | APC40, `plan-31-a1` | 292 |
-| A44 | QUANT with the pattern up | 2a | APC40, `plan-31-a1` | 293 |
-| A45 | Switch the desk off and on with the pattern up | 2a | APC40, `plan-31-a1` | 294 |
-| A46 | SEND A after the desk fell back to Generic mode | 2a | APC40, `plan-31-a1` | 295 |
+| A37 | SEND A turns the pads into the pattern, and back | 2a | APC40, the copy | 286 |
+| A38 | Yellow over green | 2a | APC40 | 287 |
+| A39 | No flicker at speed | 2a | APC40 | 288 |
+| A40 | The bottom row is the playhead and the length | 2a | APC40 | 289 |
+| A41 | Scene buttons pick and mute a lane | 2a | APC40 | 290 |
+| A42 | A held bank pad across SEND A saves nothing | 2a | APC40, the copy | 291 |
+| A43 | SHIFT with the pattern up | 2a | APC40 | 292 |
+| A44 | QUANT with the pattern up | 2a | APC40 | 293 |
+| A45 | Switch the desk off and on with the pattern up | 2a | APC40 | 294 |
+| A46 | SEND A after the desk fell back to Generic mode | 2a | APC40 | 295 |
 | A47 | A switch over three channels on a knob, into the faces | 2a | APC40, the copy | 319 |
 | A48 | Hold and take on two desk buttons | 2a | APC40, the copy | 381 |
 | A49 | A patch brings its knob, and a sheet asks when the knob is taken | 2a | APC40, the copy | 397 |
@@ -1254,6 +1253,39 @@ say what Esc, backspace and ⌘Z did.
 scrolls; a typed key also fires its shortcut.
 
 *(check 71)*
+
+#### L207. A param that listens keeps its sound across presets
+
+**Needs:** laptop, music, the copy. Nobody has judged by eye or ear how the
+tempo pulse feels, or whether the depths suit.
+
+**Do:**
+1. With music playing, right-click Brightness → **Listen to ▸ audio: bass**.
+   Right-click another param of the shape → **Listen to ▸ tempo: beat**.
+2. Look at GRAPH, then at ROUTING's **listening** and **inputs** sections.
+   Drag the tempo tag's depth.
+3. Save as a new preset. Load another preset, then the new one again.
+4. In **inputs**, point **bass** at another band. Load the other preset and
+   come back. Set **bass** to auto.
+5. On GRAPH, right-click the dashed cable → **Pin as a route**. Then delete
+   the solid cable it became.
+6. Unplug the interface, or stop its source, while Brightness is moving, and
+   bring it back.
+7. Load the preset on deck 2 and crossfade slowly.
+
+**Right if:** (1) both params move at once, with nothing wired. (2) each
+match is a dashed cable you can tell from a solid one at your usual zoom, in
+every wire style; a drag of the depth does not make the motion jump. (3) the
+params move again as soon as the preset is back. (4) Brightness follows the
+band you pointed at after every load, and the old one after auto. (5) the
+cable turns solid and moves the same; deleting it brings the dashed one back.
+(6) Brightness rests while nothing is heard and picks up where it was, on the
+same band. (7) neither deck's mapping changes during the fade.
+
+**Wrong if:** a preset you did not tag moves differently than before; a
+dashed cable changes source on its own; the beat pulse lands off the beat.
+
+**Changes:** the copy's new preset; ROUTING → **inputs**: set each to auto.
 
 ## On the copy: tidying presets
 
@@ -3708,8 +3740,6 @@ On GRAPH, a node that makes a picture is drawn as that picture: a
 small, live image under its title. The app only makes these images for
 the nodes you can see, so panning or hiding nodes makes them cheaper.
 
-The owner picks which face patterns stay (L177).
-
 #### L174. Every node shows its picture; the tint switch
 
 **Needs:** laptop; the copy.
@@ -3787,33 +3817,6 @@ when nodes go out of sight; a stutter only while the tint is on.
 tooltip appears on the picture.
 
 *(checks 372, 373)*
-
-#### L177. Pick the face patterns to keep; the pattern panel after
-
-**Needs:** laptop, then the show Mac; music (for METER, PULSE and SPEED).
-
-**Do:**
-1. Open `docs/plans/assets/37-faces/sheet.png` and `heart-sheet.png`.
-   Each shows all 17 patterns on a shape, as a show draws them.
-2. Play music on the pattern panel to see the ones that move.
-3. Name the patterns to keep. Then read `migration-map.md`'s "nearest
-   kept" for the ones you drop, and say whether to renumber the patterns
-   or keep the retired numbers (register row 417).
-4. After the build that drops the others, select the faces pattern, load each preset
-   the map says used a dropped pattern, and turn the desk's pattern knob
-   from end to end.
-
-**Right if:**
-- Before the build: you have a list, and the map's replacements read
-  right to you.
-- After it: the pattern panel shows only the kept patterns, each preset that lost its
-  pattern shows the nearest one and says so in its card, and the knob
-  walks only the kept patterns.
-
-**Wrong if:** a dropped pattern still on the pattern panel, a preset on the wrong
-pattern, or white faces.
-
-*(check 375)*
 
 #### L178. `acid-scene` draws forward
 
@@ -5357,7 +5360,7 @@ says otherwise. Run them on the copy.
 
 #### A37. SEND A turns the pads into the pattern, and back (on the copy)
 
-**Needs:** the APC40; the copy; `plan-31-a1`.
+**Needs:** the APC40; the copy.
 
 **Do:** with the party presets on the pads, note the colours of the 24 bank pads,
 SAVE (track 8's clip stop) and scene 1–4. Press SEND A; press a few grid
@@ -5375,7 +5378,7 @@ preset while the grid is up.
 
 #### A38. Yellow over green
 
-**Needs:** the APC40; `plan-31-a1`.
+**Needs:** the APC40.
 
 **Do:** SEND A up, seq-demo running; look from a metre or two.
 
@@ -5388,7 +5391,7 @@ and red (mute lane 2 on screen) from both.
 
 #### A39. No flicker at speed
 
-**Needs:** the APC40; `plan-31-a1`.
+**Needs:** the APC40.
 
 **Do:** turn every step of all five lanes on (on screen); SEND A; tempo
 about 175 with span ½ bar; then span 4 bars.
@@ -5402,7 +5405,7 @@ pad flashes dark between steps.
 
 #### A40. The bottom row is the playhead and the length
 
-**Needs:** the APC40; `plan-31-a1`.
+**Needs:** the APC40.
 
 **Do:** SEND A, running. Watch the clip-stop row; press clip stop 5, then
 clip stop 8; then stop the transport on screen.
@@ -5418,7 +5421,7 @@ save a preset** (off the grid it is SAVE); stopped, the row is dark.
 
 #### A41. Scene buttons pick and mute a lane
 
-**Needs:** the APC40; `plan-31-a1`.
+**Needs:** the APC40.
 
 **Do:** SEND A. Press scene 2; scene 2 again; scene 3; scene 2 again.
 
@@ -5434,7 +5437,7 @@ points, lines, faces and rotate never change.
 
 #### A42. A held bank pad across SEND A saves nothing (on the copy)
 
-**Needs:** the APC40; the copy; `plan-31-a1`.
+**Needs:** the APC40; the copy.
 
 **Do:** grid down. Hold an **empty** bank pad (row 4); while holding,
 press SEND A; keep holding for two seconds; let go.
@@ -5448,7 +5451,7 @@ no pad blinks, the grid is up.
 
 #### A43. SHIFT with the pattern up
 
-**Needs:** the APC40; `plan-31-a1`.
+**Needs:** the APC40.
 
 **Do:** SEND A; press SHIFT (it stays lit); press grid pads, scene
 buttons and clip stops; turn a track knob; press SHIFT again.
@@ -5463,7 +5466,7 @@ with SHIFT off the knobs are the preset's again and the grid still up.
 
 #### A44. QUANT with the pattern up
 
-**Needs:** the APC40; `plan-31-a1`.
+**Needs:** the APC40.
 
 **Do:** SEND A on seq-demo; press QUANT (next preset) a few times; then
 load seq-demo again from the screen.
@@ -5477,7 +5480,7 @@ preset's pattern (most are empty: dark), the drums again on seq-demo.
 
 #### A45. Switch the desk off and on with the pattern up
 
-**Needs:** the APC40; `plan-31-a1`.
+**Needs:** the APC40.
 
 **Do:** SEND A up and running; switch the APC40 off and on (or unplug
 it and plug it back in).
@@ -5493,7 +5496,7 @@ is up, or the grid stays dark.
 
 #### A46. SEND A after the desk fell back to Generic mode
 
-**Needs:** the APC40; `plan-31-a1`.
+**Needs:** the APC40.
 
 **Do:** with the grid **down**, switch the desk off and on while the app
 runs (it may come back in Akai's Generic mode — see SETUP); press SEND A;
@@ -5596,6 +5599,31 @@ device missing**: say whether that is useful or noise.)
 or the hover reads "CC 48 ch1" instead of K1.
 
 *(check 398)*
+
+#### A51. The idle animations on the desk
+
+**Needs:** the APC40; the app closed for steps 1–3; the copy for step 4.
+
+**Do:**
+1. `uv run python tools/idle_lights_demo.py`: each pattern plays; touch the
+   desk to skip to the next.
+2. The same with `--dither`.
+3. `uv run python tools/idle_lights_demo.py --lamp`: each row lights in
+   turn.
+4. In the copy's `machine.json` set `"apc40": {"idle": {"after": 30,
+   "pattern": "all"}}` under `devices` and launch. Leave the desk alone for
+   half a minute, then turn a knob that drives something.
+
+**Right if:** each pattern reads as what its name says, across the clip grid
+and the rows below it; every row's colour is what you expect; in the app the
+animation stops at the touch, the desk's own lights come back, and the
+knob's setting carries on from where it was.
+
+**Wrong if:** a pattern is noise, a light stays lit after the touch, or the
+setting jumps. Say which patterns to keep, and whether `--dither` reads as
+dim or as flicker.
+
+**Changes:** take the `idle` setting back out of `machine.json`.
 
 ## (b) The hand camera
 
@@ -7507,6 +7535,18 @@ Return it says `lost`, then `connected` at the phone's next message.
 *(check 189)*
 
 ---
+
+#### G7. The idle animations on the DDJ-FLX4
+
+**Needs:** the DDJ-FLX4; the app and Rekordbox closed.
+
+**Do:** `uv run python tools/idle_lights_demo.py --lights ddj-flx4`; touch
+the desk to skip to the next pattern. Ctrl-C.
+
+**Right if:** the patterns read as shapes in the desk's one colour, and
+Ctrl-C leaves it dark.
+
+**Wrong if:** they read as random blinking, or a light stays lit.
 
 ## (h) The DAW plugin
 

@@ -154,6 +154,7 @@ private:
     uint32_t drawn = 0;
     SetList setList;
     juce::TextButton add, takeOver;
+    juce::ToggleButton tempo { "Send tempo" };
     std::vector<std::unique_ptr<SlotCell>> cells;
     Picker picker;
     juce::TooltipWindow tips { this, 600 };

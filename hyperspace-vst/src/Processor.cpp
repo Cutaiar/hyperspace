@@ -123,6 +123,37 @@ void Processor::choosePatch (int place)
     engine->loadPatch (place); // the parameter may stand there already, another patch having been loaded on the panel
 }
 
+void Processor::readPlayHead()
+{
+    auto* head = getPlayHead();
+    if (head == nullptr || values.offline.load())
+        return;
+    const auto at = head->getPosition();
+    if (! at.hasValue() || ! at->getBpm().hasValue())
+        return;
+    Transport t;
+    t.at = juce::Time::getMillisecondCounterHiRes() * 0.001;
+    t.bpm = *at->getBpm();
+    t.playing = at->getIsPlaying() && at->getPpqPosition().hasValue();
+    t.ppq = at->getPpqPosition().orFallback (0.0);
+    if (const auto meter = at->getTimeSignature())
+    {
+        t.num = meter->numerator;
+        t.den = meter->denominator;
+    }
+    // with no bar start from the host, bars are counted from the song's start
+    t.bar = at->getPpqPositionOfLastBarStart().orFallback (0.0);
+    const juce::SpinLock::ScopedTryLockType guard (values.transportLock);
+    if (guard.isLocked())
+        values.transport = t;
+}
+
+void Processor::followTempo (bool now)
+{
+    if (values.followTempo.exchange (now) != now)
+        stateChanged();
+}
+
 // ---- the project's state ----
 
 void Processor::getStateInformation (juce::MemoryBlock& out)
@@ -135,6 +166,7 @@ void Processor::getStateInformation (juce::MemoryBlock& out)
     o->setProperty ("version", kStateVersion);
     o->setProperty ("set", engine->patchSet().toVar());
     o->setProperty ("slots", slots);
+    o->setProperty ("tempo", values.followTempo.load());
     o->setProperty ("patch", values.patch.live.load());
     const auto text = juce::JSON::toString (state, true).toStdString();
     out.replaceAll (text.data(), text.size());
@@ -148,6 +180,7 @@ void Processor::setStateInformation (const void* data, int size)
     if (auto* slots = state["slots"].getArray())
         for (int i = 0; i < juce::jmin (kSlots, slots->size()); ++i)
             values.slots[(size_t) i].rest (juce::jlimit (0.0f, 1.0f, (float) (*slots)[i]));
+    values.followTempo.store ((bool) state.getProperty ("tempo", true));
     values.patch.rest (juce::jlimit (0.0f, 1.0f, (float) state["patch"]));
     engine->openProject (PatchSet::fromVar (state["set"]));
     namesChanged();

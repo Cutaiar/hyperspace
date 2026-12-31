@@ -52,7 +52,10 @@ META_GROUP = "metagroup"
 FRAME_VKINDS = ("render", "output", "channel")
 # ``lane`` is a sequencer lane's envelope binding (``seq.<l>.env``,
 # a fixed link the sequencer fires directly — no row), drawn as a cable
-CABLE_KINDS = ("route", "setter", "sub", "input", "render", "lane")
+# ``listen`` is what a param's listening tag matched (`routing.Bindings.heard`:
+# a derived row, `ref`), drawn dashed
+LISTEN = "listen"
+CABLE_KINDS = ("route", "setter", "sub", "input", "render", "lane", LISTEN)
 NODE_MODE = "node_mode"    # a controller's control on a node's param (`nodemode`)
 IN, OUT = "in", "out"
 BASE, MOD, DEPTH = "base", "mod", "depth"

@@ -713,3 +713,32 @@ def test_a_patch_is_taken_out_by_a_second_click_on_its_cross(engine, plugins):
     p.until(lambda v: [n for n, _ in v["places"]] == [0])
     p.do("click", "patches", 40, 10)                         # a click on the name still loads it
     p.until(lambda v: v["current"] == 0 and v["loading"] < 0)
+
+
+def clock_of(e):
+    with e.held() as r:
+        return r.clock.bpm, r.clock.meter_words, r.clock.bar()
+
+
+def until(ok, said, wait: float = 5.0) -> None:
+    end = time.monotonic() + wait
+    while not ok():
+        assert time.monotonic() < end, said()
+        time.sleep(0.01)
+
+
+def test_the_clock_takes_the_daws_tempo_and_bar(engine, plugins):
+    p = plugins(engine.dir)
+    p.live()
+    p.do("block", 93, 8.0, 8.0, 3, 4, "stopped")
+    until(lambda: clock_of(engine)[:2] == (93.0, "3/4"), lambda: clock_of(engine))
+    # playing, a beat and a half into a bar: the clock's bar runs on from there
+    p.do("block", 120, 9.5, 8.0, 4, 4, "playing")
+    began = time.monotonic()
+
+    def off() -> float:
+        bpm, meter, bar = clock_of(engine)
+        want = 1.5 + (time.monotonic() - began) * 2.0
+        return abs((bar - want + 2.0) % 4.0 - 2.0) if (bpm, meter) == (120.0, "4/4") else 99.0
+    until(lambda: off() < 0.25, lambda: clock_of(engine))
+

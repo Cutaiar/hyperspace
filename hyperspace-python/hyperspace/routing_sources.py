@@ -50,6 +50,7 @@ from typing import Any, NamedTuple
 import numpy as np
 
 from . import pointer
+from .modspec import CLOCK_SCHEME
 from .motion import OFF, Motion
 from .pads.models import PAIR_SEP
 
@@ -66,9 +67,9 @@ LANE_SCHEME = "lane"
 # banks' and `modifiers.SCHEME` by tests/host/test_decks.py
 DECK_SCHEMES = frozenset(("lfo", "env", "seq", "mod"))
 
-# the schemes no controller feeds: an analyzer's lanes and a deck's own. A route from one is
+# the schemes no controller feeds: an analyzer's lanes, the clock's and a deck's own. A route from one is
 # no mapping for node mode: it rides on the knob that fills its param
-MODULATOR_SCHEMES = frozenset((LANE_SCHEME, *BUILTIN_LANES)) | DECK_SCHEMES
+MODULATOR_SCHEMES = frozenset((LANE_SCHEME, CLOCK_SCHEME, *BUILTIN_LANES)) | DECK_SCHEMES
 
 MIDI_SCHEMES = ("cc", "note", "pitch")
 # the row kinds the table dispatches itself: the keys

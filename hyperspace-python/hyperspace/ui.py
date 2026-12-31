@@ -1,7 +1,7 @@
 """imgui control surface — every widget is a view onto one registry Param.
 
-Built to be read across a room (ENGINEERING.md, control-surface conventions): black ground, soft rounded
-controls, a rounded sans for words and a semibold mono for numbers, white
+Built to be read across a room (ENGINEERING.md §6): black ground, soft rounded
+controls, a medium-weight sans for words and a semibold mono for numbers, white
 text, red #ff2b2b as the only accent. A fader fills red up to its value so
 where it sits reads at a glance.
 The hint-readout system of the HTML is replaced by native tooltips.
@@ -1188,7 +1188,7 @@ class Panel:
         # GRAPH frames every node in what the pane leaves of the canvas when it opens
         # and on every load (`ui_graph.ask_fit`), never closer than the start zoom
         self.graph_fit = True
-        self.dream_error = ""  # from the engine's launch: why the dream worker is off (SYSTEM, the dream's node)
+        self.dream_error = ""  # from the engine's launch: why the dream worker is off (the banner, SYSTEM)
         self.hot_error = ""    # set by its host every frame: why a hot reload or a guarded step failed
         self.watchdog = None   # the stall log (watchdog.Watchdog), where its host set it
         self.render_watch = None   # the red banner (watchdog.RenderWatch), where its host set it
@@ -1463,8 +1463,9 @@ class Panel:
         LFO / new envelope — and on a param a base subscriber may name,
         **macro ▸** — the meta controller's knobs by label, one already setting it
         checked; a pick is the cable a drag on GRAPH makes
-        (`ui_graph.route_from_menu`). It sits after the Learn items, before
-        Learn sink, and is no Learn: an LFO has no gesture to wait for.
+        (`ui_graph.route_from_menu`). **Listen to ▸** tags the param to follow
+        a kind of source (`ui_routing.listen_menu`). Both sit after the Learn items, before
+        Learn sink; Route from is no Learn: an LFO has no gesture to wait for.
 
         **With players** (the meta controller: the app), the Learn items are one submenu, nested by player and
         dynamically by which controller is routed to which
@@ -1485,6 +1486,7 @@ class Panel:
                     m.item("Any desk", lambda: arm(a.id, "desk"))
                 self._learn_pairs(a, p, m)
             ui_graph.route_from_menu(self, p, m)
+            ui_routing.listen_menu(self, p, m)
             self._learn_sinks(a, p, m)
             return
         if self._desk_target(a):
@@ -1507,6 +1509,7 @@ class Panel:
         # gesture to wait for, so not a Learn; the cable a drag on the graph
         # makes (`ui_graph.route_from_menu`)
         ui_graph.route_from_menu(self, p, m)
+        ui_routing.listen_menu(self, p, m)
         self._learn_sinks(a, p, m)
 
     def _learn_pairs(self, a: ParamView, p: ParamView, m) -> None:
@@ -2502,6 +2505,8 @@ class Panel:
         ui_loadable.keys(self)  # ⌘S, ⌘⇧S, ⌘N
         from . import ui_command
         ui_command.draw(self)   # ⌘K, ⌘P: the command palette, its own popup while it is up
+        from . import ui_actions
+        ui_actions.badge(self)  # while the person's actions are logged
         self.canvas_px = None   # the GRAPH page sets it when it draws (replay.grab reads it)
         self.canvas_free = None  # …and the part of it nothing lies over
         ui_desk.tick(self)      # a picked control lets go by itself (ui_desk.PICK_S)
@@ -3391,7 +3396,7 @@ class Panel:
         if hot:                                 # live: gone once the file is fixed and saved
             out.append(HOT_ERROR.format(error=hot))
         if self.dream_error and not getattr(self, "_dream_waved", False):
-            out.append(self.dream_error)        # dismissible: SYSTEM and the dream's node keep it
+            out.append(self.dream_error)        # dismissible: SYSTEM keeps it
         return out
 
     def dismiss_alerts(self) -> None:

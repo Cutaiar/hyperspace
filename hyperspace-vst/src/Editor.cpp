@@ -614,6 +614,11 @@ Editor::Editor (Processor& p) : AudioProcessorEditor (p), processor (p), setList
         addAndMakeVisible (*b);
     }
     add.onClick = [this] { processor.link().addPatch(); };
+    addAndMakeVisible (tempo);
+    tempo.setComponentID ("tempo");
+    tempo.setColour (juce::ToggleButton::textColourId, colour::words);
+    tempo.setTooltip ("Hyperspace follows the DAW's tempo, and its bar while it plays");
+    tempo.onClick = [this] { processor.followTempo (tempo.getToggleState()); };
     takeOver.setButtonText ("Use this one");
     takeOver.onClick = [this] { processor.link().takeOver(); };
     addChildComponent (picker);
@@ -660,6 +665,7 @@ void Editor::refresh()
     add.setButtonText (view.sameNameInSet && view.current < 0 ? "Update in the set" : "Add this patch");
     add.setVisible (live && view.current < 0 && view.loading < 0 && view.patch.isNotEmpty());
     takeOver.setVisible (view.link == View::Link::idle);
+    tempo.setToggleState (processor.followsTempo(), juce::dontSendNotification);
     repaint();
 }
 
@@ -699,6 +705,7 @@ void Editor::paint (juce::Graphics& g)
                           "The Patch parameter switches between them.",
                           side.withTrimmedTop (8).removeFromTop (100), juce::Justification::topLeft, 6);
     }
+    foot.removeFromRight (110); // the tempo switch
     foot.reduce (14, 0);
     g.setFont (font (12.0f));
     juce::String said = view.words;
@@ -716,7 +723,7 @@ void Editor::resized()
     auto area = getLocalBounds();
     auto head = area.removeFromTop (kHead);
     takeOver.setBounds (head.removeFromRight (124).reduced (10, 11));
-    area.removeFromBottom (kFoot);
+    tempo.setBounds (area.removeFromBottom (kFoot).removeFromRight (110));
     auto side = area.removeFromLeft (kSide).reduced (8, 8);
     side.removeFromTop (20);
     add.setBounds (side.removeFromBottom (28));

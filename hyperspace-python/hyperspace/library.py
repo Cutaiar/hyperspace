@@ -133,7 +133,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from . import filewatch, libraryspec, machinestore, metastore, undo
+from . import filewatch, libraryspec, listening, machinestore, metastore, undo
 from . import patches as patchdoc
 from . import schema as schemawords
 from .graphmodel import LayoutMap
@@ -531,7 +531,7 @@ def next_name(base: str | None, taken: set[str], *, key=None) -> str:
     after a non-empty stem counts on from that number (``TRIP 2`` →
     ``TRIP 3``); any other is its own stem and counting starts at 2
     (``TRIP`` → ``TRIP 2``, ``2001`` → ``2001 2``). With no base the stem
-    is ``PRESET`` and counting starts at 1. `key` is what a candidate is
+    is ``PATCH`` and counting starts at 1. `key` is what a candidate is
     compared by (`slug`; for a loadable patch in a folder the caller's
     `Library._fold` of the qualified name — the one fold)."""
     key = key or slug
@@ -873,6 +873,7 @@ class MetaState:  # DEBT: meta-state-in-an-install-files-shape
         self.osc: dict[str, dict] = {}
         self.midi_out: dict[str, dict] = {}
         self.clouds: dict[str, dict] = {}     # the recorded point clouds by role
+        self.inputs = listening.Inputs()      # the named inputs listening tags match against
         self.active = -1          # the slot last loaded, -1 until one is
         self.bank_error = ""
         self._saved: tuple = ([None] * SLOTS, None)   # bank and startup as on disk
@@ -923,6 +924,7 @@ class MetaState:  # DEBT: meta-state-in-an-install-files-shape
                          if isinstance(v, dict)}
         self.clouds = {str(k): dict(v) for k, v in (meta.get("clouds") or {}).items()
                        if isinstance(v, dict)}
+        self.inputs.put(meta.get("inputs"))
 
     def device_entries(self) -> list[dict[str, Any]]:
         """The meta controller's own devices as the registry's entries: the bridge
@@ -969,7 +971,8 @@ class MetaState:  # DEBT: meta-state-in-an-install-files-shape
                 "bridge": copy.deepcopy(getattr(self, "bridge", {})),
                 "osc": copy.deepcopy(getattr(self, "osc", {})),
                 "midi_out": copy.deepcopy(getattr(self, "midi_out", {})),
-                "clouds": copy.deepcopy(getattr(self, "clouds", {}))}
+                "clouds": copy.deepcopy(getattr(self, "clouds", {})),
+                "inputs": dict(self.inputs.pointed)}
 
     @property
     def stem(self) -> str:
@@ -1246,7 +1249,7 @@ class MetaState:  # DEBT: meta-state-in-an-install-files-shape
 
     def save_slot(self, k: int) -> None:
         """⇧F<k+1>: the live state as the loadable patch slot k names — a new one,
-        ``PRESET <k+1>``, for an empty slot — written over its file (the
+        ``PATCH <k+1>``, for an empty slot — written over its file (the
         old text kept in the trash); the bank with it."""
         loaded_patch = self._loader()
         if not 0 <= k < len(self.bank) or self.lib.reg is None:
@@ -1267,7 +1270,7 @@ class MetaState:  # DEBT: meta-state-in-an-install-files-shape
         self.bank_error = ""
 
     def _fresh_name(self, k: int) -> str:
-        """``PRESET <k+1>``, made unique against every loadable patch there is."""
+        """``PATCH <k+1>``, made unique against every loadable patch there is."""
         taken = ({slug(n) for n in self.lib.list(LOADABLE)}
                  | {slug(n) for n in self.bank if n})
         base = name = f"PATCH {k + 1}"
@@ -1290,7 +1293,7 @@ class MetaState:  # DEBT: meta-state-in-an-install-files-shape
         write, in slot k rather than the next empty one. **A filled slot
         takes the new loadable patch too**: the slot points at it, and the loadable patch
         it named keeps its file, untouched, and stays in the list, unpadded
-        — exactly as "free this pad (keeps the preset)" leaves it. Nothing
+        — as `clear_slot` leaves one. Nothing
         is overwritten and nothing goes to the trash. True when slot k now
         names the new loadable patch; False for a
         slot the bank does not have, or a save that failed, or a bank
