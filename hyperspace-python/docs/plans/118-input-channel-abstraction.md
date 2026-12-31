@@ -27,7 +27,10 @@ rest, the same on one machine and on two. No part of it names a device.
 | `newest` | an unsent frame gives way to a newer one | pictures, depth |
 | `deadline` | in order; a block past its time is dropped | audio |
 
-`sum` matters: a relative encoder under "newest wins" loses turns.
+`sum` matters: a relative encoder under "newest wins" loses turns. What
+travels is the running total, a whole number of steps, and the intake takes the
+difference from the last total it had. A lost message then loses nothing, and
+one sent twice adds nothing.
 
 ## What is called
 
@@ -103,7 +106,9 @@ a stall the engine gets where the knob is, not where it has been.
 **Frames go in 32 KB pieces with a window.** At most 64 KB is unacknowledged, so
 at most that much is ever ahead of a knob on the link. A longer round trip
 needs a larger window (64 KB over 3 ms is 170 Mbit/s): it grows with the
-measured round trip and stops when signals slow down.
+measured round trip and stops when signals slow down. **The window is the
+intake's, one for each network link and shared by every source on it**: windows
+per source would add up ahead of a knob.
 
 **Bandwidth is spent only on what is wanted.** The engine asks for a port at a
 rate and crop, and the source crops before sending. The two Kinect pictures
@@ -119,10 +124,17 @@ that can read it back is on the same machine: tried, not configured.
 
 - **Heartbeats** find a source gone, and what it held is let go: a dropped
   Wi-Fi link never leaves a button stuck.
-- **ZeroMQ reconnects by itself, and can lose messages doing it.** Each
-  connection has an epoch and every signals message a number. On a gap the
-  source sends its whole state (every value, every button held), never a replay
-  of old presses.
+- **ZeroMQ reconnects by itself, and can lose messages doing it.** So every
+  signals message has a number, the intake acknowledges the last it took, and
+  the source keeps what is not acknowledged. After a reconnect it sends that
+  again, in order, with values between events merged; the intake skips numbers
+  it has had. Each event and command lands once. Acknowledgements ride on
+  messages going back anyway, or go alone a few times a second.
+- **Either end restarting** starts a new epoch: the source declares again and
+  sends its state (every value, every total, every button held). The first
+  total of an epoch is where counting starts, not a move.
+- **A command is never lost in silence.** It lands and is answered, or its
+  sender is told it did not.
 - **Time.** Each change carries when it happened. The clock exchange turns that
   into engine time, so tap tempo and audio do not inherit the network's jitter.
 
@@ -171,12 +183,14 @@ queue, CURVE and ROUTER options used here. Two things to know:
 - **Wi-Fi.** TCP holds everything behind a lost packet until it is sent again.
   Low delay is a promise for a cable only. `link` is one module, so a datagram
   link could stand beside ZeroMQ later without changing a source.
-- **Not measured:** macOS, two real machines, round trip and loss, CURVE's cost,
-  compression, the Python call.
+- **Not measured:** macOS, two real machines, round trip and loss, reconnects,
+  several sources sharing a window, CURVE's cost, compression, the Python call.
 
 ## Order
 
-1. `port`, `wire`, `clock`, with tests and no network.
+1. `port`, `wire`, `clock`, with tests and no network: among them, messages lost,
+   repeated and cut off by a restart at every point, with each event landing once
+   and each total exact.
 2. `link` and `intake`, taking over today's endpoint; the panel works as before.
 3. The first source, a MIDI desk: values, sums, events and lights in one device.
 4. Frames and shared memory, for the Kinect. Then audio.
@@ -189,5 +203,6 @@ the show Mac is measured at stage 2, before any device depends on it.
 
 - **A press that arrives late.** After a stall, should a press still fire? A
   scene change landing two seconds late is worse than one that never came. The
-  proposal: a press older than 250 ms is dropped and counted; releases always
-  land. Plan 117 says events are never dropped, so this is the owner's.
+  channel always delivers it, with the time it happened; the proposal is that the
+  intake then drops a press older than 250 ms and counts it, and that releases
+  always land. Plan 117 says events are never dropped, so this is the owner's.
