@@ -1,4 +1,4 @@
-"""The red banner and the footer's dream rate through the control API: the
+"""The red banner and the status line's dream rate through the control API: the
 render watch's lines and whether a dismiss lets any go, the ``dismiss`` verb,
 the dream worker's steps a second, and which rotation planes an analyzer's
 lane drives; each the panel's alone."""

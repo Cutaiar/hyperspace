@@ -132,7 +132,7 @@ def test_a_missing_shared_library_refuses_every_write_and_is_never_created(tmp_p
         with pytest.raises(LibraryError, match="not saved; fix library.path"):
             rig.loaded_patch.save_as("HI FREK 2")
         assert not lib_root.exists()
-        # the bank's slot save reports on the footer, as a full disk does
+        # the bank's slot save reports on the status line, as a full disk does
         rig.lib.meta_state.save_slot(0)
         assert "shared library not found" in (rig.lib.error + rig.lib.warning)
         assert not lib_root.exists()
