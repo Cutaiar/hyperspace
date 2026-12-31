@@ -59,6 +59,45 @@ socket and its `control:` lanes, the `keys` message, `cloud:`, the body and
 people accessors, and detection in the engine. Old signal names go too: saved
 routes are not carried over.
 
+## The transport, measured
+
+`tools/transport_bench.py`: two 640 × 480 pictures at 30 Hz (depth, colour),
+18 channels of audio in 128-frame blocks and 100 events a second, to a
+consumer running a 60 Hz loop. One ten-second run a case, a 4-core Linux VM,
+zenoh 1.10.2, iceoryx2 0.11.0. p99 delay in ms, events unless said.
+
+| One machine | idle | 8 ms of Python a frame | taken once a frame |
+|---|---|---|---|
+| ZeroMQ, a socket a stream | 0.7 | 8.4 | 16.6 |
+| ZeroMQ + shared pictures | 0.6 | 6.1 | 16.1 |
+| Zenoh + shared memory | 0.9 | 6.6 | 24.2 |
+| iceoryx2 | 0.3 | 8.1 | 14.9 |
+
+| TCP on loopback, shaped | 1 Gbit | 300 Mbit (less than the pictures need) |
+|---|---|---|
+| ZeroMQ, a socket a stream | 8.7 | 32 |
+| ZeroMQ, one socket | 11.5 | 502 |
+| Zenoh, its priorities | 10.8 | 98 |
+
+- **Under a busy engine the limit is Python's interpreter lock, not the
+  transport.** With a 0.5 ms switch interval in place of 5, the same p99s are
+  1 to 4 ms. Receiving must happen outside the lock.
+- **One socket is wrong.** On a full link it holds events behind pictures.
+- **Zenoh did not earn its place.** Its priorities, untuned, held events back
+  three times longer than separate ZeroMQ sockets on a full link, and its
+  Python shared memory takes and gives `bytes`, so it copies.
+- **iceoryx2 is the fastest on one machine**, by less than the lock costs, and
+  has no network.
+- **A shared link costs events about 10 ms** even at 1 Gbit, behind a picture
+  already on the wire. Smaller pictures (compression, pieces) would cut it.
+
+So: keep ZeroMQ, a socket for each delivery class, pictures through shared
+memory on one machine, and receive off the frame loop, outside the lock.
+
+Not measured: macOS, two real machines, a receiver outside the lock, the real
+engine's frame (GL calls release the lock, so this load is a hard case),
+compression, clock agreement between machines.
+
 ## The one limit
 
 The engine owns its output windows, so only it can read their mouse, keys and
