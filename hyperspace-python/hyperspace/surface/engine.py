@@ -50,6 +50,7 @@ from ..params import Kind, Param, is_meta_id
 from ..pointer import Pointer
 from ..routing import Binding, is_macro
 from . import (
+    actions,
     analyzers,
     blob,
     cables,
@@ -190,7 +191,7 @@ NOT_KIND = {
 # the verbs that land no undo step on any stack: a panel's batch of these alone
 # leaves the undo focus where it is
 NO_STEP = ("select", "rematch", "disarm", "dismiss", "rename", "retap", "open_band", "save_band_patch", "pick", "surface_editor",
-           "crossfade", "point", "patch_out", "keep_layout", *FILE_VERBS, *SOURCE_VERBS)
+           "crossfade", "point", "patch_out", "keep_layout", "actions", *FILE_VERBS, *SOURCE_VERBS)
 
 
 class Surface:
@@ -1232,7 +1233,7 @@ class Surface:
 
         alone = [x.verb for x in batch.commands
                  if x.verb in (*ALONE, *GRAPH_VERBS, *CABLE_VERBS, *LIBRARY_VERBS,
-                                *PLAYLIST_VERBS, *BANK_VERBS)]
+                                *PLAYLIST_VERBS, *BANK_VERBS, "actions")]
         media_too = [x.verb for x in batch.commands if x.verb in media.BIN_VERBS]
         if media_too and batch.gesture is not None:
             return refused(Refusal(BAD_COMMAND, f"{media_too[0]} lands in no gesture"))
@@ -1298,6 +1299,7 @@ class Surface:
         if batch.phase == "begin" and gesture is not None:
             self.__dict__.setdefault("gestures", {})[(c.id, batch.gesture)] = gesture
         results = []
+        take = self._logged(c, deck, batch)
         try:
             for i, landing in enumerate(landings):
                 try:
@@ -1311,6 +1313,11 @@ class Surface:
                     return self._reply(deck, ok=False, refusal=Refusal(FAILED, words, i),
                                        results=results)
         finally:
+            if take is not None:
+                try:
+                    take.done(failed=len(results) < len(landings))
+                except Exception as e:  # noqa: BLE001 — the log never stops a batch
+                    actions.fail(self, e)
             if not mine:
                 undo.keep_hand(hand)
             for stack in pushed:                    # landed whole: its step is complete
@@ -1320,6 +1327,24 @@ class Surface:
                 gesture.close()
         self._written(c, deck, [x for x, r in zip(batch.commands, results) if "question" not in r])
         return self._reply(deck, results=results)
+
+    def _logged(self, c: Client, deck: Any, batch: Batch) -> Any:
+        """The batch as the action log takes it, before its writes; None with
+        no log running, or nothing of it to log."""
+        rec = actions.of(self)
+        if rec is None:
+            return None
+        try:
+            return rec.take(self, deck, batch, c.role)
+        except Exception as e:  # noqa: BLE001 — the log never stops a batch
+            actions.fail(self, e)
+            return None
+
+    def actions(self, by: Client) -> dict[str, Any] | Refusal:
+        """The action log as it stands (`actions.status`), the person's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the action log")
+        return actions.status(self)
 
     def _push(self, deck: Any, batch: Batch, label: str, stacks: set[str],
               gesture: Hold | None) -> list[Any]:
@@ -1494,6 +1519,8 @@ class Surface:
     def _check(self, c: Client, deck: Any, cmd: Command) -> Landing | Refusal:
         if (why := c.may(cmd.verb)) is not None:
             return why
+        if cmd.verb == "actions":
+            return actions.check(self, deck, cmd)
         if cmd.verb == "select":
             return self._select(c, deck, cmd)
         if cmd.verb == "answer":

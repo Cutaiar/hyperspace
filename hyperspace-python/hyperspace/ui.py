@@ -2520,6 +2520,8 @@ class Panel:
         ui_loadable.keys(self)  # ⌘S, ⌘⇧S, ⌘N
         from . import ui_command
         ui_command.draw(self)   # ⌘K, ⌘P: the command palette, its own popup while it is up
+        from . import ui_actions
+        ui_actions.badge(self)  # while the person's actions are logged
         self.canvas_px = None   # the GRAPH page sets it when it draws (replay.grab reads it)
         self.canvas_free = None  # …and the part of it nothing lies over
         ui_desk.tick(self)      # a picked control lets go by itself (ui_desk.PICK_S)
