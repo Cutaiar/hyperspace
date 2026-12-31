@@ -236,12 +236,16 @@ def test_the_program_is_started_for_each_server_and_never_given_up():
         procs.append(_Proc(len(procs) + 1))
         return procs[-1]
     w = sourcewatch.Watch(spawn=spawn, clock=lambda: t[0])
-    w.start = lambda thread=True, start=w.start: start(thread=False)
+    w.thread = NS(join=lambda timeout: None)         # (the test makes each look itself)
     w.follow(None)
+    w.step()
     assert procs == []
     server = NS(folder="/a")
     w.follow(server)
+    assert procs == [], "the frame thread started it"
+    w.step()
     w.follow(server)
+    w.step()
     assert len(procs) == 1 and cmds[0][1:] == ["-m", "hyperspace.midisource", "--dir", "/a", "--supervised"]
     # a clean end is a crash too, and twenty of them in a row change nothing
     for k in range(20):

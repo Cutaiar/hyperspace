@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import math
 import sys
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -40,9 +41,13 @@ class Watch(panelwatch.Watch):
 
     def follow(self, server: Any) -> None:
         """Once a frame: `server` is the control server now open (`surface.wire.server.Server`), or
-        None. Its program runs while there is one."""
+        None. Its program runs while there is one, started by the watch's own thread: a start on
+        the frame thread would hold its frame, and any signal meant for it."""
         if server is None or server is self.server:
             return
         self.server = server
         self.command = command_for(server.folder)
-        self.restart()
+        self._ask("restart")
+        if self.thread is None:
+            self.thread = threading.Thread(target=self._run, name="source-watch", daemon=True)
+            self.thread.start()
