@@ -24,22 +24,28 @@ a control, then move a knob or button — midi.py's `_learned`).
 
 The routes. Rows are the router's `push` / `position` routes from
 an analyzer's `lane@<id>:i` (and `ext:i` / `hand:<name>` when the bridge / hands feed
-them), two lines each:
+them), each control under its label, two columns:
 
-  [on] source        target ▾        feel   op ▾        ×
-       depth ──────── rest  × scale ▾   ▮▮▮▯▯│ live
-       atk ───── rel ─────          (a feel of the row's own only)
+  [on] source ▾                      ×
+  drives      target ▾
+  amount      ─────────●─────  +0.30
+  feel        [spring]      spring     smooth ▾
+  time        500 ms        bounce     0 %
+  (its shape, and the feel working live)
+  acts as     [push]        rest       0.00 auto
+  scaled by   × 1 ▾         only while no gate ▾
+  live        ▮▮▮▯▯│
 
 The feel chip (motion.py) cycles auto → follow → spring → still: auto is
 the source's own feel (the pad's, for a stick), still is none at all, and
-follow / spring are the row's own, with their knobs on a third line —
-attack and release about rest, or a spring's loadable patch, perceptual duration
-and bounce — and on a fourth, the row's width, its shape and the feel
-working live beside it: the reading and what the feel makes of it
-(ui_feel).
+follow / spring are the row's own, with their knobs — attack and release
+about rest, or a spring's preset, time (its perceptual duration) and
+bounce — and under them the feel's shape and the feel working live beside
+it: the reading and what the feel makes of it (ui_feel). A turn reads no
+feel and draws none of these.
 
 The target is a searchable combo over every modulatable param, grouped
-by registry group; depth is signed — ±1 in norm units for `push` (1 puts
+by registry group; amount is the route's depth, signed — ±1 in norm units for `push` (1 puts
 a lane at the asymptote on the param's end stop), a fraction of the
 throw for `position`; `rest` (push rows only) is the source reading that
 pushes nothing — normally the source's own, what its adapter publishes
@@ -126,7 +132,8 @@ route at `learn.LANE_DEPTH`
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import replace
 from types import SimpleNamespace
 
@@ -153,19 +160,16 @@ NAMING = "routing.preset"  # the head's save as name field (ui_loadable._name_fi
 DEPTH_MOD = 1.0           # ±, the depth slider's throw
 # the op chip cycles push ↔ position, or position ↔ turn from a whole-circle
 # lane (`next_op`); what each one's depth means
-OP_CHIP = {"push": "push", "position": "pos", "turn": "turn"}
+OP_CHIP = {"push": "push", "position": "position", "turn": "turn"}
 NEXT_OP = {"push": "position", "position": "push", "turn": "position"}
 DEPTH_TIP = {"push": " — 1 is the full throw at a lane's asymptote",
              "position": " — a fraction of the target's throw; 1 is all of it",
              "turn": " — of the target's throw per whole turn of the source; 1 is one for one"}
 BAR_W = 56.0
-SRC_W = 84.0             # the source combo: a lane's number and name
-DEPTH_W = 112.0
-REST_W = 44.0            # the push row's rest field
 STALE = "stale"          # after the live bar: the client feeding this lane stopped or went
 STALE_TIP = "The client feeding this lane has stopped sending or gone: the lane holds its last value"
+REST_MIN = 52.0          # a push row's rest field, where its number still reads
 AUTO = "auto"            # the chip that gives a push row its source's rest back
-GATE_W = 62.0            # the pinch-gate combo on line 2
 MACRO_LABEL_W = 22.0     # a knob's number beside it; the section says "macros"
 MACRO_NAME_W = 96.0      # a macro's editable label
 MACRO_SLIDER_MIN = 60.0  # the knob's slider beside the chips, or the chips under it
@@ -182,8 +186,6 @@ POINTER_TIP = ("The routes and the modifiers are edited on the canvas now — dr
 # auto is the source's own feel (Router.feel_of), still turns even that off
 FEEL_CYCLE = (None, "follow", "spring", "off")
 FEEL_CHIP = {None: "auto", "follow": "follow", "spring": "spring", "off": "still"}
-FEEL_W = 112.0           # each of the feel line's two knobs, at most
-SPRING_W = 96.0          # a spring's loadable patch combo before them, at most
 FEEL_PLOT_H = 44.0       # the feel's live plot, the line under them, the row's width
 SMOOTH_PLOT_H = 56.0     # a smooth modifier's, under its params in GRAPH's side pane
 NO_MATCH = "no row matches"
@@ -1129,7 +1131,7 @@ def _param_combo(panel, label: str, current: str | None, width: float,
 
 
 def _row(panel, key: tuple[str, str, str, bool], k: int) -> bool | None:
-    """One route, two lines; returns True when the row asked to be deleted,
+    """One route, laid out as the page's docstring draws it; returns True when the row asked to be deleted,
     None when the routing read has no such route. `key` names the row
     (`graphmodel.row_key`: GRAPH's side pane hands its cable's); what it
     draws is the routing read's (`table_read`). The source combo's list is
@@ -1138,12 +1140,41 @@ def _row(panel, key: tuple[str, str, str, bool], k: int) -> bool | None:
     return None if r is None else _route_row(panel, r, k)
 
 
+@contextmanager
+def _cell(label: str, x: float | None = None) -> Iterator[None]:
+    """One labelled control of a cable's row: `label` over what the body
+    draws, one group. `x` puts it on the last cell's line, `x` px from the
+    left of the row."""
+    if x is not None:
+        imgui.same_line(x)
+    imgui.begin_group()
+    try:
+        # drawn, not an imgui text: that would sit on the last cell's baseline
+        at = imgui.get_cursor_screen_pos()
+        imgui.push_font(ui._FONTS["micro"], ui.FONT_MICRO)
+        imgui.get_window_draw_list().add_text(at, ui.u32(ui.DIM), label)
+        imgui.dummy(imgui.calc_text_size(label))
+        imgui.pop_font()
+        yield
+    finally:
+        imgui.end_group()
+
+
+def _columns() -> tuple[float, float]:
+    """A cable's row in two columns: a column's width, and where the second
+    starts, as `_cell` takes it."""
+    sp = imgui.get_style().item_spacing.x
+    w = max((imgui.get_content_region_avail().x - sp) / 2, 1.0)
+    return w, imgui.get_cursor_pos_x() + w + sp
+
+
 def _route_row(panel, r: dict, k: int) -> bool:
     st = _state(panel)
     read = table_read(panel)
     target = r["target"]
+    sp = imgui.get_style().item_spacing.x
     imgui.push_id(k)
-    # line 1: on · source · target · op · ×
+    # what it joins: on, source, ×, and under them the target
     changed, on = ui.checkbox("##on", r["enabled"])
     if changed:                             # waking a row onto a taken target asks
         edit(panel, Command("enable", target, {**_route_args(r), "on": on}),
@@ -1155,120 +1186,120 @@ def _route_row(panel, r: dict, k: int) -> bool:
     labels = [lb for _, lb in sources]
     cur = r["at_source"] if st.get("sources") is None else next(
         (i for i, (a, _) in enumerate(sources) if a == r["source"]), r["at_source"])
-    imgui.set_next_item_width(SRC_W)
+    imgui.set_next_item_width(-(ui.chip_w("×") + sp))
     if cur < 0 or cur >= len(labels):
         labels, cur = labels + [r["source"]], len(labels)
-    if imgui.begin_combo("##src", labels[cur], imgui.ComboFlags_.no_arrow_button):
+    if imgui.begin_combo("##src", labels[cur]):
         for i, lb in enumerate(labels):
             sel, _ = imgui.selectable(lb, i == cur)
             if sel and i < len(sources):
                 # its subscribers too
                 _move_source(panel, r, sources[i][0])
         imgui.end_combo()
-    imgui.same_line()
-    sp = imgui.get_style().item_spacing.x
-    op_w = ui.chip_w("push")
-    feel_w = ui.chip_w("spring")
-    picked = _param_combo(panel, "##target", target,
-                          -(feel_w + op_w + ui.chip_w("×") + 3 * sp),
-                          lambda: _targets(panel))
-    if picked:                              # onto a taken target: the referee asks
-        _retarget(panel, r, picked)
-    if not r["exists"]:
-        if imgui.is_item_hovered():
-            ui.tooltip(f"{target}: no such param — the row is dormant")
-    elif not r["modulatable"] and imgui.is_item_hovered():
-        ui.tooltip(undriven(target))
-    imgui.same_line()
-    if r["op"] == TURN_OP:                  # a turn reads no feel: nothing to pick
-        imgui.dummy(imgui.ImVec2(feel_w, 0))
-    else:
-        _feel_chip(panel, r, feel_w)
-    imgui.same_line()
-    label = OP_CHIP.get(r["op"], "push")
-    if ui.lit_chip(f"{label}##op", r["op"] != "push", ui.DIM, imgui.ImVec2(op_w, 0)):
-        _tune(panel, r, f"op {target}", to_op=next_op(r["op"], r["wraps"], r["whole_circle"]))
     if imgui.is_item_hovered():
-        ui.tooltip("push: depth × (source − rest) added to the base\n"
-                          "pos:  depth × source is the position across the whole\n"
-                          "      control, along its curve, while the source is live\n"
-                          "turn: the source's change is added to the base and stays;\n"
-                          "      shut the gate, move freely, open it: no jump\n"
-                          "click to switch")
-    ui.flush_right(ui.chip_w("×"))
+        ui.tooltip(f"From {labels[cur]}: what this cable reads")
+    imgui.same_line()
     imgui.push_style_color(imgui.Col_.text, ui.DIM)
     kill = ui.chip("×")
     imgui.pop_style_color()
     if imgui.is_item_hovered():
         ui.tooltip("Delete this route")
-    # line 2: depth · rest · scale · live
-    imgui.dummy(imgui.ImVec2(18, 0))
-    imgui.same_line()
-    changed, v = panel._raw_slider(
-        "depth", r["depth"], -DEPTH_MOD, DEPTH_MOD, "%+.2f",
-        "Depth, signed" + DEPTH_TIP.get(r["op"], DEPTH_TIP["push"]) + "\nctrl-click to type",
-        DEPTH_W)
+    with _cell("drives"):
+        picked = _param_combo(panel, "##target", target, -1, lambda: _targets(panel))
+        hovered = imgui.is_item_hovered()
+    if picked:                              # onto a taken target: the referee asks
+        _retarget(panel, r, picked)
+    if hovered:
+        ui.tooltip(f"{target}: no such param — the row is dormant" if not r["exists"]
+                   else undriven(target) if not r["modulatable"]
+                   else f"{target}: the param this cable moves")
+    if r["dormant"] is not None:
+        imgui.push_style_color(imgui.Col_.text, ui.DIM)
+        imgui.text_wrapped(r["dormant"])
+        imgui.pop_style_color()
+    # how much
+    with _cell("amount"):
+        changed, v = panel._raw_slider(
+            "depth", r["depth"], -DEPTH_MOD, DEPTH_MOD, "%+.2f",
+            "Amount, signed" + DEPTH_TIP.get(r["op"], DEPTH_TIP["push"])
+            + "\nctrl-click to type")
     if changed:
         drag(panel, f"depth.{r['source']}.{target}",
              Command("tune", target, {**_row_args(r), "depth": v}), f"depth {target}")
-    imgui.same_line()
+    # how it travels: a turn reads no feel, so has none to pick
+    if r["op"] != TURN_OP:
+        _feel_cells(panel, r)
+    # how it acts
+    col, x2 = _columns()
+    auto_w = ui.chip_w(AUTO) + sp
+    op_w = col if col - auto_w >= REST_MIN else min(ui.chip_w("position"), col)
+    with _cell("acts as"):
+        label = OP_CHIP.get(r["op"], "push")
+        if ui.lit_chip(f"{label}##op", r["op"] != "push", ui.DIM,
+                       imgui.ImVec2(op_w, imgui.get_frame_height())):
+            _tune(panel, r, f"op {target}", to_op=next_op(r["op"], r["wraps"], r["whole_circle"]))
+        if imgui.is_item_hovered():
+            ui.tooltip("push: amount × (source − rest) added to the base\n"
+                       "position: amount × source is the position across the whole\n"
+                       "      control, along its curve, while the source is live\n"
+                       "turn: the source's change is added to the base and stays;\n"
+                       "      shut the gate, move freely, open it: no jump\n"
+                       "click to switch")
     if r["op"] == "push":
-        auto = r["rest"] is None
-        rest = r["rest_auto"] if auto else float(r["rest"])
-        changed, v = panel._raw_slider(             # the source's own: shown, dimmed
-            "rest", rest, 0.0, 1.0, "%.2f",
-            "Rest — the source reading that pushes nothing"
-            + (" (the source's own)" if auto else " (this row's own)")
-            + "\ndrag to set the row's own; ctrl-click to type", REST_W, dim=auto)
-        if changed:                                 # dragged: the row's own number
-            drag(panel, f"rest.{r['source']}.{target}",
-                 Command("tune", target, {**_row_args(r), "rest": v}), f"rest {target}")
-        imgui.same_line()
-        if not auto:
-            imgui.push_style_color(imgui.Col_.text, ui.DIM)
-            if ui.chip(AUTO):
-                _tune(panel, r, f"rest {target}", rest=None)
-            imgui.pop_style_color()
-            if imgui.is_item_hovered():
-                ui.tooltip("Back to the source's own rest")
-            imgui.same_line()
-    gates = read["gates"]
-    gate_w = GATE_W if gates else 0.0
+        with _cell("rest", x2 - (col - op_w)):
+            _rest(panel, r, 2 * col - op_w)
     for mid in r["scaled"]:                     # read-only: the macro's subscriber
         imgui.text_colored(ui.DIM, f"× {mid}")
         if imgui.is_item_hovered():
             ui.tooltip("A macro's depth subscriber scales this route"
-                              "; edited with the macro, not here")
-        imgui.same_line()
-    scale = _param_combo(panel, "##scale", r["scale"],
-                         -(BAR_W + gate_w + sp * (2 if gate_w else 1)),
-                         lambda: _scales(panel, target), none="× 1")
+                       "; edited with the macro, not here")
+    gates = read["gates"]
+    with _cell("scaled by"):
+        scale = _param_combo(panel, "##scale", r["scale"], col if gates else -1,
+                             lambda: _scales(panel, target), none="× 1")
+        hovered = imgui.is_item_hovered()
     if scale is not False:
         _tune(panel, r, f"scale {target}", scale=scale)
-    if imgui.is_item_hovered():
-        ui.tooltip("A meta controller param whose live value multiplies the depth — "
-                          "an analyzer's drive on the rate routes. Never the "
-                          "row's own target, never a performance param: a macro scales "
-                          "a route through its depth subscriber.")
+    if hovered:
+        ui.tooltip("A meta controller param whose live value multiplies the amount — "
+                   "an analyzer's drive on the rate routes. Never the "
+                   "row's own target, never a performance param: a macro scales "
+                   "a route through its depth subscriber.")
     if gates:
-        imgui.same_line()
-        _gate_combo(panel, r, gates, gate_w)
-    imgui.same_line()
-    _live_bar(panel, r)
-    if r.get("stale"):
-        imgui.same_line()
-        imgui.text_colored(ui.DIM, STALE)
-        if imgui.is_item_hovered():
-            ui.tooltip(STALE_TIP)
-    if r["dormant"] is not None:
-        imgui.dummy(imgui.ImVec2(18, 0))
-        imgui.same_line()
-        imgui.text_colored(ui.DIM, r["dormant"])
-    feel = Motion.from_json(r["feel"])
-    if feel is not None and feel.on:            # lines 3–4: the row's own feel
-        _feel_line(panel, r, feel)
+        with _cell("only while", x2):
+            _gate_combo(panel, r, gates, col)
+    with _cell(f"live · {STALE}" if r.get("stale") else "live"):
+        _live_bar(panel, r)
+    if r.get("stale") and imgui.is_item_hovered():
+        ui.tooltip(STALE_TIP)
     imgui.pop_id()
     return kill
+
+
+def _rest(panel, r: dict, width: float) -> None:
+    """A push row's rest, `width` wide: the source's own dimmed, or the
+    row's with the chip that gives the source's back. The chip's room is
+    kept while it is not drawn, so the slider holds still as a drag off the
+    source's own makes the chip appear."""
+    target, auto = r["target"], r["rest"] is None
+    chip = ui.chip_w(AUTO) + imgui.get_style().item_spacing.x
+    changed, v = panel._raw_slider(
+        "rest", r["rest_auto"] if auto else float(r["rest"]), 0.0, 1.0, "%.2f",
+        "Rest — the source reading that pushes nothing"
+        + (" (the source's own)" if auto else " (this row's own)")
+        + "\ndrag to set the row's own; ctrl-click to type", max(width - chip, 1.0), dim=auto)
+    if changed:                                 # dragged: the row's own number
+        drag(panel, f"rest.{r['source']}.{target}",
+             Command("tune", target, {**_row_args(r), "rest": v}), f"rest {target}")
+    if auto:
+        return
+    imgui.same_line()
+    imgui.push_style_color(imgui.Col_.text, ui.DIM)
+    if ui.chip(AUTO):
+        _tune(panel, r, f"rest {target}", rest=None)
+    imgui.pop_style_color()
+    if imgui.is_item_hovered():
+        ui.tooltip("Back to the source's own rest")
 
 
 def next_op(op: str, wraps: bool, circle: bool) -> str:
@@ -1307,7 +1338,7 @@ def _feel_chip(panel, r: dict, width: float) -> None:
     m = Motion.from_json(r["feel"])
     mode = None if m is None else m.mode
     if ui.lit_chip(f"{FEEL_CHIP.get(mode, 'auto')}##feel", mode in ("follow", "spring"),
-                   ui.DIM, imgui.ImVec2(width, 0)):
+                   ui.DIM, imgui.ImVec2(width, imgui.get_frame_height())):
         _tune(panel, r, f"feel {r['target']}", feel=_feel(next_feel(m)))
     if imgui.is_item_hovered():
         auto = ("the source's own: " + (r["feel_auto"] or "none")
@@ -1323,51 +1354,47 @@ def _feel_chip(panel, r: dict, width: float) -> None:
                           "click to cycle auto, follow, spring, still")
 
 
-def _feel_line(panel, r: dict, m: Motion) -> None:
-    """The row's own feel `m`: its knobs — attack / release, or a spring's
-    loadable patch, perceptual duration and bounce — then, a line of its own the
-    row's width, its shape and the feel working live beside it (ui_feel)."""
+def _feel_cells(panel, r: dict) -> None:
+    """The row's feel: its chip, and for a feel of the row's own (`Motion`)
+    its knobs — attack / release, or a spring's preset, time and bounce —
+    then its shape and the feel working live beside it (ui_feel)."""
     target = r["target"]
-    sp = imgui.get_style().item_spacing.x
-    imgui.dummy(imgui.ImVec2(18, 0))
-    imgui.same_line()
-    avail = imgui.get_content_region_avail().x
+    m = Motion.from_json(r["feel"])
+    col, x2 = _columns()
+    with _cell("feel"):
+        _feel_chip(panel, r, col)
+    if m is None or not m.on:
+        return
     if m.mode == "follow":
-        knobs = (("atk", 0.0, motion.ATK_MAX, 1000.0, "atk %.0f ms", False,
+        knobs = (("atk", "attack", 0.0, motion.ATK_MAX, 1000.0, "%.0f ms", False,
                   "Attack: how long it takes to go 63 % of the way away from rest"),
-                 ("rel", 0.0, motion.REL_MAX, 1000.0, "rel %.0f ms", False,
+                 ("rel", "release", 0.0, motion.REL_MAX, 1000.0, "%.0f ms", False,
                   "Release: how long it takes to go 63 % of the way back toward rest"))
-        knob_w = min(FEEL_W, (avail - sp) / 2)
     else:
-        knobs = (("dur", motion.DUR_MIN, motion.DUR_MAX, 1000.0, "%.0f ms", True,
-                  ("Perceptual duration: how long a move feels — short is tight, "
+        knobs = (("dur", "time", motion.DUR_MIN, motion.DUR_MAX, 1000.0, "%.0f ms", True,
+                  ("Time: how long a move feels — short is tight, "
                    "long is lazy")),
-                 ("bounce", motion.BOUNCE_MIN, motion.BOUNCE_MAX, 100.0, "bounce %.0f %%",
+                 ("bounce", "bounce", motion.BOUNCE_MIN, motion.BOUNCE_MAX, 100.0, "%.0f %%",
                   False, ("Bounce: 0 arrives fastest with no overshoot,\n"
                           "above 0 overshoots and rings, below 0 creeps")))
-        spring_w = min(SPRING_W, avail * 0.3)
-        knob_w = min(FEEL_W, (avail - spring_w - 2 * sp) / 2)
-        picked = ui_feel.spring_picker("##spring", m, spring_w)
+        with _cell("spring", x2):
+            picked = ui_feel.spring_picker("##spring", m, col)
+            if imgui.is_item_hovered():
+                ui.tooltip("A named spring, each drawn as its curve — sets the time and "
+                           "bounce under it; custom once either is moved off one")
         if picked is not None:
             dur, bounce = motion.SPRINGS[picked]
             m = replace(m, dur=dur, bounce=bounce)
             _tune(panel, r, f"feel {target}", feel=_feel(m))
-        if imgui.is_item_hovered():
-            ui.tooltip("A named spring, each drawn as its curve — sets the duration and "
-                       "bounce beside it; custom once either is moved off one")
-        imgui.same_line()
-    for j, (k, lo, hi, unit, fmt, log, tip) in enumerate(knobs):
-        if j:
-            imgui.same_line()
-        changed, v = panel._raw_slider(k, float(getattr(m, k)) * unit, lo * unit, hi * unit, fmt,
-                                       tip + "\nctrl-click to type", knob_w, log)
+    for j, (k, label, lo, hi, unit, fmt, log, tip) in enumerate(knobs):
+        with _cell(label, x2 if j else None):
+            changed, v = panel._raw_slider(k, float(getattr(m, k)) * unit, lo * unit, hi * unit,
+                                           fmt, tip + "\nctrl-click to type", col, log)
         if changed:
             m = replace(m, **{k: min(max(v / unit, lo), hi)})
             drag(panel, f"feel.{k}.{r['source']}.{target}",
                  Command("tune", target, {**_row_args(r), "feel": _feel(m)}),
                  f"feel {target}")
-    imgui.dummy(imgui.ImVec2(18, 0))
-    imgui.same_line()
     trace = ui_feel.sample(panel, ("route", r["source"], target),
                            r["reading"] if r["enabled"] else None, r["felt"])
     ui_feel.draw(m, trace, imgui.get_content_region_avail().x, FEEL_PLOT_H)
@@ -1381,7 +1408,7 @@ def _live_bar(panel, r: dict) -> None:
     h = imgui.get_frame_height()
     pos = imgui.get_cursor_screen_pos()
     dl = imgui.get_window_draw_list()
-    bar_w = max(min(BAR_W, imgui.get_content_region_avail().x), 12.0)   # narrow: what is left
+    bar_w = max(imgui.get_content_region_avail().x, 12.0)
     x0, y0, x1, y1 = pos.x, pos.y + 3, pos.x + bar_w, pos.y + h - 3
     dl.add_rect(imgui.ImVec2(x0, y0), imgui.ImVec2(x1, y1),
                 ui.u32(ui.LINE), 4.0)
