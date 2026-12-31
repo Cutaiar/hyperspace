@@ -22,7 +22,7 @@ from pathlib import Path
 import numpy as np
 import torch
 import torch.nn.functional as F
-from live_style import Live, Small, by_octave, fit, frames, soft, unsteady, wait
+from live_style import Clip, Live, Small, by_octave, empty, soft, unsteady, wait
 from PIL import Image
 
 QUALITY = {"low": (216, 288), "normal": (288, 432), "high": (432, 720)}   # each pass's short side, px
@@ -128,32 +128,30 @@ def main() -> None:
     p.add_argument("--bench", type=int, default=0)
     a = p.parse_args()
     torch.set_flush_denormal(True)                     # tiny numbers slow a CPU many times over
-    base, control = frames(a.base, a.limit), frames(a.control, a.limit)
+    base = Clip(a.base, a.limit)
     h, w = base[0].shape[:2]
+    control = Clip(a.control, a.limit, (w, h))
     knobs = Knobs(**{f.name: getattr(a, f.name) for f in fields(Knobs) if f.name != "freeze"})
     look = TwoPass(Path(a.weights), a.device, a.half, a.quality, h > w)
-    out = Path(a.out)
-    out.mkdir(parents=True, exist_ok=True)
+    out = None if a.bench else empty(Path(a.out))
     n = max(len(base), len(control))
-    ms, outs = [], []
+    ms = []
     for i in range(a.bench or n):
         at = 0 if a.bench else i
         knobs.freeze = 0 < a.freeze <= i
-        b, c = base[at % len(base)], fit(control[at % len(control)], (w, h))
+        b, c = base[at], control[at]                   # read off the clock
         wait(a.device)
         t = time.perf_counter()
         got = look.frame(b, c, knobs)
         wait(a.device)
         ms.append((time.perf_counter() - t) * 1000)
-        if not a.bench:
+        if out:
             Image.fromarray(got).save(out / f"{i:05d}.png")
-            outs.append(got)
     late = sorted(ms[min(5, len(ms) - 1):])            # the first runs compile
     print(f"median {statistics.median(late):.1f} ms, worst {late[-1]:.1f} ms")
-    if len(outs) > 1:
-        bases = [base[i % len(base)] for i in range(n)]
-        print("shimmer", unsteady(outs, bases, bases, -1, 1)["on_shape"],
-              "the base's own", unsteady(bases, bases, bases, -1, 1)["on_shape"])
+    if out and n > 1:
+        print("shimmer", unsteady(Clip(out), base, base, -1, 1, n)["on_shape"],
+              "the base's own", unsteady(base, base, base, -1, 1, n)["on_shape"])
 
 
 if __name__ == "__main__":

@@ -178,7 +178,8 @@ def stats(f: torch.Tensor, w: torch.Tensor | None = None) -> tuple[torch.Tensor,
     w = torch.ones_like(f[:, :1]) if w is None else w
     w = w / (w.sum() + 1e-6)
     mean = (f * w).sum((2, 3), True)
-    return mean, ((f - mean) ** 2 * w).sum((2, 3), True).clamp_min(1e-8).sqrt()
+    var = ((f - mean) ** 2 * w).sum((2, 3), True).float()      # the floor is 0 in 16 bits
+    return mean, var.clamp_min(1e-8).sqrt().to(f.dtype)
 
 
 class Magenta:
@@ -421,8 +422,10 @@ class Live:
             x, y = np.meshgrid(np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32))
             at = np.stack([(x + v[..., 0] + 0.5) * 2 / w - 1, (y + v[..., 1] + 0.5) * 2 / h - 1], -1)
             at = torch.from_numpy(at.astype(np.float32))[None].to(self.device, out.dtype)
-            was = F.grid_sample(self.last, at, align_corners=False)
-            out = self.settle * was + (1 - self.settle) * out
+            was = F.grid_sample(self.last, at, align_corners=False, padding_mode="border")
+            seen = F.grid_sample(torch.ones_like(out[:, :1]), at, align_corners=False)
+            share = self.settle * (seen > 0.999)       # nothing to keep where the edge came into view
+            out = share * was + (1 - share) * out
         self.last, self.last_grey = out, grey
         return out
 
@@ -511,12 +514,31 @@ class Live:
         return (out[0].permute(1, 2, 0) * 255).round().to(torch.uint8).cpu().numpy()
 
 
-def frames(folder: str, limit: int) -> list[np.ndarray]:
-    files = sorted(p for p in Path(folder).iterdir()
-                   if p.suffix.lower() in (".png", ".jpg", ".jpeg"))[: limit or None]
-    if not files:
-        raise SystemExit(f"no pictures in {folder}")
-    return [np.asarray(Image.open(p).convert("RGB")) for p in files]
+class Clip:
+    """A folder of pictures in name order, each read when it is asked for, so a long clip costs no
+    memory. It repeats past its end; `size` crops and resizes each (`fit`)."""
+
+    def __init__(self, folder: str | Path, limit: int = 0, size: tuple[int, int] | None = None):
+        self.files = sorted(p for p in Path(folder).iterdir()
+                            if p.suffix.lower() in (".png", ".jpg", ".jpeg"))[: limit or None]
+        if not self.files:
+            raise SystemExit(f"no pictures in {folder}")
+        self.size = size
+
+    def __len__(self) -> int:
+        return len(self.files)
+
+    def __getitem__(self, i: int) -> np.ndarray:
+        a = np.asarray(Image.open(self.files[i % len(self.files)]).convert("RGB"))
+        return a if self.size is None else fit(a, self.size)
+
+
+def empty(folder: Path) -> Path:
+    """`folder`, made; refused when it holds pictures, whose tail a shorter render would leave."""
+    folder.mkdir(parents=True, exist_ok=True)
+    if any(folder.glob("*.png")):
+        raise SystemExit(f"{folder} holds an earlier render: move it or name another")
+    return folder
 
 
 def fit(a: np.ndarray, size: tuple[int, int]) -> np.ndarray:
@@ -528,27 +550,28 @@ def fit(a: np.ndarray, size: tuple[int, int]) -> np.ndarray:
     return cv2.resize(a[y:y + ch, x:x + cw], size, interpolation=cv2.INTER_AREA)
 
 
-def unsteady(outs: list[np.ndarray], bases: list[np.ndarray], controls: list[np.ndarray],
-             bright: float, close: int) -> dict:
+def unsteady(outs: Clip, bases: Clip, controls: Clip, bright: float, close: int, n: int) -> dict:
     """Mean change a frame (0-255) once the base's own motion is taken out by optical flow, on
-    the control's shape and off it."""
+    the control's shape and off it, over `n` frames."""
     flow = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM)
-    grey = [cv2.cvtColor(b, cv2.COLOR_RGB2GRAY) for b in bases]
-    h, w = grey[0].shape
+    grey, before, lit_before = cv2.cvtColor(bases[0], cv2.COLOR_RGB2GRAY), outs[0], controls[0]
+    h, w = grey.shape
     x, y = np.meshgrid(np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32))
     on, off = [], []
-    for i in range(1, len(outs)):
-        v = flow.calc(grey[i], grey[i - 1], None)
-        last = cv2.remap(outs[i - 1], x + v[..., 0], y + v[..., 1], cv2.INTER_LINEAR,
+    for i in range(1, n):
+        now, out, control = cv2.cvtColor(bases[i], cv2.COLOR_RGB2GRAY), outs[i], controls[i]
+        v = flow.calc(now, grey, None)
+        last = cv2.remap(before, x + v[..., 0], y + v[..., 1], cv2.INTER_LINEAR,
                          borderMode=cv2.BORDER_REPLICATE)
-        d = np.abs(outs[i].astype(float) - last).mean(-1)
-        lit = (np.maximum(controls[i], controls[i - 1]).max(-1) > bright * 255).astype(np.uint8)
+        d = np.abs(out.astype(float) - last).mean(-1)
+        lit = (np.maximum(control, lit_before).max(-1) > bright * 255).astype(np.uint8)
         lit = cv2.morphologyEx(lit, cv2.MORPH_CLOSE, np.ones((4 * close + 1,) * 2, np.uint8))
         lit = cv2.dilate(lit, np.ones((9, 9), np.uint8)) > 0
         if lit.any():
             on.append(d[lit].mean())
         if not lit.all():
             off.append(d[~lit].mean())
+        grey, before, lit_before = now, out, control
     return {"on_shape": round(float(np.mean(on)), 2) if on else None,
             "elsewhere": round(float(np.mean(off)), 2) if off else None}
 
@@ -596,41 +619,38 @@ def main() -> None:
     a = p.parse_args()
     torch.set_flush_denormal(True)                     # tiny numbers slow a CPU many times over
     size = tuple(int(n) for n in a.size.split("x"))
-    base, control = frames(a.base, a.limit), frames(a.control, a.limit)
-    n = max(len(base), len(control))
-    base = [base[i % len(base)] for i in range(n)]
+    base = Clip(a.base, a.limit)
     full = (base[0].shape[1], base[0].shape[0])
-    control = [fit(control[i % len(control)], full) for i in range(n)]
+    control = Clip(a.control, a.limit, full)
+    n = max(len(base), len(control))
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     report = {"size": a.size, "control_scale": a.control_scale, "hold": a.hold, "settle": a.settle, "lit": a.lit, "close": a.close,
               "octaves": a.octaves, "keep": a.keep, "local": a.local, "where": a.where, "press": a.press,
               "device": a.device, "half": a.half, "frames": n}
     if not a.bench:
-        report["base_itself"] = unsteady(base, base, control, a.lit, a.close)
+        report["base_itself"] = unsteady(base, base, control, a.lit, a.close, n)
     rows = []
     for mode in a.modes.split(","):
         if mode not in MODES:
             raise SystemExit(f"no mode {mode!r}: {', '.join(MODES)}")
         live = Live(Path(a.weights), a.device, size, a.control_scale, a.hold, a.half, a.settle,
                     a.lit, a.close, a.octaves, a.keep, a.local, a.where, a.press)
-        outs, ms = [], []
+        ms, to = [], None if a.bench else empty(out / mode)
         for i in range(a.bench or n):
-            b, c = (base[0], control[0]) if a.bench else (base[i], control[i])
+            b, c = (base[0], control[0]) if a.bench else (base[i], control[i])     # read off the clock
             wait(a.device)
             t = time.perf_counter()
             got = live.frame(b, c, mode, a.strength, a.sharp)
             wait(a.device)
             ms.append((time.perf_counter() - t) * 1000)
-            outs.append(got)
+            if to:
+                Image.fromarray(got).save(to / f"{i:05d}.png")
         late = sorted(ms[min(5, len(ms) - 1):])        # the first runs compile
         report[mode] = {"ms_median": round(statistics.median(late), 1), "ms_worst": round(late[-1], 1)}
-        if not a.bench:
-            report[mode] |= unsteady(outs, base, control, a.lit, a.close)
-            (out / mode).mkdir(exist_ok=True)
-            for i, x in enumerate(outs):
-                Image.fromarray(x).save(out / mode / f"{i:05d}.png")
-            rows.append(outs)
+        if to:
+            rows.append(Clip(to))
+            report[mode] |= unsteady(rows[-1], base, control, a.lit, a.close, n)
         print(mode, report[mode], flush=True)
     if rows:
         pick = [0, n // 2, n - 1]
