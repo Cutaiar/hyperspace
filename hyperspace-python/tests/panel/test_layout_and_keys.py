@@ -640,13 +640,36 @@ def test_a_node_that_appears_in_a_group_on_the_canvas_leaves_the_group_there(und
     sat = {"m2": beside, "src": (0.0, 4000.0), "low": (0.0, 5000.0), "out": (0.0, 6000.0)}
     at, auto = settled(view, sat, hide=hide)
     assert {k: at[k] for k in sat} == sat
+    assert apart([(k, *at[k], tall(view)(k)) for k in ("m1", "m2")])
     if open_:
-        assert apart([(k, *at[k], tall(view)(k)) for k in ("m1", "m2")])
         assert at["m1"][0] == auto["m1"][0]                          # just over or under it
         assert abs(at["m1"][1] - auto["m1"][1]) < 2 * tall(view)("m2") + graphview.GAP
     else:
         assert min(at["m1"][0], at["m2"][0]) == sat["m2"][0]
         assert min(at["m1"][1], at["m2"][1]) == sat["m2"][1]
+
+
+def test_a_folded_group_loaded_with_some_positions_saved_stacks_no_members(undrawn):
+    """The saved member keeps its place and the other its own; where another node is there,
+    the group's node keeps to the saved one's corner."""
+    view = grouped_view()
+    auto = ui_graph_layout.layout(view, collapsed=lambda nid: True).nodes
+    saved = {"m2": (auto["m1"][0] + 400.0, auto["m1"][1])}
+    at, _ = settled(view, {}, stored=saved, hide=("m1", "m2"))
+    assert at["m1"] == auto["m1"] and "m2" not in at
+    at, _ = settled(view, {}, stored={**saved, "src": auto["m1"]}, hide=("m1", "m2"))
+    assert at["m1"][0] >= saved["m2"][0] and at["m1"][1] >= saved["m2"][1]
+    assert apart([("m1", *at["m1"], tall(view)("m1")), ("m2", *saved["m2"], tall(view)("m2"))])
+
+
+def test_an_idle_member_has_no_part_in_where_its_folded_group_sits(undrawn):
+    view = grouped_view()
+    idle = graphview.VNode("lfo.1", "lfo", "lfo.1", idle=True)
+    view.nodes.append(idle)
+    view.groups[0].members.append(idle)
+    at, auto = settled(view, {}, hide=("m1", "m2", "lfo.1"))
+    assert "lfo.1" not in auto and "lfo.1" not in at
+    assert at == auto
 
 
 def test_a_node_drawn_again_does_not_cover_what_took_its_place(undrawn):

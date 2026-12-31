@@ -2917,10 +2917,12 @@ def _settle(st: dict, view: graphmodel.View, stored: dict, auto: dict, in_hand: 
     last drawn, else its place in the flow layout (`auto`) — or the nearest
     spot to that (`ui_graph_layout.nearest_free`) clear of what is drawn. No
     node already on the canvas moves. A folded group's members are on the
-    canvas as its node, and a group that appears whole takes its place as
-    one block. Nothing is searched in a frame where no node appears."""
+    canvas as its node (one with no place anywhere, an idle one, has no part
+    in it), and a group that appears whole takes its place as one block.
+    Nothing is searched in a frame where no node appears."""
     sat, fold = st["sat"], graphmodel.folded(view)
-    on = {n.id: n for n in view.nodes if n.id in fold or drawn_node(st, n)}
+    on = {n.id: n for n in view.nodes if drawn_node(st, n) or (
+        n.id in fold and any(m.get(n.id) for m in (in_hand, stored, sat, auto)))}
     was = st.get("on_canvas")
     was = sat.keys() if was is None else was
     st["on_canvas"] = frozenset(on)
@@ -2943,33 +2945,54 @@ def _settle(st: dict, view: graphmodel.View, stored: dict, auto: dict, in_hand: 
 
     def group_box(g, ids: list[str]) -> ui_graph_layout.Box:
         """`g` as it is drawn with its members `ids`: its region, or its folded node."""
-        if g.open:
-            return group_area(st, g, {nid: at[nid] for nid in ids}, size)
+        if g.open and (area := group_area(st, g, {nid: at[nid] for nid in ids}, size)):
+            return area
         x, y = (min(float(at[nid][i]) for nid in ids) for i in (0, 1))
         w, h = _size(st, g.id)
         return x, y, x + max(NODE_W, w), y + max(ui_graph_layout.folded_height(g), h)
 
     # what is taken, each box with the group whose region it is: no bar to its own members
     taken = [(None, node_box(nid)) for nid in on if nid not in fresh and nid not in fold]
-    blocks: list[tuple[graphmodel.VGroup | None, list[str]]] = []     # what is to be placed: a whole group, or a node
-    alone = {nid: None for nid in on if nid in fresh}
+    # what is to be placed: a whole group, or a node; and a folded group's new members
+    blocks: list[tuple[graphmodel.VGroup | None, list[str]]] = []
+    joined: list[tuple[graphmodel.VGroup, list[str], list[str]]] = []
+    alone: dict[str, str | None] = {nid: None for nid in on if nid in fresh}
     for g in view.groups:
         ids = [m.id for m in g.members if m.id in on]
         held = [nid for nid in ids if nid not in fresh]
         new = [nid for nid in ids if nid in fresh]
-        if held:
-            x0, y0, x1, y1 = group_box(g, held)
-            taken.append((g.id, (x0, y0, x1, y1)))
-            if g.open:
-                alone.update(dict.fromkeys(new, g.id))
-                continue
-            for nid in new:                 # the folded node is at its members' top-left: it stays
-                sat[nid] = (max(x0, float(at[nid][0])), max(y0, float(at[nid][1])))
-        elif new:
+        if held and g.open:
+            taken.append((g.id, group_box(g, held)))
+            alone.update(dict.fromkeys(new, g.id))
+            continue
+        if held and new:
+            joined.append((g, held, new))
+        if held and (not new or any(nid in was for nid in held)):
+            taken.append((g.id, group_box(g, held)))
+        elif new and not held:
             blocks.append((g, new))
         for nid in new:
             alone.pop(nid, None)
     blocks += [(None, [nid]) for nid in alone]
+
+    # A folded group's node is at its members' top-left, so what joins one that is drawn goes
+    # right of and below that corner. One not drawn yet, some of its members placed by a layout
+    # map, is where they and the others' own places put it, unless something is there.
+    for g, held, new in joined:
+        x0, y0, *_ = group_box(g, held)
+        walls: list[ui_graph_layout.Box] = []
+        x, y, x1, y1 = group_box(g, held + new)
+        if any(nid in was for nid in held) or ui_graph_layout.nearest_free(
+                (x, y), (x1 - x, y1 - y), [b for _, b in taken]) != (x, y):
+            edge, far = ui_graph_layout.CLEAR, 1e7
+            walls = [(-far, -far, x0 - edge, far), (-far, -far, far, y0 - edge)]
+        inside = [node_box(nid) for nid in held]
+        for nid in new:
+            x, y, x1, y1 = node_box(nid)
+            at[nid] = sat[nid] = ui_graph_layout.nearest_free((x, y), (x1 - x, y1 - y), inside + walls)
+            inside.append(node_box(nid))
+        if not any(nid in was for nid in held):
+            taken.append((g.id, group_box(g, held + new)))
 
     def settle(g, ids: list[str], only_free: bool) -> bool:
         x0, y0, x1, y1 = group_box(g, ids) if g is not None else node_box(ids[0])
