@@ -42,6 +42,7 @@ from typing import Any
 from imgui_bundle import imgui
 
 from . import learnspec, ui, ui_client, ui_routing
+from .modspec import CLOCK_SCHEME
 from .surface import Command
 
 HEIGHT = 36.0           # the row, px
@@ -413,7 +414,7 @@ def _cells(panel, client, cells: list[dict], who: str, used: set[str], own: str 
               held.args[0][1] in used or c["lane"] in used)
 
 
-LANES = {"clock": ("beat", "bar")}      # the clock's lanes, in its feed's order
+LANES = {CLOCK_SCHEME: ("beat", "bar")}      # the clock's lanes, in its feed's order
 
 
 def controllers(panel) -> list[Held]:
