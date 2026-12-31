@@ -153,7 +153,7 @@ def by_octave(out: torch.Tensor, base: torch.Tensor, gains: tuple[float, ...],
     taken out again. `keep` holds the base's own detail, 0 to 1, where `out` has less of that
     size than it: a flat patch of `out` then erases nothing."""
     left, own, got = out - base, base, base
-    unit = base.shape[-2] / 448
+    unit = min(base.shape[-2:]) / 448
     for i, gain in enumerate(gains[:-1]):
         wide = soft(left, 8 * 2**i * unit)
         change = left - wide

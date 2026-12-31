@@ -1,7 +1,7 @@
 # Plan 119: AdaIN, estimated depth, and a depth map from the engine
 
 **Research, nothing built** (2026-12-27). Three questions that follow
-[plan 117](117-style-transfer.md): is AdaIN-style transfer useful here, is monocular depth,
+[plan 120](120-style-transfer.md): is AdaIN-style transfer useful here, is monocular depth,
 and what would it take to have the engine's own depth with every frame.
 
 Marks: **[T]** tested for this plan; **[V]** read in this repo's code; **[O]** read in the paper,
@@ -16,7 +16,7 @@ a CPU with software GL, so no speed here was measured on a target machine.
 | **Estimated depth** | **The base:** a control shape can pass behind and in front of parts of the scene, **in today's engine**, from a baked depth clip (§3) | The control: wrong on wireframes, points and glowing fractals |
 | **Engine depth** | Solid, well-formed objects from a depth ControlNet; relighting, fog, displacement | Colour or face patterns: it holds neither |
 
-**Changes to plan 117's order:**
+**Changes to plan 120's order:**
 
 1. **Add D0, first, beside B0:** bake a depth clip of one base and play it. No engine code (§3).
 2. **S0 keeps the edge T2I-Adapter first and adds a depth ControlNet as its second look,** in
@@ -70,17 +70,17 @@ AdaIN *in place* does that, with more boil and a faint grid.
 | Magenta, 384×216 | 39 | 10–16 | 20–31, 32–51 |
 | AdaIN, 512×288, control at half size | 80 | 20–32 | 40–64, 16–25 |
 | AdaIN, 384×216, the same | 45 | 11–18 | 23–36, 28–44 |
-| AdaIN, 960×540, both full (plan 117's S1) | 376 | 94–150 | 190–300, 3–5 |
+| AdaIN, 960×540, both full (plan 120's S1) | 376 | 94–150 | 190–300, 3–5 |
 
 GMACs are counted [T]; times are estimates [I] from the rates under "Speed" below. "Half" is an assumption, not a reading of a show patch.
 
 - **The risk is the engine's frame, not the network's speed.** macOS gives no public way to put the engine's GPU work
-  first (DECISIONS, "The frame thread") [V], so a 20 ms job can delay a 16.7 ms frame. Plan 117's S1 test of the engine's
+  first (DECISIONS, "The frame thread") [V], so a 20 ms job can delay a 16.7 ms frame. Plan 120's S1 test of the engine's
   p99 decides it.
 - **Try the Neural Engine.** Both networks are nearly all convolutions, which suit it, and Depth Anything's 58 GMAC take 25 ms there
   (§3). At that rate Magenta at 512×288 is about 28 ms with the GPU left alone [I]. Whether Core ML puts these layers there is
   unknown [?].
-- **Against one-step diffusion for live/live:** about 9 fps on the M3 Max with an idle GPU (plan 117). It invents a new object; this
+- **Against one-step diffusion for live/live:** about 9 fps on the M3 Max with an idle GPU (plan 120). It invents a new object; this
   repaints the scene. They are two looks, and only this one can share the Mac.
 
 **Run it on real footage** with [`live_style.py`](assets/119/live_style.py): folders of base and control frames in,
@@ -128,26 +128,21 @@ layout may show: `--where`, `--press` and `--local` put it across the frame, and
 Each setting was moved alone, on one frame of three clips with one patch. "Moves" is how far the picture goes from the one used
 now, as a share of how far that one is from the footage [T]; the range is over the three clips.
 
-**Live: six knobs, agreed by the owner.** Each is one idea, does something at every value and is safe to drive.
+**Live: eight knobs, agreed by the owner.** Each is one idea, does something at every value and is safe to drive.
 
 | Knob | What it does | Moves | Now |
 |---|---|---|---|
-| **Medium** | How much medium features change | 71–109% at 0 | 1 |
-| **Fine** | How much small features change | 71–79% at 0 | 1 |
+| **Medium**, 0 to 1.5 | How much medium features change; past 1.5 it turns to noise | 71–109% at 0 | 1 |
+| **Fine**, 0 to 1.5 | How much small features change | 71–79% at 0 | 1 |
 | **Mark size** | Scales both sizes the control is read at together: small gives thin dense lines, large bold shapes. No added cost | 32–68%, each read alone | 256 and 96 px |
 | **Colour** | The footage's own colour to the control's | 82–89% at 0 | 1 |
+| **Light** | The footage's own light and shade, only its colours changed, to the control's light too | seen on one frame | 1 |
 | **Reach** | Only where the footage has detail, to everywhere | 0–115% with the gate off: nothing on a busy clip, the whole sky on an open one | detail over 0.02 |
 | **Steady** | How much of the last result is kept, moved by the footage's motion. Shimmer 4.6 at 0, 2.7 at 0.5, 2.1 at 0.75; the footage's own is 2.3 | in time | 0.5 |
+| **Freeze** | Keeps the style last read while the footage plays on; the style half of the network then need not run | in time | off |
 
-**Offered after those six; the owner to say.** Tried on one frame each [T]:
-
-| Setting | What it does | Verdict |
-|---|---|---|
-| **Light** | From the footage's own light and shade, only its colours changed, to the control's light too. The other half of Colour | Add: at 0 every leaf and window stays sharp |
-| **Freeze** | Keeps the style read at that moment while the footage plays on; the network's style half need not run | Add; not tried, but it is `hold` at 1 |
-| **Medium and Fine to 1.5** | Past full | Widen the two knobs; 2 gives noise |
-| **Morph** | From one control's style to a second's, a true in-between and not a cross-fade | Later: it needs a second control input, and `aux` is one |
-| **Lean** | The marks take the control's direction, turned by an angle | No: the angle does not set the direction predictably |
+**Tried and left out:** *Morph*, from one control's style to a second's, works and is a true in-between, but needs a second control
+input and `aux` is one; it can come later. *Lean*, the marks taking the control's direction at an angle, does not follow the angle.
 
 **Set up once: Quality**, a choice of drawing sizes. It sets the cost, and it also changes the size of the marks (54–79%), so it is
 chosen before a show and not driven.
@@ -174,7 +169,8 @@ patch); a mask by place (Matte and Cut); colour after (Palette, Curve). The cont
 
 **Not settled:** Mark size was tried on stills with both sizes moved together, not swept live, and no knob was driven by music.
 The two passes and the turned reading are about 90 GMAC a frame, 24–35 ms on the M3 Max alone [I]; reading one turn a frame would
-save about 10 of them. `live_style.py` still draws one pass.
+save about 10 of them. [`two_pass.py`](assets/119/two_pass.py)
+draws the look with these knobs and the quality choice, over folders of frames; it has run on a CPU only.
 
 ### AdaIN itself, on still bases
 
@@ -200,11 +196,11 @@ The base is a photograph, the content; the control is the style [T].
 The last four columns are changes made here, not published methods. They need no training and add
 almost no arithmetic.
 
-### Against plan 117's approaches
+### Against plan 120's approaches
 
 One base, one marble shape turning quickly, five frames 1/12 s apart, seed held. The control itself
 changes by 34 a frame on the shape. *Edge lock* is measured with this plan's own script, so
-compare it within this table only, not with plan 117's [T].
+compare it within this table only, not with plan 120's [T].
 
 | | Edge lock | Colour agreement | Change a frame on the shape | Elsewhere |
 |---|---|---|---|---|
@@ -232,9 +228,9 @@ compare it within this table only, not with plan 117's [T].
 | **MicroAST** | 0.47M parameters, 0.52 s at 4K on an RTX 2080 [O]. The one to try if Magenta is too slow. Not run: its weights are in its GitHub repository, not reachable from this session |
 | **CAP-VSTNet** | Made for steady video, 0.12 s at 1024×512 on an RTX 3090 [O]. Photorealistic: colour only |
 
-### Speed: plan 117's guess
+### Speed: plan 120's guess
 
-Arithmetic counted [T]; milliseconds estimated [I] from plan 117's anchors of 0.11–0.15 ms a GMAC on
+Arithmetic counted [T]; milliseconds estimated [I] from plan 120's anchors of 0.11–0.15 ms a GMAC on
 the RX 6900 XT, and 0.25–0.40 on the M3 Max. The upper figure there is the efficiency implied by the AdaIN paper's
 15 fps at 512² on a Titan X Pascal.
 
@@ -291,7 +287,7 @@ depth picture on channel B, a matte of B, inverted, cutting the scene, and a com
 - **Recorded base:** bake the depth once, with Video Depth Anything on the desktop. Speed does not matter.
 - **Live base:** V2 Small on the Neural Engine, 25 ms, through a worker like the dream's. Frame by
   frame it wavered by 1.6 % of its range in a slow pan over a still photograph [T]; real footage is untested.
-- **Sync:** two channels do not follow each other (plan 117 §5). Pack picture and depth side by side in one
+- **Sync:** two channels do not follow each other (plan 120 §5). Pack picture and depth side by side in one
   file and crop, or wait for channel follow.
 
 ### As a control for diffusion
@@ -306,8 +302,8 @@ One-step SD 1.5 with Hyper-SD from the same base, t = 600, one seed [T].
 - **Edges win on lines and on detail inside a shape.** Depth sees a sponge as a cube.
 - **Estimated depth is nearly as good on solid faces and useless on lines.**
 - **The depth T2I-Adapter is weak:** a pane of glass at best. Depth wants the ControlNet: 7 fps on the
-  M3 Max and 9–12 on the 6900 XT by plan 117's table, against 9 and 11–14 for a T2I-Adapter.
-- Neither carries colour. Plan 117's colour blend is still needed.
+  M3 Max and 9–12 on the 6900 XT by plan 120's table, against 9 and 11–14 for a T2I-Adapter.
+- Neither carries colour. Plan 120's colour blend is still needed.
 
 ## 4. The engine's own depth
 
