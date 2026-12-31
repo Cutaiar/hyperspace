@@ -306,6 +306,7 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "arm": ((), ("want",)),
     "disarm": ((), ()),
     "unbind": ((), ("desk", "routes")),
+    "bind": (("source",), ()),
     "sink": (("port",), ()),
     "map": ((), ()),
     "pick": ((), ("source", "idle")),
@@ -396,7 +397,7 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "patch_in": ((), ("patch", "air")),
 }
 # Learn's verbs (`learns`)
-LEARN_VERBS = ("arm", "disarm", "unbind", "sink", "map", "pick", "complete")
+LEARN_VERBS = ("arm", "disarm", "unbind", "bind", "sink", "map", "pick", "complete")
 # a Kinect's verbs (`kinects`)
 KINECT_VERBS = ("request", "place", "fit", "people")
 # the players' moves (`players`)

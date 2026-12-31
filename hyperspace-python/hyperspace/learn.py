@@ -1007,6 +1007,21 @@ class Learn:
                 self.refuse(f"{pid}: no such param — nothing mapped")
         return landed
 
+    def bind(self, source: str, pid: str, profile=None) -> bool:
+        """Param `pid` takes the control `source`, a desk's or a pad's button,
+        as if a learn armed for it had just heard it: `learn_control`'s row or
+        `learn_pad_button`'s, their refusals, their undo steps. No learn is
+        left armed, whatever was before it. True when it landed."""
+        desk = Binding(source, "").is_midi
+        self.arm(pid, DESK if desk else "pad")
+        landed = self.learn_control(source, profile) if desk else self.learn_pad_button(source)
+        if not landed:
+            said = self.refused
+            self.arm(None)
+            if not said:
+                self.refuse(f"{source} cannot go on {pid} now")
+        return landed
+
     # ---- a gamepad button completes it ----
 
     def learn_pad_button(self, source: str) -> bool:
