@@ -1,0 +1,14 @@
+[package]
+name = "hs_channel"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "The one channel live input enters the engine by"
+
+[lib]
+crate-type = ["rlib"]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1

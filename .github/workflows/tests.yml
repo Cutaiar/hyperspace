@@ -120,6 +120,8 @@ jobs:
         run: cargo test --release --locked --manifest-path hyperspace-python/native/hs_mandel/Cargo.toml
       - name: Body fit
         run: cargo test --release --locked --manifest-path hyperspace-python/native/hs_body/Cargo.toml
+      - name: Input channel
+        run: cargo test --release --locked --manifest-path hyperspace-python/native/hs_channel/Cargo.toml
 
   tests:
     # The check a ruleset on main can require, by this name: green only when
