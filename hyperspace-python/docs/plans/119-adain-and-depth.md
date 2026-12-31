@@ -1,4 +1,4 @@
-# Plan 118: AdaIN, estimated depth, and a depth map from the engine
+# Plan 119: AdaIN, estimated depth, and a depth map from the engine
 
 **Research, nothing built** (2026-12-27). Three questions that follow
 [plan 117](117-style-transfer.md): is AdaIN-style transfer useful here, is monocular depth,
@@ -33,7 +33,7 @@ it is what "aidin" meant. It is judged here first for live/live on the Mac.
 
 ### Live/live on the Mac
 
-![A moving base and control; AdaIN two ways; Magenta's network on the shape and everywhere](assets/118/live.jpg)
+![A moving base and control; AdaIN two ways; Magenta's network on the shape and everywhere](assets/119/live.jpg)
 
 Both pictures move: a generated picture of ferns before the sea with a handheld-like drift, and a turning
 marble shape; 12 frames at 15 a second, 1280×720, the networks at 512×288 [T].
@@ -83,7 +83,7 @@ GMACs are counted [T]; times are estimates [I] from the rates under "Speed" belo
 - **Against one-step diffusion for live/live:** about 9 fps on the M3 Max with an idle GPU (plan 117). It invents a new object; this
   repaints the scene. They are two looks, and only this one can share the Mac.
 
-**Run it on real footage** with [`live_style.py`](assets/118/live_style.py): folders of base and control frames in,
+**Run it on real footage** with [`live_style.py`](assets/119/live_style.py): folders of base and control frames in,
 a folder of frames for each mode, a comparison sheet and a report out. Its head names the three weight files.
 
 ```sh
@@ -119,7 +119,7 @@ Times are estimates [I] on the same rates. This makes 768×432 worth trying on t
 
 - **Licence:** the Magenta repository is Apache-2.0; its README does not say whether that covers the checkpoint [O].
 
-### Which settings go into the app (proposal; the owner to confirm)
+### Which settings go into the app
 
 The look now draws in **two passes** with the authors' network: a medium one at 512×288 with the control read at 256 px, then a
 fine one at 768×432 over its result with the control read at 96 px. It replaces the single pass above. Nothing in the control's
@@ -128,7 +128,7 @@ layout may show: `--where`, `--press` and `--local` put it across the frame, and
 Each setting was moved alone, on one frame of three clips with one patch. "Moves" is how far the picture goes from the one used
 now, as a share of how far that one is from the footage [T]; the range is over the three clips.
 
-**Live: six knobs.** Each is one idea, does something at every value and is safe to drive.
+**Live: six knobs, agreed by the owner.** Each is one idea, does something at every value and is safe to drive.
 
 | Knob | What it does | Moves | Now |
 |---|---|---|---|
@@ -138,6 +138,16 @@ now, as a share of how far that one is from the footage [T]; the range is over t
 | **Colour** | The footage's own colour to the control's | 82–89% at 0 | 1 |
 | **Reach** | Only where the footage has detail, to everywhere | 0–115% with the gate off: nothing on a busy clip, the whole sky on an open one | detail over 0.02 |
 | **Steady** | How much of the last result is kept, moved by the footage's motion. Shimmer 4.6 at 0, 2.7 at 0.5, 2.1 at 0.75; the footage's own is 2.3 | in time | 0.5 |
+
+**Offered after those six; the owner to say.** Tried on one frame each [T]:
+
+| Setting | What it does | Verdict |
+|---|---|---|
+| **Light** | From the footage's own light and shade, only its colours changed, to the control's light too. The other half of Colour | Add: at 0 every leaf and window stays sharp |
+| **Freeze** | Keeps the style read at that moment while the footage plays on; the network's style half need not run | Add; not tried, but it is `hold` at 1 |
+| **Medium and Fine to 1.5** | Past full | Widen the two knobs; 2 gives noise |
+| **Morph** | From one control's style to a second's, a true in-between and not a cross-fade | Later: it needs a second control input, and `aux` is one |
+| **Lean** | The marks take the control's direction, turned by an angle | No: the angle does not set the direction predictably |
 
 **Set up once: Quality**, a choice of drawing sizes. It sets the cost, and it also changes the size of the marks (54–79%), so it is
 chosen before a show and not driven.
@@ -173,7 +183,7 @@ is shifted and scaled to the mean and spread of the same channel in the *style*,
 draws the result [O]. A mean and a spread over the whole picture hold no positions, so the style
 picture's shape cannot come through.
 
-![Control; AdaIN as published; then four ways of measuring and applying it](assets/118/adain.jpg)
+![Control; AdaIN as published; then four ways of measuring and applying it](assets/119/adain.jpg)
 
 The base is a photograph, the content; the control is the style [T].
 
@@ -271,7 +281,7 @@ row of the picture in §4). **Never estimate the control's depth: the engine kno
 
 ### On the base
 
-![Base; its depth; the trefoil at three settings of one matte knob](assets/118/base-depth.jpg)
+![Base; its depth; the trefoil at three settings of one matte knob](assets/119/base-depth.jpg)
 
 **The three pictures on the right were drawn by the unmodified engine** [T]: the base on channel A, its
 depth picture on channel B, a matte of B, inverted, cutting the scene, and a composite over A. The matte's
@@ -286,7 +296,7 @@ depth picture on channel B, a matte of B, inverted, cutting the scene, and a com
 
 ### As a control for diffusion
 
-![Control, two depths, and five one-step results](assets/118/depth-control.jpg)
+![Control, two depths, and five one-step results](assets/119/depth-control.jpg)
 
 One-step SD 1.5 with Hyper-SD from the same base, t = 600, one seed [T].
 
@@ -307,7 +317,7 @@ One-step SD 1.5 with Hyper-SD from the same base, t = 600, one seed [T].
 (`graph.wire_error`) [T]. The scene always keeps a depth buffer (`render.SceneTarget`). A readable copy is made on
 first ask in a frame (`Scene.depth` → `SceneTarget.depth_texture`), and only a composite asks [V].
 
-![The picture, today's depth, a prototype with faces drawn solid, and an estimate](assets/118/engine-depth.jpg)
+![The picture, today's depth, a prototype with faces drawn solid, and an estimate](assets/119/engine-depth.jpg)
 
 | Draw | Writes depth? |
 |---|---|
@@ -339,7 +349,7 @@ pictures [V], so their depths never meet; a depth picture on an output crossfade
 depth-aware composite over a kaleidoscope is misaligned. The cure exists: an effect's slots share one set of
 knobs, so depth sent through a second slot moves the same way.
 
-![A kaleidoscope, and the depth through its second slot](assets/118/aligned.jpg)
+![A kaleidoscope, and the depth through its second slot](assets/119/aligned.jpg)
 
 The overlap of the two outlines was 0.996 [T].
 
