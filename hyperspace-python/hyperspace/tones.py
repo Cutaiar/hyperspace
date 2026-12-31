@@ -51,7 +51,9 @@ def window(rate: float) -> int:
 
 def pitch(x: np.ndarray, rate: float) -> tuple[float, float]:
     """(Hz, clarity 0..1) of the samples `x`; (0, 0) when no lag in range is
-    a dip. Clarity is 1 for a window that repeats exactly."""
+    a dip, or when the period is shorter than the range's: the window repeats
+    at every multiple of its period, so a sound over `F_HI` would else be
+    heard octaves down. Clarity is 1 for a window that repeats exactly."""
     top = min(int(rate / F_LO) + 2, len(x) // 2)
     n = len(x) - top                                  # samples compared at every lag
     size = 1 << (len(x) + n - 1).bit_length()
@@ -64,11 +66,12 @@ def pitch(x: np.ndarray, rate: float) -> tuple[float, float]:
     d = np.ones(top)
     d[1:] = diff[1:] * np.arange(1, top) / np.maximum(total, 1e-300)
     lo = max(2, int(rate / F_HI))
-    mid = d[lo : top - 1]
-    dips = np.nonzero((mid <= d[lo - 1 : top - 2]) & (mid < d[lo + 1 : top]))[0] + lo
-    if not len(dips):
-        return 0.0, 0.0
+    mid = d[2 : top - 1]
+    dips = np.nonzero((mid <= d[1 : top - 2]) & (mid < d[3 : top]))[0] + 2
     deep = dips[d[dips] <= DIP]
+    dips = dips[dips >= lo]
+    if not len(dips) or (len(deep) and deep[0] < lo):
+        return 0.0, 0.0
     k = int(deep[0]) if len(deep) else int(dips[np.argmin(d[dips])])
     a, b, c = float(d[k - 1]), float(d[k]), float(d[k + 1])
     curve = a - 2.0 * b + c

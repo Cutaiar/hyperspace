@@ -57,7 +57,7 @@ def play(eng, bus, x, each=lambda: None) -> None:
         each()
 
 
-@pytest.mark.parametrize("rate", [44_100.0, 48_000.0, 96_000.0])
+@pytest.mark.parametrize("rate", [44_100.0, 48_000.0, 96_000.0, 192_000.0])
 def test_pitch_is_within_a_few_cents_over_the_range_even_with_a_weak_fundamental(rate):
     t = np.arange(tones.window(rate)) / rate
     for note in range(40, 85):
@@ -66,6 +66,27 @@ def test_pitch_is_within_a_few_cents_over_the_range_even_with_a_weak_fundamental
         heard, clear = tones.pitch(x, rate)
         assert 12 * np.log2(heard / hz(note)) == pytest.approx(0, abs=0.1), note
         assert clear > 0.9
+
+
+@pytest.mark.parametrize("rate", [44_100.0, 48_000.0, 192_000.0])
+def test_a_sound_over_the_range_is_no_note_rather_than_one_octaves_down(rate):
+    t = np.arange(tones.window(rate)) / rate
+    for note in range(90, 118):
+        _hz, clear = tones.pitch(np.sin(2 * np.pi * hz(note) * t), rate)
+        assert clear < tones.CLEAR, note
+
+
+def test_a_low_note_is_heard_from_a_high_rate_interface():
+    rate = 192_000.0
+    eng, bus = AudioEngine(), Bus(1, rate)
+    eng.attach_bus("fast", bus)
+    eng.add_analyzer("bass", "fast", [[1, 1.0]])
+    eng.analyzer("bass").notes = True
+    x = 0.3 * np.sin(2 * np.pi * hz(40) * np.arange(int(rate / 2)) / rate)
+    for block in x.reshape(-1, 3200):
+        bus.push(block[:, None])
+        eng.step(DT)
+    assert eng.analyzer("bass").tone.note == 40
 
 
 def test_silence_and_noise_are_no_note():
@@ -221,6 +242,47 @@ def test_a_played_note_reaches_a_param_through_its_own_key():
     reg["mod.1.hold"].set(False)
     play(eng, bus, brass([None]), frame)
     assert router.feeds["mod"][1] == 0.0
+
+
+def test_a_keys_modifier_forgets_its_held_note_when_its_input_changes():
+    eng, bus = engine()
+    eng.add_analyzer("quiet", "scarlett", [[1, 1.0]])
+    for ident in ("horn", "quiet"):
+        eng.analyzer(ident).notes = True
+    reg = build_registry(ViewState(), Control(eng), eng)
+    src = Sources()
+    router = Router(reg, Bindings(), sources=src)
+    router.table.add_modifier("keys", ("tone@horn:pitch",), reg)
+    reg["mod.1.eb"].set(0.9)
+
+    def frame():
+        eng.publish(src)
+        router.modulate(DT)
+    play(eng, bus, brass([63, None]), frame)
+    assert router.feeds["mod"][1] == pytest.approx(0.9)
+    router.table.set_modifier_input("mod.1", 0, "tone@quiet:pitch")
+    play(eng, bus, brass([None]), frame)
+    assert router.feeds["mod"][1] == 0.0
+
+
+def test_a_push_from_the_bend_is_centred_on_in_tune():
+    eng, bus = engine()
+    lst = eng.analyzer("horn")
+    lst.notes = True
+    reg = build_registry(ViewState(), Control(eng), eng)
+    src = Sources()
+    router = Router(reg, Bindings([Binding("tone@horn:bend", "shape.1.bright", "push", 0.5)]), sources=src)
+
+    def pushed(note):
+        play(eng, bus, brass([note]), lambda: eng.publish(src))
+        router.modulate(DT)
+        reg.apply()
+        return reg["shape.1.bright"].eff_norm - reg["shape.1.bright"].norm
+    assert pushed(None) == 0.0
+    assert pushed(63) == pytest.approx(0.0, abs=0.02)
+    lst.notes = False
+    eng.publish(src)
+    assert "tone@horn" not in src.rests
 
 
 def test_following_loudness_scales_the_keys_value_and_silence_is_nothing():

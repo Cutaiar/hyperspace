@@ -42,7 +42,8 @@ from .analyzer import Analyzer
 from .analyzer_pool import Pool
 from .bands import CEIL
 from .tones import LANES as TONE_LANES
-from .tones import NoteTracker
+from .tones import REST as TONE_REST
+from .tones import NoteTracker, window
 
 MIX_IDLE_FRAMES = 6    # frames with no push from the mixer before the mix reads silence
 _SILENCE = np.zeros(FFT_SIZE)    # the analyser's window of nothing (mix mode, no push)
@@ -263,7 +264,7 @@ class Channel:
     once a frame however many analyzers tap it."""
 
     def __init__(self, rate: float):
-        self.an = Analyser(rate)
+        self.an = Analyser(rate, keep=window(rate))     # enough for a note, whatever the rate
         self.quiet = 0.0             # seconds its peak has stayed under SILENT_DB
         self.mag: np.ndarray | None = None     # this frame's smoothed magnitude
         self.spec: np.ndarray | None = None    # this frame's complex spectrum
@@ -732,7 +733,7 @@ class AudioEngine:
         for ch, g in lst.audible(channels):
             c = self.channels[(lst.source, ch)]
             if not c.silent:
-                x = g * c.an._buf if x is None else x + g * c.an._buf
+                x = g * c.an.samples if x is None else x + g * c.an.samples
         lst.tone.step(x, lst.an.sample_rate, dt)
 
     def _hear_audio(self) -> None:
@@ -767,12 +768,14 @@ class AudioEngine:
         """The lanes' names to the shared sources (routing_sources.Sources;
         a router stands in for its own), once a frame like every
         other source (lfo.py's `publish` is the pattern): a lane is
-        named by its band. It publishes no rests — a scheme that says
-        nothing rests at 0 (`Router.rest_of`), which is where a lane idles.
+        named by its band. The band lanes publish no rests — a scheme that
+        says nothing rests at 0 (`Router.rest_of`), which is where they idle.
         Each analyzer device's lanes are fed here as ``lane@<id>`` (out /
         CEIL, None while its source is not there), and one no longer listed
         is fed None once, so its routes let go. One that hears notes feeds
-        ``tone@<id>`` too, its lanes by name (`tones.LANES`)."""
+        ``tone@<id>`` too, its lanes by name (`tones.LANES`), and what each
+        reads with no note (`tones.REST`): a push from ``bend`` is centred on
+        in tune."""
         fed = set()
         for lst in self.listed():
             scheme = f"lane@{lst.id}"
@@ -784,9 +787,11 @@ class AudioEngine:
                 fed.add(scheme)
                 sources.names[scheme] = TONE_NAMES
                 sources.labels[scheme] = list(TONE_LANES)
+                sources.rests[scheme] = list(TONE_REST)
                 sources.feed(scheme, lst.tone.lanes if lst.live else None)
         for scheme in self.__dict__.get("_fed", set()) - fed:
             sources.feed(scheme, None)
             sources.labels.pop(scheme, None)
             sources.names.pop(scheme, None)
+            sources.rests.pop(scheme, None)
         self._fed = fed

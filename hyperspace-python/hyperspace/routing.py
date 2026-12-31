@@ -4031,8 +4031,10 @@ class Router:
             vec[m.n] = math.nan
             return None
         hit = states.get(mid)
-        if hit is None or hit[0] != m.kind:
-            hit = states[mid] = (m.kind, ModState())
+        # a key held through silence is its input's: another input starts afresh
+        what = (m.kind, tuple(m.inputs) if m.kind == "keys" else None)
+        if hit is None or hit[0] != what:
+            hit = states[mid] = (what, ModState())
         out = modifiers.step(m, tuple(reads), hit[1], dt)
         if not math.isfinite(out):
             # a non-finite output (an input that read ±inf): not live, and
