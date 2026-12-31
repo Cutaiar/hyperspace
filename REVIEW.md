@@ -88,6 +88,10 @@ In Claude Code, `/deep-review` runs this review on the current branch
   pane's right edge beside the canvas at `SIDE_MIN` and `SIDE_W` or in the
   narrow band (`tests/panel/test_pane_fit.py::test_every_section_stays_inside_the_pane_at_every_layout`,
   which checks controls, so look at long text as well).
+- **A new control is chosen, and is a knob unless its value says otherwise**
+  (ENGINEERING §6 "Choosing a control"). A new slider, a square of two amounts
+  or an ungrouped list of rows is a finding, and so is a panel change with no
+  picture of the real panel.
 - **Widgets fit their narrowest width.** A widget fits the narrowest place
   it is drawn, such as GRAPH's side pane.
 - **`ui.PAGE_KEYS` is append-only.** A binding's `set` on `ui.page` stores an

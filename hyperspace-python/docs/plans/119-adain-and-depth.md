@@ -147,6 +147,14 @@ input and `aux` is one; it can come later. *Lean*, the marks taking the control'
 **Set up once: Quality**, a choice of drawing sizes. It sets the cost, and it also changes the size of the marks (54–79%), so it is
 chosen before a show and not driven.
 
+**The panel**, drawn by the real side pane from a stand-in effect: knobs two to a row, in three sections.
+
+| Section | Holds | Its word |
+|---|---|---|
+| Look | Mark size, Reach; Medium, Fine; Colour, Light | safe |
+| Time | Steady, a knob; Freeze, a switch | safe |
+| Setup, folded | Quality, a picker | always cuts: it changes the marks |
+
 **Already in the app, so not added:** On and Mix (every effect has them); the control's own colour, contrast, zoom and speed (its
 patch); a mask by place (Matte and Cut); colour after (Palette, Curve). The control goes into the `aux` port effects have.
 
