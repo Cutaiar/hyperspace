@@ -252,7 +252,7 @@ def drop(panel) -> bool:
 
 
 def land(c, held: Held, pid: str, label: str) -> None:
-    """The cell `held` goes on param `pid`, `label` in words, and the footer says what came of it."""
+    """The cell `held` goes on param `pid`, `label` in words, and the status line says what came of it."""
     does = "follows" if held.verb == "drive" else "is on"
 
     def heard(reply) -> None:

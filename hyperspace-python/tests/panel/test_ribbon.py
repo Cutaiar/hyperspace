@@ -9,7 +9,7 @@ from imgui_bundle import imgui
 from support.ui_shell import SHAPE_BODY, frame, rig  # noqa: F401
 from ui_driver import Driver
 
-from hyperspace import ui, ui_client, ui_graph, ui_ribbon
+from hyperspace import ui_client, ui_graph, ui_ribbon
 
 BRIGHT = "shape.1.bright"
 
@@ -86,11 +86,11 @@ def test_esc_or_a_second_click_lets_go_and_a_drop_on_nothing_does_nothing(rig, d
     assert _tags(rig) == [] and not ui_ribbon.holding(rig.panel)
 
 
-def test_the_ribbon_is_one_row_between_the_page_and_the_footer(rig, d):
+def test_the_ribbon_is_the_windows_last_row_and_the_canvas_ends_on_it(rig, d):
     _, y0, _, y1 = d.rect("ribbon.tempo.beat")
-    foot = imgui.get_text_line_height_with_spacing()
-    assert y1 - y0 == ui_ribbon.CELL_H and y1 < 1400 - foot
-    assert ui_ribbon.HEIGHT < 1400 - y0 < ui_ribbon.HEIGHT + 2 * foot + ui.FONT_BASE
+    assert y1 - y0 == ui_ribbon.CELL_H and 1400 - ui_ribbon.HEIGHT < y0 and y1 < 1400
+    (_x, y), (_w, h) = rig.panel.canvas_px[:2]
+    assert y + h == pytest.approx(1400 - ui_ribbon.HEIGHT)
 
 
 def test_analyzers_with_no_room_wait_behind_a_chip_and_the_picked_one_shows_first():

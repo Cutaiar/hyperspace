@@ -1,5 +1,5 @@
 """The OUTPUT page's read and the picture a port shows, picked by name:
-each output's block in words, the outputs the footer names black, what a
+each output's block in words, the outputs the status line names black, what a
 picture combo offers, and ``picture`` landing through the edit layer as one
 undo step on the graph."""
 

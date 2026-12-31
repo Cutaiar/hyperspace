@@ -19,7 +19,7 @@ Mac has displays' rows (``displays``: which display shows what, a window's
 fullscreen being its display's). Every block reads the wired frame the
 GRAPH page edits (`graphview.page_spec`).
 
-`black(surface, by)` is the outputs the footer names on every page: those
+`black(surface, by)` is the outputs the status line names on every page: those
 drawn and black for a reason other than the master dim. Each output's
 reason is kept while what it is made of is the same, so a frame that
 changes nothing costs no words.
@@ -98,7 +98,7 @@ def output_shows(sw, master: float, wiring=None, n: int | None = None,
     it is not): words, no picture. Its window's picture mute (`sw`), with
     master × its own dim. The reasons: "nothing" (the picture muted, or
     nothing wired into it), "dim" (its own dim at 0), "master" (the MASTER
-    fader at black — the footer already says "dim black").
+    fader at black — the status line already says "dim black").
 
     The words read the wires (None is the empty frame, `graph.EMPTY`): the
     picture behind any hands overlay group laid over it (`groups`, its

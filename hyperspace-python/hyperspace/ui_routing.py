@@ -487,7 +487,7 @@ def asked(result: dict | None) -> bool:
 # ---- the prompt: one performer per target, so a second one asks ----
 
 def say_pair(panel, words: str) -> None:
-    """Where every page shows it: the footer's news (`PanelClient.note`)."""
+    """Where every page shows it: the status line's news (`PanelClient.note`)."""
     client = ui_client.of(panel)
     if client is not None and words:
         client.note(words)

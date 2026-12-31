@@ -229,6 +229,7 @@ def _controller(panel, client, held: ui_ribbon.Held) -> None:
         imgui.text_wrapped(NO_PICTURE)
         return
     if room.x < 40.0 or room.y < 40.0:          # still growing
+        imgui.dummy(imgui.ImVec2(0.0, 0.0))     # (imgui wants an item where the cursor was put)
         return
     grid, controls = drawn
     imgui.push_font(ui._FONTS["ui"], GLYPH_PX)

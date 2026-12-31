@@ -209,7 +209,7 @@ def test_a_token_dragged_or_clicked_across_changes_duty_as_one_said_step(rig, tm
     assert players_held(tmp_path) is not None, "it stays: remembered"
     said = _said(r)
     assert said, "the line says it"
-    assert ui_client.of(r.panel).noted == said, "on the footer too, the moment it happens"
+    assert ui_client.of(r.panel).noted == said, "on the status line too, the moment it happens"
     if SAID_DUTY[number]:
         assert said == SAID_DUTY[number]
     assert pushed == [f"player {number} to off air"], "one step to undo"

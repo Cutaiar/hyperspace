@@ -106,7 +106,7 @@ def test_the_output_section_says_what_each_output_shows_and_why_black(rig, monke
     assert black() == [2]
     other.picture = True
     st.master = 0.0
-    assert black() == []                              # the footer's own "dim black"
+    assert black() == []                              # the status line's own "dim black"
     st.master, st.cuts = 1.0, BusCuts(frozenset({bus_wire(2, BUS_PORTS[0])}))
     assert black() == [2]
     st.cuts, st.wiring = BusCuts(), EMPTY             # another patch
@@ -126,7 +126,7 @@ def test_the_output_section_says_what_each_output_shows_and_why_black(rig, monke
     assert outputs.black(api, NS(role="performer")).code == "role"
 
 
-def test_the_footer_names_a_black_output_and_a_dim(rig, monkeypatch):  # noqa: F811
+def test_the_status_line_names_a_black_output_and_a_dim(rig, monkeypatch):  # noqa: F811
     reg = rig.reg
     drawn, _ = _output_page(rig, monkeypatch, "faces")
     assert not any("black" in s for s in drawn)
@@ -137,14 +137,14 @@ def test_the_footer_names_a_black_output_and_a_dim(rig, monkeypatch):  # noqa: F
     reg["output.4.dim"].set(0.0)
     drawn, _ = _output_page(rig, monkeypatch, "faces")
     assert "·  outputs 2, 4 black" in drawn
-    # the master at black: the footer's "dim black" says it; no output is named for it
+    # the master at black: the status line's "dim black" says it; no output is named for it
     reg["output.2.picture"].set(True)
     reg["output.4.dim"].set(1.0)
     reg["output.dim"].set(0.0)
     drawn, _ = _output_page(rig, monkeypatch, "faces")
     assert "·  dim black" in drawn and not any(s.endswith(" black") and "output" in s
                                                 for s in drawn)
-    # the master dim is OUTPUT's first row, and the footer reads `dim NN%` on every page while
+    # the master dim is OUTPUT's first row, and the status line reads `dim NN%` on every page while
     # it is under full and says nothing at full
     reg["output.dim"].set(1.0)
     rows: list[str] = []
@@ -380,7 +380,7 @@ def test_a_missing_device_is_said_on_output_the_graph_head_and_system(rig, monke
     lst.live = True
     rig.router.table.bindings.append(HAND_ROW)
     frame(p, "graph")
-    assert "·  2 devices missing" in texts               # the footer's standing warnings
+    assert "·  2 devices missing" in texts               # the status line's standing warnings
     tiles: list[tuple[str, object]] = []
     monkeypatch.setattr(ui_system, "said", lambda text, col: tiles.append((text, col)))
     frame(p, "system")
@@ -408,8 +408,8 @@ def test_a_missing_device_is_said_on_output_the_graph_head_and_system(rig, monke
     assert ui_graph.window_wants(p) == want
     frame(p, "output")             # its reads in, so the frame recorded draws it once
     texts.clear()
-    said = [f"·  {w}" for w in want]        # the footer's standing warnings, on every view
-    frame(p, "output")             # the focused section says them; the footer has them too
+    said = [f"·  {w}" for w in want]        # the status line's standing warnings, on every view
+    frame(p, "output")             # the focused section says them; the status line has them too
     assert [t for t in texts if t in want] == want
     standing = [text for text, _tip, _click in p._standing()]
     assert standing[-2:] == said
@@ -462,7 +462,7 @@ def test_the_video_sound_line_shows_only_while_true(tmp_path, monkeypatch, on, m
         d.rect("audio.mix")                                  # the toggle stands in every state
 
 
-def test_the_footer_shows_each_library_line_once_per_saying(rig, monkeypatch):  # noqa: F811
+def test_the_status_line_shows_each_library_line_once_per_saying(rig, monkeypatch):  # noqa: F811
     panel, lib, reg = rig.panel, rig.lib, rig.reg
     proj = lib.meta_state
     clock = [1000.0]

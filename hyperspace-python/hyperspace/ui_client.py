@@ -108,9 +108,9 @@ they change over either map the panel tells the engine (``keep_layout``,
 controller's own.
 
 A page's own warning (a dialog that would not open, a
-refusal it was told of) is `warn`'s: the footer shows it, in the warning
+refusal it was told of) is `warn`'s: the status line shows it, in the warning
 colour, as it shows the library's; a page's own news (a player moved) is
-`note`'s, which the footer shows as it shows the library's status.
+`note`'s, which the status line shows as it shows the library's status.
 
 Imports the control API (`surface`) and, of the rest of
 the engine, only the pure leaves `paramspec`'s words (`Kind`, `Widget`, `RAW_STEPS`)
@@ -306,9 +306,9 @@ class PanelClient:
         d.setdefault("_armed", ())              # (the id a Learn is armed on,) once read this frame
         d.setdefault("_playlist", ())           # (the playlist's read,) once read this frame
         d.setdefault("_clock", ())              # (the clock's reading,) once read this frame
-        d.setdefault("warning", "")             # a page's warning (`warn`), the footer's
+        d.setdefault("warning", "")             # a page's warning (`warn`), the status line's
         d.setdefault("warned", 0)               # …counted, so the same words twice show twice
-        d.setdefault("noted", "")               # a page's news (`note`), the footer's
+        d.setdefault("noted", "")               # a page's news (`note`), the status line's
         d.setdefault("noted_n", 0)              # …counted, as the warnings are
         d.setdefault("_seq", ())                # (the sequencer's reading,) once read this frame
         d.setdefault("_desk", ())               # (the desk as its diagram draws it,) …
@@ -573,12 +573,12 @@ class PanelClient:
         return [(k, frozenset(m)) for k, m in got] if isinstance(got, list) else []
 
     def warn(self, words: str) -> None:
-        """A page's warning, for the footer (`ui.Panel._message`)."""
+        """A page's warning, for the status line (`ui.Panel._message`)."""
         self.warning = words
         self.warned += 1
 
     def note(self, words: str) -> None:
-        """A page's news, for the footer (`ui.Panel._message`), not in the warning colour."""
+        """A page's news, for the status line (`ui.Panel._message`), not in the warning colour."""
         self.noted = words
         self.noted_n += 1
 

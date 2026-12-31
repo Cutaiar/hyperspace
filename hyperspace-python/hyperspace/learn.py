@@ -803,7 +803,7 @@ class Learn:
     def said(self, text: str) -> None:
         """What a learn that landed (or was kept) did, for the status lines."""
         self.last, self.refused = text, False
-        self.said_n = getattr(self, "said_n", 0) + 1     # the footer shows each saying once
+        self.said_n = getattr(self, "said_n", 0) + 1     # the status line shows each saying once
 
     def refuse(self, why: str) -> None:
         """A learn that may not land: nothing changes, `last` says why."""

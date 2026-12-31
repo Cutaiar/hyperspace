@@ -120,16 +120,16 @@ SERIES = tuple(_hex4(h) for h in ("#5EC8FF", "#A78BFA", "#F472B6", "#FBBF24", "#
 PIN_AT = CEIL * 0.92
 PIN_HOLD = 0.5
 
-# the panel: GRAPH and its side pane of sections (ui_pane.py), a footer
-FPS_HOLD_S = 0.5  # the footer's frame rate is read this often: slow enough to be a number
-MESSAGE_S = 4.0  # how long the footer's message slot shows a line after it changes
-# one of the footer's standing warnings: its words, its hover, and for one that
+# the panel: GRAPH and its side pane of sections (ui_pane.py), a status line
+FPS_HOLD_S = 0.5  # the status line's frame rate is read this often: slow enough to be a number
+MESSAGE_S = 4.0  # how long the status line's message slot shows a line after it changes
+# one of the status line's standing warnings: its words, its hover, and for one that
 # is a control its imgui id and what a click does
 Standing = tuple[str, str, tuple[str, Callable[[], None]] | None]
-STANDING_SHARE = 0.4  # of the footer's room, what its standing warnings leave the message
-UNDO_VERBS = ("undid", "redid")  # the undo stack's words the footer holds (`undo_words`)
+STANDING_SHARE = 0.4  # of the status line's room, what its standing warnings leave the message
+UNDO_VERBS = ("undid", "redid")  # the undo stack's words the status line holds (`undo_words`)
 HOT_ERROR = "HOT RELOAD  {error} — the last good code keeps running: fix the file and save"
-CANCEL_TIP = "click to cancel"  # the footer's armed-learn line: on it where it fits, and on hover
+CANCEL_TIP = "click to cancel"  # the status line's armed-learn line: on it where it fits, and on hover
 PANEL_W = 540   # beside the left column the panel is never narrower (panel_w)
 COLUMN_MAX = 0.5    # the desk and pad column never takes more of the window than this (panel_w)
 DESK_ASPECT = 4 / 3   # at launch the desk diagram left of the panel is this wide per unit of height
@@ -213,7 +213,7 @@ _FONTS: dict[str, imgui.ImFont | None] = {"ui": None, "micro": None, "num": None
 
 
 def undo_words(status: str) -> str:
-    """An undo stack's status as the footer says it: "undid Brightness 1.20× →
+    """An undo stack's status as the status line says it: "undid Brightness 1.20× →
     0.85×" is "undid: Brightness 1.20× → 0.85×", what was taken back after
     the colon; any other status ("nothing to undo", a refusal) as it is."""
     verb, _, rest = status.partition(" ")
@@ -787,7 +787,7 @@ def corner_dot(colour=RED) -> tuple[float, float, float, float]:
 
 def fit_text(text: str, width: float) -> str:
     """`text`, or its start and an ellipsis when it is wider than `width`
-    pixels in the current font (the footer's message beside the loaded patch's name)."""
+    pixels in the current font (the status line's message beside the loaded patch's name)."""
     if imgui.calc_text_size(text).x <= width:
         return text
     lo, hi = 0, len(text)
@@ -1598,7 +1598,7 @@ class Panel:
 
     def _learn_hint(self) -> str:
         """What the armed learn waits for (its `want`), in the
-        words the menu, the footer, ROUTING and SYSTEM all print, from the
+        words the menu, the status line, ROUTING and SYSTEM all print, from the
         Learn's read (`PanelClient.learn_state`). A bare learn (`want` None)
         waits for whatever device there is."""
         said = self._learn_said() or {}
@@ -2490,7 +2490,7 @@ class Panel:
         imgui.set_cursor_screen_pos(imgui.ImVec2(origin.x, origin.y + mh + 4 + FONT_MICRO + 4))
         return True
 
-    # ---- main draw: GRAPH and its side pane · footer ----
+    # ---- main draw: GRAPH and its side pane · status line ----
 
     def draw(self, dt: float, fps: float) -> None:
         # Tab is a key of the panel's own (`ui_nav`: the other deck), so no
@@ -2548,10 +2548,7 @@ class Panel:
         x, y, w, h = self.panel_rect()
         imgui.set_next_window_pos(imgui.ImVec2(x, y), imgui.Cond_.always)
         imgui.set_next_window_size(imgui.ImVec2(w, h), imgui.Cond_.always)
-        # …nor padding: the page bleeds to the window's edges, and the footer
-        # under it keeps the padding as its own
-        pad = imgui.get_style().window_padding
-        pad = (pad.x, pad.y)
+        # …nor padding: the page bleeds to the window's edges
         imgui.push_style_var(imgui.StyleVar_.window_rounding, 0.0)
         imgui.push_style_var(imgui.StyleVar_.window_border_size, 0.0)
         imgui.push_style_var(imgui.StyleVar_.window_padding, imgui.ImVec2(0.0, 0.0))
@@ -2565,18 +2562,17 @@ class Panel:
         self.page = max(0, min(self.page, len(PAGE_KEYS) - 1))
         if self.page != getattr(self, "_focus_seen", None):   # set straight, not through go_page
             self.go_page(self.page)
-        # the footer's line, which is text alone: any shorter and CONTROLS overflows.
         # The page fills itself and never scrolls (the pane does): its first
         # frame's content would give it a scrollbar, and the canvas a narrower
         # second frame, which the editor answers by moving the view.
-        foot = imgui.get_text_line_height_with_spacing() + pad[1]
-        if imgui.begin_child("##page", imgui.ImVec2(0, -foot - ui_ribbon.HEIGHT), 0,
+        self._fps = fps
+        if imgui.begin_child("##page", imgui.ImVec2(0, -ui_ribbon.HEIGHT), 0,
                               imgui.WindowFlags_.no_scrollbar):
             # a desk control is picked and can be mapped: the
             # canvas and the sections are drawn disabled — dimmed, no widget
             # takes a click — and the click on a param is `_ctx_pick`'s. Never
             # the routing section: there the picked control's own line is what
-            # the user came for. The pane's chips and the footer stay live:
+            # the user came for. The pane's chips and the status line stay live:
             # the view moves, the line lets go (`ui_graph.page`, `ui_pane._body`)
             # the ribbon's own hold is drawn the same way (`ui_ribbon`)
             self._picking = ui_desk.picking(self) is not None or ui_ribbon.holding(self)
@@ -2585,21 +2581,13 @@ class Panel:
             finally:
                 self._picking = False
         imgui.end_child()
-        # no gap: the page's height is all but the ribbon's and the footer's
-        imgui.set_cursor_pos_y(h - foot - ui_ribbon.HEIGHT)
+        # no gap: the page's height is all but the ribbon's
+        imgui.set_cursor_pos_y(h - ui_ribbon.HEIGHT)
         if imgui.begin_child("##ribbon", imgui.ImVec2(0, ui_ribbon.HEIGHT), 0,
                              imgui.WindowFlags_.no_scrollbar | imgui.WindowFlags_.no_scroll_with_mouse
                              | imgui.WindowFlags_.no_background):
             ui_ribbon.draw(self)
         imgui.end_child()
-        imgui.set_cursor_pos_y(h - foot)
-        imgui.push_style_var(imgui.StyleVar_.window_padding, imgui.ImVec2(pad[0], 0.0))
-        if imgui.begin_child("##foot", imgui.ImVec2(0, 0),
-                             imgui.ChildFlags_.always_use_window_padding,
-                             imgui.WindowFlags_.no_scrollbar | imgui.WindowFlags_.no_background):
-            self._footer(fps)
-        imgui.end_child()
-        imgui.pop_style_var()
         imgui.end()
         ui_tray.draw(self)
         ui_env.drawer(self)     # over the canvas's foot, while an envelope is open in it
@@ -2618,14 +2606,14 @@ class Panel:
         return self.panel_rect()[0] if self.open else None
 
     def _message(self, now: float | None = None) -> tuple[str, bool]:
-        """The footer's one message slot: the newest of the
+        """The status line's one message slot: the newest of the
         undo's status ("undid: Brightness 1.20× → 0.85×", `undo_words`), the library's
         status and the library's warning, for `MESSAGE_S` after it
         changed — so it shows on every page — then ("", False). The second
         item is whether it is a warning. An undo's or a redo's line stays
         past `MESSAGE_S` while its stack's history stands as it left it
         (`Surface.undo_said`'s ``standing``): what was just taken back is
-        on the footer until the next edit, undo or redo, or a newer line. The panel remembers the strings
+        on the status line until the next edit, undo or redo, or a newer line. The panel remembers the strings
         it last saw; its first look only remembers them, so a launch says
         nothing. The undo's line is keyed by `said_at` too: the same
         words said again ("nothing to undo") show again; so is a library
@@ -2676,44 +2664,8 @@ class Panel:
                 and u["status"].partition(" ")[0] in UNDO_VERBS)
         return (st["text"], st["warn"]) if held or now - st["at"] < MESSAGE_S else ("", False)
 
-    def _footer_names(self, *, widest: bool = False) -> list[tuple[str, bool, str]]:
-        """The name at the footer's right end: the loaded patch, (text, dirty,
-        hover), a dirty name carrying its dot. No loaded patch, or no library,
-        leaves nothing. `widest` gives the name its dot, for measuring the room
-        it can take."""
-        c = ui_client.of(self)
-        lines = c.lines(dirty=False) if c is not None else None
-        if lines is None:
-            return []
-        loaded = ui_loadable._loaded(self)
-        patch = loaded["current"] if loaded is not None else None
-        if not patch:
-            return []
-        dirty = ui_loadable.dirty(self, ui_loadable.LOADABLE, polled=True)
-        return [(f"{ui_loadable.elide(patch)}{' ●' if dirty or widest else ''}",
-                 dirty, f"the loaded patch — {patch}")]
-
-    def _names_room(self) -> float:
-        """The width left on the footer's line, from the cursor to the
-        patch's name, which sits flush right."""
-        room = imgui.get_content_region_avail().x
-        gap = imgui.get_style().item_spacing.x
-        names = self._footer_names(widest=True)
-        if names:
-            room -= sum(imgui.calc_text_size(text).x + gap for text, _, _ in names) + gap
-        return room
-
-    def _footer_room(self) -> float:
-        """The width left on the footer's line for the message: what the
-        names leave (`_names_room`), less the standing warnings that follow
-        the message (`_standing_shown`)."""
-        room = self._names_room()
-        gap = imgui.get_style().item_spacing.x
-        return room - sum(imgui.calc_text_size(text).x + gap
-                          for text, _tip, _click in self._standing_shown(room))
-
     def _standing(self) -> list[Standing]:
-        """The footer's standing warnings, each (words, hover, click) — a
+        """The status line's standing warnings, each (words, hover, click) — a
         click its imgui id and what it does, None for words alone: what
         is wrong for as long as it is, on every page — the master dim while
         it is under full ("dim 40%", "dim black": a dark picture is never a
@@ -2724,7 +2676,7 @@ class Panel:
         windows the patch wires that are not open."""
         frame_n = imgui.get_frame_count()
         held = self.__dict__.get("_standing_held")
-        if held is not None and held[0] == frame_n:     # the footer asks three times a frame
+        if held is not None and held[0] == frame_n:     # the status line asks three times a frame
             return held[1]
         out: list[Standing] = []
         dim = self._dim()
@@ -2744,21 +2696,29 @@ class Panel:
         self._standing_held = (frame_n, out)
         return out
 
-    def _standing_shown(self, room: float) -> list[Standing]:
-        """`_standing` as the footer draws it on a line with `room` px left
-        of the names: each warning in words while together they leave the
+    def _standing_shown(self, room: float, noted: bool = True) -> list[Standing]:
+        """`_standing` as the status line draws it with `room` px for it and
+        the message: each warning in words while together they leave the
         message `STANDING_SHARE` of that room, else one count ("·  3
-        warnings") whose hover lists them all."""
-        got = self._standing()
+        warnings") whose hover lists them all. A lone warning has the whole
+        room while nothing is said (`noted` False); cut, it is whole on its
+        hover."""
+        got: list[Standing] = list(self._standing())
         gap = imgui.get_style().item_spacing.x
-        if len(got) > 1 and sum(imgui.calc_text_size(t).x + gap for t, _, _ in got) \
-                > room * (1.0 - STANDING_SHARE):
+        most = room * (1.0 - STANDING_SHARE)
+        if len(got) > 1 and sum(imgui.calc_text_size(t).x + gap for t, _, _ in got) > most:
             lines = [t.removeprefix("·  ") for t, _, _ in got]
-            return [(f"·  {len(got)} warnings", "\n".join(lines), None)]
+            got = [(f"·  {len(got)} warnings", "\n".join(lines), None)]
+        if len(got) == 1:
+            text, hover, click = got[0]
+            cut = fit_text(text, max((most if noted else room) - gap, 0.0))
+            if cut != text:
+                whole = text.removeprefix("·  ")
+                got = [(cut, f"{whole}\n{hover}" if hover else whole, click)]
         return got
 
     def _rates(self, fps: float, now: float | None = None) -> tuple[str, str]:
-        """The footer's rates: the loop's, in whole frames, and the dream
+        """The status line's rates: the loop's, in whole frames, and the dream
         worker's — the steps it finished in the last second, "" while it
         finished none (no worker, or nothing dreaming). The worker runs
         beside the loop, so a slow dream never shows in the first. Both read
@@ -2774,7 +2734,7 @@ class Panel:
         return held[1], held[2]
 
     def _dim(self) -> str:
-        """The master dim on the footer while it is under full ("dim 40%",
+        """The master dim on the status line while it is under full ("dim 40%",
         "dim black"), through the client's view of ``output.dim``; "" at full."""
         c = ui_client.of(self)
         v = c.view("output.dim") if c is not None else None
@@ -2782,22 +2742,36 @@ class Panel:
             return ""                   # none, or not heard yet
         return f"dim {v.eff_text()}" if v.value < 1.0 else ""
 
-    def _footer(self, fps: float) -> None:
-        # flush left, in a slot as wide as three digits: what follows on
-        # the line starts at the same place whatever the rate
+    def _rates_w(self, rates: tuple[str, str]) -> float:
+        """The width `rates` take at the status line's right end: a slot as
+        wide as three digits, so what ends beside it holds still at any rate."""
+        return sum(imgui.calc_text_size(widest).x for text, widest
+                   in zip(rates, ("000 FPS", "dream 00 FPS  ·  "), strict=True) if text)
+
+    def status_line(self, width: float, height: float) -> None:
+        """What the panel says, on the top bar between the patch's name and
+        the side pane's button (`ui_graph._top_bar`), in a box `width` ×
+        `height` at the cursor: the message from its left, the standing
+        warnings and the rates flush right."""
+        if imgui.begin_child("##status", imgui.ImVec2(width, height), 0,
+                             imgui.WindowFlags_.no_scrollbar | imgui.WindowFlags_.no_scroll_with_mouse
+                             | imgui.WindowFlags_.no_background):
+            self._status_line(width, height)
+        imgui.end_child()
+
+    def _status_line(self, width: float, height: float) -> None:
+        y = (height - imgui.get_text_line_height()) / 2
+        gap = imgui.get_style().item_spacing.x
         imgui.push_font(_FONTS["num"], FONT_MICRO + 1)
-        for text, widest in zip(self._rates(fps), ("000 FPS", "·  dream 00 FPS"), strict=True):
-            if not text:
-                continue
-            if widest.startswith("·"):
-                imgui.same_line()
-                text = f"·  {text}"
-            slot, w = imgui.calc_text_size(widest).x, imgui.calc_text_size(text).x
+        rates = self._rates(getattr(self, "_fps", 0.0))
+        right = width - self._rates_w(rates)
+        if right >= 0.0:
+            text = "  ·  ".join(t for t in reversed(rates) if t)
+            imgui.set_cursor_pos(imgui.ImVec2(width - imgui.calc_text_size(text).x,
+                                              (height - imgui.get_text_line_height()) / 2))
             imgui.text_colored(FAINT, text)
-            if slot > w:
-                imgui.same_line(0.0, 0.0)
-                imgui.dummy(imgui.ImVec2(slot - w, 0.0))
         imgui.pop_font()
+        room = max(right - 2 * gap, 0.0)
         note, warn = self._message()
         color = WARN if warn else DIM if self._msg.get("key") == "undo" else FAINT
         # an armed learn has the slot, on every page: what it
@@ -2813,7 +2787,7 @@ class Panel:
         # line lets go at once. Whatever the slot held when the pick was
         # first seen here was said before it and gives way; a line said
         # after it (a refusal, an undo) shows first, as for a learn
-        pick = None if armed else ui_desk.footer_line(self)
+        pick = None if armed else ui_desk.status_line(self)
         if pick is not None and ui_desk.first_sight(self):
             note, self._msg["at"] = "", -MESSAGE_S
         picked_line = False         # is the slot's line the pick's own?
@@ -2835,27 +2809,28 @@ class Panel:
                 note, color = reloaded, FAINT
             elif edit:
                 note, color = edit, FAINT
-        imgui.same_line()
-        standing = self._standing_shown(self._names_room())
+        standing = self._standing_shown(room, bool(note))
+        stands = sum(imgui.calc_text_size(text).x + gap for text, _tip, _click in standing)
         if note:
-            # the message slot: one faint line (a warning in its colour),
-            # cut to the room left of the standing warnings and the loaded
-            # patch's name; the whole on hover
-            room = self._footer_room()
-            line = f"·  {note}"
-            if tip and imgui.calc_text_size(f"{line} ({tip})").x <= room:
+            # the message: one line (a warning in its colour), cut to the room
+            # left of the standing warnings; the whole on hover
+            imgui.set_cursor_pos(imgui.ImVec2(0.0, y))
+            line, left = f"·  {note}", room - stands
+            if tip and imgui.calc_text_size(f"{line} ({tip})").x <= left:
                 line = f"{line} ({tip})"     # said on the line where there is room for it
-            imgui.text_colored(color, fit_text(line, room))
+            imgui.text_colored(color, fit_text(line, left))
             if imgui.is_item_hovered():
                 tooltip(f"{note} ({tip})" if tip else note)
             if armed and imgui.is_item_clicked():
                 self._learn("disarm")
             elif picked_line and imgui.is_item_clicked():
                 ui_desk.let_go(self, c)
-        # what is wrong for as long as it is, after the message
+        # what is wrong for as long as it is, beside the rates
+        x = room - stands + gap
         for text, hover, click in standing:
-            imgui.same_line()
+            imgui.set_cursor_pos(imgui.ImVec2(x, y))
             imgui.text_colored(WARN, text)
+            x += imgui.calc_text_size(text).x + gap
             if click is not None:       # a control by its id, laid over its words
                 lo, hi = imgui.get_item_rect_min(), imgui.get_item_rect_max()
                 imgui.set_cursor_screen_pos(lo)
@@ -2863,17 +2838,6 @@ class Panel:
                     click[1]()
             if hover and imgui.is_item_hovered():
                 tooltip(hover)
-        names = self._footer_names()
-        if names:
-            gap = imgui.get_style().item_spacing.x
-            flush_right(sum(imgui.calc_text_size(text).x for text, _, _ in names)
-                        + gap * (len(names) - 1))
-            for k, (text, dirty, tip) in enumerate(names):
-                if k:
-                    imgui.same_line()
-                imgui.text_colored(RED if dirty else DIM, text)
-                if tip and imgui.is_item_hovered():
-                    tooltip(tip)
 
     # ---- pages ----
 
@@ -2950,7 +2914,7 @@ class Panel:
 
     def black_outputs(self) -> list[int]:
         """The opened outputs showing nothing for a reason other than the
-        master dim (which the footer already says): the footer names them
+        master dim (which the status line already says): the status line names them
         on every page (`Surface.black_outputs`)."""
         client = ui_client.of(self)
         return client.black_outputs() if client is not None else []
@@ -3442,10 +3406,8 @@ class Panel:
         if not lines:
             return
         io = imgui.get_io()
-        # on top of the footer's line while the panel is up, so the two read
-        # as one place and the footer's message is never under it
-        foot = (imgui.get_text_line_height_with_spacing() + imgui.get_style().window_padding.y
-                if self.open else 0.0)
+        # on top of the ribbon while the panel is up, so its cells stay in reach
+        foot = ui_ribbon.HEIGHT if self.open else 0.0
         imgui.set_next_window_pos(imgui.ImVec2(0, io.display_size.y - foot), imgui.Cond_.always,
                                   imgui.ImVec2(0, 1))
         imgui.set_next_window_size(imgui.ImVec2(io.display_size.x, 0), imgui.Cond_.always)
