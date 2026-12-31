@@ -20,6 +20,20 @@ fix deletes the entry and its pointers.
 
 ## Entries
 
+### action-log-reads-every-param
+
+- **Where:** `hyperspace/surface/actions.py:_values` (a `WIDE` command, a key's or a controller's trigger, and a context record)
+- **What it does now:** while the action log runs, a button, a load, an undo and a key or controller that fires a trigger read every param of the deck twice on the frame thread (about 1.5 ms a read for 700 params on a Linux container) to find what moved, and a new patch or graph reads them once more.
+- **The proper fix:** take the changed bases from the write marks (`writes`) or from the undo step the command pushed, and read those alone.
+- **Cost while it stays:** a few milliseconds on a frame that already does a button's or a load's work, only while logging.
+
+### action-log-taps-param-writes
+
+- **Where:** `hyperspace/writes.py:tap`, told by `hyperspace/params.py:Param.set` and `Registry.trigger`; `hyperspace/surface/actions.py:watcher`, `Heard`; the ``watch`` argument of `hyperspace/devices.py:DeviceRegistry.poll`
+- **What it does now:** keys and controllers write params without a command (DECISIONS, "Everything live enters the engine by one channel"), so the action log hears them by being told of every write and trigger made during the keys' and each controller's turn.
+- **The proper fix:** as each input comes to send commands, `Surface.land` logs it as it logs a panel's batches; with the last one, delete the tap, the watcher and the ``watch`` argument.
+- **Cost while it stays:** the log takes a controller's move from its effect, not from what was asked, and every `Param.set` looks for a tap.
+
 ### config-toml-reader
 
 - **Where:** `hyperspace/config.py:read_toml`, `loads`, `older_form`, `MIGRATE_WORDS`, `OLDER_SECTIONS`, `OLDER_KEYS`, `OLDER_SCREEN_KEYS`, `FILE`; the tests that build a config from TOML text (`config.loads`, `config.read_toml`)
