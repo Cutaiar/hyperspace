@@ -1,6 +1,6 @@
 # Plan 118: the input channel's abstraction, in Rust over ZeroMQ
 
-A design, not built. 2026-12-31. It fills in plan 117's channel: what a source
+**Status: decided, not built.** 2026-12-31. It fills in plan 117's channel: what a source
 and the engine call, what goes on the wire, and what keeps it fast between two
 machines.
 
@@ -178,6 +178,10 @@ no added round trip and lost nothing.
 This is delay to the intake. What a knob changes still shows on the next frame
 drawn, up to 16.7 ms later at 60 fps, whatever the channel does.
 
+Plan 115 measured the show Mac: its slow patches are slow at drawing, not at
+Python, and a Python thread that never rests is what stalls the engine. So Rust
+here is the channel alone, and nothing of it runs Python for a message.
+
 ## The crate
 
 `zmq` 0.10.0 bundles and builds libzmq 4.3.4, and exposes the heartbeat, buffer,
@@ -197,6 +201,11 @@ queue, CURVE and ROUTER options used here. Two things to know:
 
 ## Order
 
+0. **The rule's test, before any of it.** A contract test finds what writes a
+   param, fires a trigger or feeds a lane, and what imports a hardware library.
+   It fails on any that is neither the channel nor a named internal of the
+   engine (a load, undo, a macro). Today's roads are its list of exceptions,
+   which only shrinks; each stage below takes its own off.
 1. `port`, `wire`, `clock`, with tests and no network: among them, messages lost,
    repeated and cut off by a restart at every point, with each event landing once
    and each total exact.

@@ -1,6 +1,8 @@
 # Plan 117: one input channel
 
-A design, not built. 2026-12-29.
+**Status: decided, not built.** 2026-12-29. [Plan 118](118-input-channel-abstraction.md)
+is how the channel is made, and wins where the two differ: its test of the rule
+comes first, not last.
 
 ## Asked for
 
@@ -111,8 +113,8 @@ Each stage moves inputs onto the channel and deletes their old road.
 1. The channel and the intake, with MIDI desks on it.
 2. Pads, hands, OSC, the DAW bridge, keys and the output windows' input.
 3. Kinects, then cameras, NDI and Syphon.
-4. Audio and Link. Then the old roads are gone, and a wall test refuses any
-   other way in.
+4. Audio and Link. Then the old roads are gone, and the rule's test has no
+   exceptions left but the output windows.
 5. A source on another computer: pairing, encryption, bandwidth.
 
 ## To check
