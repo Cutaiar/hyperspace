@@ -421,11 +421,13 @@ class Live:
             v = self.flow.calc(grey, self.last_grey, None)
             x, y = np.meshgrid(np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32))
             at = np.stack([(x + v[..., 0] + 0.5) * 2 / w - 1, (y + v[..., 1] + 0.5) * 2 / h - 1], -1)
-            at = torch.from_numpy(at.astype(np.float32))[None].to(self.device, out.dtype)
-            was = F.grid_sample(self.last, at, align_corners=False, padding_mode="border")
-            seen = F.grid_sample(torch.ones_like(out[:, :1]), at, align_corners=False)
-            share = self.settle * (seen > 0.999)       # nothing to keep where the edge came into view
-            out = share * was + (1 - share) * out
+            # 32 bits throughout: 16 cannot hold a pixel's place, nor every sampler's weights
+            at = torch.from_numpy(at.astype(np.float32))[None].to(self.device)
+            now = out.float()
+            was = F.grid_sample(self.last.float(), at, align_corners=False, padding_mode="border")
+            seen = F.grid_sample(torch.ones_like(now[:, :1]), at, align_corners=False)
+            share = self.settle * (seen > 0.999).float()   # nothing to keep where the edge came into view
+            out = (share * was + (1 - share) * now).to(out.dtype)
         self.last, self.last_grey = out, grey
         return out
 
