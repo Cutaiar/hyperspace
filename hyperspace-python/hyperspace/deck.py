@@ -704,12 +704,13 @@ class DeviceStacks:
 
 def _carry(src: Deck, dst: Deck) -> None:
     """What `LoadedPatch.document` does not hold and a copy must: the turn as it stands (`pose` folds
-    it, which is not the same bits), each instancing node's and the media path's phases, each
+    it, which is not the same bits), what its listening tags are settled on, each instancing node's and the media path's phases, each
     param's running state with its chase ledger (`Registry.take_running`: the pose's
     ledger too, which no snapshot holds), each row's and bank's, and the renderer's
     clocks. One clock steps both
     banks, so nothing here is a lock: each deck runs on from where the copy left it.
     A clip's place and the trails are not carried: a load's start empty."""
+    dst.table.match_as(src.table)      # before the graph: its rows are the matches
     dst.router.modgraph                  # noqa: B018 — its lost rows forgotten first
     sv, dv = src.view, dst.view
     for name, c in dv.nodes.items():

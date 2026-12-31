@@ -1383,7 +1383,7 @@ class LoadedPatch:
                 continue
             kept_tags.append(t)
         notes += table.set_tags(kept_tags)
-        table.rematch()
+        table.match_load()
         # 4. the desk's patch layer replaced; the layer drops to it
         #    and the MIDI adapter redraws, the faders' catch cleared
         self.desk_notes = table.set_desk(desk)
