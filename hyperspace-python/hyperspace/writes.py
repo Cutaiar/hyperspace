@@ -32,6 +32,10 @@ client of the control API stamps what it read with its deck's section's
 epoch, and a command carrying another is refused. One counter for every
 section keeps two decks' epochs apart.
 
+**The tap.** `tap`, when set, is told each write through `Param.set`
+(``wrote(param)``, before it) and each trigger fired (``pressed(param)``):
+how the action log hears a key or a controller (`surface.actions`).
+
 A leaf: imports nothing from the package."""
 
 from __future__ import annotations
@@ -47,6 +51,10 @@ _names: dict[tuple[str, str], set[str]] = globals().get("_names", {})
 _epoch: int = globals().get("_epoch", 0)
 _edits: dict[tuple[str, str], int] = globals().get("_edits", {})
 _MISSING = object()
+
+# who is told of each write through `Param.set` and each trigger fired, or
+# None: ``wrote(p)`` before the write, ``pressed(p)`` before the trigger
+tap: Any = globals().get("tap")
 
 
 def mark() -> None:

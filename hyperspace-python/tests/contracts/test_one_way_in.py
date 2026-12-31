@@ -71,6 +71,7 @@ OBJECTS = {
     ("self._q", "put"), ("self.asks", "put"), ("closer", "put"), ("self._closer()", "put"),
     ("self._jobs", "put"), ("w.jobs", "put"), ("self.free", "put"), ("self._free", "put"),
     ("self._requests", "put"),                                       # queues between threads
+    ("rec", "put"), ("self.recorder", "put"), ("self.log", "put"), ("self._queue", "put"),   # the action log's
     ("self._latest", "put"), ("pic", "put"),                         # a picture handed over
     ("gs", "put"), ("marks", "put"), ("self.aside", "put"), ("players", "put"),   # what an undo keeps
     ("fronting", "restore"),                                         # the window in front

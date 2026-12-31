@@ -77,6 +77,8 @@ THUMB_H = float(round(190 * 1.25 * 9 / 16))
 #    reads as one straight run.
 
 FLOW_GAP = GAP * 1.5        # between two nodes of a column ("room to breathe")
+CLEAR = GAP - 1.0          # the least between a node that appears and a drawn one (a
+                           # laid-out place is rounded, so may be a unit nearer than `GAP`)
 LANE_H = ROW_H * 0.6        # a passing cable's room in a column
 PICTURE_PULL = 4.0          # a picture cable's pull on its ends, a value cable's 1
 FLOW_NODE_W = float(round(190 * SCALE))    # a node's width (as `ui_graph.NODE_W`)
@@ -509,6 +511,36 @@ def layout(view: View, placed: Mapping[str, Any] | None = None,
             out.nodes[n.id] = (0.0, float(round(y)))
         y += size(n) + GAP
     return out
+
+
+def nearest_free(at: tuple[float, float], size: tuple[float, float], taken: Iterable[Box],
+                 clear: float = CLEAR) -> tuple[float, float]:
+    """The top-left nearest `at` for a box of `size` (w, h) that leaves
+    `clear` between it and every box of `taken` (x0, y0, x1, y1): `at`
+    itself where that is free, else a point on the edge of what is taken, in
+    whole units. Of two as near, the one lower down, then the one further right."""
+    (ax, ay), (w, h) = at, size
+    # where the top-left may not be: each box, grown by this one's size and the clearance
+    shut = [(math.floor(x0 - w - clear), math.floor(y0 - h - clear),
+             math.ceil(x1 + clear), math.ceil(y1 + clear)) for x0, y0, x1, y1 in taken]
+    best, far = at, math.inf
+    for x in sorted({ax, *(b[0] for b in shut), *(b[2] for b in shut)},
+                    key=lambda x: (abs(x - ax), -x)):
+        if abs(x - ax) >= far:
+            break
+        spans = [(b[1], b[3]) for b in shut if b[0] < x < b[2]]
+        down = up = ay
+        for lo, hi in sorted(spans):
+            if lo < down < hi:
+                down = hi
+        for lo, hi in sorted(spans, key=lambda s: -s[1]):
+            if lo < up < hi:
+                up = lo
+        y = down if down - ay <= ay - up else up
+        d = math.hypot(x - ax, y - ay)
+        if d < far:
+            best, far = (float(x), float(y)), d
+    return best
 
 
 def _corner(at: Mapping[str, Any], ids: Iterable[str]) -> tuple[float, float] | None:

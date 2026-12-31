@@ -254,6 +254,10 @@ The verbs and their arguments (`VERBS`):
   what each does), each a batch of its own, in the ``panel`` and ``plugin``
   roles.
 
+- ``actions``, named by no id: the log of what the person does at the panel
+  (`actions`), ``do`` one of ``start``, ``mark`` (a stretch ends here),
+  ``stop`` and ``read`` (why the last one failed has been read). A batch of its own and no undo step, in the ``panel`` role alone.
+
 A **gesture** is a batch's `gesture` id and `phase`: ``begin`` opens one
 undo step the gesture holds, ``perform`` lands under it (a client's newer
 perform of the same gesture takes the place of one still waiting:
@@ -394,6 +398,7 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "leave_node_mode": ((), ()),
     "patch_out": ((), ()),
     "patch_in": ((), ("patch", "air")),
+    "actions": ((), ("do",)),
 }
 # Learn's verbs (`learns`)
 LEARN_VERBS = ("arm", "disarm", "unbind", "sink", "map", "pick", "complete")
@@ -423,7 +428,7 @@ BLOB_VERBS = ("patch_out", "patch_in")
 NO_ID = ("undo", "redo", "select", "disarm", "dismiss", "link", "find_ndi", "record_as",
          "empty_trash", "pick", "complete", "group", "leave", "crossfade", "copy_on_air",
          "keep_layout",
-         *SOURCE_VERBS, *BLOB_VERBS)
+         *SOURCE_VERBS, *BLOB_VERBS, "actions")
 ALONE = ("undo", "redo", "answer", "link", *LEARN_VERBS, *KINECT_VERBS, *PLAYER_VERBS,
          *DEVICE_VERBS, *DISPLAY_VERBS,
          "copy_shared", "find_ndi", "send_ndi", "send_syphon", "record_as", *HANDS_VERBS, *SOURCE_VERBS,
@@ -472,7 +477,8 @@ NEEDS: dict[str, tuple[str, ...]] = {"ramp": ("over",), "wire": ("from",), "answ
                                      "leave": ("moves",), "take_over": ("cuts", "wires"),
                                      "insert_modifier": ("kind",),
                                      "put_onto": ("node",), "depth": ("depth",),
-                                     "enter_node_mode": ("role",), "patch_in": ("patch",)}
+                                     "enter_node_mode": ("role",), "patch_in": ("patch",),
+                                     "actions": ("do",)}
 UNITS = ("s", "beats", "bars")
 
 

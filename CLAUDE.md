@@ -41,6 +41,25 @@ passage that describes them is not a reason to. ARCHITECTURE says where new
 state goes, and `tests/contracts/test_retired_files.py` fails if other code
 names them (its list of known exceptions, each a DEBT entry, only shrinks).
 
+## Designing a control
+
+Any feature a person turns, switches or picks needs a designed panel, the first
+time, unasked. The rules, with what to copy, are ENGINEERING §6 "Choosing a
+control". In short:
+
+- **No sliders by default.** A continuous param is a **knob**. In an effect
+  file that takes the `knob` flag on its `@param` line: without it the code
+  draws a slider, so leaving it out is the mistake to look for.
+- **The kind of value picks the control:** a position is an XY square, on or
+  off a switch, one of a few a picker, a one-off action a button.
+- **More than about five controls are grouped** by what they are for, the ones
+  played live first, the set-up ones folded.
+- **Look at it.** Draw the real panel (`drive-the-app`) and judge the picture
+  before proposing it. Never propose the rows the panel makes by itself.
+
+Copy `mandel.py`'s `SECTIONS`, not whichever effect is nearest: most older
+strips are still sliders (DEBT `sliders-in-older-strips`).
+
 ## Checking performance
 
 Ground a change that affects performance in a benchmark, not in a guess.

@@ -402,6 +402,8 @@ class Param:
 
     def set(self, v) -> None:
         """Write a raw value — to the object, or to the base while modulated."""
+        if writes.tap is not None:
+            writes.tap.wrote(self)
         try:
             if self._base is None:
                 self.put(v)
@@ -1386,7 +1388,12 @@ class Registry:
         """`lit`, if given, is the light the trigger's button shows on its
         own — the METRONOME LED blinking on the beat (midi.py reads it as
         the param's `get`); without it a button only echoes its press."""
-        p = Param(pid, label, Kind.TRIGGER, fire=fire, group=group, tip=tip,
+        def pressed():
+            if writes.tap is not None:
+                writes.tap.pressed(p)
+            return fire()
+
+        p = Param(pid, label, Kind.TRIGGER, fire=pressed, group=group, tip=tip,
                   modulatable=modulatable)
         if lit is not None:
             p.get = lit

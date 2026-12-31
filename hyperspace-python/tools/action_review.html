@@ -1,0 +1,172 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Action review</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { color-scheme: dark; }
+  body { background:#0c0c0d; color:#f4f4f5; font:15px/1.45 system-ui,sans-serif; margin:0 auto; padding:24px; max-width:900px; }
+  header { display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-bottom:20px; }
+  select,input,textarea,button { background:#18181b; color:inherit; border:1px solid #3d3d42; border-radius:8px; font:inherit; padding:6px 10px; }
+  button { cursor:pointer; }
+  button:disabled { cursor:default; opacity:.4; }
+  input[type=number] { width:70px; }
+  .card { border:1px solid #26262b; background:#151517; border-radius:12px; padding:14px; margin-bottom:12px; }
+  .card.discard { opacity:.45; }
+  .head { display:flex; justify-content:space-between; gap:10px; color:#b3b3b8; }
+  textarea { width:100%; box-sizing:border-box; margin:10px 0 6px; resize:vertical; }
+  code { display:block; white-space:pre-wrap; color:#b3b3b8; font-size:13px; }
+  .warn { color:#ffb840; }
+  table { border-collapse:collapse; margin-top:8px; font-size:13px; }
+  td { padding:2px 14px 2px 0; }
+  details { color:#94949c; font-size:13px; margin-top:8px; }
+  .unit button { font-size:12px; padding:0 6px; margin-right:8px; }
+</style>
+<header>
+  <select id="log"></select>
+  <label>pause that cuts <input id="idle" type="number" min="0.5" step="0.5"> s</label>
+  <button id="resplit">Cut again</button>
+  <button id="export">Export pairs</button>
+  <span id="status"></span>
+</header>
+<p>Write what you would have asked for, for each stretch. One request a line makes one pair a line.</p>
+<main id="list"></main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const key = new URLSearchParams(location.search).get("key") || "";
+let data = null, turn = 0, saving = Promise.resolve(), timer = 0;
+
+const el = (tag, props = {}, ...kids) => {
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...kids);
+  return e;
+};
+async function api(url, options = {}) {
+  const r = await fetch(url, {...options, headers: {...options.headers, "X-Key": key}});
+  const got = await r.json();
+  if (!r.ok) throw new Error(got.error || r.status);
+  return got;
+}
+const note = start => (data.review.stretches[start] ||= {});
+
+function save(resplit, redraw) {
+  clearTimeout(timer);
+  timer = 0;
+  const to = data.name, body = JSON.stringify({review: data.review, resplit});
+  saving = saving.then(async () => {
+    const got = await api("/api/log?name=" + encodeURIComponent(to),
+      {method: "POST", headers: {"Content-Type": "application/json"}, body});
+    if (!data || to !== data.name) return;
+    $("status").textContent = "saved";
+    if (redraw && timer) save(undefined, true);      // typed into meanwhile: that is saved first
+    else if (redraw) { data = got; draw(); }
+  }).catch(e => { $("status").textContent = "not saved: " + e.message; });
+  return saving;
+}
+const later = () => { clearTimeout(timer); $("status").textContent = "…"; timer = setTimeout(() => save(), 500); };
+
+function split(seq) {
+  data.review.starts = [...new Set([...data.review.starts, seq])].sort((a, b) => a - b);
+  save(undefined, true);
+}
+function merge(i) {
+  const into = note(data.stretches[i - 1].start), from = note(data.stretches[i].start);
+  into.text = [into.text, from.text].filter(Boolean).join("\n");
+  into.relative = [...new Set([...(into.relative || []), ...(from.relative || [])])];
+  delete data.review.stretches[data.stretches[i].start];
+  data.review.starts = data.review.starts.filter(s => s !== data.stretches[i].start);
+  save(undefined, true);
+}
+
+function card(s, i) {
+  const n = () => note(s.start);
+  const clock = t => Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0");
+  const text = el("textarea", {rows: Math.max(2, s.text.split("\n").length + 1), value: s.text, placeholder: "e.g. kill the kaleidoscope and slow it down"});
+  text.dataset.start = s.start;
+  text.oninput = () => { n().text = text.value; s.text = text.value; later(); };
+  const discard = el("button", {textContent: s.discard ? "Keep" : "Discard"});
+  discard.onclick = () => { n().discard = !s.discard; save(undefined, true); };
+  const buttons = el("span", {}, discard);
+  if (i) {
+    const m = el("button", {textContent: "Merge into above"});
+    m.onclick = () => merge(i);
+    if (data.stretches[i - 1].discard !== s.discard)
+      Object.assign(m, {disabled: true, title: "One of the two is discarded: keep or discard both first"});
+    buttons.prepend(m, " ");
+  }
+  const table = el("table");
+  for (const c of s.changes) {
+    const box = el("input", {type: "checkbox", checked: c.relative});
+    box.onchange = () => {
+      const set = new Set(n().relative || []);
+      box.checked ? set.add(c.id) : set.delete(c.id);
+      n().relative = [...set];
+      save(undefined, true);
+    };
+    table.append(el("tr", {},
+      el("td", {textContent: c.label, title: c.id}),
+      el("td", {textContent: c.before + " → " + c.after}),
+      el("td", {}, c.kind === "continuous" ? el("label", {}, box, " as a move (+/−)") : "")));
+  }
+  const units = el("details", {}, el("summary", {textContent: s.units.length + (s.units.length === 1 ? " action" : " actions")}));
+  s.units.forEach((u, k) => {
+    const row = el("div", {className: "unit"});
+    if (k) {
+      const cut = el("button", {textContent: "cut here"});
+      cut.onclick = () => split(u.seq);
+      row.append(cut);
+    }
+    row.append(clock(u.at) + (u.via === "panel" ? " " : u.via === "key" ? " key " : " controller ") + u.words);
+    units.append(row);
+  });
+  const c = el("div", {className: "card" + (s.discard ? " discard" : "")},
+    el("div", {className: "head"},
+      el("span", {textContent: `${i + 1} · at ${clock(s.at)} · ${s.seconds}s · ${s.patch || "untitled"}`}),
+      buttons),
+    text, el("code", {textContent: s.commands || "(nothing left changed)"}));
+  if (s.blockers.length)
+    c.append(el("div", {className: "warn", textContent: "Not exported, set can't say: " + s.blockers.join(", ")}));
+  c.append(table, units);
+  return c;
+}
+
+function draw() {
+  const open = [...document.querySelectorAll("details")].map(d => d.open), y = scrollY;
+  const at = document.activeElement, start = at?.dataset?.start;      // the box being typed in
+  $("idle").value = data.review.idle;
+  $("list").replaceChildren(...data.stretches.map(card));
+  document.querySelectorAll("details").forEach((d, i) => d.open = !!open[i]);
+  const again = start && document.querySelector(`textarea[data-start="${start}"]`);
+  if (again) { again.focus(); again.setSelectionRange(at.selectionStart, at.selectionEnd); }
+  scrollTo(0, y);
+}
+async function load() {
+  const mine = ++turn, want = $("log").value;
+  if (timer) save();
+  data = null;
+  $("list").replaceChildren();
+  await saving;
+  const got = await api("/api/log?name=" + encodeURIComponent(want));
+  if (mine !== turn) return;     // another log was picked meanwhile
+  data = got;
+  draw();
+  save();                        // a log looked at is a log reviewed: its cuts are kept
+}
+$("log").onchange = load;
+$("resplit").onclick = () => {
+  if (data && confirm("Cut the whole log again? Words stay with stretches that start at the same action."))
+    save(Number($("idle").value) || 3, true);
+};
+$("export").onclick = async () => {
+  if (timer) await save();
+  await saving;
+  const got = await api("/api/export");
+  const left = Object.entries(got.left).filter(([, v]) => v).map(([k, v]) => `${v} ${k}`).join(", ");
+  $("status").textContent = `${got.pairs} pairs → ${got.file}` + (left ? ` (left out: ${left})` : "");
+};
+api("/api/logs").then(got => {
+  $("log").replaceChildren(...got.logs.map(n => el("option", {textContent: n})));
+  if (got.logs.length) return load();
+  $("list").textContent = "No action logs in " + got.folder + " yet. Start one from the panel's SYSTEM section or ⌘K.";
+}).catch(e => { $("status").textContent = e.message; });
+</script>

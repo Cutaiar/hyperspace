@@ -20,6 +20,20 @@ fix deletes the entry and its pointers.
 
 ## Entries
 
+### action-log-reads-every-param
+
+- **Where:** `hyperspace/surface/actions.py:_values` (a `WIDE` command, a key's or a controller's trigger, and a context record)
+- **What it does now:** while the action log runs, a button, a load, an undo and a key or controller that fires a trigger read every param of the deck twice on the frame thread (about 1.5 ms a read for 700 params on a Linux container) to find what moved, and a new patch or graph reads them once more.
+- **The proper fix:** take the changed bases from the write marks (`writes`) or from the undo step the command pushed, and read those alone.
+- **Cost while it stays:** a few milliseconds on a frame that already does a button's or a load's work, only while logging.
+
+### action-log-taps-param-writes
+
+- **Where:** `hyperspace/writes.py:tap`, told by `hyperspace/params.py:Param.set` and `Registry.trigger`; `hyperspace/surface/actions.py:watcher`, `Heard`; the ``watch`` argument of `hyperspace/devices.py:DeviceRegistry.poll`
+- **What it does now:** keys and every controller but a MIDI desk write params without a command (DECISIONS, "Everything live enters the engine by one channel"), so the action log hears them by being told of every write and trigger made during the keys' and each controller's turn.
+- **The proper fix:** as each input comes to send commands, `Surface.land` logs it as it logs a panel's batches; with the last one, delete the tap, the watcher and the ``watch`` argument.
+- **Cost while it stays:** the log takes such a controller's move from its effect, not from what was asked, and every `Param.set` looks for a tap.
+
 ### config-toml-reader
 
 - **Where:** `hyperspace/config.py:read_toml`, `loads`, `older_form`, `MIGRATE_WORDS`, `OLDER_SECTIONS`, `OLDER_KEYS`, `OLDER_SCREEN_KEYS`, `FILE`; the tests that build a config from TOML text (`config.loads`, `config.read_toml`)
@@ -662,6 +676,13 @@ fix deletes the entry and its pointers.
 - **What it does now:** the band rig's players are voices on the one shape a frame may hold (`world-shape-is-a-singleton`): drums drive its scale, position, speed, faces and tilt, the bass the W turns, the guitar the 3D turns, the vocals the phases, the backing track the copies. Each analyzer keeps the default six bands and every route picks its lane by what that band hears; the group cannot carry an analyzer's band layout or strips (`band.<id>.*` are the meta controller's), so a mic is not tuned to its instrument.
 - **The proper fix:** after several shapes land, one shape per player, each its own state and pose, the rows retargeted from `shape.1.*` to `shape.<n>.*`; an analyzer device's band layout and strips carried by the group that brings it, so a kick's bands sit on the kick.
 - **Cost while it stays:** the players share one body, so a hit from one reads on all of it; a kick's fast lane is the default bass band at 98 Hz, not a band tuned to the drum, and a sustained player's lanes are as slow as the default strips make them.
+
+### sliders-in-older-strips
+
+- **Where:** `hyperspace/paramspec.py:Widget`, `hyperspace/params.py:Param.widget`, and the effect files counted in `tests/contracts/test_no_new_sliders.py`
+- **What it does now:** a continuous param that says nothing is drawn as a slider, and most effect files say nothing, so their strips are rows of sliders in file order.
+- **The proper fix:** each strip gone through by hand (knobs, sections, squares for positions), looked at at the side pane's width, and its count lowered; then a knob where nothing is said, and a `slider` flag for the few that should slide.
+- **Cost while it stays:** the older strips are harder to read and play than the new ones, and a change that copies its neighbour copies a slider.
 
 ### palette-hue-rows-stay-sliders
 
