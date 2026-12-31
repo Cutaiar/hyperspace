@@ -3,6 +3,8 @@ keys the canvas owns."""
 
 from __future__ import annotations
 
+import itertools
+
 import pytest
 from imgui_bundle import imgui
 from support.graph_edit import panel_edit
@@ -545,3 +547,129 @@ def test_a_group_whose_members_sit_loose_opens_laid_by_its_flow():
     kept = {**near, **ui_graph_layout.regrouped(view, "group.1", near, lay_of(view), tall(view))}
     assert (kept["m2"][0] - kept["m1"][0], kept["m2"][1] - kept["m1"][1]) == (
         near["m2"][0] - near["m1"][0], near["m2"][1] - near["m1"][1])
+
+
+def overlapping(boxes: dict) -> list:
+    """The pairs of screen boxes (id → x0, y0, x1, y1) that overlap."""
+    return [(a, b) for (a, p), (b, q) in itertools.combinations(boxes.items(), 2)
+            if p[0] < q[2] and q[0] < p[2] and p[1] < q[3] and q[1] < p[3]]
+
+
+def test_a_node_that_appears_covers_no_drawn_node_and_moves_none(canvas):
+    """A node wired in while others are on the canvas lands clear of them; they stay where they
+    are, and a tidy then lays every node out at its automatic place."""
+    r, d, seen = canvas
+    st = _st(r)
+    st["open"].add("render:shape.1")
+    d.run(d.wait(3))
+    before = dict(st["applied"])
+    layouts = []
+    real = ui_graph.laid_out
+    with pytest.MonkeyPatch.context() as m:
+        m.setattr(ui_graph, "laid_out", lambda *a: layouts.append(1) or real(*a))
+        r.router.table.bind(Binding("ext:/a/b", "shape.1.position.z", op="position"))
+        d.run(d.wait(3))
+        assert "device:ext" in st["applied"] and "device:ext" not in before
+        layouts.clear()
+        d.run(d.wait(3))
+        assert not layouts                              # laid out once, not every frame
+    assert {k: st["applied"][k] for k in before} == before
+    drawn = {n.id: seen[n.id] for n in st["view"].nodes if ui_graph.drawn_node(st, n)}
+    assert "device:ext" in drawn and not overlapping(drawn)
+
+    d.run(d.key(imgui.Key.t), d.wait(4))
+    auto = st["auto"][1].nodes
+    assert all(st["applied"][nid] == auto[nid] for nid in drawn)
+
+
+def test_a_node_that_appears_at_a_saved_position_takes_it(canvas):
+    r, d, _seen = canvas
+    st = _st(r)
+    taken = st["applied"]["render:shape.1"]
+    r.lib.loaded_patch.layout["device:ext"] = [*taken]
+    r.router.table.bind(Binding("ext:/a/b", "shape.1.position.z", op="position"))
+    d.run(d.wait(3))
+    assert st["applied"]["device:ext"] == taken
+
+
+def settled(view, sat, *, stored=None, was=None, hide=()):
+    """`ui_graph._settle` over `view` with the nodes `sat` on the canvas: every place after."""
+    st = {"sat": dict(sat), "open": set(), "unfolded": set(), "hide": frozenset(hide),
+          "on_canvas": frozenset(sat if was is None else was)}
+    stored = stored or {}
+    auto = ui_graph_layout.layout(view, stored, collapsed=lambda nid: True).nodes
+    ui_graph._settle(st, view, stored, auto, {})
+    return st["sat"], auto
+
+
+@pytest.fixture()
+def undrawn(monkeypatch):
+    """No editor: a node's size is the one the layout counts."""
+    monkeypatch.setattr(ui_graph, "_size", lambda st, nid: (ui_graph.NODE_W, 0.0))
+
+
+@pytest.mark.parametrize("open_", [False, True])
+def test_a_group_that_appears_takes_a_free_spot_as_one_block(undrawn, open_):
+    view = grouped_view(open_=open_)
+    auto = ui_graph_layout.layout(view, collapsed=lambda nid: True).nodes
+    sat = {"src": auto["m1"], "low": (0.0, 2000.0), "out": (3000.0, 0.0)}
+    hide = () if open_ else ("m1", "m2")
+    at, auto = settled(view, sat, hide=hide)
+    assert {k: at[k] for k in sat} == sat
+    assert at["m1"] != auto["m1"]
+    assert (at["m2"][0] - at["m1"][0], at["m2"][1] - at["m1"][1]) == (
+        auto["m2"][0] - auto["m1"][0], auto["m2"][1] - auto["m1"][1])
+    if open_:
+        x0, y0, x1, y1 = region_of(view, at)
+    else:
+        (x0, y0), g = at["m1"], view.groups[0]
+        x1, y1 = x0 + ui_graph.NODE_W, y0 + ui_graph_layout.folded_height(g)
+    ax, ay = at["src"]
+    assert overlapping({"group": (x0, y0, x1, y1), "src": (
+        ax, ay, ax + ui_graph.NODE_W, ay + tall(view)("src"))}) == []
+
+
+@pytest.mark.parametrize("open_", [False, True])
+def test_a_node_that_appears_in_a_group_on_the_canvas_leaves_the_group_there(undrawn, open_):
+    """In an open group it lands clear of the other members, and the group's own region does
+    not push it out; in a folded one the group's node, at its members' top-left, stays."""
+    view = grouped_view(open_=open_)
+    hide = () if open_ else ("m1", "m2")
+    auto = ui_graph_layout.layout(view, collapsed=lambda nid: True).nodes
+    beside = auto["m1"] if open_ else (auto["m2"][0] + 500.0, auto["m2"][1] + 500.0)
+    sat = {"m2": beside, "src": (0.0, 4000.0), "low": (0.0, 5000.0), "out": (0.0, 6000.0)}
+    at, auto = settled(view, sat, hide=hide)
+    assert {k: at[k] for k in sat} == sat
+    if open_:
+        assert apart([(k, *at[k], tall(view)(k)) for k in ("m1", "m2")])
+        assert at["m1"][0] == auto["m1"][0]                          # just over or under it
+        assert abs(at["m1"][1] - auto["m1"][1]) < 2 * tall(view)("m2") + graphview.GAP
+    else:
+        assert min(at["m1"][0], at["m2"][0]) == sat["m2"][0]
+        assert min(at["m1"][1], at["m2"][1]) == sat["m2"][1]
+
+
+def test_a_node_drawn_again_does_not_cover_what_took_its_place(undrawn):
+    """A node left off the canvas comes back where it sat, or beside it when that is taken."""
+    view = grouped_view()
+    view.groups = []
+    sat = {"src": (0.0, 0.0), "m1": (900.0, 0.0), "m2": (1800.0, 0.0), "out": (2700.0, 0.0),
+           "low": (5000.0, 0.0)}
+    on = set(sat) - {"low"}
+    assert settled(view, sat, was=on)[0] == sat
+    sat["low"] = (900.0, 10.0)
+    at, _ = settled(view, sat, was=on)
+    assert {k: at[k] for k in on} == {k: sat[k] for k in on}
+    assert apart([(k, *at[k], tall(view)(k)) for k in at])
+
+
+def test_the_nearest_free_spot():
+    free = ui_graph_layout.nearest_free
+    box = (0.0, 0.0, 100.0, 50.0)
+    assert free((300.0, 0.0), (100.0, 50.0), [box], 10.0) == (300.0, 0.0)      # clear: kept
+    assert free((0.0, 5.0), (100.0, 50.0), [box], 10.0) == (0.0, 60.0)         # just under it
+    assert free((0.0, -5.0), (100.0, 50.0), [box], 10.0) == (0.0, -60.0)       # just over it
+    assert free((90.0, 0.0), (100.0, 50.0), [box], 10.0) == (110.0, 0.0)       # beside it
+    # a gap too small for it is passed over
+    column = [box, (0.0, 80.0, 100.0, 130.0)]
+    assert free((0.0, 30.0), (100.0, 50.0), column, 10.0) == (0.0, -60.0)
