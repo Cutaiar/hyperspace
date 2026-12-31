@@ -1463,8 +1463,9 @@ class Panel:
         LFO / new envelope — and on a param a base subscriber may name,
         **macro ▸** — the meta controller's knobs by label, one already setting it
         checked; a pick is the cable a drag on GRAPH makes
-        (`ui_graph.route_from_menu`). It sits after the Learn items, before
-        Learn sink, and is no Learn: an LFO has no gesture to wait for.
+        (`ui_graph.route_from_menu`). **Listen to ▸** tags the param to follow
+        a kind of source (`ui_routing.listen_menu`). Both sit after the Learn items, before
+        Learn sink; Route from is no Learn: an LFO has no gesture to wait for.
 
         **With players** (the meta controller: the app), the Learn items are one submenu, nested by player and
         dynamically by which controller is routed to which
@@ -1485,6 +1486,7 @@ class Panel:
                     m.item("Any desk", lambda: arm(a.id, "desk"))
                 self._learn_pairs(a, p, m)
             ui_graph.route_from_menu(self, p, m)
+            ui_routing.listen_menu(self, p, m)
             self._learn_sinks(a, p, m)
             return
         if self._desk_target(a):
@@ -1507,6 +1509,7 @@ class Panel:
         # gesture to wait for, so not a Learn; the cable a drag on the graph
         # makes (`ui_graph.route_from_menu`)
         ui_graph.route_from_menu(self, p, m)
+        ui_routing.listen_menu(self, p, m)
         self._learn_sinks(a, p, m)
 
     def _learn_pairs(self, a: ParamView, p: ParamView, m) -> None:

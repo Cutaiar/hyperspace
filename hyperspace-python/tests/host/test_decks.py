@@ -27,6 +27,7 @@ from hyperspace.fx import FxState
 from hyperspace.geometry import SHAPES
 from hyperspace.graph import EMPTY
 from hyperspace.library import LOADABLE, Library
+from hyperspace.listening import Tag
 from hyperspace.media.channels import Channels, MediaSources
 from hyperspace.media.frame import MediaFrame
 from hyperspace.params import is_channel_id, is_node_param, part_of
@@ -358,6 +359,18 @@ def test_a_copy_after_a_chase_keeps_the_ledger_and_does_not_jump(rig, other_row)
     for k in range(30):
         frame(rig)
         assert q.value == p.value, k
+
+
+def test_a_copy_listens_to_the_band_the_deck_on_air_does_though_a_match_now_differs(rig):
+    chain = rig.r.audio.controls().chain
+    rig.one.table.set_tags([Tag("shape.1.bright", "audio:bass", depth=0.2)])
+    (was,) = rig.one.table.heard()
+    chain.set_band(1, f=5000.0)
+    chain.set_band(0, f=90.0)
+    assert rig.meta.copy_on_air() == []
+    assert [d.table.heard()[0].source for d in (rig.one, rig.two)] == [was.source] * 2
+    rig.two.table.rematch()
+    assert rig.one.table.heard()[0].source == was.source != rig.two.table.heard()[0].source
 
 
 def test_a_copy_leaves_the_shared_mirror(rig):

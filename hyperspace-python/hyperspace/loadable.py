@@ -4,6 +4,7 @@ A save writes `SAVE_SCHEMA`, and a load reads that schema only.
   {"schema": SAVE_SCHEMA, "name": "TRIP", "note": "…",
    "values": {id: base, …},            the patch part (params.PARTS)
    "routes": [row, …],                 the performer rows (routing.Binding)
+   "listens": [tag, …],                the listening tags (listening.Tag); none, no key
    "desk":   [row, …],                 the APC40's patch layer (routing.Binding)
    "macros": {"macro.1": {…}, …}}     the macros' labels and subscribers
 
@@ -124,6 +125,7 @@ from . import (
     apc40,
     fractal,
     graphview,
+    listening,
     modifiers,
     nodemode,
     patches,
@@ -828,7 +830,7 @@ def dumps(doc: dict) -> str:
             rows = ",\n".join(f"  {json.dumps(c)}: {json.dumps(b)}"
                                for c, b in v["channels"].items())
             text = '{"channels": {\n' + rows + '\n }}'
-        elif (key in ("routes", MODIFIERS_KEY, "desk", GROUPS_KEY, NODE_MODE_KEY)
+        elif (key in ("routes", listening.KEY, MODIFIERS_KEY, "desk", GROUPS_KEY, NODE_MODE_KEY)
               and isinstance(v, list)):
             if v:
                 rows = ",\n".join("  " + json.dumps(r) for r in v)
@@ -1187,6 +1189,8 @@ class LoadedPatch:
                 notes.append(f"dropped {b.source} → {b.target}: not modulatable")
                 continue
             routes.append(b)
+        tags, tag_notes = listening.read(doc.get(listening.KEY))
+        notes += tag_notes
         # no `desk` key: a fresh loadable patch's, the default patch layer; an
         # explicit [] is an empty one (every loadable patch control dark)
         if "desk" in doc:
@@ -1368,6 +1372,18 @@ class LoadedPatch:
         routes = kept
         table.set_routes(routes)
         notes += [f"dropped {b.source} → {b.target}: {why}" for b, why in table.dropped]
+        # 3½. the listening tags replaced, and matched against this Mac's inputs
+        #     as they stand; one on a param no performer may drive is dropped
+        #     as a route is, one on a param this build lacks kept, dormant
+        kept_tags = []
+        for t in tags:
+            tp = reg.get(t.param)
+            if tp is not None and not tp.modulatable and not is_meta_id(t.param):
+                notes.append(f"dropped the listening tag on {t.param}: not modulatable")
+                continue
+            kept_tags.append(t)
+        notes += table.set_tags(kept_tags)
+        table.match_load()
         # 4. the desk's patch layer replaced; the layer drops to it
         #    and the MIDI adapter redraws, the faders' catch cleared
         self.desk_notes = table.set_desk(desk)
@@ -1486,6 +1502,9 @@ class LoadedPatch:
                    **self._modifiers_part(name),
                    **self._desk_part(name), macros=table.macros_doc(),
                    **{UNITS_KEY: dict(UNITS)})
+        # the listening tags, never what they matched; a patch with none writes none
+        if table.tags:
+            doc[listening.KEY] = [t.to_json() for t in table.tags]
         # the bus cuts, when any cable is cut
         bus = self.bus.to_json()
         if bus:
@@ -1842,6 +1861,7 @@ class LoadedPatch:
         section = self._graph_section().free_doc()
         return (self._values(),
                 json.dumps([b.to_json() for b in table.routes()]),
+                table.tags,
                 json.dumps(desk_json(table.desk()), sort_keys=True),
                 json.dumps(table.macros_doc(), sort_keys=True),
                 None if section is None else json.dumps(section, sort_keys=True),

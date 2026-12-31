@@ -263,6 +263,20 @@ def lfo(deck: Any, nid: str, samples: int) -> dict[str, Any] | None:
             "depth": float(lf.depth), "x": float(lf.x), "out": float(lf.out), "wave": wave}
 
 
+def lfos(deck: Any, samples: int) -> list[dict[str, Any]]:
+    """Every LFO of `deck`'s bank as the ribbon draws it: its node ``id``, its
+    ``label``, the ``source`` a route reads it by, its phase ``x`` and its
+    ``wave`` at `samples` points of a cycle and once more at its end (`lfo`)."""
+    router = getattr(deck, "router", None)
+    out = []
+    for v in graphview.bank_reading(router, deck.reg, "lfo")["voices"]:
+        got = lfo(deck, v["id"], samples)
+        if got is not None:
+            out.append({"id": v["id"], "label": v["label"], "source": v["pin"].partition(":")[2],
+                        "x": got["x"], "wave": got["wave"]})
+    return out
+
+
 def onto_refusals(surface: Any, by: Any, deck: Any) -> dict[str, str]:
     """Why no node may go onto each picture cable of `by`'s graph, by cable
     id; a cable a node may go onto is not listed."""

@@ -146,3 +146,30 @@ def test_the_learn_read_is_the_panels_alone_and_none_with_no_learn(rig):
     assert rig.api.learn_state(rig.api.hello("telephone")).code == "role"
     rig.deck.learn = None
     assert rig.api.learn_state(rig.panel) is None
+
+
+def test_bind_puts_a_desk_control_on_a_param_with_no_learn_left_armed(rig):
+    before = len(labels(rig))
+    got = _land(rig, Command("bind", BRIGHT, {"source": "cc:0:48"})).results[0]
+    assert not got.get("refused") and rig.deck.learn.learning is None
+    assert [b.target for b in rig.table.desk() if b.source == "cc:0:48"] == [BRIGHT]
+    _frame(rig, SETTLE)
+    assert labels(rig)[before:] == ["learn shape.1.bright"]
+
+
+def test_bind_puts_a_pad_button_on_a_param(rig):
+    assert not _land(rig, Command("bind", BRIGHT, {"source": "pad:LB"})).results[0].get("refused")
+    assert [b.target for b in rig.table.bindings if b.source == "pad:LB"] == [BRIGHT]
+
+
+def test_a_bind_the_learn_refuses_changes_nothing_and_leaves_no_learn_armed(rig):
+    rows = [b.source for b in rig.table.bindings]
+    rig.table.set_layer("global")
+    got = _land(rig, Command("bind", BRIGHT, {"source": "cc:0:48"})).results[0]
+    assert got["refused"] and got["said"] and rig.deck.learn.learning is None
+    assert [b.source for b in rig.table.bindings] == rows
+
+
+@pytest.mark.parametrize("source", ["axis:LX", "hand:right.y", "pad", 4])
+def test_bind_takes_one_control_and_no_continuous_source(rig, source):
+    assert _land(rig, Command("bind", BRIGHT, {"source": source})).refusal.code == "bad-value"
