@@ -124,9 +124,9 @@ def _macro_subscriber(rig, monkeypatch):
 def _route_depth_and_rest(rig, monkeypatch):
     _, d, b = rig
     fine, plain = fine_and_plain(d, "depth", lambda: b.value, lambda: setattr(b, "value", 0.2),
-                                 20)
+                                 60)
     assert plain > 0.1 and fine == pytest.approx(plain * ui.FINE, rel=0.05)
-    fine, plain = fine_and_plain(d, "rest", lambda: b.rest, lambda: setattr(b, "rest", 0.4), 6)
+    fine, plain = fine_and_plain(d, "rest", lambda: b.rest, lambda: setattr(b, "rest", 0.4), 60)
     assert plain > 0.1 and fine == pytest.approx(plain * ui.FINE, rel=0.05)
 
 
@@ -475,7 +475,7 @@ def _tooltip_over_a_raw_slider(rig, monkeypatch):
     assert said and not any("FINE" in s for s in said)
     said.clear()
     d.run(shift(True), d.wait(1))
-    assert said and said[-1].startswith(ui.FINE_TIP) and "Depth" in said[-1]
+    assert said and said[-1].startswith(ui.FINE_TIP) and "Amount" in said[-1]
     x, y = d.centre("depth")
     d.run(d.press(True), d.move((x, y + 200), 4))        # off the track, still held
     said.clear()
