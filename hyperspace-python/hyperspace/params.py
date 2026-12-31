@@ -402,6 +402,8 @@ class Param:
 
     def set(self, v) -> None:
         """Write a raw value — to the object, or to the base while modulated."""
+        if writes.tap is not None:
+            writes.tap.wrote(self)
         try:
             if self._base is None:
                 self.put(v)
@@ -1375,7 +1377,12 @@ class Registry:
         """`lit`, if given, is the light the trigger's button shows on its
         own — the METRONOME LED blinking on the beat (midi.py reads it as
         the param's `get`); without it a button only echoes its press."""
-        p = Param(pid, label, Kind.TRIGGER, fire=fire, group=group, tip=tip,
+        def pressed():
+            if writes.tap is not None:
+                writes.tap.pressed(p)
+            return fire()
+
+        p = Param(pid, label, Kind.TRIGGER, fire=pressed, group=group, tip=tip,
                   modulatable=modulatable)
         if lit is not None:
             p.get = lit
@@ -2899,7 +2906,7 @@ def build_meta(control, audio, restart=None, media=None) -> MetaRegistry:
                      "modifier to give each key its own value. One note at a time.")
         r.continuous(f"{pre}.floor", f"{lst.label} note floor", lambda: lst.tone.floor,
                      lambda v: setattr(lst.tone, "floor", v), lo=-80.0, hi=-10.0,
-                     fmt=tapers.fmt_db, group=g, modulatable=False,
+                     fmt=tapers.fmt_db, group=g, modulatable=False, widget=Widget.KNOB,
                      tip="The quietest sound heard as a note. Raise it until what spills in "
                          "from other instruments starts no note.")
         for i, name in enumerate(ch().band_names):
