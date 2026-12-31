@@ -25,7 +25,8 @@
 - ``panel``: where the panel is drawn and, for a panel process the engine
   supervises, how it is (`panelwatch.Watch.read`: its ``mode``, ``state``,
   ``pid``, ``line`` and whether the line is a warning, ``bad``); None when
-  the app handed over no watch.
+  the app handed over no watch. ``source``: the same of the program that reads
+  this computer's MIDI controllers (`sourcewatch.Watch`).
 
 `wants(surface, deck)` is what the loaded patch wants that this Mac
 lacks, as the footer, the PRESET strip and OUTPUT say it: ``chip``, "2
@@ -267,6 +268,7 @@ def read(surface: Any, deck: Any) -> dict[str, Any]:  # DEBT: system-status-line
         "desk_rows": desk_log_rows(midi),
         "vision": None if registry is None else vision(registry),
         "panel": _panel(handle(surface, deck, "panels")),
+        "source": _panel(handle(surface, deck, "source_watch")),
     }
 
 

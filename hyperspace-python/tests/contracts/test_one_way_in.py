@@ -41,8 +41,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 PKG = ROOT / "hyperspace"
 
-# not the engine's process: the panel, its own libraries, and the browser bridge
-ELSEWHERE = re.compile(r"(ui(_\w+)?|panelmain|imgui_gl|pinch|multitouch|hands/panel)\.py|(dkit|browser|fonts)/.*")
+# not the engine's process: the panel, its own libraries, the browser bridge, and the program that
+# reads MIDI controllers
+ELSEWHERE = re.compile(r"(ui(_\w+)?|panelmain|imgui_gl|pinch|multitouch|hands/panel|midisource|apc40wire)\.py"
+                       r"|(dkit|browser|fonts)/.*")
 REGISTRY = "params.py"          # what the writes are made of
 
 # `Param`'s writers, with how many arguments each takes
@@ -81,7 +83,8 @@ OBJECTS = {
 # the engine changing its own state, and the channel landing a command: function → what it is
 INTERNAL: dict[str, str] = {
     "surface/engine.py:Surface._check": "a client's command", "surface/engine.py:Surface._glide": "a client's command",
-    "surface/engine.py:_set": "a client's command", "surface/engine.py:_nudge": "a client's command",
+    "surface/engine.py:_set": "a client's command", "surface/engine.py:_keep_live": "a client's command",
+    "surface/engine.py:_nudge": "a client's command",
     "surface/glide.py:Glide.step": "a client's ramp", "surface/learns.py:check": "a client's command",
     "undo.py:Undo._restore": "an undo", "deck.py:LayoutMarks.before": "an undo",
     "library.py:Library.restore": "a load", "library.py:MetaState._apply": "a load",
@@ -133,17 +136,6 @@ ROADS: dict[str, tuple[int, str]] = {
     "ingest.py:Lanes.learn": (1, "the DAW plugin"),
     "ingest.py:Lanes.publish": (4, "the DAW plugin"),
     "kinect2.py:Kinect2Device.feed": (4, "a Kinect"),
-    "midi.py:MidiIO._apply": (11, "a MIDI desk"),
-    "midi.py:MidiIO._fine_move": (2, "a MIDI desk"),
-    "midi.py:MidiIO._fine_press": (2, "a MIDI desk"),
-    "midi.py:MidiIO._fire_holds": (2, "a MIDI desk"),
-    "midi.py:MidiIO._glide": (1, "a MIDI desk"),
-    "midi.py:MidiIO._handle": (1, "a MIDI desk"),
-    "midi.py:MidiIO._learned": (1, "a MIDI desk"),
-    "midi.py:MidiIO._let_go_held": (2, "a MIDI desk"),
-    "midi.py:MidiIO._rest": (2, "a MIDI desk"),
-    "midi.py:MidiIO._save_tap": (1, "a MIDI desk"),
-    "midi.py:MidiIO._settle_heard": (1, "a MIDI desk"),
     "osc.py:OscDevice._let_go": (1, "OSC"),
     "osc.py:OscDevice.act": (1, "OSC"),
     "osc.py:OscDevice.feed": (6, "OSC"),
@@ -163,7 +155,7 @@ ROADS: dict[str, tuple[int, str]] = {
     "routing.py:act": (5, "keys and pads"),
     "routing.py:land": (4, "keys and pads"),
     "routing.py:let_go_lost": (1, "keys and pads"),
-    "routing.py:press_momentary": (2, "keys and pads"),
+    "routing.py:press_momentary": (1, "keys and pads"),
     "surface/wire/server.py:Server._handle": (1, "a panel's keys, a plugin's lanes"),
     "surface/wire/server.py:Server._put": (1, "a panel's keys, a plugin's lanes"),
     "totem.py:_buttons": (2, "the totem"),
@@ -198,7 +190,6 @@ LOADS: dict[str, tuple[set[str], str]] = {
 }
 # the engine's own readers of live input: file → libraries, whose input it is
 LIBRARIES: dict[str, tuple[set[str], str]] = {
-    "apc40.py": ({"mido"}, "a MIDI desk"),
     "app.py": ({"glfw"}, "the output windows"),
     "audio.py": ({"sounddevice"}, "sound"),
     "bridge.py": ({"mido"}, "a MIDI bridge"),
@@ -215,7 +206,6 @@ LIBRARIES: dict[str, tuple[set[str], str]] = {
     "media/ndi.py": ({"cyndilib"}, "NDI"),
     "media/record.py": ({"sounddevice"}, "a sound input recorded"),
     "media/syphon.py": ({"CoreFoundation", "objc", "syphon"}, "Syphon"),
-    "midi.py": ({"mido"}, "a MIDI desk"),
     "midiports.py": ({"ctypes.CDLL", "mido"}, "MIDI ports"),
     "osc.py": ({"pythonosc", "socket"}, "OSC"),
     "pads/hid.py": ({"ctypes.CDLL", "hid"}, "a pad"),
@@ -289,6 +279,8 @@ def _write(n: ast.AST, called: set[int]) -> bool:
         lo, hi = WRITES.get(attr, (1, 0))
         plain = not n.keywords or attr == "restore"
         return lo <= len(n.args) <= hi and plain and not mine
+    if isinstance(n, ast.Compare) and isinstance(n.ops[0], (ast.Is, ast.IsNot)):
+        called.add(id(n.left))                                   # (is there one at all)
     if isinstance(n, ast.Attribute) and isinstance(n.ctx, ast.Load) and n.attr in HANDED_ON:
         return (id(n) not in called and not (isinstance(n.value, ast.Name) and n.value.id == "self")
                 and (ast.unparse(n.value), n.attr) not in OBJECTS)
@@ -442,7 +434,7 @@ def test_the_scan_follows_a_call_into_another_module():
 
 def test_the_scan_passes_what_is_no_write():
     for line in ("stop.set()", "self.set(v)", "reg.toggle('a', 'A', get, put, group=g)", "x = spec.scale",
-                 "d.keys()", "lfo.step(dt, t)"):
+                 "d.keys()", "lfo.step(dt, t)", "x = p.touched is not None"):
         assert not _scan(f"class D:\n    def poll(self):\n        {line}\n"), line
 
 

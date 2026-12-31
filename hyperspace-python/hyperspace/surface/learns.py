@@ -49,13 +49,14 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-from .. import apc40
+from .. import apc40, generic
 from .commands import Command, finite
 from .desks import FINE_OWNS, PAGE_OWNS, is_fine, on_page
 from .players import device
 from .read import real
 from .refusal import BAD_COMMAND, BAD_VALUE, NO_LEARN, NO_PARAM, REFUSED, Refusal
 
+PROFILES = {"apc40": apc40, "generic": generic}      # a desk's, by name
 VERBS = ("arm", "disarm", "unbind", "sink", "map", "pick", "complete")
 
 
@@ -102,7 +103,11 @@ def check(deck: Any, cmd: Command, words: str) -> Callable[[], dict[str, Any]] |
             return Refusal(REFUSED, owns)
         if not lrn.accepts(source):
             return Refusal(BAD_VALUE, f"the learn armed on {lrn.learning} takes no {source}")
-        return lambda: (lrn.learn_control(source, apc40), _said(lrn, cmd, source=source))[1]
+        name = cmd.args.get("profile", "apc40")
+        if name not in PROFILES:
+            return Refusal(BAD_VALUE, f"complete takes profile as one of {', '.join(PROFILES)}, not {name!r}")
+        return lambda: (lrn.learn_control(source, PROFILES[name], op=cmd.args.get("op")),
+                        _said(lrn, cmd, source=source))[1]
     reg = deck.reg
     p = reg.get(cmd.id)
     if p is None:

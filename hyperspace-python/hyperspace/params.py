@@ -696,6 +696,17 @@ class Param:
                     break
         return k
 
+    def moved_to(self, n: int, *, wrap: bool) -> int | None:
+        """The choice of an enum that `step(n)`, or with `wrap` `cycle(n)`, lands on;
+        None when there is none to land on."""
+        m = len(self.names)
+        if not m:
+            return None
+        to = int(self.base or 0) + n
+        at = (self._walk(n, wrap=wrap) if self.has is not None else
+              to % m if wrap else min(max(to, 0), m - 1))
+        return at if 0 <= at < m else None
+
     def cycle(self, n: int = 1) -> None:
         """Like step, but an enum wraps around."""
         if self.kind is Kind.ENUM and self.names and self.has is not None:

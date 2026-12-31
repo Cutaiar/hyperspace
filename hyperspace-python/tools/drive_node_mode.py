@@ -13,9 +13,9 @@ is checked by hand.
 import sys
 
 import mido
+from local_desk import desk as local_desk
 
 from hyperspace import devices, node_desk, nodemode
-from hyperspace.midi import MidiIO
 from hyperspace.routing import Binding
 
 ROLE = "apc40"
@@ -93,7 +93,7 @@ def desk(e):
     inp, out = In(), Out()
     for d in meta.decks:
         d.table.midi_roles = (ROLE,)
-    io = MidiIO(deck.reg, deck.table, inp=inp, out=out, learner=deck.learn, role=ROLE)
+    io = local_desk(deck.reg, deck.table, inp=inp, out=out, learner=deck.learn, role=ROLE)
     midi = devices.MidiDevice(ROLE, {"profile": "apc40"}, reg_.ctx, io=io)
     reg_.devices.append(midi)
     reg_._opened.add(ROLE)              # (open already: its ports are these)

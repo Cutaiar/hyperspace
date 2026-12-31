@@ -91,8 +91,7 @@ import mido
 import numpy as np
 
 from .deviceentry import BRIDGE
-from .midi import RECONNECT_S, Ports, retry_after
-from .midiports import port_names
+from .midiports import RECONNECT_S, Ports, port_names, retry_after
 from .params import Kind, Registry
 from .pointer import Through
 
@@ -211,7 +210,7 @@ def _close_port(port) -> None:
 class OutPort:
     """One MIDI output found by name — an existing port by substring, else
     a virtual port of that name (`virtual`) — and looked for again on
-    midi.Ports' schedule when it fails (`retry_after`: RECONNECT_S for
+    midiports.Ports' schedule when it fails (`retry_after`: RECONNECT_S for
     RECONNECT_FAST looks, then RECONNECT_SLOW_S; back to the start once it
     opens). After a loss only a port that is back is joined — or, when the
     first open had to make a virtual one, a new virtual one. It is the `midi-out`
@@ -331,7 +330,7 @@ class Bridge:
     `cfg` is the bridge's entry (the bridge's defaults in config.py fill
     what it leaves out). `inp`/`out` may be injected (tests: fakes with
     iter_pending() and send()); otherwise the ports are found by name and
-    reopened on their own (midi.Ports). `reg` reads through its pointer
+    reopened on their own (midiports.Ports). `reg` reads through its pointer
     once it has one (`point`).
     """
 

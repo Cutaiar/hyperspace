@@ -41,7 +41,7 @@ A refused ask: 13 ms the first time (loading the frameworks), then a median of
 than refuses wasn't measured; no one here can make one, and RtMidi's own ask would
 hang the same.
 
-Only this module may list ports, and an open (`midi.Ports`, `bridge._open_out`)
+Only this module may list ports, and an open (`Ports`, `bridge._open_out`)
 looks here first: `tests/devices/test_midi_ports.py` holds it to that.
 """
 
@@ -54,9 +54,12 @@ from typing import NamedTuple
 
 import mido
 
-__all__ = ["LOOK_S", "REFUSED_RETRY_S", "PortNames", "port_names"]
+__all__ = ["LOOK_S", "REFUSED_RETRY_S", "PortNames", "Ports", "find_port", "port_names", "retry_after"]
 
 LOOK_S = 2.0                # a plain `port_names()` really looks this often, at most
+RECONNECT_S = 2.0
+RECONNECT_FAST = 5        # bridge.OutPort: looks at RECONNECT_S after a port goes missing,
+RECONNECT_SLOW_S = 10.0   # then this often; a port that opens starts the count again
 REFUSED_RETRY_S = 10.0      # a refused client is asked for again this often, at most
 _COREMIDI = "/System/Library/Frameworks/CoreMIDI.framework/CoreMIDI"
 _FOUNDATION = "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation"
@@ -166,3 +169,106 @@ def port_names(clock=time.monotonic, *, fresh: bool = False) -> PortNames:
         _gate.seen = PortNames(inputs, outputs, in_why, out_why)
         _gate.next_look = now + LOOK_S
     return _gate.seen
+
+
+def find_port(names: list[str], match: str) -> str | None:
+    """The port `match` names: exactly, else the first it is part of, so an entry for
+    "Launch Control XL" never opens "Launch Control XL 2" when both are there."""
+    m = match.lower()
+    return next((n for n in names if m == n.lower()), None) or next(
+        (n for n in names if m in n.lower()), None)
+
+
+def retry_after(misses: int) -> float:
+    """Seconds until `bridge.OutPort`'s next try, after `misses` in a row that opened
+    nothing (`devices.retry_after` is held equal). A desk's `Ports` doesn't slow down."""
+    return RECONNECT_S if misses <= RECONNECT_FAST else RECONNECT_SLOW_S
+
+
+class Ports:
+    """An input and an output, found by name substring, reopened on their
+    own when they vanish — the port handling a desk's source (`midisource`) and bridge.py share.
+
+    `inp`/`out` may be injected (tests hand in fakes with iter_pending()
+    and send()). A controller names both by one substring; the bridge
+    names each side on its own — None leaves that side closed. An error
+    on either side drops both, and `retry` looks again every RECONNECT_S,
+    all night: a look is cheap (`midiports`), and a desk plugged back in late
+    comes back as soon as one that was only just lost.
+    """
+
+    def __init__(self, in_match: str | None, out_match: str | None = None, *,
+                 inp=None, out=None, clock=time.monotonic):
+        self.in_match, self.out_match = in_match, out_match
+        self.clock = clock
+        self.inp, self.out = inp, out
+        self.injected = inp is not None or out is not None
+        self.name = "injected" if self.injected else ""
+        self.in_name = self.out_name = self.name
+        self.error = ""
+        self._next_try = 0.0
+
+    @property
+    def on(self) -> bool:
+        return self.inp is not None or self.out is not None
+
+    def connect(self) -> bool:
+        """Open whatever is present now; True when something opened."""
+        self._next_try = self.clock() + RECONNECT_S
+        # (the one road; it can't abort on a refusal it sees)
+        seen = port_names(fresh=True)
+        # (only the sides this entry names: an out-only bridge doesn't care for the inputs)
+        self.error = (seen.in_why if self.in_match else "") or (seen.out_why if self.out_match else "")
+        if self.error:
+            return False
+        iname = find_port(seen.inputs, self.in_match) if self.in_match else None
+        oname = find_port(seen.outputs, self.out_match) if self.out_match else None
+        if iname is None and oname is None:
+            self.inp = self.out = None
+            return False
+        try:
+            self.inp = mido.open_input(iname) if iname else None  # pyright: ignore[reportAttributeAccessIssue]
+            self.out = mido.open_output(oname) if oname else None  # pyright: ignore[reportAttributeAccessIssue]
+        except Exception as e:  # noqa: BLE001
+            self.error = f"open {iname or oname}: {e}"[:120]
+            self.inp = self.out = None
+            return False
+        self.in_name, self.out_name = iname or "", oname or ""
+        self.name = iname or oname
+        self.error = ""
+        return True
+
+    def retry(self) -> bool:
+        """Reconnect when due; True the frame the ports come back."""
+        if self.on or self.injected or self.clock() < self._next_try:
+            return False
+        return self.connect()
+
+    def recv(self) -> list:
+        """Drain the input; a read error drops the ports (retry reopens)."""
+        if self.inp is None:
+            return []
+        try:
+            return list(self.inp.iter_pending())
+        except Exception as e:  # noqa: BLE001
+            self.error = f"read: {e}"[:120]
+            self.inp = self.out = None
+            return []
+
+    def send(self, msg) -> None:
+        if self.out is None:
+            return
+        try:
+            self.out.send(msg)
+        except Exception as e:  # noqa: BLE001 — device yanked mid-frame
+            self.error = f"send: {e}"[:120]
+            self.inp = self.out = None
+
+    def close(self) -> None:
+        for port in (self.inp, self.out):
+            if port is not None and not self.injected:
+                try:
+                    port.close()
+                except Exception:  # noqa: BLE001, S110
+                    pass
+        self.inp = self.out = None

@@ -32,10 +32,10 @@ from hyperspace import (
     undo,
 )
 from hyperspace.bands import CEIL
-from hyperspace.midi import MidiIO
 from hyperspace.routing import Binding
 from hyperspace.surface import Reply
 from hyperspace.surface.refusal import REFUSED, Refusal
+from tools.local_desk import desk
 
 DT = 1 / 60
 AT_REST = (0.0, 0.0, 0.0, 0.0, -1.0, -1.0)
@@ -71,7 +71,7 @@ def cases(*fns):
 
 def generic_above(rig):
     t = rig.one.table
-    io = MidiIO(rig.one.reg, t, inp=FakeIn(), out=FakeOut(), learner=rig.one.learn,
+    io = desk(rig.one.reg, t, inp=FakeIn(), out=FakeOut(), learner=rig.one.learn,
                 role="box", profile="generic")
     box = devices.MidiDevice("box", {"profile": "generic"},
                              devices.Context(reg=rig.one.reg, table=t), io=io)

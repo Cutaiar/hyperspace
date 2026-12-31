@@ -47,6 +47,7 @@ for extra in (ROOT, ROOT / "tests"):
 import glfw
 import mido
 from fake_hands import hand
+from local_desk import desk
 
 from hyperspace import hands, lfo, tempo, undo
 from hyperspace.audio import AudioEngine
@@ -57,7 +58,6 @@ from hyperspace.headless import ANALYZER
 from hyperspace.learn import Learn
 from hyperspace.library import LOADABLE, TRASH, Library, Marks
 from hyperspace.loadable import LoadedPatch
-from hyperspace.midi import MidiIO
 from hyperspace.overlay import Output
 from hyperspace.params import build_registry
 from hyperspace.routing import Bindings, Router, bindings_path
@@ -149,7 +149,7 @@ def boot() -> SimpleNamespace:
     loaded_patch = LoadedPatch(lib, reg, router)
     learn = Learn(reg, router.table, lane=router.lane)
     ports = Ports()
-    midi = MidiIO(reg, router.table, inp=ports, out=ports, learner=learn)
+    midi = desk(reg, router.table, inp=ports, out=ports, learner=learn)
     tracker = Tracker(lambda: r.t)
     hands_io = hands.HandsIO(settings, {"out": ""}, source=tracker, clock=lambda: r.t)
     lib.meta_state.load_startup()

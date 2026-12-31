@@ -1,6 +1,7 @@
 //! The C interface, which `hyperspace/channelnative.py` loads. Python is known here alone.
 //!
-//! Every function takes the intake `hc_open` made. A count or 0 is returned, `FAILED` for a fault
+//! The functions of the engine's end start with `hc_` and take the intake `hc_open` made; those of
+//! a source's start with `hs_` and take the source `hs_connect` made. A count or 0 is returned, `FAILED` for a fault
 //! in here, which never crosses as a panic and whose words `hc_why` says, and `REFUSED` for
 //! arguments that can't be worked on. None of them ever waits for a socket but `hc_reach` and
 //! `hc_close`, and none takes the interpreter's lock.
@@ -9,11 +10,14 @@ use std::cell::RefCell;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::slice::from_raw_parts;
 
-use crate::intake::Intake;
+use crate::intake::{self, Intake};
 use crate::link::Limits;
+use crate::port::{Kind, Port};
+use crate::signals::{Got, Heard, Refused};
+use crate::source::Source;
 
 /// Moved with any change to a signature or a struct here (`channelnative.ABI`).
-pub const ABI: i32 = 1;
+pub const ABI: i32 = 2;
 pub const FAILED: i64 = -1;
 pub const REFUSED: i64 = -2;
 
@@ -29,7 +33,9 @@ pub struct Handle {
 }
 
 /// What `hc_take` hands over: `bytes` holds, end to end, each request's client and message, each
-/// message fed and each client gone, and `ends` says where each ends. They stay until the next.
+/// message fed, each client gone, each source that changed and how it stands (`standing`), and each
+/// source that said something and what (`said`); `ends` says where each ends. They stay until the
+/// next.
 #[repr(C)]
 pub struct Taken {
     bytes: *const u8,
@@ -37,6 +43,8 @@ pub struct Taken {
     requests: u64,
     fed: u64,
     gone: u64,
+    sources: u64,
+    heard: u64,
     not_sent: u64,
 }
 
@@ -139,9 +147,17 @@ pub unsafe extern "C" fn hc_take(h: *mut Handle, requests: usize, fed: usize, to
                 h.bytes.extend_from_slice(part);
                 h.ends.push(h.bytes.len() as u64);
             }
+            let sources = got.sources.iter().map(|(whose, s)| (whose, standing(s)));
+            for (whose, what) in sources.chain(got.heard.iter().map(|(whose, got)| (whose, said(got)))) {
+                for part in [&whose[..], &what[..]] {
+                    h.bytes.extend_from_slice(part);
+                    h.ends.push(h.bytes.len() as u64);
+                }
+            }
             *to = Taken {
                 bytes: h.bytes.as_ptr(), ends: h.ends.as_ptr(), requests: got.requests.len() as u64,
-                fed: got.fed.len() as u64, gone: got.gone.len() as u64, not_sent: got.not_sent,
+                fed: got.fed.len() as u64, gone: got.gone.len() as u64,
+                sources: got.sources.len() as u64, heard: got.heard.len() as u64, not_sent: got.not_sent,
             };
             h.ends.len() as i64
         }))
@@ -160,8 +176,9 @@ pub unsafe extern "C" fn hc_waiting(h: *const Handle, fed: i32) -> i64 {
     })
 }
 
-/// `Intake::answer`, `reach`, `event`, `feed` and `forget`, by `how` from 0. The client or topic
-/// is `to`'s, where there is one. `reach` returns 1 when the client is there.
+/// `Intake::answer`, `reach`, `event`, `feed`, `forget`, `set` and `say`, by `how` from 0. The
+/// client, topic or source is `to`'s, where there is one. `reach` returns 1 when the client is
+/// there. The bytes of `set` and `say` start with the port, 2 bytes; a value's numbers are `f32`s.
 ///
 /// # Safety
 /// `h` is open, `to` holds `n` bytes and `bytes` `len`.
@@ -176,8 +193,196 @@ pub unsafe extern "C" fn hc_send(h: *const Handle, how: i32, to: *const u8, n: u
             2 => intake.event(bytes),
             3 => intake.feed(to, bytes),
             4 => intake.forget(to),
+            5 | 6 => {
+                let (port, rest) = bytes.split_first_chunk::<2>()?;
+                let port = u16::from_ne_bytes(*port);
+                if how == 5 { intake.set(to, port, &numbers(rest)?) } else { intake.say(to, port, rest) }
+            }
             _ => return None,
         }
+        Some(Ok(0))
+    })
+}
+
+/// Let in the sources that say one of the tokens in `tokens`, one a line.
+///
+/// # Safety
+/// `h` is open and `tokens` holds `n` bytes.
+#[no_mangle]
+pub unsafe extern "C" fn hc_admit(h: *const Handle, tokens: *const u8, n: usize) -> i64 {
+    guard(|| {
+        let text = std::str::from_utf8(slice(tokens, n)?).ok()?;
+        h.as_ref()?.intake.admit(text.lines().filter(|t| !t.is_empty()).map(Into::into).collect());
+        Some(Ok(0))
+    })
+}
+
+// ---- what crosses for a source: this machine's own byte order ----
+
+/// `f32`s that lie anywhere.
+fn numbers(bytes: &[u8]) -> Option<Vec<f32>> {
+    let (all, rest) = bytes.as_chunks::<4>();
+    rest.is_empty().then(|| all.iter().map(|b| f32::from_ne_bytes(*b)).collect())
+}
+
+fn kind(k: &Kind) -> (u8, u16) {
+    match k {
+        Kind::Value(n) => (0, *n),
+        Kind::Total(n) => (1, *n),
+        Kind::Event => (2, 0),
+        Kind::Message => (3, 0),
+        Kind::Frame { .. } => (4, 0),
+        Kind::Audio { channels, .. } => (5, *channels),
+    }
+}
+
+/// A source: whether it is open (1 byte), its name, then each port: its kind and whether it goes
+/// out (a byte each), how many numbers (2 bytes), its name. A name has its length before it, 2 bytes.
+fn standing(s: &intake::Source) -> Vec<u8> {
+    let name = |to: &mut Vec<u8>, name: &str| {
+        to.extend((name.len() as u16).to_ne_bytes());
+        to.extend(name.as_bytes());
+    };
+    let mut to = vec![s.open as u8];
+    name(&mut to, &s.name);
+    for port in &s.ports {
+        let (k, n) = kind(&port.kind);
+        to.extend([k, port.out as u8]);
+        to.extend(n.to_ne_bytes());
+        name(&mut to, &port.name);
+    }
+    to
+}
+
+/// Things heard, one after another: when (8 bytes), the port (2), what (1: a value, one standing,
+/// moves, down, up, held, a message), a byte of nothing, how many bytes follow (4), and those.
+fn said(got: &[Got]) -> Vec<u8> {
+    let mut to = Vec::with_capacity(got.len() * 20);
+    for g in got {
+        let floats = |v: &[f32]| v.iter().flat_map(|x| x.to_ne_bytes()).collect::<Vec<u8>>();
+        let (what, bytes) = match &g.heard {
+            Heard::Value { value, standing } => (*standing as u8, floats(value)),
+            Heard::Moved(by) => (2, by.iter().flat_map(|x| x.to_ne_bytes()).collect()),
+            Heard::Down(v) => (3, floats(&[*v])),
+            Heard::Up => (4, vec![]),
+            Heard::Held(v) => (5, floats(&[*v])),
+            Heard::Message(b) => (6, b.clone()),
+        };
+        to.extend(g.at.to_ne_bytes());
+        to.extend(g.port.to_ne_bytes());
+        to.extend([what, 0]);
+        to.extend((bytes.len() as u32).to_ne_bytes());
+        to.extend(bytes);
+    }
+    to
+}
+
+// ---- a source ----
+
+pub struct SourceHandle {
+    source: Source,
+    said: Vec<u8>,
+}
+
+/// `Source::connect`, into `*to`: the address, the name and the token, one a line.
+///
+/// # Safety
+/// `words` holds `n` bytes and `to` is a pointer's place.
+#[no_mangle]
+pub unsafe extern "C" fn hs_connect(words: *const u8, n: usize, to: *mut *mut SourceHandle) -> i64 {
+    guard(|| {
+        let text = std::str::from_utf8(slice(words, n)?).ok()?;
+        let [address, name, token]: [&str; 3] = text.split('\n').collect::<Vec<_>>().try_into().ok()?;
+        let to = to.as_mut()?;
+        Some(Source::connect(address, name, token).map(|source| {
+            *to = Box::into_raw(Box::new(SourceHandle { source, said: vec![] }));
+            0
+        }))
+    })
+}
+
+/// Declare a port, by `kind`'s numbers: its own number, returned.
+///
+/// # Safety
+/// `h` is open and `name` holds `n` bytes.
+#[no_mangle]
+pub unsafe extern "C" fn hs_port(h: *const SourceHandle, kind: i32, width: u16, out: i32, name: *const u8, n: usize) -> i64 {
+    guard(|| {
+        let name = std::str::from_utf8(slice(name, n)?).ok()?;
+        let kind = match kind {
+            0 => Kind::Value(width),
+            1 => Kind::Total(width),
+            2 => Kind::Event,
+            3 => Kind::Message,
+            _ => return None,
+        };
+        let port = Port::new(name, kind);
+        Some(Ok(h.as_ref()?.source.port(if out != 0 { port.out() } else { port }) as i64))
+    })
+}
+
+/// `Source::set`, `add`, `down`, `up` and `say`, by `how` from 0. 0, or 1 when it was not taken: so
+/// much waits already that nothing more is kept.
+///
+/// # Safety
+/// `h` is open and `bytes` holds `n`.
+#[no_mangle]
+pub unsafe extern "C" fn hs_send(h: *const SourceHandle, how: i32, port: u16, bytes: *const u8, n: usize) -> i64 {
+    guard(|| {
+        let (s, bytes) = (&h.as_ref()?.source, slice(bytes, n)?);
+        let said = match how {
+            0 => s.set(port, &numbers(bytes)?),
+            1 => {
+                let (all, rest) = bytes.as_chunks::<4>();
+                s.add(port, &rest.is_empty().then(|| all.iter().map(|b| i32::from_ne_bytes(*b)).collect::<Vec<_>>())?)
+            }
+            2 => s.down(port, *numbers(bytes)?.first()?),
+            3 => s.up(port),
+            4 => s.say(port, bytes.into()),
+            _ => return None,
+        };
+        match said {
+            Ok(()) => Some(Ok(0)),
+            Err(Refused::Full) => Some(Ok(1)),
+            Err(Refused::Port) => None,
+        }
+    })
+}
+
+/// What the engine has said since, as `said` writes it: how many bytes, at `*at` until the next.
+///
+/// # Safety
+/// `h` is open, and no other call of this one is running; `at` is a pointer's place.
+#[no_mangle]
+pub unsafe extern "C" fn hs_received(h: *mut SourceHandle, at: *mut *const u8) -> i64 {
+    guard(|| {
+        let (h, at) = (h.as_mut()?, at.as_mut()?);
+        h.said = said(&h.source.received());
+        *at = h.said.as_ptr();
+        Some(Ok(h.said.len() as i64))
+    })
+}
+
+/// 1 while the engine answers.
+///
+/// # Safety
+/// `h` is open.
+#[no_mangle]
+pub unsafe extern "C" fn hs_answered(h: *const SourceHandle) -> i64 {
+    guard(|| Some(Ok(h.as_ref()?.source.open() as i64)))
+}
+
+/// Close the connection and free the source: `h` is not to be used again.
+///
+/// # Safety
+/// `h` is open, and nothing else uses it.
+#[no_mangle]
+pub unsafe extern "C" fn hs_close(h: *mut SourceHandle) -> i64 {
+    guard(|| {
+        if h.is_null() {
+            return None;
+        }
+        drop(Box::from_raw(h));
         Some(Ok(0))
     })
 }

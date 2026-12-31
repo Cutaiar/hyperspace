@@ -18,9 +18,9 @@ from support.undo import boot
 
 from hyperspace import devices, gamepad, node_desk, nodemode, undo
 from hyperspace.bands import CEIL
-from hyperspace.midi import MidiIO
 from hyperspace.nodemode import NodeMode
 from hyperspace.routing import Binding
+from tools.local_desk import desk
 
 ENTRY = {"player": 2, "controller": "gamepad", "node": "macro.1"}
 
@@ -65,7 +65,7 @@ def _read_in_either_order(request):
 def _a_second_players_desk(request):
     rig = request.getfixturevalue("desk_rig")
     t = rig.one.table
-    io2 = MidiIO(rig.one.reg, t, inp=FakeIn(), out=FakeOut(), learner=rig.one.learn, role="launch")
+    io2 = desk(rig.one.reg, t, inp=FakeIn(), out=FakeOut(), learner=rig.one.learn, role="launch")
     second = devices.MidiDevice("launch", {"profile": "apc40"},
                                 devices.Context(reg=rig.one.reg, table=t), io=io2)
     rig.devs.devices.append(second)

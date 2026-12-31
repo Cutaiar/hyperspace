@@ -9,7 +9,7 @@ from support import band_presets
 from support.midi import K_MIX, TICK, cc, note, push, rig, shift, slew_rig  # noqa: F401
 
 from devices._4 import rings, sent_cc, sent_notes
-from hyperspace import apc40
+from hyperspace import apc40, apc40wire
 from hyperspace.midi import PICKUP_TOL
 from hyperspace.routing import Binding
 from hyperspace.view import shape_of
@@ -191,7 +191,7 @@ def test_a_load_relights_the_whole_desk_and_a_control_with_no_row_goes_dark(rig)
         if c.kind == "note":
             assert 0 in sent_notes(rig, c.number, c.channel or 0), c.source
         else:
-            for off in apc40.ring_setup(c.channel or 0, c.number, apc40.RING_OFF):
+            for off in apc40wire.ring_setup(c.channel or 0, c.number, apc40.RING_OFF):
                 assert off.value in sent_cc(rig, off.control, off.channel), c.source
     # a load whose desk leaves both unmapped
     rig.out.sent.clear()

@@ -8,10 +8,11 @@ from support.faces_view import copies_of
 from support.midi import FakeIn, FakeOut, cc, note, push, rig, shift  # noqa: F401
 
 from hyperspace import apc40, midi
-from hyperspace.midi import MidiIO, heard_as
+from hyperspace.midi import heard_as
 from hyperspace.routing import ABS14
 from hyperspace.surface import desks
 from hyperspace.view import pattern_of, shape_of
+from tools.local_desk import desk
 
 FADER = apc40.CC_FADER
 
@@ -23,7 +24,7 @@ def flx(rig):  # noqa: F811
     rig.midi.table.midi_roles = ("apc40", "flx4")      # the APC40 is the first desk
     inp, out = FakeIn(), FakeOut()
     now = [0.0]
-    io = MidiIO(rig.reg, rig.midi.table, port="DDJ-FLX4", profile="generic", inp=inp,
+    io = desk(rig.reg, rig.midi.table, port="DDJ-FLX4", profile="generic", inp=inp,
                 out=out, learner=rig.midi.learner, role="flx4")
     io.clock = lambda: now[0]
     rig.midi.table.slew = 0.0

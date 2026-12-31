@@ -8,7 +8,7 @@ from types import SimpleNamespace as NS
 import pytest
 
 import hyperspace.gamepad as gp
-from hyperspace import devices, hands, lfo, midi, tempo
+from hyperspace import devices, hands, lfo, midiports, tempo
 from hyperspace.control import Control
 from hyperspace.learn import Learn
 from hyperspace.library import Library
@@ -18,6 +18,7 @@ from hyperspace.params import build_registry, declare_nodes
 from hyperspace.routing import Bindings, Router, bindings_path
 from hyperspace.view import ViewState
 from support.analyzer import engine
+from tools.local_desk import LocalHub
 
 APC, LAUNCH = "Akai APC40", "Launch Control XL"
 
@@ -47,7 +48,7 @@ class Bus:
 
     def __init__(self, monkeypatch):
         self.ports: dict[str, Port] = {}
-        m = midi.mido
+        m = midiports.mido
         monkeypatch.setattr(m, "get_input_names", lambda: list(self.ports))
         monkeypatch.setattr(m, "get_output_names", lambda: list(self.ports))
         monkeypatch.setattr(m, "open_input", lambda name: self.ports[name])
@@ -142,7 +143,7 @@ def build(tmp_path, monkeypatch):
         learn = Learn(reg, table, lane=router.lane)
         notes: list[str] = []
         rig = devices.DeviceRegistry(ents, devices.Context(
-            reg=reg, table=table, learn=learn, audio=audio, hand_settings=settings, notes=notes))
+            reg=reg, table=table, learn=learn, audio=audio, hand_settings=settings, notes=notes, sources=LocalHub()))
         router.use(rig)
         learn.devices = rig
         rig.open_all()

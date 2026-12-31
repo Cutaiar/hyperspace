@@ -496,13 +496,15 @@ class Server:
     read_cost = 0.0                 # the last frame's ``read`` requests, in ms
     reads_answered = 0              # …and the reads they answered
 
+    hub: Any = None                 # what the sources are handed to (`sources.Hub`); None: passed over
+
     def __init__(self, folder: Path, transport: str = "ipc", roles: tuple[str, ...] = (PERFORMER, PLUGIN),
-                 owner: bool = False, quit: Callable[[], None] | None = None):
+                 owner: bool = False, quit: Callable[[], None] | None = None, hub: Any = None):
         self.folder, self.transport, self.roles = folder, transport, tuple(roles)
         self.path = folder / DISCOVERY
         self.owner_path = folder / OWNER if owner else None
         self.owner_token: str | None = None
-        self.quit = quit
+        self.quit, self.hub = quit, hub
         _private(folder)
         try:
             other = json.loads(self.path.read_text()).get("pid")
@@ -524,6 +526,7 @@ class Server:
                 _write_private(self.owner_path, json.dumps({
                     "proto": PROTOCOL, "pid": os.getpid(), "token": self.owner_token,
                     "cmd": self.addr["cmd"]}, indent=1) + "\n")
+            self.intake.admit([t for t in (self.token, self.owner_token) if t])
             _write_private(self.path, json.dumps({
                 "proto": PROTOCOL, "pid": os.getpid(), "token": self.token,
                 "roles": list(self.roles), **self.addr}, indent=1) + "\n")
@@ -596,6 +599,8 @@ class Server:
         self.requests.extend(got.requests)
         self.fed.extend(got.fed)
         self.drops = got.not_sent
+        if self.hub is not None and (got.sources or got.heard):
+            self.hub.take(got.sources, got.heard, self.intake)
         for ident in got.gone:
             s = self.sessions.get(ident)
             if s is not None:
@@ -954,6 +959,8 @@ class Server:
                 self._end(s, surface)
         self.sessions.clear()
         self.keys.clear()
+        if self.hub is not None:
+            self.hub.shut()
         self.intake.close()
         try:
             mine = json.loads(self.path.read_text()).get("token") == self.token
@@ -1012,7 +1019,8 @@ class ControlDevice(Base):
             raise TypeError(f"owner = {owner!r}: true or false")
         # the owner's ``quit`` asks the host's door out (`devices.Context.quit`)
         self.io = Server(_folder(self.entry.get("dir", DIR)), transport, tuple(roles), owner=owner,
-                         quit=getattr(self.ctx, "quit", None) if owner else None)
+                         quit=getattr(self.ctx, "quit", None) if owner else None,
+                         hub=getattr(self.ctx, "sources", None))
 
     def poll(self, dt: float, now: float) -> None:
         io, clients = self.io, self._clients()
@@ -1076,5 +1084,6 @@ class ControlDevice(Base):
         if io is None:
             return []
         return [(io, "surface.wire.server", "Server"), (io.lanes, "ingest", "Lanes"),
-                (io.intake, "channelnative", "Intake")]
+                (io.intake, "channelnative", "Intake"),
+                *([(io.hub, "sources", "Hub")] if io.hub is not None else [])]
 

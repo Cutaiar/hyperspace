@@ -139,6 +139,7 @@ def test_two_desks_open_each_with_its_profile_and_its_own_rows(build):
     r = build(entries())
     apc, launch = r.devices.get("apc40"), r.devices.get("launch")
     assert r.table.midi_roles == ("apc40", "launch")
+    frame(r)
     assert apc.status == "connected" and launch.status == "connected"
     assert apc.io.profile is apc40 and launch.io.profile.__name__ == "hyperspace.generic"
     assert apc.io.qualifier == "" and launch.io.qualifier == "launch"

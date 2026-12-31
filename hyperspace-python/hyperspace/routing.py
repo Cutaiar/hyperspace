@@ -961,6 +961,32 @@ def act(reg: Registry, b: Binding) -> None:
         land(p, b.value)
 
 
+def move(p: Param, op: str, value: float = 1) -> tuple[str, dict[str, Any]] | None:
+    """What a button's `op` does to `p`, as the control API's command: its verb and
+    arguments, by where `p` is now. The writes are those `act` makes. None: it does nothing."""
+    if p.kind is Kind.TEXT:
+        return None
+    if op == "step" and p.kind is Kind.CONTINUOUS:
+        n = int(value)
+        if p.wrap and p.taper is None:
+            return "set", {"value": float(p.base or 0.0) + n * (p.hi - p.lo) / p.steps}
+        return "set", {"norm": min(max(p.position() + n, 0), p.steps) / p.steps}
+    if op == "step" and p.kind is Kind.TOGGLE and not int(value):
+        return None
+    if p.kind is Kind.TRIGGER:
+        return "press", {}
+    if op == "set":
+        if p.kind is Kind.CONTINUOUS:
+            return "set", {"norm": min(max(float(value), 0.0), 1.0)}
+        return "set", {"on": bool(value)} if p.kind is Kind.TOGGLE else {"at": int(value)}
+    if p.kind is Kind.TOGGLE:
+        return ("set", {"on": not p.base}) if op in ("step", "toggle") else None
+    if p.kind is Kind.ENUM and op in ("step", "toggle"):
+        at = p.moved_to(int(value) if op == "step" else 1, wrap=op == "toggle")
+        return None if at is None else ("set", {"at": at})
+    return None
+
+
 def land(p: Param, value: float) -> None:
     """`set` by kind: a fader's norm, a toggle's state, an enum's choice."""
     if p.kind is Kind.CONTINUOUS:
@@ -1213,14 +1239,20 @@ def press_momentary(p: Param, source: str, down: bool) -> None:
     still holding, or the other way about. `source` is the row's, which names
     its device. Kept on the param, the one thing the roads share. A road that
     records a press owes `let_go_lost` when its source can no longer release."""
+    on = held_by(p, source, down)
+    if on is not None:
+        p.set(on)
+
+
+def held_by(p: Param, source: str, down: bool) -> bool | None:
+    """`press_momentary` but its write: `source`'s press or release of `p` kept,
+    and what the toggle is to be now (None: as it is, since another holds it)."""
     by = p.__dict__.setdefault("_pressed_by", set())
     if down:
         by.add(source)
-        p.set(True)
-    else:
-        by.discard(source)
-        if not by:
-            p.set(False)
+        return True
+    by.discard(source)
+    return None if by else False
 
 
 def let_go_lost(reg, lost) -> None:
@@ -1230,13 +1262,22 @@ def let_go_lost(reg, lost) -> None:
     would otherwise keep the toggle up against every later release, and a base
     chase left on goes on writing into the bases. Walks the registry, so a road
     calls it when something is lost, never once a frame."""
+    for p in let_go(reg, lost):
+        p.set(False)
+
+
+def let_go(reg, lost) -> list[Param]:
+    """`let_go_lost` but its writes: the presses forgotten, and the toggles
+    nothing holds any more."""
+    out = []
     for p in reg:
         by = p.__dict__.get("_pressed_by")
         if by:
             gone = {s for s in by if lost(s)}
             by -= gone
             if gone and not by:
-                p.set(False)
+                out.append(p)
+    return out
 
 
 def latch_refusal(b: Binding) -> str | None:

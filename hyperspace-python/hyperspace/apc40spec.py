@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+IDLE_SET = "apc40"        # the light set an idle animation plays with none named (`idle_lights`)
 PORT_MATCH = "APC40"      # what its MIDI port's name holds
 DEVICE_KNOBS = range(0x10, 0x18)
 TRACK_KNOBS = range(0x30, 0x38)

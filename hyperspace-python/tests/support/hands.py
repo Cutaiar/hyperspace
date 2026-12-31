@@ -11,11 +11,11 @@ from hyperspace.control import Control
 from hyperspace.hands import HandSettings, HandsIO, features
 from hyperspace.learn import Learn
 from hyperspace.library import Library
-from hyperspace.midi import MidiIO
 from hyperspace.params import build_registry, declare_nodes
 from hyperspace.routing import Bindings, Router
 from hyperspace.view import ViewState
 from support.analyzer import engine
+from tools.local_desk import desk
 
 DT = 1 / 60
 
@@ -118,7 +118,7 @@ def make_app(tmp_path):
 
     router = Router(reg, table)
     learn = Learn(reg, table, lane=router.lane)          # as app.main builds it
-    midi = MidiIO(reg, table, inp=Quiet(), out=FakeOut(), learner=learn)
+    midi = desk(reg, table, inp=Quiet(), out=FakeOut(), learner=learn)
     return NS(reg=reg, view=view, learn=learn, midi=midi, router=router, table=table)
 
 

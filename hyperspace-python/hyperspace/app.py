@@ -104,6 +104,8 @@ from . import (
     poi,
     sandbox,
     shapeframe,
+    sources,
+    sourcewatch,
     surfaces,
     tempo,
     totem,
@@ -2509,7 +2511,8 @@ def main(argv: list[str] | None = None) -> None:
     media_live.prewarm()                  # the cameras' and NDI's libraries, in a child: off this GIL
     # what is plugged in is listed (`detected.py`), beside the meta controller's own devices
     scans = {"pads": detected.glfw_scan}
-    scans["midi"] = detected.midi_scan(lambda: detected.sink_ports(_meta_devices(library)))
+    hub = sources.Hub()                   # the programs that read hardware, once they are there
+    scans["midi"] = detected.midi_scan(hub, lambda: detected.sink_ports(_meta_devices(library)))
     # the app's own: the engine's control server on, with an owner token, for this run
     # (the engine's owner token is also what its panel process says hello with)
     own = tuple((*o, daemon.control()) if args.engine and o[1] == "control" else o for o in detected.OWN)
@@ -2672,7 +2675,7 @@ def main(argv: list[str] | None = None) -> None:
         device_reg = _open_devices(cfg, devices.Context(reg=reg, table=router.table, learn=learn,
                                                  audio=audio, hand_settings=hand_settings,
                                                  notes=cfg.setdefault("notes", []), home=home,
-                                                 players=players,
+                                                 players=players, sources=hub,
                                                  quit=lambda: glfw.set_window_should_close(root_win, True)),
                             device_set)
 
@@ -2788,11 +2791,17 @@ def main(argv: list[str] | None = None) -> None:
     panel_watch = panelwatch.Watch(panel_mode, panelwatch.command_for(served.folder, laptop=args.laptop)
                                   if served is not None else [])
     api.panels = panel_watch
+    # what reads this Mac's MIDI controllers, in a process of its own (`sourcewatch`); started
+    # here, so they are there as the frames begin
+    source_watch = sourcewatch.Watch()
+    source_watch.follow(served)
+    api.source_watch = source_watch
     file_watch = filewatch.start()      # what stats the files hot reload watches, off the frame
     # the live objects that get re-classed on a hot reload; re-evaluated
     # each swap so recreated ones (an analyzer's trackers at a new rate) count
     reloader = HotReloader(targets=lambda: [
         *panel_watch.targets(),
+        *source_watch.targets(),
         (file_watch, "filewatch", "Watch"),
         # the deck's objects (deck.py): the renderer and its
         # parts, the view state, the registry and every param, the marks,
@@ -2960,7 +2969,7 @@ def main(argv: list[str] | None = None) -> None:
                 renderer=deck.renderer, stage=stage, reloader=reloader,
                 render_current=lambda: glfw.make_context_current(root_win),
                 draw_render=draw_render,
-                restart=lambda: _restart(audio, (watchdog, file_watch, panel_watch, awake, *host.adapters,
+                restart=lambda: _restart(audio, (watchdog, file_watch, panel_watch, source_watch, awake, *host.adapters,
                                                  publishers, segmenters,
                                                  *([display_list] if display_list else []),
                                                  *([surface_list] if surface_list else [])),
@@ -3031,6 +3040,8 @@ def main(argv: list[str] | None = None) -> None:
                 if front is not None:
                     _quiet(lambda w=front: glfw.focus_window(w))
             panel_watch.tick(api)           # what the panel's watch saw: the event feed, the log
+            source_watch.follow(getattr(device_reg.first("control"), "io", None))
+            source_watch.tick(api)
             if plug is not None:
                 plug.between_frames()      # a display came or went: never inside the poll, or a frame
             # the one frame clock: keys' hold timing, the tempo clock and the
@@ -3068,7 +3079,7 @@ def main(argv: list[str] | None = None) -> None:
         _quiet(display_list.close)
     if surface_list is not None:
         _quiet(surface_list.close)
-    close_all(audio, watchdog, file_watch, panel_watch, awake, *host.adapters, publishers,
+    close_all(audio, watchdog, file_watch, panel_watch, source_watch, awake, *host.adapters, publishers,
               segmenters)
     _destroy_windows(all_windows())   # every window before terminate: the exit crash
     glfw.terminate()

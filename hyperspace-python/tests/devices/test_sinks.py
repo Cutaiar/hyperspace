@@ -21,7 +21,7 @@ from devices._2 import (
     table_rig,
 )
 from hyperspace import bridge as bridge_mod
-from hyperspace import deviceentry, devices, midi, routing
+from hyperspace import deviceentry, devices, midiports, routing
 from hyperspace.bands import CEIL
 from hyperspace.bridge import FULL, Bridge, quantize
 from hyperspace.hands import HandSettings, HandsIO
@@ -368,7 +368,7 @@ def test_the_hands_daw_sink_sends_exactly_this_frames_messages_and_handsio_opens
 
 def test_a_lost_or_missing_daw_port_is_looked_for_again_and_the_daw_brought_up_to_date(
         monkeypatch, capsys):
-    # the hands' out port keeps midi.Ports' pace: RECONNECT_S for
+    # the hands' out port keeps midiports.Ports' pace: RECONNECT_S for
     # RECONNECT_FAST looks, then RECONNECT_SLOW_S, and from the start again
     # once it has opened
     r = daw_rig(monkeypatch, ["Fake DAW 1"])
@@ -386,13 +386,13 @@ def test_a_lost_or_missing_daw_port_is_looked_for_again_and_the_daw_brought_up_t
         clock.t += 0.1
         drun(r, 1, hand(pos=(50.0 + k % 7, 300.0, 0.0)))
     gaps = [round(b - a, 1) for a, b in itertools.pairwise(looks)]
-    fast, slow = gaps[:midi.RECONNECT_FAST - 1], gaps[midi.RECONNECT_FAST:]  # (a 0.1 s poll)
-    assert all(midi.RECONNECT_S <= g <= midi.RECONNECT_S + 0.2 for g in fast), fast
-    assert slow and all(midi.RECONNECT_SLOW_S <= g <= midi.RECONNECT_SLOW_S + 0.2
+    fast, slow = gaps[:midiports.RECONNECT_FAST - 1], gaps[midiports.RECONNECT_FAST:]  # (a 0.1 s poll)
+    assert all(midiports.RECONNECT_S <= g <= midiports.RECONNECT_S + 0.2 for g in fast), fast
+    assert slow and all(midiports.RECONNECT_SLOW_S <= g <= midiports.RECONNECT_SLOW_S + 0.2
                         for g in slow), slow
     assert len(looks) <= 12
     be.names = ["Fake DAW 1"]
-    clock.t += midi.RECONNECT_SLOW_S
+    clock.t += midiports.RECONNECT_SLOW_S
     drun(r, 1, hand(pos=(60.0, 300.0, 0.0)))
     assert port.out is not None and port.misses == 0
 
@@ -414,14 +414,14 @@ def test_a_lost_or_missing_daw_port_is_looked_for_again_and_the_daw_brought_up_t
     assert port.out is None and port.error.startswith("send: port yanked")
     assert out.closed and io.last == last and r.sink.status == "lost"
     # a retry while the DAW is still gone makes no virtual port in its place
-    clock.t += midi.RECONNECT_S
+    clock.t += midiports.RECONNECT_S
     drun(r, 1, hand(pos=(60.0, 310.0, 0.0), tips=(10.0, 80.0, 80.0, 80.0), palm_w=100.0))
     assert port.out is None and port.error == "out 'fake daw': no such port"
     assert len(be.opened) == 1 and io.daw_error == port.error
     # the DAW is back: the port reopens, the notes that are on go out again,
     # and every axis resends its value rather than waiting for a change
     be.names = ["Fake DAW 1"]
-    clock.t += midi.RECONNECT_S
+    clock.t += midiports.RECONNECT_S
     drun(r, 1, hand(pos=(60.0, 310.0, 0.0), tips=(10.0, 80.0, 80.0, 80.0), palm_w=100.0))
     assert port.out is not None and port.out is not out and be.opened[-1] == ("Fake DAW 1", False)
     assert port.error == ""
@@ -433,12 +433,12 @@ def test_a_lost_or_missing_daw_port_is_looked_for_again_and_the_daw_brought_up_t
     port.out.broken = True
     drun(r, 1, hand(pos=(80.0, 330.0, 0.0)))
     for _ in range(3):
-        clock.t += midi.RECONNECT_S
+        clock.t += midiports.RECONNECT_S
         drun(r, 1, hand(pos=(90.0, 330.0, 0.0)))
     assert port.out is None and port.error == "out 'fake daw': no backend"
     assert capsys.readouterr().err.count("no backend") == 1
     be.fail = False
-    clock.t += midi.RECONNECT_S
+    clock.t += midiports.RECONNECT_S
     drun(r, 1, hand(pos=(99.0, 330.0, 0.0)))
     assert port.out is not None and port.error == ""
 
@@ -450,7 +450,7 @@ def test_a_lost_or_missing_daw_port_is_looked_for_again_and_the_daw_brought_up_t
     port.out.broken = True
     drun(r, 1, hand(pos=(50.0, 300.0, 0.0)))
     assert port.out is None
-    clock.t += midi.RECONNECT_S
+    clock.t += midiports.RECONNECT_S
     drun(r, 1, hand(pos=(60.0, 300.0, 0.0)))
     assert port.out is not None and be.opened[-1] == ("fake daw", True) and port.error == ""
 

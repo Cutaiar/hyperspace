@@ -77,7 +77,9 @@ def test_a_glide_arrives_desk_slew_after_the_last_message_where_set_norm_would(r
     for k, pid in enumerate(("shape.1.bright", "shape.1.frac_detail", "shape.1.orientation.y")):
         p = rig.reg[pid]
         assert p.kind is Kind.CONTINUOUS and not p.integer
-        number = 70 + k
+        number = apc40.TRACK_KNOBS[k]                # one with a ring, and no other row
+        for b in table.dispatch("cc", 0, number):
+            table.remove(b)
         table.add(Binding(f"cc:0:{number}", pid, "abs", layer="preset", pickup=False,
                           feedback="ring"))
         for v in (0, 1, 2, 31, 40, 63, 64, 65, 100, 125, 126, 127):
@@ -294,7 +296,7 @@ def test_slew_0_the_port_going_or_close_lands_every_glide(rig, how):
         reg["desk.slew"].set(0.0)
         at(4 * TICK)
     elif how == "port lost":
-        rig.midi.ports.inp = rig.midi.ports.out = None  # the device is gone
+        rig.midi.link.desk.ports.close()  # the device is gone
         at(4 * TICK)
         assert not rig.midi.on
     else:

@@ -39,7 +39,8 @@ feed, and the fast feeds it subscribed to.
   on its panel process rather than by `Watch.observe` (`panelwatch.Watch.tick`),
   the panel process started, crashed, started again, was left down, was
   closed or stopped (``panel``: its ``state``, ``pid``, an exit's ``code`` or
-  ``signal``, and its ``line``). `Watch.observe` compares a few
+  ``signal``, and its ``line``), and the program that reads this computer's
+  controllers likewise (``source``: `sourcewatch.Watch`). `Watch.observe` compares a few
   numbers once a frame, in the scene-setter slot: an idle engine costs that
   and nothing more. ``edited`` alone compares a whole patch
   (`LoadedPatch.signature`), and only while a client other than a panel is
@@ -92,7 +93,7 @@ from .. import catalog, fractal, geometry, graphview, undo, writes
 from ..params import Kind
 from ..routing import Binding, keys_fire
 from . import streams
-from .clients import PANEL
+from .clients import CONTROLLER, PANEL
 from .schema import SCHEMA as SURFACE_SCHEMA
 from .schema import effect_spec, fader_marks, named_tapers, num, param_record, readout
 from .tempo import reading
@@ -327,7 +328,7 @@ class Watch:
             self.say({"kind": "serial", "serial": s})
         self.serial = s
         edits = self.__dict__.setdefault("edits", {})     # id(deck) → `Edited`
-        tracking = any(c.role != PANEL for c in getattr(surface, "clients", {}).values())
+        tracking = any(c.role not in (PANEL, CONTROLLER) for c in getattr(surface, "clients", {}).values())
         if not tracking:
             edits.clear()
         for deck in decks_of(surface):

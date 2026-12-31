@@ -16,12 +16,19 @@ The verbs and their arguments (`VERBS`):
 
 - ``set``: one of ``norm`` (0–1 along the taper), ``value`` (the param's own
   units, clamped or wrapped and snapped), ``choice`` (an enum's choice by
-  name), ``on`` (a toggle) or ``text`` (a text param's words, the ``panel``
-  role's alone); ``if``, a norm, is compare-and-set: the batch is refused
-  when the base has moved more than a detent from it.
+  name), ``at`` (its place among them, from 0), ``on`` (a toggle) or ``text``
+  (a text param's words, the ``panel`` role's alone); ``if``, a norm, is
+  compare-and-set: the batch is refused when the base has moved more than a
+  detent from it. ``between`` true lands a norm where it is, between detents.
 - ``nudge``: ``norm`` or ``value``, added to a continuous param's base
   unsnapped, as the mouse's moves are.
 - ``press``: a trigger fired.
+- ``touch``: a fader on `id` is at ``norm``, whether or not that writes it;
+  the result's ``taken`` true says the param wants no write of it
+  (`Param.touched`: a timed fade the hand has not moved yet).
+- ``keep_live``: what is live kept in choice ``at`` of `id`, a bank's slot,
+  when it is empty (`Param.held`), or with ``over`` whatever is in it
+  (`Param.save_into`); the result's ``done`` false says nothing was kept.
 - ``ramp``: what ``set`` takes, reached over ``over`` (a number above 0) in
   ``unit``: ``s`` (the default), ``beats`` or ``bars`` on the one clock, which
   follows Link. The engine glides the base once a frame; a choice or a toggle
@@ -47,8 +54,10 @@ The verbs and their arguments (`VERBS`):
   ``port``; ``map``: the picked desk control put on `id`; ``pick``, named
   by no id: desk control ``source`` picked, or with none the picked one let
   go (``idle``: after that many seconds with no click); ``complete``, named
-  by no id: desk control ``source`` completes the armed learn. Learn's verbs
-  (`learns`), each a batch of its own, in the ``panel`` role alone.
+  by no id: desk control ``source`` completes the armed learn, on a desk of
+  ``profile`` (the APC40's, left out), heard as ``op`` where the desk's profile
+  can't say. Learn's verbs (`learns`), each a batch of its own, in the
+  ``panel`` role; ``complete`` is a desk's too.
 - ``request``: Kinect `id` (a device's role) asked for ``kind`` with
   ``value`` where it takes one; ``place``: its ``near``, ``far``,
   ``centre``, ``step`` or ``mirror`` for this run; ``fit``: its body fit's
@@ -267,9 +276,11 @@ PROTOCOL = "hyperspace.control/1"
 
 # verb → the arguments it takes, exactly one of the first group when there is one
 VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
-    "set": (("norm", "value", "choice", "on", "text"), ("if",)),
+    "set": (("norm", "value", "choice", "at", "on", "text"), ("if", "between")),
     "nudge": (("norm", "value"), ()),
     "press": ((), ()),
+    "touch": (("norm",), ()),
+    "keep_live": (("at",), ("over",)),
     "ramp": (("norm", "value", "choice", "on"), ("if", "over", "unit")),
     "cancel": ((), ()),
     "undo": ((), ("stack",)),
@@ -304,7 +315,7 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "sink": (("port",), ()),
     "map": ((), ()),
     "pick": ((), ("source", "idle")),
-    "complete": ((), ("source",)),
+    "complete": ((), ("source", "op", "profile")),
     "request": ((), ("kind", "value")),
     "place": ((), ("near", "far", "centre", "step", "mirror")),
     "fit": ((), ("weights", "iterations", "height", "reseed")),

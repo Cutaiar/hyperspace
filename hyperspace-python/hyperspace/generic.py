@@ -2,9 +2,8 @@
 plain CC, note and pitch-bend messages, with no feedback at all.
 
 A profile is a duck-typed module (apc40.py is one): midi.MidiIO and
-learn.Learn ask it for a port to match, the messages that wake the device
-and put it to sleep, which knobs are relative encoders, what feedback a
-learned control can show, and the controls' names. This one knows nothing
+learn.Learn ask it for a port to match, which knobs are relative encoders,
+what feedback a learned control can show, and the controls' names. This one knows nothing
 about the device, so a second controller — a pad box, a fader bank, a
 keyboard's knobs — maps on the desk's Learn with no code:
 
@@ -12,9 +11,9 @@ keyboard's knobs — maps on the desk's Learn with no code:
     names its port (detection gives it the name the system gives the port,
     `detected.identity`); an entry without one is an error line, never the
     first port that happens to be there.
-  * **No feedback.** `FEEDBACK` is False: MidiIO sends the device nothing —
-    no power-up SysEx, no ring, no LED — so a controller that echoes what
-    it receives never sees its own knob come back.
+  * **No feedback.** Its source (`midisource`) declares no light, so the
+    engine lights none, and a controller that echoes what it receives never
+    sees its own knob come back.
   * **Learn listens.** `LISTENS`: knowing nothing of the device, Learn
     hears a CC for a moment (midi.LISTEN_S) and writes the row the way the
     control spoke (`midi.heard_as`): an MSB/LSB pair (CC n, n + 32) is a
@@ -33,32 +32,17 @@ Imports nothing from the package.
 
 from __future__ import annotations
 
+IDLE_SET = None            # its lights are not known: the entry names a set
 PORT_MATCH = None          # the entry's `port` names it
-FEEDBACK = False           # nothing is ever sent to the device
 RING_REBASES_KNOB = False  # (no ring) every absolute knob keeps soft pickup
 LAYOUT: tuple = ()         # no controls known in advance: none to draw or to darken
 DEFAULT_MAP: list = []     # no factory rows: every row is learned
 LISTENS = True             # a CC learn hears the control first (midi.heard_as)
 
 
-def enter() -> list:
-    """Nothing wakes a generic device."""
-    return []
-
-
-def leave() -> list:
-    """Nothing puts it to sleep."""
-    return []
-
-
 def is_relative(cc: int) -> bool:
     """No encoder is relative: every CC is an absolute knob or fader."""
     return False
-
-
-def ring_setup(channel: int, cc: int, style: int) -> list:
-    """No rings."""
-    return []
 
 
 def feedback_for(kind: str, channel: int, number: int) -> dict | None:

@@ -143,7 +143,7 @@ def test_a_connect_or_loss_is_said_once_with_its_controls_and_the_listeners_told
     assert told == [] and said_words == []
     io = apc.io
     r.bus.plug(APC)
-    io.ports._next_try = 0.0                          # its retry is due
+    io.link.desk.ports._next_try = 0.0                          # its retry is due
     frame(r)
     assert apc.status == "connected" and apc.io is io
     for _ in range(5):

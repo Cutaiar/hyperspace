@@ -15,7 +15,7 @@ from types import SimpleNamespace as NS
 
 import pytest
 
-from hyperspace import cli, panelwatch
+from hyperspace import cli, panelwatch, sourcewatch
 from hyperspace.panelwatch import (
     CLOSED,
     EXITED,
@@ -407,10 +407,10 @@ def test_engine_start_hands_the_panels_place_to_the_engine(monkeypatch, tmp_path
     assert started[0][-3:] == ["--no-window", "--panel", "none"]
 
 
-def test_a_stop_of_the_panel_fits_inside_the_engines_hard_deadline_on_its_quit():
+def test_a_stop_of_the_panel_and_the_controllers_fits_inside_the_engines_hard_deadline_on_its_quit():
     from hyperspace import app
 
-    assert panelwatch.BYE_S + panelwatch.TERM_S < app.QUIT_HARD_S
+    assert panelwatch.BYE_S + panelwatch.TERM_S + sum(sourcewatch.STOP_S[:2]) < app.QUIT_HARD_S
 
 
 def test_a_laptop_engine_starts_its_panel_with_laptop_and_the_panel_leaves_the_kept_place(tmp_path):

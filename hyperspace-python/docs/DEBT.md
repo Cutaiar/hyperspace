@@ -275,8 +275,8 @@ fix deletes the entry and its pointers.
 ### roads-round-the-channel
 
 - **Where:** `tests/contracts/test_one_way_in.py` (`ROADS`, `LIBRARIES`, `KINDS`: every site, by function)
-- **What it does now:** the pads, the desks, the hands, the Kinects, OSC, the MIDI bridge, the totem, the poi, the cameras, sound, Link and the output windows' mouse and keys are read in the engine's process and write params, fire triggers, feed lanes and complete a Learn there directly, each by its own code. The panel's keys and the plugin's lanes come over the control API but by messages of their own (``keys``, the ingest).
-- **The proper fix:** each becomes a source, a client of the one channel that declares ports, and its entries go from the lists; the output windows' own input stays in the engine's process and goes into the same intake (DECISIONS, "The control API").
+- **What it does now:** the pads, the hands, the Kinects, OSC, the MIDI bridge, the totem, the poi, the cameras, sound, Link and the output windows' mouse and keys are read in the engine's process and write params, fire triggers, feed lanes and complete a Learn there directly, each by its own code. The panel's keys and the plugin's lanes come over the control API but by messages of their own (``keys``, the ingest).
+- **The proper fix:** each becomes a source, a client of the one channel that declares ports, and its entries go from the lists, as a MIDI desk is one (`midisource`); its engine-side device class (`devices.MidiDevice`, so `midi` in `KINDS`) and its rows' own schemes stay until rows name any source's ports alike; the output windows' own input stays in the engine's process and goes into the same intake (DECISIONS, "The control API").
 - **Cost while it stays:** a controller works only on the engine's own computer, and every new kind of input needs engine code.
 
 ### ingest-lanes-by-session-id

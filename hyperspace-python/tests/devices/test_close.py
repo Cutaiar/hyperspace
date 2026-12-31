@@ -22,7 +22,7 @@ from support.pads_nintendo import JOYCON_L, FakeJoyCon, full_report
 from support.undo import boot
 
 import hyperspace.gamepad as gp
-from hyperspace import apc40, devices, undo
+from hyperspace import apc40wire, devices, undo
 from hyperspace.pads import hid, nintendo
 from hyperspace.params import CHASE_PARAM
 from hyperspace.routing import Binding
@@ -144,7 +144,7 @@ def test_a_desk_closed_lets_go_of_its_presses_and_returns_to_generic_mode(chase_
     rig.out.sent.clear()
     rig.midi.close()
     assert rig.out.sent[-1].type == "sysex"
-    assert list(rig.out.sent[-1].data)[6] == apc40.MODE_GENERIC
+    assert list(rig.out.sent[-1].data)[6] == apc40wire.MODE_GENERIC
     assert not rig.midi.on
 
 

@@ -1,6 +1,6 @@
 """What is plugged in now, as the device registry's entries: plugged in is on.
 
-**Detection per bus** (`Detector`): MIDI ports (`midiports.port_names`, its
+**Detection per bus** (`Detector`): MIDI controllers (their sources, `sources.Hub.found`, its
 own gate) and GLFW's pads are looked at on the main thread, each a cheap
 look; the USB bus (the Kinects by USB id, a wired Xbox 360 pad by its XInput
 interface) on a worker, through libusb's descriptors alone: nothing is
@@ -56,7 +56,6 @@ SERIAL_KINDS = ("kinect2",)       # told apart by their USB serial (`usb_scan` r
 ADAPTOR = "NuiSensor Adaptor"     # the name a found Xbox One Kinect adaptor is given
 LOOK_S = 1.0             # the main thread's buses are looked at this often
 USB_S = 2.0              # the USB bus is scanned this often, on its worker
-OURS = "hyperspace"      # a virtual port of our own is listed as an input too: never a desk
 XINPUT_IFACE = (0xFF, 0x5D, 0x01)     # an Xbox 360 pad's input interface: class, subclass, protocol
 SINK_KEYS = ("port", "out", "in")     # where a sink's entry names its MIDI ports
 
@@ -65,16 +64,10 @@ Scan = Callable[[], list[cat.Found]]
 
 # ---------------------------------------------------------------- the buses
 
-def midi_scan(sinks: Callable[[], Iterable[str]] = tuple) -> Scan:
-    """The MIDI inputs the Mac sees, less our own virtual ports and a sink's
-    (`sinks`: the port names a sink's entry gives, lower case)."""
-    def scan() -> list[cat.Found]:
-        from .midiports import port_names
-        names = port_names().inputs
-        theirs = [s.lower() for s in sinks() if s]
-        return [cat.Found(cat.MIDI, n) for n in names
-                if OURS not in n.lower() and not any(s in n.lower() for s in theirs)]
-    return scan
+def midi_scan(hub: Any, sinks: Callable[[], Iterable[str]] = tuple) -> Scan:
+    """The MIDI controllers whose sources are there (`sources.Hub`), less a sink's
+    (`sinks`: the port names a sink's entry gives)."""
+    return lambda: hub.found(cat.MIDI, sinks)
 
 
 def glfw_scan() -> list[cat.Found]:

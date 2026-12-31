@@ -21,6 +21,14 @@ A **role** grants verbs and params (DECISIONS, "The control API"):
 The allowlist lives here, in the engine, so no client's copy of it can drift:
 a client's grammar may mirror it, never stand in for it.
 
+- ``controller``: a person's hand on a desk, whose mapping the engine keeps
+  (`midi.MidiIO`). It is no role a hello over the wire may say. It writes
+  what a person may, the meta controller's params included, by the verbs a
+  control's row needs. **Its commands are no undo steps of their own**: a knob
+  turned is many, and undo makes one step of a turn as it does of any other
+  hand's (`undo`). No ``written`` event names them either, one for each move of
+  a knob being more than any client wants; the feed and the ``serial`` say it.
+
 A client may ask to be refused rather than asked (`Client.refuse_questions`):
 where a command would open a question, the engine refuses it instead.
 
@@ -38,11 +46,13 @@ from ..params import Kind, Param, is_meta_id, part_of
 from .refusal import ALIAS, COST, META, OUTSIDE, ROLE, Refusal
 
 PANEL, PERFORMER, PLUGIN = "panel", "performer", "plugin"
-ROLES = (PANEL, PERFORMER, PLUGIN)
+ROLES = (PANEL, PERFORMER, PLUGIN)      # what a hello over the wire may say
+CONTROLLER = "controller"               # …and what the engine alone makes
 
 # role → the verbs it may send (None: every verb)
 VERBS_OF: dict[str, frozenset[str] | None] = {
     PANEL: None,
+    CONTROLLER: frozenset({"set", "press", "touch", "keep_live", "complete"}),
     PERFORMER: frozenset({"set", "nudge", "press", "ramp", "cancel", "undo", "redo",
                           "wire", "unwire", "drop", "picture", "select"}),
     PLUGIN: frozenset({"set", "nudge", "press", "ramp", "cancel", "undo", "redo", "select",
@@ -129,7 +139,7 @@ class Client:
 
     def may_write(self, p: Param) -> Refusal | None:
         """Why this client may not write `p`'s base, or None: the allowlist."""
-        if self.role == PANEL:
+        if self.role in (PANEL, CONTROLLER):
             return None
         if p.kind is Kind.TEXT:
             return Refusal(OUTSIDE, TEXT_WORDS.format(pid=p.id, role=self.role))

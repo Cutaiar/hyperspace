@@ -64,12 +64,12 @@ def test_what_comes_is_taken_whole_empty_and_binary_messages_too(intake, sockets
     assert [m for _, m in got.requests] == said[:2] and got.fed == said[:2]
     whose = got.requests[0][0]
     assert intake.take(9, 9).requests == [(whose, said[2])]
-    assert intake.take(9, 9) == ([], [], [], 0)
+    assert intake.take(9, 9) == ([], [], [], 0, [], [])
     intake.answer(whose, b"\x00yes")
     assert dealer.recv() == b"\x00yes"
     assert intake.reach(whose, b"") and dealer.recv() == b""
     assert not intake.reach(b"nobody", b"")
-    assert intake.take(9, 9) == ([], [], [b"nobody"], 1)
+    assert intake.take(9, 9) == ([], [], [b"nobody"], 1, [], [])
 
 
 def test_events_and_a_topics_newest_reach_who_listens(intake, sockets):

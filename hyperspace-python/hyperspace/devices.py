@@ -63,10 +63,10 @@ red banner), and the next device runs.
 
 **Coming and going — whose job reconnect is.** The registry retries a
 device whose `open()` *raised*: `error: …`, said once (stderr and the
-config notes), opened again on the `Ports` schedule (midi.py: every 2 s
+config notes), opened again on the `Ports` schedule (midiports.py: every 2 s
 five times, then every 10 s). A device whose `open()` returned but whose
 hardware is not there reports `lost` and **reconnects itself** on its own
-schedule — today's adapters do (`midi.Ports.retry`, the pad's GLFW poll
+schedule — today's adapters do (`midiports.Ports.retry`, the pad's GLFW poll
 and USB rescan, the hands' Leap thread and DAW port), and any new
 device must too; the registry never closes or reopens a `lost` device
 (a `Ports` of its own inside `poll` is the pattern). The registry asks the list
@@ -108,7 +108,7 @@ from .people import Person
 from .people import first as first_person
 from .players import THERE, UNLISTED, UNPLUGGED
 
-# the open-retry schedule — midi.Ports' (RECONNECT_S, RECONNECT_FAST,
+# the open-retry schedule — midiports.Ports' (RECONNECT_S, RECONNECT_FAST,
 # RECONNECT_SLOW_S), restated here because midi is imported only behind
 # a device's entry; tests/devices/test_one_device_fails_alone.py holds the two equal
 RETRY_S = 2.0
@@ -136,7 +136,7 @@ SCHEME_ROLE = {"hand": "leap", "hands": "leap", "axis": "pad", "pair": "pad", "p
 
 def retry_after(misses: int) -> float:
     """Seconds until the next try to open a device, after `misses` tries
-    in a row that failed — midi.retry_after's schedule."""
+    in a row that failed — midiports.retry_after's schedule."""
     return RETRY_S if misses <= RETRY_FAST else RETRY_SLOW_S
 
 
@@ -184,7 +184,7 @@ class Device(Protocol):
     `hat` rows; MIDI feeds nothing); `status` one of `connected`, `lost`,
     `off` or ``error: <why>``; `last` the last thing seen, for the status
     line. Reconnecting is the device's own job once `open` returned: a
-    `lost` device looks for its hardware itself (as `midi.Ports` does);
+    `lost` device looks for its hardware itself (as `midiports.Ports` does);
     the registry retries only an `open` that raised. `poll` reads the
     hardware and, for a scene-setting device, applies its rows; `learn`
     offers a moved axis or a pressed button to an armed Learn and says
@@ -255,6 +255,9 @@ class Context:
     # joystick each reads, the pinned indices, the one USB reader's owner.
     # Made by the first pad that opens
     pads: object | None = None
+    # the programs that read hardware (`sources.Hub`), which the control server
+    # fills: a MIDI desk is one's; None: none is ever there
+    sources: Any = None
     # who holds which controller (players.Players), which names a pad's
     # rows; None: every pad is its kind's primary or its role
     players: object | None = None
@@ -481,22 +484,21 @@ class RefusedDevice(Base):
 # ---- today's inputs as devices ----
 
 MIDI_PROFILES = ("apc40", "generic")    # midi.PROFILES' names (midi is imported lazily)
-# `idle = true` animates the profile's own light set (idle_lights.SETS); a generic
-# desk knows no lights, so its entry names a set (`idle = "ddj-flx4"`)
-_IDLE_SETS = {"apc40": "apc40"}
 
 
 class MidiDevice(Base):
-    """One MIDI controller: a `midi.MidiIO` with the entry's
-    `port` and `profile` (`apc40`, or `generic`: plain CC / note / pitch,
+    """One MIDI controller: a `midi.MidiIO` over the source that reads it
+    (`sources.Link`, named ``midi:<port>`` for the entry's `port`; `midisource`
+    is the program) with the entry's
+    `profile` (`apc40`, or `generic`: plain CC / note / pitch,
     no feedback) under this entry's role. Several may be listed: the first
     MIDI role's rows are unqualified,
     any other's carry its role (``cc@launch:0:7``) — `MidiIO.qualifier` —
     and each role has its own layer; the first role's desk has two, the
     patch layer and SHIFT's global one (`desk.shift`). Its rows are
     applied inside `poll` (a scene-setter), an armed desk Learn completed
-    there too. A desk that is not plugged in is `lost` and reconnects
-    itself (`midi.Ports.retry`), redrawing every light when it comes."""
+    there too. A desk that is not plugged in, or whose source is not running, is
+    `lost`; every light is redrawn when it comes."""
 
     kind = "midi"
     kind_words = "MIDI desk"
@@ -512,21 +514,23 @@ class MidiDevice(Base):
         if self.profile not in MIDI_PROFILES:
             raise ValueError(f"no MIDI profile {self.profile!r}; one of "
                              f"{', '.join(MIDI_PROFILES)}")
-        from . import idle_lights, midi
+        from . import idle_lights, midi, sources
         e, c = self.entry, self.ctx
-        # a bad `idle` is this entry's error line, before any port opens
-        idle = idle_lights.from_entry(e.get("idle"), default_set=_IDLE_SETS.get(self.profile))
-        try:
-            self.io = midi.MidiIO(self.reg, self.table, port=e.get("port"),
-                                  profile=self.profile, learner=c.learn, role=self.role)
-        except Exception:
-            if idle is not None:
-                idle.close()        # its app watch's thread goes with it
-            raise
-        self.io.idle = idle
+        # its source plays the animation; a bad `idle` is this entry's error line all the same
+        idle = idle_lights.from_entry(e.get("idle"), default_set=midi.PROFILES[self.profile].IDLE_SET,
+                                      start_watch=False)
+        if idle is not None:
+            idle.close()
+        port = str(e.get("port") or midi.PROFILES[self.profile].PORT_MATCH or "")
+        if not port:
+            raise ValueError(f"the {self.profile} profile matches no port by itself — give the entry a `port`")
+        hub = c.sources if c.sources is not None else sources.Hub()
+        self.io = midi.MidiIO(self.reg, self.table, link=hub.link(f"midi:{port}"), profile=self.profile,
+                              settings={"idle": e.get("idle")}, learner=c.learn, role=self.role,
+                              surface=lambda: getattr(getattr(c.devices, "clients", None), "surface", None))
         if not hasattr(self.io.profile, "degrees_of_freedom"):
             from .desk_heard import HeardControls
-            self.io.heard = HeardControls(e.get("port") or self.io.port_match, c.home)
+            self.io.heard = HeardControls(port, c.home)
 
     def _primary(self) -> bool:
         table = self.table
@@ -597,15 +601,7 @@ class MidiDevice(Base):
         io = self.io
         if io is None:
             return []
-        out: list[tuple] = [(io, "midi", "MidiIO")]
-        idle = getattr(io, "idle", None)            # its idle animation and app watch, too
-        if idle is not None:
-            out.append((idle, "idle_lights", "IdleLights"))
-            if idle.effect is not None:
-                out.append((idle.effect, "idle_effects", type(idle.effect).__name__))
-            if idle.watch is not None:
-                out.append((idle.watch, "idle_lights", "AppWatch"))
-        return out
+        return [(io, "midi", "MidiIO"), (io.link, "sources", "Link")]
 
 
 class PadDevice(Base):
@@ -1289,7 +1285,7 @@ class MidiOutDevice(Base):
     """A MIDI output as a sink (`kind = "midi-out"`): a port
     found by `port` (a substring of an existing one, else a virtual port
     of that name unless ``virtual = false``; `bridge.OutPort`, looked for
-    again on midi.Ports' schedule when it goes), carrying
+    again on midiports.Ports' schedule when it goes), carrying
 
       * the DAW messages of the hands device whose role `carries` names —
         what `HandsIO.carry` sends: the
@@ -2190,7 +2186,7 @@ class DeviceRegistry:
     list (reverse order). `entries` are checked entries (`deviceentry.checked`);
     `devices` may be given ready-made (tests, the frame-order stubs).
     `store` is the list it watches and `relist`s from (`detected.DeviceSet`); with none, the list is the one given. `clock` is the retry clock
-    (monotonic, as midi.Ports'). `listeners` are called after any open
+    (monotonic, as midiports.Ports'). `listeners` are called after any open
     or close, so the host can re-point what holds an adapter (the panel,
     the ghost renderer).
 
@@ -2750,8 +2746,8 @@ class DeviceRegistry:
         if c is not None:
             self._guard(c, lambda: c.poll(dt, now))
         # after every device's poll, what changed is said; a
-        # hardware that came back inside its adapter (midi.Ports.retry →
-        # MidiIO._connected, which relit the desk already) tells the
+        # hardware that came back inside its adapter (a desk's
+        # source found it, and it was relit already) tells the
         # listeners here, once — or not again, when an open that succeeded
         # above has told them this frame
         if self._statuses() and not told:

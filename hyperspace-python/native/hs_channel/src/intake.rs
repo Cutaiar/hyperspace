@@ -14,7 +14,8 @@
 //! **Sources come in by the same door.** A request that is a message of `wire`'s is a source's
 //! signal, and its thread answers it here, so a frame that is late delays no acknowledgement and
 //! no clock. What it brought waits for the frame merged (`signals::Inbox`). A source is let in by
-//! a token (`admit`), and is told nothing without one.
+//! a token (`admit`), and is told nothing without one. The frame is told what each declared and
+//! when one comes or goes (`Source`), and sets what goes back to it (`set`, `say`).
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::mpsc;
@@ -23,7 +24,7 @@ use std::thread::JoinHandle;
 use std::time::Duration;
 
 use crate::link::{Bell, Door, Limits, Reached, Ready};
-use crate::port::Port;
+use crate::port::{Port, PortId};
 use crate::signals::{EngineEnd, Got, Inbox};
 use crate::{now, wire};
 
@@ -56,6 +57,9 @@ enum Send {
     /// A topic's length, and the message, which starts with the topic.
     Feed(usize, Vec<u8>),
     Forget(Vec<u8>),
+    /// A value, or a message, on a port that goes out to a source.
+    Set(Whose, PortId, Box<[f32]>),
+    Say(Whose, PortId, Vec<u8>),
     Stop,
 }
 
@@ -81,8 +85,8 @@ struct Between {
     tokens: Vec<String>,
     /// What each source said that the frame has not taken.
     heard: HashMap<Whose, Inbox>,
-    /// Each source's name and ports, once it has declared them.
-    declared: HashMap<Whose, (String, Vec<Port>)>,
+    /// Each source that came, went or declared ports since the frame last took.
+    news: HashMap<Whose, Source>,
 }
 
 impl Between {
@@ -114,6 +118,15 @@ impl Between {
     }
 }
 
+/// A source as it stands: a port's number is its place.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Source {
+    pub name: String,
+    /// It is there. One that is not has let go of what it held.
+    pub open: bool,
+    pub ports: Vec<Port>,
+}
+
 /// What a frame takes.
 #[derive(Default)]
 pub struct Taken {
@@ -123,6 +136,8 @@ pub struct Taken {
     pub gone: Vec<Vec<u8>>,
     /// Answers and events not sent since the door opened: the client was gone, or its queue full.
     pub not_sent: u64,
+    /// The sources that came, went or declared ports.
+    pub sources: Vec<(Vec<u8>, Source)>,
     /// What each source that said something said, in its order.
     pub heard: Vec<(Vec<u8>, Vec<Got>)>,
 }
@@ -179,6 +194,7 @@ impl Intake {
             return Err(fault.clone());
         }
         let mut taken = Taken { not_sent: b.not_sent, gone: std::mem::take(&mut b.gone), ..Taken::default() };
+        taken.sources.extend(b.news.drain());
         taken.heard.extend(b.heard.iter_mut().filter(|(_, i)| !i.is_empty()).map(|(w, i)| (w.clone(), i.take())));
         while taken.requests.len() < requests {
             let Some(one) = b.next() else { break };
@@ -199,9 +215,14 @@ impl Intake {
         self.between().tokens = tokens;
     }
 
-    /// The name and the ports of the source `whose`; a port's number is its place.
-    pub fn declared(&self, whose: &[u8]) -> Option<(String, Vec<Port>)> {
-        self.between().declared.get(whose).cloned()
+    /// Set a value the source `whose` hears; one it did not declare so is passed over.
+    pub fn set(&self, whose: &[u8], port: PortId, value: &[f32]) {
+        self.send(Send::Set(whose.into(), port, value.into()));
+    }
+
+    /// Say a message to the source `whose` on a port it declared to go out.
+    pub fn say(&self, whose: &[u8], port: PortId, message: &[u8]) {
+        self.send(Send::Say(whose.into(), port, message.into()));
     }
 
     /// How many requests and messages fed wait.
@@ -353,18 +374,31 @@ impl Keeper<'_> {
             }
         }
         let source = self.sources.entry(whose.clone()).or_default();
-        let (ports, mut got) = (source.declarations, vec![]);
+        let (was, mut got) = ((source.declarations, source.open()), vec![]);
         source.hear(bytes, now(), &mut got);
-        if source.declarations != ports {
-            let declared = (source.name.clone(), source.ports().to_vec());
-            self.between.lock().unwrap_or_else(|e| e.into_inner()).declared.insert(whose.clone(), declared);
+        if (source.declarations, source.open()) != was {
+            self.tell(&whose);
         }
+        self.answer(&whose);
+        self.keep_heard(whose, got);
+    }
+
+    /// What the source `whose` is to be sent, sent.
+    fn answer(&mut self, whose: &[u8]) {
+        let Some(source) = self.sources.get_mut(whose) else { return };
         while let Some(m) = source.next(now()) {
-            if self.door.answer(&whose, &m) != Reached::Sent {
+            if self.door.answer(whose, &m) != Reached::Sent {
                 break;                      // (found missing at the next ping)
             }
         }
-        self.keep_heard(whose, got);
+    }
+
+    /// The frame is told how the source `whose` stands now.
+    fn tell(&self, whose: &[u8]) {
+        if let Some(s) = self.sources.get(whose) {
+            let now = Source { name: s.name.clone(), open: s.open(), ports: s.ports().to_vec() };
+            self.between().news.insert(whose.into(), now);
+        }
     }
 
     fn keep_heard(&self, whose: Whose, got: Vec<Got>) {
@@ -380,10 +414,16 @@ impl Keeper<'_> {
         let mut let_go = vec![];
         for (whose, source) in &mut self.sources {
             let mut got = vec![];
+            let was = source.open();
             source.watch(now(), &mut got);
-            let_go.push((whose.clone(), got));
+            let_go.push((whose.clone(), got, was && !source.open()));
         }
-        let_go.into_iter().for_each(|(whose, got)| self.keep_heard(whose, got));
+        for (whose, got, went) in let_go {
+            if went {
+                self.tell(&whose);
+            }
+            self.keep_heard(whose, got);
+        }
     }
 
     fn forget_one(&mut self) {
@@ -391,7 +431,7 @@ impl Keeper<'_> {
         if let Some(whose) = oldest {
             self.sources.remove(&whose);
             let mut b = self.between();
-            b.declared.remove(&whose);
+            b.news.remove(&whose);
             b.heard.remove(&whose);
         }
     }
@@ -428,6 +468,16 @@ impl Keeper<'_> {
                     topic.newest = None;
                 }
                 self.topics.retain(|_, t| t.joined || t.newest.is_some());
+            }
+            Send::Set(whose, port, value) => {
+                if self.sources.get_mut(&whose).is_some_and(|s| s.set(port, &value, now()).is_ok()) {
+                    self.answer(&whose);
+                }
+            }
+            Send::Say(whose, port, message) => {
+                if self.sources.get_mut(&whose).is_some_and(|s| s.say(port, message, now()).is_ok()) {
+                    self.answer(&whose);
+                }
             }
             Send::Stop => return false,
         }
