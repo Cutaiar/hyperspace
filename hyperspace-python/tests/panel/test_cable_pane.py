@@ -72,13 +72,13 @@ def test_typing_over_the_amount_and_a_double_click_set_it(tmp_path, monkeypatch)
         d.run(d.wait(1), d.press(True), d.press(False))
         io.add_key_event(imgui.Key.mod_ctrl, False)
         d.run(d.wait(2))
-        io.add_input_characters_utf8("-0.75")
+        io.add_input_characters_utf8("-1.5")
         d.run(d.wait(2))
         io.add_key_event(imgui.Key.enter, True)
         d.run(d.wait(1))
         io.add_key_event(imgui.Key.enter, False)
         d.run(d.wait(2))
-        assert b.value == pytest.approx(-0.75)
+        assert b.value == pytest.approx(-1.5)        # past the turn's end: typed is as typed
         d.run(d.move("depth"), d.press(True), d.wait(1), d.press(False), d.wait(1), d.press(True),
               d.wait(1), d.press(False), d.wait(2))
         assert b.value == 0.0

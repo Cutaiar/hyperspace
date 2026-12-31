@@ -1182,7 +1182,8 @@ def raw_knob(panel, key: str, label: str, value: float, lo: float, hi: float, fm
     turned as `knob_field` does a param's, its label and readout (`fmt %
     value`) beside it, or over and under it in a `width` too narrow for that,
     as `knob_upright`. A range through 0 fills from 0 and stops there, where
-    a double-click takes it; `log` is a logarithmic throw (`lo` > 0), `dim` a
+    a double-click takes it. A typed number is given back as typed, past the
+    range too: the caller bounds what must be; `log` is a logarithmic throw (`lo` > 0), `dim` a
     value that is not the knob's own, `r` its radius (`ui.KNOB_R`). A value a
     file left outside the range is not pulled in: it can come in, and go no
     further out. Its imgui id is ``##<key>``, and its item the last when this returns."""
@@ -1240,7 +1241,7 @@ def raw_knob(panel, key: str, label: str, value: float, lo: float, hi: float, fm
     if typing:
         v = _typed_over(key, f"{value:.6g}", cx - r, cy - r, 2 * r, iid)
         if v is not None and math.isfinite(v):
-            out = min(max(v, lo), hi)
+            out = v
     ui_kit.end_block((x, y, w, h))
     if out is None or out == value:
         return False, value
