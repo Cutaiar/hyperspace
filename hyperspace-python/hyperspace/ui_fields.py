@@ -1189,19 +1189,22 @@ def switch_w() -> float:
     return _m("tokens").SWITCH_SIZES["default"][0]
 
 
-def switch(panel, k, pid: str, rect, label: str | None = None) -> bool:
+def switch(panel, k, pid: str, rect, label: str | None = None, *, inert: bool = False) -> bool:
     """A TOGGLE, or an ENUM of two choices, off and on, in `rect`: its label (the
     panel's word face) and the kit's Switch at the row's end. A click on either flips it.
-    True when flipped."""
+    `inert`: another setting leaves it nothing to do, so it is drawn disabled and
+    takes no click. True when flipped."""
     T = _m("tokens")
     x, y, w, h = rect
     a = p = panel._view(pid)
+    off = inert or _dim(panel)
     sw, sh, _ = T.SWITCH_SIZES["default"]
     words = words_of(a, label)
     imgui.push_font(ui._FONTS["ui"], ui.FONT_BASE)
     words = ui.fit_text(words, w - sw - T.SPACE[2])
     imgui.pop_font()
-    text(k.dl, x, y, h, words, "ui", ui.FONT_BASE, ui.TEXT if p.base else ui.DIM)
+    text(k.dl, x, y, h, words, "ui", ui.FONT_BASE,
+         ui.LINE if inert else ui.TEXT if p.base else ui.DIM)
     # the words take the click too, as a checkbox's label does (no id: the
     # switch is the param's one control the driver finds)
     imgui.set_cursor_screen_pos(imgui.ImVec2(x, y))
@@ -1211,13 +1214,13 @@ def switch(panel, k, pid: str, rect, label: str | None = None) -> bool:
     # 11 px past the switch, so past the row's end, and a window scrolls as far as its
     # widest item
     clicked, _on = _m("interact").switch(k, pid, x + w - sw, y + (h - sh) / 2, bool(p.base),
-                                          disabled=_dim(panel),
+                                          disabled=off,
                                           row=(x + w - sw - T.SPACE[2], y, sw + T.SPACE[2], h))
     panel._tip(a)
     panel._ctx(a)
     panel._learn_frame(a)
     panel._mod_dot(p)
-    if (clicked or word_hit) and not _dim(panel):
+    if (clicked or word_hit) and not off:
         if p.kind is Kind.ENUM:
             panel._choose(p, 1 - int(p.base))
         else:

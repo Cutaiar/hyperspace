@@ -2,7 +2,8 @@
 horn plays Bb, C, Eb and G into an analyzer that hears notes, its pitch is wired
 into a `keys` modifier, and that into the shape's scale. Each note's value goes
 to stderr; one that is not its key's stops the run. The horn then slides from G
-to B, quieter as it goes, and the wheel's D slice is dragged out to its rim.
+to B, quieter as it goes, a flat Eb fades with the value following its loudness,
+and the wheel's D slice is dragged out to its rim.
 
     uv run python tools/app_driver.py tools/drive_heard_notes.py --out <scratch>/run --every 10
 """
@@ -64,6 +65,9 @@ def script(d, panel, h):
         print(f"played {note}, heard {heard}, keys {out:.3f}", file=sys.stderr)
         assert heard == note and abs(out - want) < 0.02
     yield from h.engine("play", 67, 71, (0.1, 0.01))
+    yield from h.set("mod.1.loudness", True)
+    yield from h.engine("play", 62.8, 62.8, (0.08, 0.02))
+    yield from h.set("mod.1.loudness", False)
     x0, y0, x1, y1 = d.rect("keywheel")
     x, y, out = (x0 + x1) / 2, (y0 + y1) / 2, (y1 - y0) / 2
     yield from d.move((x + 0.45 * out, y - 0.26 * out))

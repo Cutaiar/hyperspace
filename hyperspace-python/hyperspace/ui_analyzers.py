@@ -188,7 +188,8 @@ def body(panel, device) -> None:
     _meters(panel, client, device, a)
     imgui.separator()
     _rows(panel, client, f"band.{ident}", MASTER_KEYS, MASTER_WORDS)
-    _rows(panel, client, f"band.{ident}", NOTE_KEYS, {})
+    heard = client is not None and client.base(f"band.{ident}.notes")      # the floor means nothing until it listens
+    _rows(panel, client, f"band.{ident}", NOTE_KEYS if heard else NOTE_KEYS[:1], {})
     imgui.separator()
     names = list(a["bands"])
     n, k = len(names), int(a["open"])

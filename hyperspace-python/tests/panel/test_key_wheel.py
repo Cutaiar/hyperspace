@@ -49,7 +49,7 @@ def wheel(tmp_path):
     ctx = imgui.create_context()
     io = imgui.get_io()
     io.set_ini_filename("")
-    io.display_size = imgui.ImVec2(400, 400)
+    io.display_size = imgui.ImVec2(400, 560)
     io.backend_flags |= imgui.BackendFlags_.renderer_has_textures
     apply_style()
     load_fonts()
@@ -68,9 +68,11 @@ def wheel(tmp_path):
         ui_client.frame(panel)
         imgui.new_frame()
         imgui.set_next_window_pos(imgui.ImVec2(0, 0))
-        imgui.set_next_window_size(imgui.ImVec2(400, 400))
+        imgui.set_next_window_size(imgui.ImVec2(400, 560))
         imgui.begin("wheel")
-        ui_keywheel.draw(panel, row, 0.5)
+        panel._fine_frame()
+        ui_keywheel.draw(panel, row)
+        ui_keywheel.settings(panel, row)
         imgui.end()
         imgui.render()
 
@@ -108,3 +110,45 @@ def test_the_wheel_draws_whatever_its_input_reads(wheel, reading):
     row.update(input=reading, output=reading, loud=None)
     for _ in range(3):
         frame()
+
+
+def test_the_fills_edge_is_what_comes_out_at_each_pitch():
+    values = tuple(k / 11 for k in range(12))
+    steps, slopes = ui_keywheel.profile(values, 0.0), ui_keywheel.profile(values, 1.0)
+    mid = ui_keywheel.ARC // 2
+    for k in range(12):
+        assert set(steps[k]) == {values[k]}, "no blend: flat to the slice's edge"
+        assert slopes[k][mid] == pytest.approx(values[k])
+    assert slopes[3][-1] == pytest.approx(slopes[4][0], abs=0.02), "blended, two slices meet"
+
+
+def test_a_shift_drag_moves_a_slice_a_tenth_as_far_and_does_not_jump_to_the_mouse(wheel, monkeypatch):
+    _panel, reg, _row, frame = wheel
+    d = Driver(step=frame)
+    d.record(monkeypatch.setattr)
+    d.run(d.wait(3))
+    was = reg["mod.1.eb"].base
+    x0, y0, x1, y1 = d.rect("keywheel")
+    x, y, r = (x0 + x1) / 2, (y0 + y1) / 2, (y1 - y0) / 2
+    io = imgui.get_io()
+    io.add_key_event(imgui.Key.mod_shift, True)
+    d.run(d.move((x + 0.5 * r, y), 2), d.press(True), d.move((x + 0.7 * r, y), 8), d.press(False),
+          d.wait(3))
+    io.add_key_event(imgui.Key.mod_shift, False)
+    ring = r - ui_keywheel.RIM_W
+    want = was + 0.1 * 0.2 * r / (ring * (1 - ui_keywheel.HUB))
+    assert reg["mod.1.eb"].base == pytest.approx(want, abs=0.005)
+
+
+def test_a_switch_with_nothing_to_do_takes_no_click(wheel, monkeypatch):
+    _panel, reg, row, frame = wheel
+    d = Driver(step=frame)
+    d.record(monkeypatch.setattr)
+    d.run(d.wait(3), d.click("mod.1.loudness"), d.wait(3))
+    assert reg["mod.1.loudness"].base
+    d.run(d.click("mod.1.hold"), d.wait(3))
+    assert reg["mod.1.hold"].base, "loudness already takes silence to 0"
+    row["loud"] = None
+    d.run(d.wait(2), d.click("mod.1.loudness"), d.click("mod.1.hold"), d.wait(3))
+    assert reg["mod.1.loudness"].base, "an input that says no loudness"
+    assert not reg["mod.1.hold"].base

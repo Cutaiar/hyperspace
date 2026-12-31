@@ -1686,7 +1686,7 @@ def declare_modifiers(reg: Registry, mods: Iterable[Modifier]) -> None:
             else:
                 reg.continuous(pid, label, lambda v=vals, k=k: v[k],
                                lambda x, v=vals, k=k: v.__setitem__(k, float(x)),
-                               lo=sp.lo, hi=sp.hi, group=g, tip=tip)
+                               lo=sp.lo, hi=sp.hi, group=g, tip=tip, widget=sp.widget)
 
 
 PAD_FEEL = "desk.pad"     # the pad's feel: PAD_FEEL + ".feel" / ".attack" / …
@@ -4016,6 +4016,9 @@ class Router:
             return None
         states = self.__dict__.setdefault("_mod_states", {})
         reads = [self._reading(a, feeds) for a in m.inputs]
+        loud = modifiers.loudness(m)
+        if loud is not None:
+            reads.append(self._reading(loud))
         if early and m.kind == "delay" and not cut:
             # a delay closing a loop runs before its input: its
             # input's lane as it stands is last frame's value — the loop's

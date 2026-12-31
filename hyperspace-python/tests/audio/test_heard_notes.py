@@ -223,6 +223,35 @@ def test_a_played_note_reaches_a_param_through_its_own_key():
     assert router.feeds["mod"][1] == 0.0
 
 
+def test_following_loudness_scales_the_keys_value_and_silence_is_nothing():
+    """The same Eb, loud then soft: the value follows, only while the switch is on."""
+    eng, bus = engine()
+    eng.analyzer("horn").notes = True
+    reg = build_registry(ViewState(), Control(eng), eng)
+    src = Sources()
+    router = Router(reg, Bindings(), sources=src)
+    router.table.add_modifier("keys", ("tone@horn:pitch",), reg)
+    reg["mod.1.eb"].set(0.8)
+
+    def heard(note, amp):
+        def frame():
+            eng.publish(src)
+            router.modulate(DT)
+        play(eng, bus, brass([note], amp=amp), frame)
+        return router.feeds["mod"][1], src.feeds["tone@horn"][tones.LANES.index("level")]
+    assert heard(63, 0.3)[0] == pytest.approx(0.8) == heard(63, 0.05)[0]
+    reg["mod.1.loudness"].set(True)
+    loud, soft = heard(63, 0.3), heard(63, 0.05)
+    assert loud[0] == pytest.approx(0.8 * loud[1]) and soft[0] == pytest.approx(0.8 * soft[1])
+    assert soft[0] < 0.8 * loud[0]
+    assert heard(None, 0.0)[0] == 0.0, "hold keeps no sound going"
+
+
+def test_an_input_that_says_no_loudness_plays_at_full():
+    m = Modifier("mod.1", "keys", ["ext:0"], {"loudness": 1.0})
+    assert modifiers.loudness(m) is None
+
+
 def test_the_pitch_lane_and_the_keys_modifier_count_notes_alike():
     assert routespec.NOTE_TOP == tones.NOTE_TOP
     assert len(modifiers.KEYS) == 12 and Modifier("mod.1", "keys").out == modifiers.VALUE

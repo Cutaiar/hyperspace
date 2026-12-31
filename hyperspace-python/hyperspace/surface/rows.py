@@ -80,11 +80,11 @@ from ..modifiers import PARAMS as MOD_PARAMS
 from ..modifiers import smooth_motion
 from ..motion import DEFAULT_ROUTE_FEEL, Motion
 from ..params import Kind, part_of
+from ..routespec import loudness_of
 from ..routing import (
     MOD_OPS,
     OP_WORDS,
     QUALIFIER,
-    TONE_SCHEME,
     TURN_OP,
     Binding,
     Sub,
@@ -935,8 +935,8 @@ def routing(surface: Any, by: Any) -> dict[str, Any]:
 
 def _loudness(router: Any, m: Any) -> float | None:
     """The `level` lane beside the heard note a `keys` modifier reads."""
-    scheme = m.inputs[0].partition(":")[0] if m.kind == "keys" and m.inputs else ""
-    return _reading(router, f"{scheme}:level") if scheme.startswith(f"{TONE_SCHEME}@") else None
+    lane = loudness_of(m.inputs[0]) if m.kind == "keys" and m.inputs else None
+    return None if lane is None else _reading(router, lane)
 
 
 def _structure_key(surface: Any, deck: Any, table: Any, router: Any, reg: Any) -> tuple:

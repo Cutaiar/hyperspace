@@ -34,3 +34,10 @@ def keys_at(x: float, blend: float) -> tuple[tuple[int, float], ...]:
     share = min(max((f - 0.5) / b + 0.5, 0.0), 1.0) if b > 1e-6 else float(f >= 0.5)
     pair = ((low % len(KEYS), 1.0 - share), ((low + 1) % len(KEYS), share))
     return tuple((k, s) for k, s in pair if s > 0.0)
+
+
+def loudness_of(address: str) -> str | None:
+    """The lane saying how loud the note on pitch lane `address` is: the `level`
+    an analyzer publishes beside it; None for a lane that has none."""
+    scheme = address.partition(":")[0]
+    return f"{scheme}:level" if scheme.startswith("tone@") else None
