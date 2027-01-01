@@ -7,7 +7,6 @@ from __future__ import annotations
 from types import SimpleNamespace as NS
 
 from support.paired_axes import ScriptedPad
-from support.presses import deliver
 from support.totem import DT
 from support.totem import FakePad as MotionPad
 from support.totem import rig as totem_rig
@@ -196,9 +195,9 @@ def test_panels_on_two_decks_each_keep_their_rows():
     other = Surface(deck=NS(reg=reg, router=routing.Router(reg, two), pad=None, devices=None))
     other.__dict__["pad_rows"] = api.__dict__.setdefault("pad_rows", {})   # one cache, two decks
     them = other.hello("panel", role=PANEL)
-    a, b = api.pad(me)["rows"], deliver(other, them)["rows"]
+    a, b = api.pad(me)["rows"], other.pad(them)["rows"]
     assert "pad:RFN" in b and "pad:RFN" not in a
-    assert api.pad(me)["rows"] is a and deliver(other, them)["rows"] is b
+    assert api.pad(me)["rows"] is a and other.pad(them)["rows"] is b
 
 
 def test_rows_cached_by_older_code_are_made_again_not_handed_on():
