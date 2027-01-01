@@ -589,9 +589,10 @@ def _a_picked_gate_stays(app, tmp_path):
 
 
 def _flip(row: Binding) -> None:
-    """The op chip's click on a wrapping target: the op it offers, tuned in."""
-    Bindings([row]).tune(row, **op_cells(row, ui_routing.next_op(row.op, True,
-                                                                 whole_circle(row.source))))
+    """The other op the picker offers on a wrapping target, tuned in."""
+    other = next(op for op in ui_routing.ops_for(row.op, True, whole_circle(row.source))
+                 if op != row.op)
+    Bindings([row]).tune(row, **op_cells(row, other))
 
 
 def _flipping_to_turn_and_back(app, tmp_path):

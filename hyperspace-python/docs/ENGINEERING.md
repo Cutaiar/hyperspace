@@ -993,7 +993,7 @@ each node of the file, plus `on mix speed blend` per node; `// @mix
 output lands on its input (`fx.BLENDS`: mix, add, screen, multiply);
 `// @family` its group in the effect picker; `// @takes <port> <type>` and
 `// @makes field` its ports (`fx.ports`); `// @hook <name>` a Python half
-(`fx.HOOKS`: the Mandelbrot, the dream, Flow, Accumulate); `// @pair` and
+(`fx.HOOKS`: the Mandelbrot, the dream, Flow, Accumulate, the Style); `// @pair` and
 `// @volume` two or three params drawn as one pad. There is no bypass or
 mix over every effect. `// @order <n>` is read only by the migration
 (`graphmigrate`), to place an old file's effect; where an effect sits is
@@ -1098,6 +1098,32 @@ from `weights_dir` (default `<library home>/weights`), then torch's hub
 cache, and downloaded there on first use. A net is read once a run: every
 layer of it is a cut of the same loaded stack, so a change between layers
 of one net is instant.
+
+**The Style** (`shaders/fx/style.glsl`, `// @hook style`, `stylehook.py`)
+redraws a picture in the look of another: footage into `image`, a patch into
+`aux`. The patch's shapes go into the picture's small and medium features; its
+largest never change and none of the patch's layout shows. Its knobs:
+
+| Knob | What it does | Where |
+|---|---|---|
+| `marks` (Mark size) | how large the marks are, 0.75 dense lines to 2.2 bold shapes: the size the patch is read at | worker |
+| `medium`, `fine` | how much features of that size change, 0 to 1.5 | worker |
+| `colour`, `light` | from the picture's own to the patch's | shader |
+| `reach` | from where the picture has strong detail to everywhere | shader |
+| `steady` | how much of the last result stays, moved as the picture moved | worker |
+| `freeze` | keeps the look the patch has now | worker |
+| `quality` | the sizes it draws at (`stylenet.SIZES`): its rate, and the marks | worker |
+
+Bold patches with strong light against dark that fill the frame work best; thin
+wireframes and small shapes on black give little. The worker
+(`stylework.StyleWorker`) is a process, so its Python never holds the frame
+thread's lock; its first picture starts it, which imports torch, and a minute
+with none ends it. One instance holds it at a time; another, one with nothing
+on `aux`, or any with no worker passes its picture through and says so, as it
+says what it is downloading or why it failed, on its strip. The network is the
+authors' own (Ghiasi and others, 2017); `styleweights` downloads their 600 MB
+checkpoint on first use, keeps the 44 MB it needs as `style.npz` in
+`weights_dir`, and needs no TensorFlow. `tools/style_bench.py` times it.
 
 - **The strip** (`ui_fx.strip`) is a selected effect node's view in
   GRAPH's side pane: every param of that node, with where its path ends
@@ -1282,7 +1308,7 @@ the library root and `Library.machine` the home.
 | `navigation.json` | The panel's navigation rows where they differ from its factory rows (`ui_nav.py`). | `hyperspace.navigation/1` |
 | `trash/<group>/[<folder>/]<slug>.<YYYYMMDD-HHMMSS>.json` | This Mac's trash: copies of library files taken before an overwrite, delete or rename, under the folder each came from (`trash/loadable/party/…`). Never in the shared folder, never watched. | as the original |
 | `stall.log` | The watchdog's log (§15). | text |
-| `weights/` | The dream's pretrained network weights, downloaded on first use. | binary |
+| `weights/` | The dream's and the Style's pretrained network weights, downloaded on first use. | binary |
 | `media/` | This Mac's media files, ids `local:<relative path>` (the shared ones are `<library>/media/`). Subfolders are groups. | any picture or video |
 | `media-cache/thumbs/`, `media-cache/proxies/` | 160 px thumbnails and the MJPEG scrub proxies of clips ≤ 600 s, keyed by id + size + mtime. Never in the shared folder; safe to delete (made again). | PNG, MJPEG |
 | `shape-cache/shapes.bin` | Every shape's built geometry (`shapestore.py`, §1), about 6 MB, under a key of the code that builds it. Safe to delete (built again, off the engine). | its own (`shapestore.FORMAT`) |
@@ -1385,7 +1411,7 @@ made meanwhile.
 | `meta` | `metastore.py`, `routing.py`, `players.py` | the meta controller (below) |
 | `devices` | `devicesettings.py`, `displays.py`, `surfacelist.py` | this Mac's device settings, by role (below) |
 | `publish` | `media/publish.py` | `ndi`: output number → the NDI sender name this Mac last chose on OUTPUT, "" off (`load_here`, `save_here`; §5, "Media") |
-| `output`, `record`, `dream`, `trackpad`, `totem`, `segment`, `poi` | `config.py` | the config (below) |
+| `output`, `record`, `dream`, `style`, `trackpad`, `totem`, `segment`, `poi` | `config.py` | the config (below) |
 
 ### The meta controller: `meta`
 
@@ -1458,7 +1484,7 @@ whether a device exists.
   the CPU). The app's own `ndi`: `enabled` (Find NDI's switch) and
   `extra_ips` (senders on another subnet).
 
-### The config: `output`, `record`, `dream`, `trackpad`, `totem`, `segment`, `poi`, `library.path`
+### The config: `output`, `record`, `dream`, `style`, `trackpad`, `totem`, `segment`, `poi`, `library.path`
 
 Read at a launch by `config.load` (`config.SECTIONS`), each key checked:
 every key has a default (`config.DEFAULTS`, `config.SCREEN`; the totem's,
@@ -1495,6 +1521,7 @@ app closed. `config.py` still reads an older `config.toml` for
 },
 "record": {"folder": ""},
 "dream": {"enabled": true, "device": "auto", "precision": "fp32", "weights_dir": ""},
+"style": {"enabled": true, "device": "auto", "precision": "fp32", "weights_dir": ""},
 "trackpad": {"multitouch": false},
 "segment": {"backend": "auto", "weights_dir": "", "device": "auto"}
 ```
@@ -1524,6 +1551,10 @@ app closed. `config.py` still reads an older `config.toml` for
 - `dream`: `enabled` (false: torch is never imported), `device` (`"auto"`
   is MPS when there, else the CPU; `"mps"`, `"cpu"`), `precision`
   (`"fp32"` or `"fp16"`), `weights_dir` (`""` is `<home>/weights`).
+- `style`: as `dream`'s; `device` `"auto"` is an AMD or NVIDIA GPU, else
+  Apple's, else the CPU (`"cuda"` is AMD's too: ROCm's torch calls it that).
+  Its process starts with its first picture, so enabled it costs nothing
+  until a Style draws.
 - `trackpad.multitouch`: every trackpad contact from a private framework,
   so the GRAPH canvas pans and zooms from one gesture; off, the public
   scroll and pinch stand.
@@ -1959,7 +1990,8 @@ retired.
   goes; CONTROLS at 540 px puts it under the canvas, a page 720 px wide
   beside); then the counts (nodes, wires drawn, cables, live) and the
   last edit's or refusal's words.
-- **Selection**: a route shows its ROUTING row, a bundle its rows, an
+- **Selection**: a route shows its ROUTING row (every control under its label,
+  its set-up folded: `ui_routing._route_row`), a bundle its rows, an
   effect's node its FX strip, a modifier's node the MODIFIERS strip's
   editor for it, stacked (`ui_routing.modifier_block`: inputs, params,
   live output, × remove).
