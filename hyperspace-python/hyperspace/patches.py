@@ -1961,7 +1961,8 @@ def spawn(doc: Mapping, host: Host, at: tuple[float, float] = (0.0, 0.0), *,
     # the wants: every control-side source, by its scheme head (qualifier kept),
     # less what the patch's own devices feed
     wants: dict[str, list[dict]] = {}
-    fed = {f"lane@{e['role']}" for e in devices} | {f"lane@{aid}" for aid in p.analyzers}
+    fed = {f"{scheme}@{ident}" for scheme in ("lane", "tone")
+           for ident in (*(e["role"] for e in devices), *p.analyzers)}
     own = _Members(kept.render, tuple(rn.voice(MOD, n) for n in kept.mods), lfos, envs,
                    tuple(rn.voice(MACRO, n) for n in kept.macros))
     for r in (*routes, *desk):

@@ -50,7 +50,7 @@ ANALYZERS = "analyzers"
 # leaf may not import: tests/graph/test_meta_members.py holds the two equal)
 ENGINE_SOURCES = ("mic", "file", "mix", "audio")
 ENTRY_KEYS = ("source", "taps", "name", "tuning")
-WHOLE = ("gain", "dyn", "trim", "layout")       # an analyzer's own settings past its bands'
+WHOLE = ("gain", "dyn", "trim", "notes", "floor", "layout")       # an analyzer's own settings past its bands'
 
 
 def _number(v: Any) -> bool:

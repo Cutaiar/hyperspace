@@ -15,6 +15,7 @@ from hyperspace.bands import BANDS
 from hyperspace.listening import Inputs, Tag, deal, fill, match, read, with_tag, without
 from hyperspace.motion import DEFAULT_ROUTE_FEEL
 from hyperspace.routing import Binding
+from hyperspace.surface.listens import pointable
 
 BRIGHT, KALEIDO = "shape.1.bright", "shape.1.size"
 SPREAD = "shape.1.position.x"
@@ -167,6 +168,12 @@ def test_a_tag_and_a_pointed_input_say_they_were_written(rig):
     tagged = writes.serial()
     rig.table.meta_table.inputs.point("bass", "hand:right.y")
     assert was < tagged < writes.serial()
+
+
+@pytest.mark.parametrize("source, may", [("lane@horn:1", True), ("tone@horn:pitch", True),
+                                         ("tempo.clock:beat", True), ("mod:1", False), ("lfo:1", False)])
+def test_a_named_input_reads_any_source_but_a_patchs_own(source, may):
+    assert pointable(source) is may
 
 
 def test_a_tag_saves_no_route_and_no_row(rig):

@@ -11,6 +11,7 @@ no display."""
 
 from __future__ import annotations
 
+import gc
 import itertools
 import os
 import signal
@@ -76,9 +77,14 @@ def _onair_holds(eng: Engine) -> set[str]:
 def engine(tmp_path):
     eng = Engine(tmp_path / "home", entry={"owner": True}, meta=True)
     eng.api.shared = remote_pictures.engine_shared()
+    # what earlier tests left in this process is set aside: a collection that
+    # walks it stops the frames, and is no cost of the kill's
+    gc.collect()
+    gc.freeze()
     eng.start(hz=240)
     yield eng
     eng.close()
+    gc.unfreeze()
 
 
 def _real(eng: Engine, tmp: Path, name: str) -> subprocess.Popen:
