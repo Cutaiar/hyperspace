@@ -1268,15 +1268,34 @@ def _spec_of(deck):
 def dreams(deck) -> bool:
     """Does this deck's look use the dream worker now: a dream (the
     effect file `dream`, any instance) in its graph, turned on?"""
+    return bool(_on(deck, "dream"))
+
+
+def styles(deck) -> bool:
+    """Does this deck's look use the style worker now: a Style in its graph, turned
+    on, above Mix 0 and with a patch wired into its aux?"""
+    spec = deck.graph.spec
+    wired = [w.dst for w in (spec.wires if spec is not None else None) or () if w.dst.endswith(".aux")]
+    values = deck.renderer.fx.state.values
+    return any(float(values[n].get("mix", 1.0)) > 0.0 and any(d.startswith(f"{n}.") for d in wired)
+               for n in _on(deck, "style"))
+
+
+def _on(deck, file: str) -> set[str]:
+    """The instances of effect file `file` in this deck's graph that are turned on."""
     spec = deck.graph.spec
     if spec is None:
-        return False
-    names = {e.name for e in spec.effects if e.file == "dream"}
+        return set()
+    names = {e.name for e in spec.effects if e.file == file}
     for w in spec.wires or ():
-        names |= {effect_of(x) for x in (w.src, w.node) if x.partition(".")[0] == "dream"
+        names |= {effect_of(x) for x in (w.src, w.node) if x.partition(".")[0] == file
                   and wire_node_kind(x) in ("effect", "slot")}
     values = deck.renderer.fx.state.values
-    return any(bool(values.get(n, {}).get("on")) for n in names)
+    return {n for n in names if values.get(n, {}).get("on")}
+
+
+# effect file → whether a deck has use of its one worker now (`Fade.lend`)
+WANTS: dict[str, Callable[[Any], bool]] = {"dream": dreams, "style": styles}
 
 
 class Fade:
@@ -1288,15 +1307,16 @@ class Fade:
     let go `REST_FRAMES` after the fade with that deck's other frame-sized targets.
     Which deck is which reads through `pointer`, the meta controller's on air."""
 
-    def __init__(self, on_air: Deck, off_air: Deck, mix: Mix, ctx=None, *, dream=None,
+    def __init__(self, on_air: Deck, off_air: Deck, mix: Mix, ctx=None, *, dream=None, style=None,
                  make_target: Callable[[Any], Any] = Offscreen, pointer: Pointer | None = None):
         self.decks = (on_air, off_air)
         self.pointer = pointer if pointer is not None else Pointer(on_air)
         self.mix, self.ctx = mix, ctx
-        self.dream = dream
+        self.workers = {"dream": dream, "style": style}     # effect file → its one worker
         self.make_target = make_target
         self.targets: list = []
-        self.lent_to = self.rest = self.on_air  # who has the worker; the deck the fade left
+        self.rest = self.on_air            # the deck the fade left
+        self.lent = dict.fromkeys(self.workers, self.rest)      # effect file → the deck with its worker
         self.error = ""
         self.drew = False                  # did the deck off air's fade draw the last frame?
         self.previewed = False             # …or the panel's backdrop? (`preview`)
@@ -1317,6 +1337,11 @@ class Fade:
     @property
     def off_air(self) -> Deck:
         return self.decks[1] if self.on_air is self.decks[0] else self.decks[0]
+
+    @property
+    def lent_to(self) -> Deck:
+        """The deck with the dream worker."""
+        return self.lent["dream"]
 
     @property
     def k(self) -> float:
@@ -1345,12 +1370,13 @@ class Fade:
                 self.off_air.renderer.release_sized()
 
     def lend(self) -> None:
-        """One dream worker: at rest the on-air deck's, and in a fade
-        the deck coming in's while its look has a dream on (`dreams`) — from
+        """One dream worker and one style worker, each lent alone: at rest the
+        on-air deck's, and in a fade the deck coming in's while its look has use
+        of it (`WANTS`) — from
         `LEND_AT` on and until the fader reaches an end, so a fader nudged or
-        jittering at the bottom of its throw never wipes the on-air deck's dream,
+        jittering at the bottom of its throw never wipes the on-air deck's,
         and on air moving at the middle, where neither deck stops being drawn,
-        restarts nothing. The deck that gave it up holds its last dream. One
+        restarts nothing. The deck that gave it up holds its last picture. One
         comparison a frame until the answer moves."""
         k = self.k
         if k <= 0.0:
@@ -1358,16 +1384,17 @@ class Fade:
         rest = self.rest
         coming = self.decks[1] if rest is self.decks[0] else self.decks[0]
         share = k if coming is self.off_air else 1.0 - k
-        take = k > 0.0 and dreams(coming) and (self.lent_to is coming or share >= LEND_AT)
-        to = coming if take else rest
-        if to is self.lent_to:
-            return
-        self.lent_to = to
-        if self.dream is None:
-            return
-        for d in self.decks:
-            d.renderer.fx.dream_source = self.dream if d is to else None
-        self.dream.lend(to.reg)
+        for file, worker in self.workers.items():
+            take = k > 0.0 and (self.lent[file] is coming or share >= LEND_AT) and WANTS[file](coming)
+            to = coming if take else rest
+            if to is self.lent[file]:
+                continue
+            self.lent[file] = to
+            if worker is None:
+                continue
+            for d in self.decks:
+                setattr(d.renderer.fx, f"{file}_source", worker if d is to else None)
+            worker.lend(to.reg)
 
     def ask_warm(self, deck: Deck) -> None:
         """A preset listener: a look landed on `deck`, or was saved, which landed no

@@ -803,6 +803,20 @@ fix deletes the entry and its pointers.
 - **The proper fix:** pack through `gpu.LateRead` (a ring of them, one per request in flight) and hand the bytes to the worker once `take` returns them.
 - **Cost while it stays:** every Vision or segmentation request costs the frame the GPU's queue (§5.1 H3 measures it on flow/flow-obstacle).
 
+### style-weights-licence
+
+- **Where:** `hyperspace/styleweights.py`
+- **What it does now:** each machine downloads the network from its authors' own address. Their repository is Apache-2.0; it does not say whether that covers the checkpoint.
+- **The proper fix:** the authors' or Google's word on the checkpoint, or a network trained for Hyperspace on its own visuals.
+- **Cost while it stays:** the weights may not be put in the app's download or passed on, and a machine with no internet has no Style until its `style.npz` is copied in by hand.
+
+### style-rate-unmeasured
+
+- **Where:** `hyperspace/stylenet.py`, `hyperspace/stylework.py`
+- **What it does now:** the network has run on a CPU alone. Its rate on the show Mac and on the RX 6900 XT is an estimate (about 24 to 35 ms a picture on the Mac with nothing else drawing), and nobody has seen it beside a show.
+- **The proper fix:** `tools/style_bench.py` on both machines, alone and beside a running patch, and Quality's sizes set by what it says.
+- **Cost while it stays:** a show patch with a Style on may drop frames, and Quality may start on the wrong choice.
+
 ### dream-picture-round-trip
 
 - **Where:** `hyperspace/dreamhook.py` (the picture read into the worker's host array, `gl.fbo.read_into(buf)`; the result written from memory, `gl.result.write(array)`)

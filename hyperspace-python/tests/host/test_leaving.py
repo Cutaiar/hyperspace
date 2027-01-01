@@ -149,13 +149,13 @@ def test_close_all_closes_every_adapter_in_order_and_survives_a_broken_one():
     assert closed == ["deck 1", "deck 2"]
 
 
-def test_the_host_adapters_are_media_devices_and_dream_in_shutdown_order():
+def test_the_host_adapters_are_media_devices_dream_and_style_in_shutdown_order():
     """The one close list is the media channels and folder,
     the registry — every device, last listed first, the pad
-    included — then the dream worker."""
+    included — then the dream worker and the style worker."""
     log: list[str] = []
     h = _host(log)
-    assert h.adapters == (h.media, h.devices, None)
+    assert h.adapters == (h.media, h.devices, None, None)
     app.close_all(SimpleNamespace(stop=lambda: log.append("audio")), *h.adapters)
     assert log == ["media.close", "bridge.close", "hands.close", "midi.close", "pad.close",
                    "audio"]

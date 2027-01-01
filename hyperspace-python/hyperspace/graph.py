@@ -6100,8 +6100,11 @@ class Effect(Node):
             aux: moderngl.Texture | None) -> dict[str, Any]:
         """`run_one`'s keywords for this effect's pass into `dst`, the one
         place both passes (`_one`, `_pass`) take them from: its ground, its
-        aux, and the field on its field port."""
+        slot, its aux, and the field on its field port."""
         kw: dict[str, Any] = {"opaque": 0} if self.see_through else self._opaque(frame)
+        spec = frame.r.fx.state.specs.get(self.effect)
+        if getattr(spec, "hook", ""):           # a Python half may keep something of each slot's picture
+            kw["slot"] = self.name
         if aux is not None:
             kw["aux"] = aux
         field = _field_of(self.inputs.get(FIELD_PORT), frame)
