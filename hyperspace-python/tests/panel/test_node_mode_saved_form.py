@@ -16,7 +16,7 @@ from support.node_desk import K1, pick_node
 from support.node_desk import rig as desk_rig  # noqa: F401 — the desk rig, a fixture
 from support.undo import boot
 
-from hyperspace import devices, gamepad, node_desk, nodemode, undo
+from hyperspace import devices, gamepad, node_desk, nodemode, padwire, undo
 from hyperspace.bands import CEIL
 from hyperspace.nodemode import NodeMode
 from hyperspace.routing import Binding
@@ -95,7 +95,7 @@ class StandIn(gamepad.Pad):
 
     def frame(self, axes=AT_REST, held=(), hat=0):
         self.prev_buttons, self.prev_hat = self.buttons, self.hat
-        self.buttons = [1 if i in held else 0 for i in range(gamepad.N_BUTTONS)]
+        self.buttons = [1 if i in held else 0 for i in range(padwire.N_BUTTONS)]
         self.hat = hat
         self.axes = list(axes)
 

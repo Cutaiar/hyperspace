@@ -22,9 +22,10 @@ from types import SimpleNamespace as NS
 import pytest
 from conftest import boot_home
 from pythonosc.udp_client import SimpleUDPClient
+from support.presses import press_momentary
 
 from hyperspace import deviceentry, devices, learn, osc, oscin, oscsource, routing, tempo
-from hyperspace.routing import Binding, press_momentary
+from hyperspace.routing import Binding
 from hyperspace.surface import status
 from tools.local_source import LocalHub
 

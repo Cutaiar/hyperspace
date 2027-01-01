@@ -94,7 +94,8 @@ def test_the_sticks_turn_their_target_and_skip_what_it_has_not():
     reg = _reg("shape.1", "cloud.1")
     pad = NS(on=True, axis=lambda ax: 0.5, trigger=lambda ax: 0.5, lanes=lambda: None)
     router = NS(claimed=lambda scheme: (), felt=lambda *a: None)
-    gamepad.steer(pad, router, reg, 0.1, target="cloud.1")           # a cloud has no spin
+    hand = NS(nudge=lambda *moves: [p.nudge(by) for p, by in moves])
+    gamepad.steer(pad, router, reg, hand, 0.1, target="cloud.1")           # a cloud has no spin
     assert reg["cloud.1.orientation.y"].base != 0.0 and reg["cloud.1.orientation.x"].base != 0.0
     assert reg["cloud.1.scale"].base != 1.0
     assert reg["shape.1.orientation.y"].base == 0.0 and reg["shape.1.scale"].base == 1.0

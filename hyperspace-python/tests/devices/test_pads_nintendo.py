@@ -13,6 +13,7 @@ from support.pads_hid import EDGE, FakeDev
 from support.pads_hid import stepped as sony_stepped
 from support.pads_joycon_real import calibration as real_calibration
 from support.pads_joycon_real import windows as real_windows
+from support.pads_local import Plugged
 from support.pads_nintendo import (
     IMU,
     JOYCON_L,
@@ -30,8 +31,10 @@ from support.totem import rig as totem_rig
 
 import hyperspace.gamepad as gp
 from devices._6 import NAMES, one_turn
+from hyperspace import padsource
 from hyperspace.devices import Context, PadDevice
 from hyperspace.pads import gesture, hid, models, nintendo, sony
+from hyperspace.pads import tape as padtape
 
 MOVES = Path(__file__).resolve().parent.parent / "fixtures" / "pads" / "joycon-v0-moves.jsonl"
 FINDINGS = (Path(__file__).resolve().parent.parent.parent
@@ -153,7 +156,7 @@ def gyro_report(z=2000, t=0.0):
 
 
 def _one(reader, samples):
-    ref = hid.Turn()
+    ref = padtape.Turn()
     ref.add(samples, 0.0, reader.calibration)
     ref.add(samples, 0.015, reader.calibration)
     return ref.take()[0]
@@ -375,13 +378,13 @@ def test_the_newest_sensor_sample_is_read_and_a_reply_is_no_frame(tmp_path):
     simple = nintendo.decode(bytes([0x3F, 0x02, 0x00, 0x08]), "l")
     assert simple is not None and not simple.full and simple.buttons[models.CANON["S"]] == 1
     # a tape with a recorded reply keeps the last frame standing
-    rec = hid.Recorder(tmp_path / "jc.jsonl", "joycon-l", "bluetooth")
+    rec = padtape.Recorder(tmp_path / "jc.jsonl", "joycon-l", "bluetooth")
     rec.write(full_report(b5=0x01), t=0.0)
     rec.write(spi_reply(0x6020, b"\x00"), t=0.1)
     rec.write(full_report(), t=0.2)
     rec.close()
     now = [0.05]
-    tape = hid.TapePad(tmp_path / "jc.jsonl", clock=lambda: now[0])
+    tape = padtape.TapePad(tmp_path / "jc.jsonl", clock=lambda: now[0])
     assert tape.model.id == "joycon-l" and tape.nintendo and tape.kind == "l"
     assert tape.latest().buttons[models.CANON["S"]] == 1
     now[0] = 0.15
@@ -401,16 +404,16 @@ def test_a_joycon_that_sleeps_goes_quiet_or_wakes_is_picked_up_with_no_restart(m
     assert "opened again" in r.note
     r._take(full_report(), t=104.0)                  # a streaming one is never let go
     assert r._tend(dev, 104.0 + hid.QUIET_S - 0.1)
-    # the hub's next scan finds the path again and opens a new reader
-    dev = SleepyJoyCon()
-    hub = hid.HidHub(start=False, enumerate_=lambda vid, pid: [JOYCON_L] if vid == 0x057E else [],
-                     opener=lambda i: dev, start_readers=False)
-    hub.scan()
-    first = hub.readers[JOYCON_L["path"]]
-    first._alive = False                             # let go (quiet)
-    hub.scan()
-    again = hub.readers[JOYCON_L["path"]]
-    assert again is not first and again.alive
+    # one that let go is opened afresh while the pad is there
+    monkeypatch.setattr(padsource, "LOOK_S", 0.0)
+    plugged = Plugged([JOYCON_L], opener=lambda i: SleepyJoyCon())
+    pad = gp.Pad(hid=True)
+    pad.attach(plugged.claims())
+    pad.poll(DT)
+    plugged.readers[0]._alive = False                # let go (quiet)
+    pad.poll(DT)
+    pad.poll(DT)
+    assert len(plugged.readers) == 2 and plugged.readers[1].alive
     # asleep when the app opened it, then a button pressed: it wakes sending
     # the simple report; the reader sends its setup again and the full
     # report comes, with no restart
@@ -502,21 +505,21 @@ def test_a_joycon_gyro_offset_is_learned_away_but_never_a_real_move():
     # would spin at that rate for ever
     reports, cal = moves_windows()["rest"], moves_calibration(round(5.0 / 0.061))
     split = reports[0][0] + 6.0
-    turn = hid.Turn(learn=True)
+    turn = padtape.Turn(learn=True)
     early = turned([x for x in reports if x[0] <= split], cal, turn)
     assert max(abs(v) for v in early) < 30.0
     late = turned([x for x in reports if x[0] > split], cal, turn)
     assert max(abs(v) for v in late) < 0.05
     # a real moving hand is never learned as an offset
     for move in ("carry", "swing", "thrust"):
-        turn = hid.Turn(learn=True)
+        turn = padtape.Turn(learn=True)
         turned(moves_windows()[move], moves_calibration(), turn)
         assert max(abs(v) for v in turn.offset) < 1.0, move
     # 10 deg/s, dead even for six seconds: it goes on turning, and no back-spin follows
-    turn = hid.Turn(learn=True)
+    turn = padtape.Turn(learn=True)
     went = even_turn(turn, 10.0, 6.0)
     assert turn.offset == [0.0, 0.0, 0.0]
-    assert went == pytest.approx(even_turn(hid.Turn(), 10.0, 6.0))
+    assert went == pytest.approx(even_turn(padtape.Turn(), 10.0, 6.0))
     assert went > 30.0
     assert even_turn(turn, 0.0, 3.0, t0=6.1) == pytest.approx(0.0, abs=1e-9)
 
@@ -531,9 +534,8 @@ def test_a_real_thrust_and_swing_fire_shake_and_a_rest_does_not():
 def test_every_report_in_a_burst_counts_once(monkeypatch):
     # 120 reports of a 1000 Hz pad arrive in one slow frame
     r = edge_reader()
-    monkeypatch.setattr(gp.glfw, "joystick_present", lambda j: False)
     pad = gp.Pad(hid=True)
-    pad._hid_reader = lambda: r
+    pad._reader = lambda: r
     raw = gyro_report()
     t0 = time.monotonic()
     r._take(raw, t=t0)

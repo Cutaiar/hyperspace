@@ -11,7 +11,7 @@ from support.totem import FakePad
 from support.undo import boot
 
 import hyperspace.gamepad as gp
-from hyperspace import devices, gamepad, lfo, undo
+from hyperspace import devices, gamepad, lfo, padwire, undo
 from hyperspace.control import Control
 from hyperspace.deck import Deck, MetaController
 from hyperspace.library import Library
@@ -32,7 +32,7 @@ class ScriptedPad(gp.Pad):
 
     def frame(self, axes=None) -> None:
         self.prev_buttons, self.prev_hat = self.buttons, self.hat
-        self.buttons, self.hat = [0] * gp.N_BUTTONS, 0
+        self.buttons, self.hat = [0] * padwire.N_BUTTONS, 0
         self.axes = list(axes) if axes is not None else [0.0, 0.0, 0.0, 0.0, -1.0, -1.0]
 
 

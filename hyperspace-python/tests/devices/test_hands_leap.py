@@ -191,7 +191,7 @@ def test_the_real_program_and_its_death(tmp_path):
 def test_a_tracker_is_listed_as_the_leap_while_its_source_is_there():
     hub = sources.Hub()
     hub.take([(b"a", Standing("leap:0", True, ()))], [], None)
-    d = detected.Detector(usb=None, start=False)
+    d = detected.Detector()
     assert d.take(detected.hands_scan(hub)())
     assert [(e["role"], e["kind"]) for e in d.entries] == [("leap", "hands")]
 

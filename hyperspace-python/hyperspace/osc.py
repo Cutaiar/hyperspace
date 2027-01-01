@@ -52,6 +52,7 @@ datagram, a bundle's messages in order; `poll` takes what it has said
 from __future__ import annotations
 
 import math
+from typing import Any
 
 import numpy as np
 
@@ -139,7 +140,7 @@ class OscDevice(Base):
         self.layout: Layout | None = None
         self.message = ""                   # the last message, for the status line
         self._pressed: set[str] = set()     # the momentary rows' sources this sender holds
-        self._pressed_on = None             # the registry and the deck they are held on
+        self._pressed_on: tuple[Any, Any] = (None, None)             # the registry and the deck they are held on
         self._reset()
 
     @classmethod

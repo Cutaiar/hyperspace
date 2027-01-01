@@ -324,10 +324,10 @@ def _no_real_midi(monkeypatch):
 @pytest.fixture(autouse=True)
 def _no_real_hid(monkeypatch):
     """No test reaches the machine's game controllers over hidapi:
-    `hid.available()` says no, so no pad entry makes a hub, opens a
-    DualSense exclusively, writes its light bar or fights a running app.
-    A test that wants the hid road builds its hub over a fake enumerate
-    and opener, or patches `available` back (a later setattr wins)."""
+    `hid.available()` says no, so no pad program opens a
+    DualSense, writes its light bar or fights a running app.
+    A test that wants the hid road builds its reader over a fake
+    opener, or patches `available` back (a later setattr wins)."""
     from hyperspace.pads import hid
     monkeypatch.setattr(hid, "available", lambda: False)
 

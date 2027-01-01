@@ -7,12 +7,13 @@ from __future__ import annotations
 
 import pytest
 from support.midi import note, push, rig, shift  # noqa: F401
+from support.presses import press_momentary
 
 from devices._4 import STOP, bar_rig, chase, note_msg  # noqa: F401
 from hyperspace import apc40, midi
 from hyperspace.library import LOADABLE
 from hyperspace.params import CHASE_PARAM
-from hyperspace.routing import SAVE_PARAM, Binding, press_momentary
+from hyperspace.routing import SAVE_PARAM, Binding
 
 H = midi.HOLD_S
 

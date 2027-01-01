@@ -9,6 +9,7 @@ from support.loadable import boot as loadable_boot
 from support.midi import FakeIn, FakeOut
 from support.pad_learn import ScriptedPad
 from support.pad_learn import rig as pad_rig  # noqa: F401 — the fixture
+from support.presses import learn_from
 from support.undo import boot
 
 from hyperspace import apc40, gamepad, ui_routing
@@ -199,8 +200,8 @@ def test_stick_drift_never_ends_a_pad_learn_a_button_can_land(
     pad.frame()
     lrn.arm(pid, "pad")
     pad.frame(axes=STICK)
-    assert gamepad.learn_from(pad, lrn) is False
+    assert learn_from(pad, lrn) is False
     assert lrn.learning == pid and not lrn.refused and table.owner(pid) is None
     pad.frame(held={button}, axes=axes)
-    assert gamepad.learn_from(pad, lrn) is True
+    assert learn_from(pad, lrn) is True
     assert any(b.source == source and b.target == pid for b in lrn.table.bindings)

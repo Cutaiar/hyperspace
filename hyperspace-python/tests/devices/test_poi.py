@@ -14,9 +14,9 @@ import pytest
 from support.poi import circle, on, rig, run
 from support.totem import DT, FakePad, ShimRouter, real_reports
 
-from hyperspace import gamepad, geometry, poi, totem
+from hyperspace import geometry, poi, totem
 from hyperspace.devices import Context, PadDevice
-from hyperspace.pads import models, nintendo
+from hyperspace.pads import lanes, models, nintendo
 from hyperspace.view import DEFAULT_CAMERA, CameraState, Orbit
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -281,7 +281,7 @@ def test_the_hand_moves_the_handle_and_reset_puts_it_home():
     tip = state.tip()                                        # hanging under the tip
     assert math.hypot(state.ball[0] - tip[0], state.ball[2] - tip[2]) < 0.02
     assert math.hypot(*state.ball_v) < 0.2
-    pad.frame(hat=gamepad.HAT_DOWN)                    # the D-pad's down too
+    pad.frame(hat=lanes.HAT_DOWN)                    # the D-pad's down too
     state.ball_v = [1.0, 0.0, 0.0]
     poi.step(state, pad, reg, DT)
     assert math.hypot(*state.ball_v) < 0.2

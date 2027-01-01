@@ -8,9 +8,10 @@ import json
 import pytest
 from support.paired_axes import ScriptedPad
 from support.paired_axes import rig as pair_rig  # noqa: F401
+from support.presses import deliver
 
-import hyperspace.gamepad as gp
 from hyperspace.motion import DEFAULT_ROUTE_FEEL, OFF, Motion
+from hyperspace.pads import lanes
 from hyperspace.routing import Binding, Bindings, Router
 
 PAIR = "pair:hat.N/hat.S"
@@ -30,8 +31,8 @@ def _a_pair_push_survives_a_save_and_reload(rig, row):
     back.set_routes([other])
     router = Router(rig.reg, back)
     pad = ScriptedPad()
-    pad.frame(hat=gp.HAT_UP)
-    router.pad(pad, 0.0)
+    pad.frame(hat=lanes.HAT_UP)
+    deliver(router, pad, 0.0)
     assert router.feeds["pair"][router.lane(PAIR)[1]] == 1.0
     assert router.lane(other.source)[1] >= 0
 

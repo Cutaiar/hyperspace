@@ -1,60 +1,27 @@
-"""Xbox gamepad as a second hand on the hotkeys — polled raw through GLFW.
+"""A gamepad as a second hand on the hotkeys: its state once a frame, its edges, its sticks as lanes
+and as dials, what completes a Learn from it, and the sticks' own job.
 
-GLFW's bundled SDL mapping database misses this controller's Bluetooth-LE
-GUID (030000005e040000130b000009050000) and a runtime mapping doesn't
-take on macOS, so the pad is read through the raw joystick API with our
-own index map, captured against a real Xbox Series S controller over
-Bluetooth (fw 5.9.2709.0). Buttons 2/5/8/9 are unused gaps on this
-firmware. Works identically over USB-C.
-
-A pad with a Share button under the Xbox button reports it at 15 and
-19 buttons after it (tools/pad_probe.py); the sixteen below
-are the same, so one map reads both pads. Every other index a pad
-reports has no name here: it is read and ignored.
-
-**Every pad in one vocabulary.** A pad is read by one of
-four roads and lands in the same state — `buttons` by the indices
-below (`pads.models.CANON`), the GLFW hat bits, six GLFW-style axes:
-
-  glfw  the raw joystick API, through the map its model needs (the Xbox
-        map below, or `SONY_GLFW_*` for a Sony pad over USB when hidapi
-        is not there)
-  hid   a DualSense or DualSense Edge over USB **or Bluetooth**
-        (pads/hid.py): the face, and the touchpad, the motion sensors,
-        the Edge's back and Fn buttons and every output GLFW never sees
-  usb   a wired Xbox 360 pad over libusb (`UsbPad`)
-  tape  a recorded hid session read back (an entry's ``tape =``)
+**Every pad in one vocabulary.** The program that holds the pads (`padsource`) reads each by the road
+it takes (hidapi, libusb or GLFW) and says it alike: buttons by the indices below
+(`pads.models.CANON`), the D-pad's four, six axes, and the touchpad, the motion sensors and the Edge's
+back and Fn buttons where it has them. A pad entry borrows one (`Claims`, `padlink.PadHub`), or plays
+a recorded session back (``tape =``, `pads.tape`).
 
 A pad entry's ``controller =`` says which controllers it may take
-(`pads.models.matches`): ``any`` (the next free one, as before), a model
-(``edge``), a family (``sony``, ``xbox``) or a USB id. The touchpad and
-the sensors are lanes of their own, ``touch:`` and ``motion:``
-(pads/gesture.py); the outputs are `Effects` the device sends
-(`send_effects`).
+(`pads.models.matches`): ``any`` (the next free one), a model (``edge``), a family (``sony``,
+``xbox``) or a USB id. The touchpad and the sensors are lanes of their own, ``touch:`` and ``motion:``
+(pads/gesture.py); the outputs are `Effects` the device sends (`send_effects`).
 
-The Pad class mirrors app.Keys: poll once per frame, then edge-detect
-with pressed(). A disconnect just makes the pad inert; reconnecting is
-picked up on a later poll, no re-pairing dance in code.
+The Pad class mirrors app.Keys: poll once per frame, then edge-detect with pressed(). A disconnect
+just makes the pad inert; it is picked up again on a later poll.
 
-Wired Xbox 360 pads (the Afterglow AX.1, 1BAD:F900, and any pad that
-speaks the 360's USB protocol) are not HID: macOS has no driver for them,
-so GLFW never sees one and the device sits unconfigured on the bus. With
-``usb`` on, a pad GLFW cannot find is looked for over libusb instead
-(`UsbPad`): its 20-byte input report is decoded into the same raw indices
-the GLFW map above uses, so every binding works unchanged. GLFW wins when
-it has a pad.
+What a stick or a button writes is a command (`surface.controller.Hand`).
 """
 
 from __future__ import annotations
 
-import atexit
 import math
-import sys
-import threading
 import time
-import warnings
-
-import glfw
 
 from .pads import gesture, models, sony
 from .pads.lanes import (
@@ -73,10 +40,6 @@ from .pads.lanes import (
     DIAL_LANES,
     DIAL_SIDES,  # noqa: F401 — read as gamepad.DIAL_SIDES
     DIAL_STICKS,
-    HAT_DOWN,
-    HAT_LEFT,
-    HAT_RIGHT,
-    HAT_UP,
     HATS,
     LANE_LABELS,
     LANE_RESTS,
@@ -87,7 +50,7 @@ from .pads.lanes import (
     control_name,
 )
 from .pads.models import LFN, LP, RFN, RP, TOUCH, shown_model
-from .world import turn_params
+from .world import turned_vector
 
 # raw button indices (captured; stick clicks follow the SDL layout). The
 # Xbox button is GUIDE — captured, not in the factory table (on a
@@ -113,15 +76,6 @@ assert BUTTONS == {"S": A, "E": B, "W": X, "N": Y, "LB": LB, "RB": RB, "VIEW": V
 EXTRA_BUTTONS = dict(models.EXTRAS)
 ALL_BUTTONS = {**BUTTONS, **EXTRA_BUTTONS}
 HELD = tuple(ALL_BUTTONS)       # the buttons as gate lanes, ``pad:<name>`` (`held_lanes`)
-
-# a Sony pad over USB through GLFW's raw arrays (no hidapi): raw index →
-# canonical (the Edge's descriptor: square, cross, circle, triangle, L1,
-# R1, L2, R2, create, options, L3, R3, PS, touchpad, mic), and the axes'
-# raw order LX LY RX L2 R2 RY as LX LY RX RY LT RT
-SONY_GLFW_BUTTONS = {0: X, 1: A, 2: B, 3: Y, 4: LB, 5: RB, 8: VIEW, 9: MENU,
-                     10: LSTICK, 11: RSTICK, 12: GUIDE, 13: TOUCH, 14: SHARE}
-SONY_GLFW_AXES = (0, 1, 2, 5, 3, 4)
-XBOX_RAW_MAX = 32          # an Xbox-mapped pad's raw buttons kept, below the extras
 
 # the touchpad's and the sensors' schemes, fed by the pad device; the
 # axes as continuous lanes, each in [0, 1] (`pads.lanes`)
@@ -214,291 +168,50 @@ def left_stick_lanes() -> frozenset[int]:
     return frozenset({AX_LX, AX_LY} | {i for i, n in enumerate(LANES) if n.startswith("L.")})
 
 
-def _unwrap(ret) -> list:
-    """pyGLFW's raw joystick getters return a (pointer, count) pair."""
-    if not ret:
-        return []
-    ptr, n = ret
-    return [ptr[i] for i in range(n)]
-
-
-# ---- wired Xbox 360 pads over USB ----
-
-# the 360 protocol's interface: vendor class, subclass 0x5D, protocol 1
-XINPUT_IFACE = (0xFF, 0x5D, 0x01)
-
-# input report byte 2 / byte 3 bits → our raw button index; byte 2's low
-# nibble is the D-pad → our hat bits
-_B2_BTN = ((0x10, MENU), (0x20, VIEW), (0x40, LSTICK), (0x80, RSTICK))
-_B3_BTN = ((0x01, LB), (0x02, RB), (0x04, GUIDE), (0x10, A), (0x20, B), (0x40, X), (0x80, Y))
-_B2_HAT = ((0x01, HAT_UP), (0x02, HAT_DOWN), (0x04, HAT_LEFT), (0x08, HAT_RIGHT))
-# the raw layout's width: every named index fits, SHARE's included — a 360
-# pad has no Share button, so that one stays 0 in every report it sends
-N_BUTTONS = 16
-
-# the "you are player 1" ring: without it a 360 pad blinks all four quarters
-LED_PLAYER_1 = bytes((0x01, 0x03, 0x06))
-
-
-def _stick(lo: int, hi: int, flip: bool = False) -> float:
-    v = int.from_bytes(bytes((lo, hi)), "little", signed=True) / 32767.0
-    v = max(-1.0, min(1.0, v))
-    return -v if flip else v
-
-
-def decode(report: bytes) -> tuple[list[int], int, list[float]] | None:
-    """A 360 pad's input report as (buttons, hat, axes) in this module's raw
-    layout; None for any other message (LED and status reports). The
-    sticks' Y is flipped to GLFW's sense (up is −1); triggers rest at −1."""
-    if len(report) < 14 or report[0] != 0x00 or report[1] != 0x14:
-        return None
-    b2, b3 = report[2], report[3]
-    buttons = [0] * N_BUTTONS
-    for byte, table in ((b2, _B2_BTN), (b3, _B3_BTN)):
-        for bit, i in table:
-            if byte & bit:
-                buttons[i] = 1
-    hat = 0
-    for bit, h in _B2_HAT:
-        if b2 & bit:
-            hat |= h
-    axes = [_stick(report[6], report[7]), _stick(report[8], report[9], flip=True),
-            _stick(report[10], report[11]), _stick(report[12], report[13], flip=True),
-            report[4] / 127.5 - 1.0, report[5] / 127.5 - 1.0]
-    return buttons, hat, axes
-
-
-def _backend():
-    """A libusb backend: the libusb-package wheel's, else a system libusb
-    (Homebrew's included). None when there is none."""
-    try:
-        import libusb_package
-        be = libusb_package.get_libusb1_backend()
-        if be is not None:
-            return be
-    except Exception:  # noqa: BLE001, S110 — optional wheel; fall through
-        pass
-    try:
-        import usb.backend.libusb1 as lb
-    except ImportError:
-        return None
-    be = lb.get_backend()
-    for path in ("/opt/homebrew/lib/libusb-1.0.dylib", "/usr/local/lib/libusb-1.0.dylib"):
-        if be is not None:
-            break
-        be = lb.get_backend(find_library=lambda _, p=path: p)
-    return be
-
-
-def _xinput_interface(cfg):
-    return next((i for i in cfg if (i.bInterfaceClass, i.bInterfaceSubClass,
-                                    i.bInterfaceProtocol) == XINPUT_IFACE), None)
-
-
-def _is_xinput(dev) -> bool:
-    try:
-        return any(_xinput_interface(cfg) is not None for cfg in dev)
-    except Exception:  # noqa: BLE001 — a device that will not describe itself is not ours
-        return False
-
-
-class UsbPad:
-    """One wired 360 pad read on its own thread: found (and found again
-    after a replug) every RESCAN seconds, configured, its ring set to
-    player 1, then read. `latest` is the last decoded report, None with no
-    pad; `note` says why there is none. Never raises into the frame loop."""
-
-    RESCAN = 2.0
-
-    def __init__(self, start: bool = True):
-        self._lock = threading.Lock()
-        self._latest: tuple | None = None
-        self._stop = threading.Event()
-        self.name = ""
-        self.note = ""
-        self._thread = threading.Thread(target=self._run, name="usb-pad", daemon=True)
-        if start:
-            self._thread.start()
-
-    def latest(self):
-        with self._lock:
-            return self._latest
-
-    def close(self) -> None:
-        self._stop.set()
-
-    def _set(self, state) -> None:
-        with self._lock:
-            self._latest = state
-
-    def _run(self) -> None:
-        try:
-            import usb.core
-            import usb.util
-        except ImportError:
-            self.note = "usb pad: pyusb is not installed"
-            return
-        be = _backend()
-        if be is None:
-            self.note = "usb pad: no libusb found"
-            return
-        atexit.register(self.close)     # after libusb's own: runs before it
-        while not self._stop.is_set():
-            try:
-                dev = next((d for d in usb.core.find(find_all=True, backend=be)
-                            if _is_xinput(d)), None)
-            except usb.core.USBError as e:
-                self.note, dev = f"usb pad: {e}", None
-            if dev is not None:
-                try:
-                    self._serve(dev, usb)
-                except usb.core.USBError as e:
-                    if self._stop.is_set() or sys.is_finalizing():
-                        return      # libusb torn down under a pending read at exit
-                    if self.name:
-                        print(f"gamepad: {self.name} gone ({e})", file=sys.stderr)
-                    self.note = f"usb pad: {e}"
-                finally:
-                    self._set(None)
-                    self.name = ""
-                    usb.util.dispose_resources(dev)
-            self._stop.wait(self.RESCAN)
-
-    def _serve(self, dev, usb) -> None:
-        try:
-            dev.get_active_configuration()
-        except usb.core.USBError:   # nobody configured it — macOS never does
-            dev.set_configuration()
-        intf = _xinput_interface(dev.get_active_configuration())
-        usb.util.claim_interface(dev, intf.bInterfaceNumber)
-        ep_in = next(e for e in intf if e.bEndpointAddress & 0x80)
-        ep_out = next((e for e in intf if not e.bEndpointAddress & 0x80), None)
-        if ep_out is not None:
-            try:
-                ep_out.write(LED_PLAYER_1, timeout=200)
-            except usb.core.USBError:
-                pass            # the ring keeps blinking; input still works
-        try:
-            self.name = usb.util.get_string(dev, dev.iProduct) or "360 pad"
-        except Exception:  # noqa: BLE001 — a name is a nicety
-            self.name = "360 pad"
-        self.note = ""
-        print(f"gamepad: {self.name} over USB", file=sys.stderr)
-        while not self._stop.is_set():
-            try:
-                state = decode(bytes(ep_in.read(32, timeout=100)))
-            except usb.core.USBTimeoutError:
-                continue
-            if state is not None:
-                self._set(state)
-
-
 class Claims:
-    """What the pad devices share (several pads at once), one
-    per device registry (devices.Context.pads): which GLFW joystick each
-    pad reads (`taken`, jid → the `Pad`), which indices a pad is pinned to
-    (`pinned`, an entry's ``joystick = n`` — no unpinned pad takes one),
-    the pads in attach order (`order`, the list's), the one libusb reader
-    (`reader`, made the first time a pad borrows it) and the pad it is lent
-    to now (`usb`). The reader is **lent, not owned**: each poll it goes to its holder while that pad still has
-    `usb` on and no GLFW joystick (sticky), else to the first pad in
-    `order` with `usb` on and no GLFW joystick. A `Pad` no device attached
-    has none of this: it reads the first present joystick and its own
-    reader."""
+    """What the pad devices share, one per device registry (devices.Context.pads): the pads in
+    attach order (`order`, the list's) and the hub they borrow from (`hub`: `padlink.PadHub`).
+    Each poll a pad asks the hub, so the first listed has first pick."""
 
-    def __init__(self):
-        self.taken: dict[int, Pad] = {}
-        self.pinned: dict[int, Pad] = {}
+    def __init__(self, hub=None):
         self.order: list[Pad] = []
-        self.reader: UsbPad | None = None
-        self.usb: Pad | None = None
-        self.hub = None        # pads.hid.HidHub, made the first time a `hid` pad looks
-
-    def lend(self) -> Pad | None:
-        """Who holds the reader this poll: the holder while it still may
-        (attached, `usb` on, no GLFW joystick, no hid pad), else the first
-        such pad in list order; None when no pad may."""
-        def may(p: Pad) -> bool:
-            return (p in self.order and getattr(p, "usb", False) and p.jid is None
-                    and getattr(p, "hid_pad", None) is None
-                    and models.matches(getattr(p, "controller", "any"), models.MODELS["x360"]))
-        if self.usb is not None and may(self.usb):
-            return self.usb
-        return next((p for p in self.order if may(p)), None)
+        self.hub = hub
 
     def release(self, pad: Pad) -> None:
-        """Everything `pad` held: its joystick, its pin, the USB reader,
-        its hid pad."""
-        for d in (self.taken, self.pinned):
-            for j in [j for j, p in d.items() if p is pad]:
-                del d[j]
-        if self.usb is pad:
-            self.usb = None
         if self.hub is not None:
             self.hub.release(pad)
 
     def close(self) -> None:
-        """Stop the hid hub's scan thread and its readers, for the quit: a thread
-        left running into interpreter shutdown can hang the exit."""
         hub, self.hub = self.hub, None
         if hub is not None:
             hub.close()
 
-    def hid_hub(self):
-        """The one hub every `hid` pad borrows from (pads.hid), made on
-        first ask; None where hidapi cannot be imported."""
-        if self.hub is None:
-            if self.__dict__.get("no_hid"):
-                return None
-            from .pads import hid
-            if not hid.available():
-                self.no_hid = True     # asked once: no import retried every frame
-                return None
-            self.hub = hid.HidHub(start=False)
-            self.hub.scan()            # the pads there now, before the first poll looks
-            self.hub.start()
-        return self.hub
-
-
-JOYSTICKS = range(glfw.JOYSTICK_1, glfw.JOYSTICK_LAST + 1)   # GLFW's indices, 0–15
-
 
 class Pad:
-    """Edge detection and analog reads over polled pad state. `usb`: look
-    for a wired 360 pad over libusb when GLFW has none (`UsbPad`).
+    """Edge detection and analog reads over polled pad state. `usb` and `hid`: may it take a pad
+    read over libusb, or by hidapi; `at` the other computer its pad is on.
 
-    Several pads at once: a pad its device `attach`es to the
-    registry's shared `Claims` reads the next present GLFW joystick no
-    other pad has taken (the devices poll in list order, so the first
-    listed pad takes the first), or — pinned (`joystick`) — that index
-    only, waiting while it is absent. A pad whose joystick leaves is
-    `lost` and lets it go; unpinned, it takes the next free one that
-    appears."""
+    A pad borrows from its device's `Claims`; one no device `attach`ed has none to borrow from."""
 
     def __init__(self, usb: bool = False, hid: bool = False, controller: str = "any",
-                 tape=None):
-        self.jid: int | None = None
-        # which controllers this pad may take, the hid road, a tape
+                 tape=None, at: str = ""):
+        # which controllers this pad may take, the roads, a tape
         self.controller = controller or "any"
-        self.hid = hid
+        self.hid, self.usb, self.at = hid, usb, at
         self.tape = tape                   # a path: read this recording instead
-        self.hid_pad = None                # the pads.hid reader (or tape) read now
+        self.hid_pad = None                # the reader (or tape) read now
         self.model: models.Model | None = None
-        self.report: sony.Frame | None = None  # the last hid frame (touch, sensors, battery)
+        self.report: sony.Frame | None = None  # the last frame (touch, sensors, battery)
         self.touchpad = gesture.Touchpad()
         self.motion = gesture.Motion()
         self.axis_map: gesture.AxisMap | None = None   # set: the sensors' axes, over the reader's own
         self.effects: sony.Effects | None = None   # what the device asks the pad to show
         self._t: float | None = None
-        self._guids: dict[int, tuple] = {}         # jid → (vid, pid, model) while present
-        self._own_hub = None                       # a hub of its own, with no claims
         self.buttons: list = []
         self.prev_buttons: list = []
         self.hat = 0
         self.prev_hat = 0
         self.axes: list[float] = [0.0] * 6
-        self.usb = usb
-        self.usb_pad: UsbPad | None = None
         self.source: str | None = None     # "glfw", "hid", "tape", "usb" or None
         self.claims: Claims | None = None  # shared with the other pads (`attach`)
         self.role = ""
@@ -510,137 +223,34 @@ class Pad:
     def attach(self, claims: Claims, role: str = "", joystick: int | None = None) -> None:
         """Join the other pad devices: `claims` is the
         registry's shared `Claims`, `role` this pad's entry, `joystick` a
-        pinned GLFW index. Attach order is list order: it decides who the
-        one libusb reader is lent to (`Claims.lend`)."""
+        pinned GLFW index. Attach order is list order."""
         self.claims, self.role, self.joystick = claims, role, joystick
-        if joystick is not None:
-            claims.pinned.setdefault(joystick, self)
         if self not in claims.order:
             claims.order.append(self)
 
-    @property
-    def usb_note(self) -> str:
-        """Why this pad with `usb` on is not reading USB: the reader is
-        lent to another pad (``usb: lent to p2``); "" otherwise, the reader
-        idle included."""
-        claims = getattr(self, "claims", None)
-        holder = getattr(claims, "usb", None)
-        if not getattr(self, "usb", False) or holder is None or holder is self:
-            return ""
-        return f"usb: lent to {holder.role or 'another pad'}"
-
-    def _find(self) -> int | None:
-        """The joystick this pad reads this frame: the one it has while it
-        is present (and still its own), else the next free one — or, pinned,
-        its index once present. None: no joystick for it now."""
-        claims = getattr(self, "claims", None)
-        jid = self.jid
-        if jid is not None and glfw.joystick_present(jid) and self._may_read(jid) and (
-                claims is None or (claims.taken.get(jid, self) is self
-                                   and claims.pinned.get(jid, self) is self)):
-            if claims is not None:
-                claims.taken[jid] = self
-            return jid
-        if jid is not None and claims is not None and claims.taken.get(jid) is self:
-            del claims.taken[jid]          # gone: free for whoever finds it next
-        pin = getattr(self, "joystick", None)
-        cands = JOYSTICKS if pin is None else ([pin] if pin in JOYSTICKS else [])
-        for j in cands:
-            if not glfw.joystick_present(j):
-                continue
-            if not self._may_read(j):
-                continue                   # another model, or a Sony pad hid reads
-            if claims is not None:
-                if claims.taken.get(j, self) is not self:
-                    continue               # another pad reads it
-                if pin is None and claims.pinned.get(j, self) is not self:
-                    continue               # pinned to another pad
-                claims.taken[j] = self
-            return j
-        return None
-
-    def _glfw_ids(self, j: int) -> tuple:
-        """(vid, pid, model) of GLFW joystick `j`, from its GUID, asked once
-        while it is present (`_guids`)."""
-        cache = self.__dict__.setdefault("_guids", {})
-        hit = cache.get(j)
-        if hit is None:
+    def _reader(self):
+        """The reader (or tape) this pad reads this poll, or None."""
+        tape = self.tape
+        if not tape:
+            hub = self.claims.hub if self.claims is not None else None
+            return hub.take(self, self.controller) if hub is not None else None
+        r = self.hid_pad
+        if r is None or getattr(r, "road", "") != "tape":
+            import os
             try:
-                with warnings.catch_warnings():    # GLFW not up (a test): no GUID, no noise
-                    warnings.simplefilter("ignore")
-                    guid = glfw.get_joystick_guid(j)
-            except Exception:  # noqa: BLE001 — a GUID is a nicety: no GUID, the Xbox map
-                guid = None
-            vid, pid = models.glfw_ids(guid)
-            hit = cache[j] = (vid, pid, models.by_ids(vid, pid))
-        return hit
-
-    def _kept(self) -> bool:
-        """Is the joystick this pad read last frame still its to read?"""
-        jid, claims = self.jid, getattr(self, "claims", None)
-        return (jid is not None and glfw.joystick_present(jid) and self._may_read(jid)
-                and (claims is None or (claims.taken.get(jid, self) is self
-                                        and claims.pinned.get(jid, self) is self)))
-
-    def _may_read(self, j: int) -> bool:
-        """May this pad take GLFW joystick `j`? Not when it is a Sony pad
-        the hid road reads (the same pad twice), nor when its model is not
-        one ``controller =`` names. The GUID is asked only when it matters."""
-        spec = getattr(self, "controller", "any") or "any"
-        hub = self._hub(make=False)
-        if spec == "any" and (hub is None or not hub.readers):
-            return True
-        vid, pid, model = self._glfw_ids(j)
-        if hub is not None and vid == models.SONY_VID and hub.holds(vid, pid):
-            return False
-        return models.matches(spec, model, vid, pid)
-
-    def _hub(self, make: bool = True):
-        """The hid hub this pad borrows from: the registry's (`Claims`), or
-        one of its own for a pad no device attached; None with `hid` off or
-        no hidapi."""
-        if not getattr(self, "hid", False) or not models.may_be_hid(
-                getattr(self, "controller", "any")):
-            return None                # an Xbox-only entry opens (and seizes) no hid pad
-        claims = getattr(self, "claims", None)
-        if claims is not None:
-            return claims.hid_hub() if make else claims.hub
-        own = self.__dict__.get("_own_hub")
-        if own is None and make and not self.__dict__.get("no_hid"):
-            from .pads import hid
-            if hid.available():
-                own = self._own_hub = hid.HidHub(start=False)
-                own.scan()
-                own.start()
-            else:
-                self.no_hid = True
-        return own
-
-    def _hid_reader(self):
-        """The hid reader (or tape) this pad reads this poll, or None."""
-        tape = getattr(self, "tape", None)
-        if tape:
-            r = self.__dict__.get("hid_pad")
-            if r is None or getattr(r, "road", "") != "tape":
-                import os
-                try:
-                    stamp = (tape, os.stat(tape).st_mtime)
-                except OSError:
-                    stamp = (tape, None)
-                if self.__dict__.get("_tape_failed") == stamp:
-                    return None        # the same bad file: said once, not re-read each frame
-                from .pads import hid
-                try:
-                    r = hid.TapePad(tape)
-                except Exception as e:  # noqa: BLE001 — a missing or bad tape is said, not raised
-                    self.__dict__["tape_note"] = f"tape: {type(e).__name__}: {e}"[:120]
-                    self.__dict__["_tape_failed"] = stamp
-                    return None
-            return r
-        hub = self._hub()
-        if hub is None:
-            return None
-        return hub.take(self, getattr(self, "controller", "any"))
+                stamp = (tape, os.stat(tape).st_mtime)
+            except OSError:
+                stamp = (tape, None)
+            if self.__dict__.get("_tape_failed") == stamp:
+                return None        # the same bad file: said once, not re-read each frame
+            from .pads.tape import TapePad
+            try:
+                r = TapePad(tape)
+            except Exception as e:  # noqa: BLE001 — a missing or bad tape is said, not raised
+                self.__dict__["tape_note"] = f"tape: {type(e).__name__}: {e}"[:120]
+                self.__dict__["_tape_failed"] = stamp
+                return None
+        return r
 
     @property
     def on(self) -> bool:
@@ -670,13 +280,12 @@ class Pad:
     @property
     def status(self) -> str:
         """The device line's word: `connected` while a pad is
-        read (GLFW or USB), `lost` while none is — the pad looks for one
+        read, `lost` while none is — the pad looks for one
         itself on every poll, so it is never an error."""
         return "connected" if self.on else "lost"
 
     def open(self) -> None:
-        """Nothing to open: a pad is looked for on every `poll` (GLFW's
-        joysticks, then libusb when `usb` is on). Here so the pad answers
+        """Nothing to open: a pad is looked for on every `poll`. Here so the pad answers
         the device protocol's `open` / `poll` / `close` itself."""
 
     def publish(self, router, scheme: str = "axis") -> None:
@@ -686,10 +295,8 @@ class Pad:
         publish(router, scheme, shown_model(self))
 
     def poll(self, dt: float | None = None) -> None:
-        """Read the pad for this frame: a tape when the entry names one,
-        else a GLFW joystick, else a hid pad, else the libusb reader
-        (the roads, in that order). `dt` the frame's time, for the
-        touch and motion lanes (None: the clock's since the last poll)."""
+        """Read the pad for this frame: its tape, or the pad it has borrowed. `dt` the frame's
+        time, for the touch and motion lanes (None: the clock's since the last poll)."""
         source = getattr(self, "source", None)
         now = time.monotonic()
         last = self.__dict__.get("_t")
@@ -698,78 +305,27 @@ class Pad:
             dt = self.__dict__.pop("dt_hint", None)       # the device's frame time
         if dt is None:
             dt = 0.0 if last is None else min(0.25, now - last)
-        reader, frame, state = None, None, None
-        if getattr(self, "tape", None) or (
-                not self._kept() and getattr(self, "joystick", None) is None):
-            # a tape, or a Sony pad hid lends this entry — never in place of a
-            # joystick it is reading (plugging an Edge in mid-show moves no
-            # one), nor for a pad pinned to a GLFW index
-            reader = self._hid_reader()
-        if reader is not None:
-            # hid first: GLFW sees the same pad (over USB and Bluetooth) but not
-            # its extras; a lent pad not reporting yet (connecting, a BT gap)
-            # is still this entry's — no other road for it meanwhile
-            self.jid = None
-            claims = getattr(self, "claims", None)
-            if claims is not None:
-                for j in [j for j, p in claims.taken.items() if p is self]:
-                    del claims.taken[j]
-            frame = reader.latest()
-        elif getattr(self, "tape", None):
-            self.jid = None            # a tape entry reads its tape or nothing
-        else:
-            self.jid = self._find()
-        self.hid_pad = reader
-        claims = getattr(self, "claims", None)
-        if claims is not None and claims.usb is self and (self.jid is not None or frame is not None):
-            claims.usb, self.usb_pad = None, None    # reading GLFW or hid: the reader goes back
-        if self.jid is None and reader is None and not getattr(self, "tape", None):
-            state = self._usb_state()      # no joystick, no hid pad lent: the libusb reader
-        new = ("glfw" if self.jid is not None else
-               ("tape" if getattr(reader, "road", "") == "tape" else "hid") if frame is not None else
-               "usb" if state is not None else None)
+        # (a lent pad that says nothing yet, connecting or in a Bluetooth gap, is still this entry's)
+        reader = self.hid_pad = self._reader()
+        frame = reader.latest() if reader is not None else None
+        new = getattr(reader, "road", "hid") if frame is not None else None
         if new != source:      # a pad came, went or changed road: no stale edges
             self.buttons, self.hat, self.axes = [], 0, [0.0] * 6
             self.touchpad, self.motion = gesture.Touchpad(), gesture.Motion()
             self.report = None
         self.source = new
         self.prev_buttons, self.prev_hat = self.buttons, self.hat
-        if new == "glfw":
-            # the model from the GUID (kept while the joystick is there): a
-            # Sony pad reads through its own map, hid or no hid
-            self.model = self._glfw_ids(self.jid)[2]
-            self._read_glfw()
-        elif new in ("hid", "tape"):
-            self.model = reader.model
-            self.buttons, self.hat, self.axes = frame.buttons, frame.hat, list(frame.axes)
-            self._extras(frame, reader, dt)
-        elif new == "usb":
-            self.model = models.MODELS["x360"]
-            self.buttons, self.hat, self.axes = state
-        else:
+        if frame is None:
             self.model = None
-        guids = self.__dict__.setdefault("_guids", {})
-        for j in [j for j in guids if j != self.jid and not glfw.joystick_present(j)]:
-            del guids[j]                   # a joystick gone: asked afresh when one comes
-
-    def _read_glfw(self) -> None:
-        raw = _unwrap(glfw.get_joystick_buttons(self.jid))
-        hats = _unwrap(glfw.get_joystick_hats(self.jid))
-        self.hat = hats[0] if hats else 0
-        ax = _unwrap(glfw.get_joystick_axes(self.jid))
-        m = getattr(self, "model", None)
-        if m is not None and m.family == "sony":
-            out = [0] * models.N_CANON
-            for i, c in SONY_GLFW_BUTTONS.items():
-                if i < len(raw) and raw[i]:
-                    out[c] = 1
-            self.buttons = out
-            if len(ax) >= 6:
-                self.axes = [ax[i] for i in SONY_GLFW_AXES]
             return
-        self.buttons = raw[:XBOX_RAW_MAX]
-        if len(ax) >= 6:
-            self.axes = ax
+        self.model = reader.model
+        self.buttons, self.hat, self.axes = frame.buttons, frame.hat, list(frame.axes)
+        standing = getattr(reader, "standing", None)
+        if standing:                       # down as it was met, and not pressed now
+            self.prev_buttons = [int((False, i) in standing or (i < len(self.prev_buttons) and self.prev_buttons[i]))
+                                 for i in range(len(self.buttons))]
+            self.prev_hat |= sum(bit for hat, bit in standing if hat)
+        self._extras(frame, reader, dt)
 
     def _extras(self, frame: sony.Frame, reader, dt: float) -> None:
         """The touch and motion lanes from a hid frame (a Bluetooth simple
@@ -824,43 +380,21 @@ class Pad:
     def link(self) -> str:
         """How the pad read now is connected — "usb", "bluetooth", "tape",
         "glfw" — for the SYSTEM line."""
-        if self.source in ("hid", "tape"):
-            return getattr(self.hid_pad, "transport", "") or self.source
-        return self.source or ""
+        return getattr(self.hid_pad, "transport", "") or self.source or ""
 
     def close(self) -> None:
-        """Stop the USB reader thread, when one was started (the pad is on the one close list, so a
-        restart's new image finds the device free), and forget the pad: a later `poll` would find
-        it again. Never raises."""
-        usb = getattr(self, "usb_pad", None)
-        self.usb_pad = None
+        """Let go of the pad, and forget it: a later `poll` would find it again. Never raises."""
         claims = getattr(self, "claims", None)
         if claims is not None:
-            claims.release(self)       # its joystick, its pin, the USB reader
+            claims.release(self)
             if self in claims.order:
                 claims.order.remove(self)
-            # the shared reader closes only when no pad left could borrow it
-            usb = None
-            if claims.reader is not None and not any(
-                    getattr(p, "usb", False) for p in claims.order):
-                usb, claims.reader = claims.reader, None
-        self.jid, self.source = None, None
+        self.source = None
         self.buttons, self.prev_buttons, self.hat, self.prev_hat = [], [], 0, 0
         r, self.hid_pad = self.__dict__.get("hid_pad"), None
         if getattr(r, "road", "") == "tape":
             r.close()
-        own = self.__dict__.pop("_own_hub", None)
-        if own is not None:
-            own.close()
-        if claims is not None and claims.hub is not None and not any(
-                getattr(p, "hid", False) for p in claims.order):
-            claims.hub.close()             # no pad left to lend to
-            claims.hub = None
-        if usb is not None:
-            usb.close()
-            thread = getattr(usb, "_thread", None)
-            if thread is not None and thread.is_alive():
-                thread.join(0.5)        # (a read in flight ends within its 100 ms timeout)
+
     def dials(self) -> list[float]:
         """The dial lanes (DIAL_LANES order) for the sticks as they read
         now. A petal dial's sticky border is state, so the dials move only
@@ -879,25 +413,6 @@ class Pad:
             lanes += vals
         self.dial_lanes, self._dial_seen = lanes, seen
         return lanes
-
-    def _usb_state(self):
-        """The USB pad's latest report; starts its reader the first time
-        GLFW has nothing. Kept on the instance, so a hot reload of this
-        module never starts a second reader fighting for the device."""
-        if not getattr(self, "usb", False):
-            return None
-        claims = getattr(self, "claims", None)
-        if claims is not None:              # several pads: one reader, lent
-            if claims.lend() is not self:
-                return None
-            claims.usb = self
-            if claims.reader is None:
-                claims.reader = UsbPad()
-            self.usb_pad = claims.reader
-            return claims.reader.latest()
-        if getattr(self, "usb_pad", None) is None:
-            self.usb_pad = UsbPad()
-        return self.usb_pad.latest()
 
     def down(self, b: int) -> bool:
         return b < len(self.buttons) and bool(self.buttons[b])
@@ -949,10 +464,9 @@ def dialed(lanes) -> set[str]:
 
 def learn_from(pad: Pad, learn, role: str = "", dials=frozenset,
                skip=frozenset()) -> bool:
-    """The pad completes an armed learn (learn.Learn, duck-typed — this
-    module imports nothing from the package): the first button or D-pad
-    press this frame lands a button row (`Learn.learn_pad_button`), else
-    the first axis LEARN_TRAVEL from rest a route (`Learn.learn_source`;
+    """The pad completes an armed learn (`surface.controller.Door`): the first button or D-pad
+    press this frame lands a button row (`Door.land_button`), else
+    the first axis LEARN_TRAVEL from rest a route (`Door.land_lane`;
     a stick is centred, so a push). A stick in `dials()` — the sticks a
     route already reads as a dial (`dialed`), asked only once a learn is
     armed — lands the sector it points into instead, ``axis:L.NE``,
@@ -980,13 +494,13 @@ def learn_from(pad: Pad, learn, role: str = "", dials=frozenset,
         if f"pad:{name}" in skip or no_pole(name):
             continue
         if pad.pressed(i) and learn.accepts(f"pad{q}:{name}"):
-            learn.learn_pad_button(f"pad{q}:{name}")
+            learn.land_button(f"pad{q}:{name}")
             return True
     for name, bit in HATS.items():
         if f"hat:{name}" in skip or no_pole(f"{models.HAT_PREFIX}{name}"):
             continue
         if pad.hat_pressed(bit) and learn.accepts(f"hat{q}:{name}"):
-            learn.learn_pad_button(f"hat{q}:{name}")
+            learn.land_button(f"hat{q}:{name}")
             return True
     if not learn.routable(target):
         return False
@@ -1000,20 +514,20 @@ def learn_from(pad: Pad, learn, role: str = "", dials=frozenset,
         name = f"{stick}.{COMPASS[k]}"
         x, y = (pad.axes[a] if a < len(pad.axes) else 0.0 for a in DIAL_STICKS[stick])
         if math.hypot(x, y) >= DEADZONE + LEARN_TRAVEL and learn.accepts(f"axis{q}:{name}"):
-            learn.learn_source(f"axis{q}:{name}")
+            learn.land_lane(f"axis{q}:{name}")
             return False
     taken = {a for s in sticks for a in DIAL_STICKS[s]}
     for i, (name, u, rest) in enumerate(zip(AXES, pad.lanes(), AXIS_RESTS)):
         if i in taken:
             continue
         if abs(u - rest) >= LEARN_TRAVEL and learn.accepts(f"axis{q}:{name}"):
-            learn.learn_source(f"axis{q}:{name}", centred=name in STICKS)
+            learn.land_lane(f"axis{q}:{name}", centred=name in STICKS)
             return False        # an axis has no button row to hold back
     got = _learn_extra(pad, learn)
     if got is not None:
         scheme, name, centred = got
         if learn.accepts(f"{scheme}{q}:{name}"):
-            learn.learn_source(f"{scheme}{q}:{name}", centred=centred)
+            learn.land_lane(f"{scheme}{q}:{name}", centred=centred)
     return False
 
 
@@ -1122,28 +636,29 @@ def publish(router, scheme: str = "axis", model=None) -> None:
     router.names[scheme] = {n: i for i, n in enumerate(LANES)}
 
 
-def ride_depth(p, octaves: float) -> None:
-    """Move 4D depth by a number of octaves of (depth − 1) — the taper's
+def depth_ride(p, octaves: float) -> float:
+    """How far 4D depth moves for a number of octaves of (depth − 1) — the taper's
     own space (the triggers here, ↑/↓ in app.py)."""
     u = math.log2(max(p.base - 1.0, 1e-6) / 0.05)
-    p.nudge(1.0 + 0.05 * 2.0 ** (u + octaves) - p.base)
+    return 1.0 + 0.05 * 2.0 ** (u + octaves) - p.base
 
 
-def steer(pad, router, reg, dt: float, routed=None, scheme: str = "axis",
+def steer(pad, router, reg, hand, dt: float, routed=None, scheme: str = "axis",
           target: str = TARGET) -> None:
     """The sticks' default steering job, on the world object `target` names by
     its node id: each axis **while no route names it**
     (`router.claimed("axis")`, an `axis:LX` row takes its stick off the job)
     writes a relative move on the base — the left stick turns its pose about
     the world's up and right (composed onto `<target>.orientation.*`:
-    `world.turn_params`), the right stick's Y scales it about its
+    `world.turned_vector`), the right stick's Y scales it about its
     centre (`<target>.scale`), its X rides the three W planes' rates
     together (a shape's 4D spin), the triggers ride a shape's depth4 in its
     own log space (LT out, RT in). A param the target has not (a point
     cloud's spin) is left alone. The pad's feel (`desk.pad.feel`,
     motion.py, `router.felt`) runs on the axis lanes first; off, they are
     read as they are. `reg` is the parameter registry (`reg["shape.1.scale"]`,
-    duck-typed). Nothing while no pad is on."""
+    duck-typed), `hand` whose writes these are (`surface.controller.On`), all of a frame's as one
+    batch. Nothing while no pad is on."""
     if pad is None or not pad.on:
         return
     # a dial lane (`axis:L.NE` …) takes its whole stick off the job (`claims`);
@@ -1169,19 +684,23 @@ def steer(pad, router, reg, dt: float, routed=None, scheme: str = "axis",
             return reg[f"{target}.{key}"]
         except KeyError:
             return None
+    moves: list[tuple] = []
     turn = [param(f"orientation.{a}") for a in "xyz"]
     if (lx or ly) and all(p is not None for p in turn):
-        turn_params(turn, (ly * TURN_PER_S * dt, lx * TURN_PER_S * dt, 0.0))
+        was = [float(p.base) for p in turn]
+        now = turned_vector(was, (ly * TURN_PER_S * dt, lx * TURN_PER_S * dt, 0.0))
+        moves += zip(turn, (b - a for a, b in zip(was, now, strict=True)), strict=True)
     zoom_v = free(AX_RY, axis(AX_RY))
     if zoom_v and (p := param("scale")) is not None:
-        p.scale(2.0 ** (-zoom_v * ZOOM_OCTAVES_PER_S * dt))
+        moves.append((p, float(p.base) * (2.0 ** (-zoom_v * ZOOM_OCTAVES_PER_S * dt) - 1.0)))
     # right-stick X rides the three W planes' rates together (the 4D
     # spin): right speeds them up, left slows them through 0 into reverse
     w_v = free(AX_RX, axis(AX_RX))
     if w_v:
         for plane in W_PLANES:
             if (p := param(f"rate.{plane}")) is not None:
-                p.nudge(w_v * W_RATE_PER_S * dt)
+                moves.append((p, w_v * W_RATE_PER_S * dt))
     d4 = free(AX_RT, trigger(AX_RT)) - free(AX_LT, trigger(AX_LT))
     if d4 and (p := param("depth4")) is not None:
-        ride_depth(p, d4 * DEPTH_OCTAVES_PER_S * dt)
+        moves.append((p, depth_ride(p, d4 * DEPTH_OCTAVES_PER_S * dt)))
+    hand.nudge(*moves)

@@ -59,11 +59,19 @@ class Hand:
         """`verb` on `pid` of `deck` (None: the surface's own): what it landed on, or None, refused."""
         surface, client = self._session()
         client.pointer = None if deck is None else _At(deck)
-        reply = surface.land(Batch(client.id, (Command(verb, pid, args),)), client)
+        got = self._land(surface, client, (Command(verb, pid, args),))
+        return got[0] if got else None
+
+    def _land(self, surface: Any, client: Any, commands: tuple[Command, ...]) -> list[dict[str, Any]] | None:
+        reply = surface.land(Batch(client.id, commands), client)
         if reply.ok:
-            return reply.results[0]
+            return list(reply.results)
         self.said = reply.refusal.words
         return None
+
+    def on(self, deck: Any) -> On:
+        """This hand, kept to `deck`."""
+        return On(self, deck)
 
     def move(self, p: Param, op: str, value: float = 1, deck: Any = None) -> None:
         """What a button's `op` does to `p` (`routing.move`)."""
@@ -83,14 +91,40 @@ class Hand:
         for p in let_go(reg, lost):
             self.do("set", p.id, deck, on=False)
 
-    def nudge(self, p: Param, by: float, deck: Any = None) -> None:
-        if by:
-            self.do("nudge", p.id, deck, value=float(by))
+    def nudge(self, *moves: tuple[Param, float], deck: Any = None) -> None:
+        """Each param moved by so much in its own units, as one batch."""
+        commands = tuple(Command("nudge", p.id, {"value": float(by)}) for p, by in moves if by)
+        if commands:
+            surface, client = self._session()
+            client.pointer = None if deck is None else _At(deck)
+            self._land(surface, client, commands)
 
     def bye(self) -> None:
         client, self._client = self._client, None
         if client is not None:
             client[0].bye(client[1].id)
+
+
+class On:
+    """A `Hand` that stays on one deck."""
+
+    def __init__(self, hand: Hand, deck: Any):
+        self.hand, self.deck = hand, deck
+
+    def do(self, verb: str, pid: str, **args: Any) -> dict[str, Any] | None:
+        return self.hand.do(verb, pid, self.deck, **args)
+
+    def move(self, p: Param, op: str, value: float = 1) -> None:
+        self.hand.move(p, op, value, self.deck)
+
+    def press(self, p: Param, source: str, down: bool) -> None:
+        self.hand.press(p, source, down, self.deck)
+
+    def let_go(self, reg: Any, lost: Callable[[str], bool]) -> None:
+        self.hand.let_go(reg, lost, self.deck)
+
+    def nudge(self, *moves: tuple[Param, float]) -> None:
+        self.hand.nudge(*moves, deck=self.deck)
 
 
 class _At:

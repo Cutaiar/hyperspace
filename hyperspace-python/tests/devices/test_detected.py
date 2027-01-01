@@ -22,7 +22,7 @@ ADAPTOR = cat.Found(cat.USB, detected.ADAPTOR, kinectspec.USB_VENDOR, kinectspec
 
 
 def _detector(home=None, **scans) -> Detector:
-    return Detector(home, scans=scans, usb=None, clock=lambda: 0.0)
+    return Detector(home, scans=scans, clock=lambda: 0.0)
 
 
 def _roles(entries) -> dict[str, dict]:
@@ -209,7 +209,7 @@ def test_an_adaptor_with_no_sensor_behind_it_is_said_once_each_time(tmp_path):
     def there(name, is_there=True):
         hub.take([(name.encode(), Standing(name, is_there, ()))], [], None)
     t = [0.0]
-    d = Detector(tmp_path, scans={"kinects": detected.kinect_scan(hub)}, usb=None, clock=lambda: t[0])
+    d = Detector(tmp_path, scans={"kinects": detected.kinect_scan(hub)}, clock=lambda: t[0])
     store = DeviceSet(d)
     reg = devices.DeviceRegistry(store.checked()[0], devices.Context(), store=store)
 
@@ -232,7 +232,7 @@ def test_an_adaptor_with_no_sensor_behind_it_is_said_once_each_time(tmp_path):
 def test_the_kinects_that_are_listed_are_their_programs_and_which_is_which(tmp_path):
     hub = sources.Hub()
     hub.take([(n.encode(), Standing(n, True, ())) for n in ("kinect:0", "kinect:1", "kinect2:0123", "midi:x")], [], None)
-    d = Detector(tmp_path, scans={"kinects": detected.kinect_scan(hub)}, usb=None, clock=lambda: 0.0)
+    d = Detector(tmp_path, scans={"kinects": detected.kinect_scan(hub)}, clock=lambda: 0.0)
     assert d.look()
     assert [(e["kind"], e.get("index"), e.get("serial")) for e in d.entries] == [
         ("kinect", 0, None), ("kinect", 1, None), ("kinect2", None, "0123")]

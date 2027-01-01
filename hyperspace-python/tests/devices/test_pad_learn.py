@@ -15,6 +15,7 @@ from support.paired_axes import ScriptedPad as PairPad
 from support.paired_axes import press
 from support.paired_axes import rig as pair_rig  # noqa: F401
 from support.poi import rig as poi_rig
+from support.presses import learn_from
 from support.totem import ShimRouter
 from support.totem import rig as totem_rig
 
@@ -32,6 +33,7 @@ from hyperspace.learn import (
     settle_pair,
 )
 from hyperspace.motion import DEFAULT_ROUTE_FEEL
+from hyperspace.pads import lanes
 
 
 def on_file(path) -> list[dict]:
@@ -53,9 +55,9 @@ def test_a_stick_learns_a_centred_push_route_past_learn_travel(rig):
     pad, lrn, t = ScriptedPad(), rig.learn, rig.table
     lrn.arm("shape.1.orientation.y", "pad")
     pad.frame(axes=[0.3, 0, 0, 0, -1, -1])          # inside LEARN_TRAVEL: nothing yet
-    assert gp.learn_from(pad, lrn) is False and lrn.learning == "shape.1.orientation.y"
+    assert learn_from(pad, lrn) is False and lrn.learning == "shape.1.orientation.y"
     pad.frame(axes=[1.0, 0, 0, 0, -1, -1])
-    gp.learn_from(pad, lrn)
+    learn_from(pad, lrn)
     b = t.owner("shape.1.orientation.y")
     assert (b.source, b.op, b.value) == ("axis:LX", "push", PUSH_DEPTH)
     assert not any(d.get("source") == "axis:LX" for d in on_file(rig.path)) \
@@ -66,7 +68,7 @@ def test_a_stick_learns_a_centred_push_route_past_learn_travel(rig):
     amp = rig.reg["instances.1.amplitude"]
     lrn.arm("instances.1.amplitude", "pad")
     pad.frame(axes=[0, 0, 0, 0, -1, 1.0])
-    gp.learn_from(pad, lrn)
+    learn_from(pad, lrn)
     b = t.owner("instances.1.amplitude")
     assert (b.source, b.op, b.rest) == ("axis:RT", "push", None)
     assert b.value == pytest.approx(max(1.0 - amp.norm, PUSH_DEPTH))
@@ -76,7 +78,7 @@ def test_a_stick_learns_a_centred_push_route_past_learn_travel(rig):
     pad.frame()
     lrn.arm("instances.1.amplitude", "pad")
     pad.frame(axes=[1.0, 0.0, 0.0, 0.0, -1.0, -1.0])
-    gp.learn_from(pad, lrn)
+    learn_from(pad, lrn)
     assert [b.source for b in t.routes()] == ["axis:LX"]
 
     # a dialed stick learns the sector it points into
@@ -85,7 +87,7 @@ def test_a_stick_learns_a_centred_push_route_past_learn_travel(rig):
     lrn.arm("instances.1.amplitude", "pad")
     x, y = at(135)
     pad.frame(axes=[x, -y, 0.0, 0.0, -1.0, -1.0])            # down-right
-    gp.learn_from(pad, lrn, dials=lambda: {"L"})
+    learn_from(pad, lrn, dials=lambda: {"L"})
     assert [(b.source, b.target) for b in t.routes()] == [("axis:L.SE", "instances.1.amplitude")]
 
 
@@ -96,19 +98,19 @@ def test_a_second_pads_learns_land_its_qualified_rows_only_from_it(rig, tmp_path
     lrn.arm("shape.1.points", "pad")
     two.frame()
     two.frame(held={gp.A})
-    assert gp.learn_from(two, lrn, role="p2") is True
+    assert learn_from(two, lrn, role="p2") is True
     assert [(b.source, b.op) for b in t.bindings if b.target == "shape.1.points"
             and b.source.startswith("pad@")] == [("pad@p2:S", "toggle")]
     assert any(d.get("source") == "pad@p2:S" for d in on_file(rig.path))   # the meta controller's
     assert any(b.source == "pad:S" for b in t.bindings)                   # the primary's stays
     lrn.arm("shape.1.orientation.y", "pad")
     two.frame(axes=[1.0, 0, 0, 0, -1, -1])
-    gp.learn_from(two, lrn, role="p2")
+    learn_from(two, lrn, role="p2")
     b = t.owner("shape.1.orientation.y")
     assert (b.source, b.op, b.value) == ("axis@p2:LX", "push", PUSH_DEPTH)
     lrn.arm("instances.1.amplitude", "pad")
-    two.frame(hat=gp.HAT_DOWN)
-    assert gp.learn_from(two, lrn, role="p2") is True
+    two.frame(hat=lanes.HAT_DOWN)
+    assert learn_from(two, lrn, role="p2") is True
     b = next(b for b in t.bindings if b.target == "instances.1.amplitude" and b.source.startswith("hat"))
     assert (b.source, b.op, b.value) == ("hat@p2:S", "step", -1.0)    # DOWN steps down
 
@@ -123,10 +125,10 @@ def test_a_second_pads_learns_land_its_qualified_rows_only_from_it(rig, tmp_path
     lrn.arm("shape.1.points", "p2")
     one.frame()
     one.frame(held={gp.A})
-    assert gp.learn_from(one, lrn) is False and lrn.learning == "shape.1.points"
+    assert learn_from(one, lrn) is False and lrn.learning == "shape.1.points"
     two.frame()
     two.frame(held={gp.A})
-    assert gp.learn_from(two, lrn, role="p2") is True
+    assert learn_from(two, lrn, role="p2") is True
     assert [b.source for b in t.bindings if b.target == "shape.1.points"
             and b.source.startswith("pad@")] == ["pad@p2:S"]
     assert lrn.accepts("pad@p2:S") is False                 # (it landed: nothing armed)
@@ -136,7 +138,7 @@ def test_a_second_pads_learns_land_its_qualified_rows_only_from_it(rig, tmp_path
 
 
 class Armed:
-    """A Learn armed for "pad", keeping what it lands."""
+    """The door of a Learn armed for "pad", keeping what it lands."""
 
     learning = "shape.1.bright"
 
@@ -153,10 +155,10 @@ class Armed:
         return source.partition(":")[0].partition("@")[0] in ("pad", "hat", "axis", "touch",
                                                               "motion")
 
-    def learn_pad_button(self, source):
+    def land_button(self, source):
         self.got.append(("button", source))
 
-    def learn_source(self, source, centred=False):
+    def land_lane(self, source, centred=False):
         self.got.append((source, centred))
 
 
@@ -214,7 +216,7 @@ def test_a_sony_pad_learns_its_back_buttons_touch_pinch_and_tilt(monkeypatch):
     assert learn.got == [("motion:pitch", True)]          # 30 degrees further does
 
 
-UP, DOWN = gp.HAT_UP, gp.HAT_DOWN
+UP, DOWN = lanes.HAT_UP, lanes.HAT_DOWN
 
 
 def test_a_pair_learn_lands_a_step_row_or_a_spring_route(pair_rig, tmp_path):
@@ -269,7 +271,7 @@ def test_a_desk_learn_ignores_the_pad(rig):
     lrn.arm("shape.1.faces", "desk")
     pad.frame()
     pad.frame(held={gp.A}, axes=[1.0, 0, 0, 0, -1, -1])
-    assert gp.learn_from(pad, lrn) is False
+    assert learn_from(pad, lrn) is False
     assert lrn.learning == "shape.1.faces"
 
 

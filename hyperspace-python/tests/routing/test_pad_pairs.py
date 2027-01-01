@@ -5,15 +5,17 @@ through the real `Router.pad` with a scripted real `gamepad.Pad`."""
 
 import pytest
 from support.paired_axes import ScriptedPad, clear_pad_rows, rig  # noqa: F401
+from support.presses import deliver
 
 import hyperspace.gamepad as gp
 from hyperspace import routing_sources
+from hyperspace.pads import lanes
 from hyperspace.pads.models import MODELS, Model
 from hyperspace.routing import Binding, Sources
 
 from ._4 import players_rig, swapped  # noqa: F401
 
-UP, DOWN = gp.HAT_UP, gp.HAT_DOWN
+UP, DOWN = lanes.HAT_UP, lanes.HAT_DOWN
 HAT, FACE = "pair:hat.N/hat.S", "pair:RB/LB"
 
 
@@ -46,9 +48,9 @@ def test_a_pair_lane_reads_its_poles_and_rests_at_half(rig, script):
     for k, (frame, skip, reads) in enumerate(script):
         pad.frame(**frame)
         if skip:
-            rig.router.pad(pad, 0.1 * k, skip=skip)
+            deliver(rig.router, pad, 0.1 * k, skip=skip)
         else:
-            rig.router.pad(pad, 0.1 * k)
+            deliver(rig.router, pad, 0.1 * k)
         for source, want in reads.items():
             assert lane(rig, source) == want, (k, source)
 
@@ -60,14 +62,14 @@ def test_a_lost_or_closed_pad_unfeeds_its_pairs_and_the_route_lets_go(rig, how):
     rig.table.add(Binding(HAT, p.id, "push", 0.5))
     pad, other = ScriptedPad(), ScriptedPad()
     pad.frame()
-    rig.router.pad(pad, 0.0)
+    deliver(rig.router, pad, 0.0)
     rig.router.modulate(dt=1 / 60)
     rig.reg.apply()
     rest = p.value
     pad.frame(hat=UP)
     other.frame(hat=UP)
-    rig.router.pad(pad, 0.1)
-    rig.router.pad(other, 0.1, role="p2")
+    deliver(rig.router, pad, 0.1)
+    deliver(rig.router, other, 0.1, role="p2")
     rig.router.modulate(dt=1 / 60)
     rig.reg.apply()
     assert p.value > rest
@@ -75,7 +77,7 @@ def test_a_lost_or_closed_pad_unfeeds_its_pairs_and_the_route_lets_go(rig, how):
     if how == "pad lost":
         pad.lose()
         assert not pad.on
-        rig.router.pad(pad, 0.2)
+        deliver(rig.router, pad, 0.2)
     else:
         rig.router.pad_lost()
     assert rig.router.feeds["pair"] is None
@@ -102,11 +104,11 @@ def test_a_step_row_on_a_pair_acts_as_the_two_rows_it_stands_for(rig):
         p.set_position(40)
         pad = ScriptedPad()
         pad.frame()
-        rig.router.pad(pad, 0.0)
+        deliver(rig.router, pad, 0.0)
         out = []
         for k, f in enumerate(script):
             pad.frame(**f)
-            rig.router.pad(pad, 0.1 * (k + 1))
+            deliver(rig.router, pad, 0.1 * (k + 1))
             out.append(p.position())
         return out
     two = run([Binding("hat:N", p.id, "step", 3.0), Binding("hat:S", p.id, "step", -3.0)])
@@ -123,8 +125,8 @@ def test_a_second_pads_pair_is_its_own(rig, players_rig):
     first, second = ScriptedPad(), ScriptedPad()
     first.frame()
     second.frame(hat=UP)
-    rig.router.pad(first, 0.0)
-    rig.router.pad(second, 0.0, role="p2")
+    deliver(rig.router, first, 0.0)
+    deliver(rig.router, second, 0.0, role="p2")
     assert lane(rig, "pair:hat.N/hat.S") == 0.5
     assert lane(rig, "pair@p2:hat.N/hat.S") == 1.0
     p = rig.reg["shape.1.speed"]
@@ -132,13 +134,13 @@ def test_a_second_pads_pair_is_its_own(rig, players_rig):
     was = p.position()
     first.frame(hat=UP)
     second.frame()
-    rig.router.pad(first, 0.1)
-    rig.router.pad(second, 0.1, role="p2")
+    deliver(rig.router, first, 0.1)
+    deliver(rig.router, second, 0.1, role="p2")
     assert p.position() == was          # the first pad's UP is not the second's
     first.frame()
     second.frame(hat=UP)
-    rig.router.pad(first, 0.2)
-    rig.router.pad(second, 0.2, role="p2")
+    deliver(rig.router, first, 0.2)
+    deliver(rig.router, second, 0.2, role="p2")
     assert p.position() == was + 1
 
     # two players' pads on two decks: a pair at p2 fires from player 2's pad only
@@ -184,20 +186,20 @@ def test_a_pair_resolves_only_from_two_real_buttons(rig, first):
         # a pair no model has is declared by its row: the pass reads the row
         rig.table.add(Binding("pair:S/hat.N", "shape.1.bright", "push", 0.5))
         pad.frame()
-        rig.router.pad(pad, 0.0)
+        deliver(rig.router, pad, 0.0)
         rig.router.modulate(dt=1 / 60)
         pad.frame(hat=UP)
-        rig.router.pad(pad, 0.1)
+        deliver(rig.router, pad, 0.1)
         assert lane(rig, "pair:S/hat.N") == 0.0
     else:
         # naming a pair before the first frame leaves the natural ones working
         assert rig.router.lane("pair:S/hat.N")[1] >= 0
         pad.frame(hat=UP)
-        rig.router.pad(pad, 0.0)
+        deliver(rig.router, pad, 0.0)
         assert lane(rig, HAT) == 1.0
         assert lane(rig, "pair:S/hat.N") == 0.0
     pad.frame(held={gp.A})
-    rig.router.pad(pad, 0.2)
+    deliver(rig.router, pad, 0.2)
     assert lane(rig, "pair:S/hat.N") == 1.0
     # pairs that name no two controls are dormant
     for addr in ("pair:hat.N/hat.N", "pair:UP", "pair:UP/NOPE", "pair:DEADZONE/UP"):

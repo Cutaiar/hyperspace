@@ -78,7 +78,7 @@ PATCH_MODULES = _mods(
 # what is set for a performance or an install
 META_MODULES = _mods(
     "deck", "patchthumb", "playlist", "players", "duty", "pointer", "app", "devices", "devicecatalog", "devicesettings", "deviceentry", "groupmeta", "detected", "interface_map", "filework", "displays", "surfaces", "surfacelist", "hotplug", "control", "config", "placement", "machinestore", "metastore",
-    "hotreload", "watchdog", "daemon", "panelwatch", "sourcewatch", "sources", "computers", "midisource", "apc40wire", "sourceprogram", "usbbus", "soundin", "audiosource", "kinectsource", "kinectlink", "kinectwire", "kinect2wire", "navtable", "cli", "probe", "probe_sample", "controlwindow", "macapp", "glfwreads", "frametimes", "midiports", "midi", "actionlog", "apc40spec", "apc40", "generic", "desk_heard", "idle_effects", "idle_lights", "gamepad", "pads", "hands", "bridge",
+    "hotreload", "watchdog", "daemon", "panelwatch", "sourcewatch", "sources", "computers", "midisource", "apc40wire", "sourceprogram", "usbbus", "soundin", "audiosource", "kinectsource", "kinectlink", "kinectwire", "kinect2wire", "oscsource", "oscin", "leapsource", "handslink", "padsource", "padwire", "padlink", "navtable", "cli", "probe", "probe_sample", "controlwindow", "macapp", "glfwreads", "frametimes", "midiports", "midi", "actionlog", "apc40spec", "apc40", "generic", "desk_heard", "idle_effects", "idle_lights", "gamepad", "pads", "hands", "bridge",
     "osc", "ingest", "channelnative", "jointfeed", "kinect", "kinectspec", "kinect2", "kinect2spec", "skeleton", "bodynative", "bodyspec", "bodytrack", "people", "peopletrack", "hwload", "totem", "poi", "poi_guide", "overlay", "audio", "analysis", "analyzer", "analyzer_pool", "bands", "bandshape",
     "tempo", "linkfollow", "seq_page", "node_desk", "replay", "imgui_gl", "pinch", "multitouch", "pacing", "world", "grip",
     "interfaces", "bandrig")
@@ -99,8 +99,9 @@ ABOVE = _mods("ui", "graphview", "graphmodel", "headless", "offline", "dkit", "s
 # here, in review's sight
 SURFACE = {
     ("nodemode", "players"): ({"NUMBERS"}, "a patch names a player, never a device (the glossary)"),
-    ("ghost", "hands.core"): ({"SIDES", "PALM_W", "default_range"},
+    ("ghost", "hands.core"): ({"SIDES", "default_range"},
                               "the shape of a hand: constants, read while drawing one"),
+    ("ghost", "hands.spec"): ({"PALM_W"}, "likewise"),
     ("loadable", "apc40"): ({"*"}, "an old file's desk rows, spelled as the factory's (`_cc`)"),
     ("dream", "config"): ({"DEFAULTS"}, "the dream's model paths; lazily, on its worker"),
     ("stylework", "config"): ({"DEFAULTS"}, "the style's model paths; lazily, as its worker is made"),

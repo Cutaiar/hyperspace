@@ -103,3 +103,28 @@ def hands() -> None:
                 conn.fire("on_tracking_event", NS(hands=[fake_hands.hand("left"), fake_hands.hand("right")]))
     threading.Thread(target=play, daemon=True).start()
     sys.exit(leapsource.main(sys.argv[1:]))
+
+
+def pads() -> None:
+    """`padsource` with two pads of its own, both with A held: GLFW's joystick 0, and a DualSense by hidapi."""
+    from hyperspace import padsource, padwire
+    from hyperspace.pads import hid
+    from support.pads_hid import EDGE, FakeDev
+    from support.pads_sony import usb_report
+
+    class Dev(FakeDev):
+        def read(self, n, timeout=0):
+            time.sleep(timeout / 1000 and 0.004)
+            return list(usb_report(p7=0x28)) if timeout > 1 else []
+
+    g = padwire.glfw
+    padwire.start_glfw = lambda: ""
+    g.poll_events = g.terminate = lambda: None
+    g.joystick_present = lambda j: j == 0
+    g.get_joystick_name, g.get_joystick_guid = lambda j: b"Xbox", lambda j: b"030000005e040000130b000009050000"
+    g.get_joystick_buttons = lambda j: ([1] + [0] * 15, 16)
+    g.get_joystick_hats, g.get_joystick_axes = lambda j: ([0], 1), lambda j: ([0.0] * 4 + [-1.0, -1.0], 6)
+    usbbus.units = list
+    hid.available, hid.pad_devices = lambda: True, lambda enumerate_=None: [EDGE]
+    hid.open_path = lambda path, shared: Dev()
+    sys.exit(padsource.main(sys.argv[1:]))

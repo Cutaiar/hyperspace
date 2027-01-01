@@ -8,15 +8,17 @@ import pytest
 from support.analyzer import engine
 from support.pad_learn import ScriptedPad, rig  # noqa: F401
 from support.paired_axes import clear_pad_rows
+from support.presses import learn_from
 
 import hyperspace.gamepad as gp
-from hyperspace import devices, routing, ui
+from hyperspace import devices, padwire, routing, ui
 from hyperspace.analysis import Analyser
 from hyperspace.analyzer import Analyzer, legacy_layout
 from hyperspace.bands import default_params
 from hyperspace.bridge import Bridge
 from hyperspace.control import Control
 from hyperspace.learn import Learn
+from hyperspace.pads import lanes
 from hyperspace.params import build_registry
 from hyperspace.routing import Binding, Bindings, Router
 from hyperspace.surface import learns
@@ -77,7 +79,7 @@ def _bridge_device(r, clock=None, **cfg):
     ("shape.1.faces", "pad:N", {gp.Y}, 0, "toggle", 0.0),
     ("shape.1.reset", "pad:LB", {gp.LB}, 0, "fire", 0.0),
     ("shape.1.form", "pad:RB", {gp.RB}, 0, "toggle", 0.0),
-    ("shape.1.bright", "hat:S", (), gp.HAT_DOWN, "step", -1.0),
+    ("shape.1.bright", "hat:S", (), lanes.HAT_DOWN, "step", -1.0),
     ("instances.1.amplitude", "pad:GUIDE", {gp.GUIDE}, 0, "step", 1.0),
     ("shape.1.points", "pad:SHARE", {gp.SHARE}, 0, "toggle", 0.0),
 ])
@@ -86,12 +88,12 @@ def test_a_button_learns_a_meta_row_by_the_params_kind(rig, pid, src, held, hat,
     on it like any other button."""
     pad, lrn = ScriptedPad(), rig.learn
     if src == "pad:SHARE":
-        assert gp.BUTTONS["SHARE"] == 15 and gp.SHARE < gp.N_BUTTONS
+        assert gp.BUTTONS["SHARE"] == 15 and gp.SHARE < padwire.N_BUTTONS
         assert not [b for b in routing.padmap() if b.source == "pad:SHARE"]
     pad.frame()
     lrn.arm(pid, "pad")
     pad.frame(held=held, hat=hat)
-    assert gp.learn_from(pad, lrn) is True
+    assert learn_from(pad, lrn) is True
     rows = [b for b in rig.table.bindings if b.source == src]
     assert [(b.target, b.op, b.value) for b in rows] == [(pid, op, value)], pid
     assert lrn.learning is None and f"learned {pid}" in lrn.last and not lrn.refused
@@ -106,7 +108,7 @@ def test_a_button_learn_replaces_the_buttons_row_and_keeps_the_params_others(rig
     lrn.arm("shape.1.lines", "pad")
     pad.frame()
     pad.frame(held={gp.A})
-    gp.learn_from(pad, lrn)
+    learn_from(pad, lrn)
     on_a = [b for b in t.bindings if b.source == "pad:S"]
     assert [(b.target, b.op) for b in on_a] == [("shape.1.lines", "toggle")]
     assert "shape.1.faces let go" in lrn.last

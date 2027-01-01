@@ -1354,7 +1354,6 @@ def _open_devices(cfg: dict, ctx: devices.Context, store: detected.DeviceSet,
     lists and the HANDS page shows in place of "tracker off", and is tried
     again on the Ports schedule. The first look for MIDI ports is made here,
     before any frame, as it takes up to a second."""
-    store.detector.scan_usb()
     store.detector.look()
     entries, problems, said = store.checked()
     cfg.setdefault("notes", []).extend([*problems, *said])
@@ -1781,8 +1780,8 @@ def shown_camera(renderer, view) -> CameraState:
 
 def _ride_depth(p, octaves: float) -> None:
     """Move 4D depth by a number of octaves of (depth − 1) — the taper's
-    own space (gamepad.ride_depth: the triggers ride it the same way)."""
-    gamepad.ride_depth(p, octaves)
+    own space (gamepad.depth_ride: the triggers ride it the same way)."""
+    p.nudge(gamepad.depth_ride(p, octaves))
 
 
 class _DevicesMade(NamedTuple):
@@ -2535,10 +2534,8 @@ def main(argv: list[str] | None = None) -> None:
     media_live.prewarm()                  # the cameras' and NDI's libraries, in a child: off this GIL
     # what is plugged in is listed (`detected.py`), beside the meta controller's own devices
     hub = sources.Hub()                     # the programs that read hardware, once they are there
-    scans = {"pads": detected.glfw_scan}
-    scans["kinects"] = detected.kinect_scan(hub)
-    scans["hands"] = detected.hands_scan(hub)
-    scans["midi"] = detected.midi_scan(hub, lambda: detected.sink_ports(_meta_devices(library)))
+    scans = {"pads": detected.pad_scan(hub), "kinects": detected.kinect_scan(hub), "hands": detected.hands_scan(hub),
+             "midi": detected.midi_scan(hub, lambda: detected.sink_ports(_meta_devices(library)))}
     # the app's own: the engine's control server on, with an owner token, for this run
     # (the engine's owner token is also what its panel process says hello with)
     own = tuple((*o, daemon.control()) if args.engine and o[1] == "control" else o for o in detected.OWN)

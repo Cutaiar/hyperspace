@@ -8,11 +8,12 @@ import pytest
 from support.analyzer import feed
 from support.paired_axes import ScriptedPad, clear_pad_rows
 from support.paired_axes import rig as pad_rig  # noqa: F401
+from support.presses import deliver
 from support.routing import rig
 
-from hyperspace import gamepad as gp
 from hyperspace import tempo
 from hyperspace.bands import CEIL
+from hyperspace.pads import lanes
 from hyperspace.params import Registry
 from hyperspace.routing import SCHEMA, Binding, Bindings, Router, Sources
 from hyperspace.routing_sources import Layered
@@ -60,10 +61,10 @@ def test_a_source_qualified_with_the_primarys_own_role_reads_the_bare_lanes(tmp_
     one, two = TwoPadsPad(), TwoPadsPad()
     faces = r.reg["shape.1.faces"].value
     two.hits = {gp.A}
-    router.pad(two, now=0.0, role="p2")
+    deliver(router, two, now=0.0, role="p2")
     assert r.reg["shape.1.faces"].value == faces             # not the second pad's
     one.hits = {gp.A}
-    router.pad(one, now=0.0)
+    deliver(router, one, now=0.0)
     assert r.reg["shape.1.faces"].value != faces
     assert router.lane("axis@pad:RT") == ("axis", 5)
     assert router.claimed("axis") == {5}
@@ -98,13 +99,13 @@ def test_two_decks_read_one_shared_lane_and_keep_their_own_rows(pad_rig):
     other_table.add(Binding("pair:hat.N/hat.S", p.id, "step", 1.0))
     pad = ScriptedPad()
     pad.frame()
-    deck_a.pad(pad, 0.0)
+    deliver(deck_a, pad, 0.0)
     natural = deck_b.lane("pair:hat.N/hat.S")
     assert deck_a.lane("pair:S/W")[1] >= 0
     assert deck_b.lane("pair:hat.N/hat.S") == natural
     was = p.position()
-    pad.frame(hat=gp.HAT_UP)
-    deck_a.pad(pad, 0.1)
+    pad.frame(hat=lanes.HAT_UP)
+    deliver(deck_a, pad, 0.1)
     assert p.position() == was
     assert src.feeds["pair"][natural[1]] == 1.0
 

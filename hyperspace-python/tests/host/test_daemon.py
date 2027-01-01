@@ -149,7 +149,7 @@ def _own(engine: bool, base) -> tuple:
 def test_the_app_serves_control_as_this_macs_settings_say(tmp_path, base):
     machinestore.write(tmp_path, machinestore.DEVICES,
                        {"control": {"transport": "tcp", "roles": ["performer"], "enabled": False}})
-    store = detected.DeviceSet(detected.Detector(tmp_path, scans={}, usb=None, start=False),
+    store = detected.DeviceSet(detected.Detector(tmp_path, scans={}),
                                own=_own(False, base))
     got = _control(store)
     assert got["transport"] == "tcp" and got["enabled"] is False and "owner" not in got
@@ -159,7 +159,7 @@ def test_the_engine_lays_its_server_over_this_macs_settings_for_its_run_alone(tm
     machinestore.write(tmp_path, machinestore.DEVICES,
                        {"control": {"transport": "tcp", "roles": ["performer"], "enabled": False}})
     before = machinestore.read(tmp_path, machinestore.DEVICES)
-    store = detected.DeviceSet(detected.Detector(tmp_path, scans={}, usb=None, start=False),
+    store = detected.DeviceSet(detected.Detector(tmp_path, scans={}),
                                own=_own(True, base))
     got = _control(store)
     assert got["enabled"] is True and got["owner"] is True and got["dir"] == str(base)

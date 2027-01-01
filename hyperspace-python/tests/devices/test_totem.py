@@ -13,6 +13,7 @@ import pytest
 from support.analyzer import engine
 from support.pads_nintendo import full_report, joycon_pad
 from support.poi import rig as poi_rig
+from support.presses import deliver
 from support.totem import DT, FLAT, FakePad, ShimRouter, phase, real_reports, rig
 
 from devices._14 import (  # noqa: F401
@@ -30,7 +31,7 @@ from devices._14 import (  # noqa: F401
 from hyperspace import gamepad, geometry, poi, totem
 from hyperspace.control import Control
 from hyperspace.devices import Context, PadDevice
-from hyperspace.pads import gesture, models, nintendo
+from hyperspace.pads import gesture, lanes, models, nintendo
 from hyperspace.pads.models import MODELS
 from hyperspace.params import build_registry
 from hyperspace.view import ViewState, shape_of
@@ -117,7 +118,7 @@ def test_the_pads_turn_turns_one_plane_per_axis_the_right_way():
     assert totem.live_planes([True] * 3) == ("XW", "YW", "ZW")
 
     assert totem.PLANES == tuple(geometry.PLANE_NAMES)
-    assert totem.HAT_DOWN == gamepad.HAT_DOWN
+    assert totem.HAT_DOWN == lanes.HAT_DOWN
     # a right-hand turn about each body axis is +AXIS_SIGN in its plane, as
     # rotate4 composes it: omega x v for a small angle
     eps = 1e-4
@@ -473,7 +474,7 @@ def test_the_buttons_the_totem_uses_are_held_off_that_pads_rows(node_pad):  # no
     pad.buttons_named["LB"] = gamepad.LB
     faces, lines = reg["shape.1.faces"].value, reg["shape.1.lines"].value
     pad.frame(hold=("S", "LB"))
-    router.pad(pad, skip=totem.SKIP)
+    deliver(router, pad, skip=totem.SKIP)
     assert reg["shape.1.faces"].value == faces            # A: the totem's
     assert reg["shape.1.lines"].value != lines            # LB: its row as ever
 
@@ -487,18 +488,18 @@ def test_the_buttons_the_totem_uses_are_held_off_that_pads_rows(node_pad):  # no
     reg["shape.1.orientation.y"].set(0.4)
     pad = FakePad()
     pad.frame(hold=("S",))
-    router.pad(pad, now=0.0)                            # the press: timing starts
+    deliver(router, pad, now=0.0)                            # the press: timing starts
     pad.frame(hold=("S",))
-    router.pad(pad, now=0.1, skip=totem.SKIP)           # the totem takes the pad mid-press
+    deliver(router, pad, now=0.1, skip=totem.SKIP)           # the totem takes the pad mid-press
     pad.frame(hold=("S",))
-    router.pad(pad, now=HOLD_S + 1.0)                   # ...and lets go, A still down
+    deliver(router, pad, now=HOLD_S + 1.0)                   # ...and lets go, A still down
     assert reg["shape.1.orientation.y"].value == pytest.approx(0.4)
     pad.frame()
-    router.pad(pad, now=HOLD_S + 1.1)                   # a fresh press holds as ever
+    deliver(router, pad, now=HOLD_S + 1.1)                   # a fresh press holds as ever
     pad.frame(hold=("S",))
-    router.pad(pad, now=HOLD_S + 1.2)
+    deliver(router, pad, now=HOLD_S + 1.2)
     pad.frame(hold=("S",))
-    router.pad(pad, now=2 * HOLD_S + 1.3)
+    deliver(router, pad, now=2 * HOLD_S + 1.3)
     assert reg["shape.1.orientation.y"].value == pytest.approx(0.0)
 
     # with the totem on, a Joy-Con's stick row is free for a route

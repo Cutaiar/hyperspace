@@ -6,7 +6,6 @@ from __future__ import annotations
 import sys
 import threading
 import time
-from types import SimpleNamespace
 from types import SimpleNamespace as NS
 
 import mido
@@ -18,11 +17,12 @@ from support.midi import note
 from support.midi import rig as midi_rig  # noqa: F401
 from support.pad_learn import ScriptedPad
 from support.pad_learn import rig as pad_rig  # noqa: F401
+from support.pads_local import Plugged, Wired
 from support.pads_nintendo import JOYCON_L, FakeJoyCon, full_report
 from support.undo import boot
 
 import hyperspace.gamepad as gp
-from hyperspace import apc40wire, devices, undo
+from hyperspace import apc40wire, devices, padwire, undo
 from hyperspace.pads import hid, nintendo
 from hyperspace.params import CHASE_PARAM
 from hyperspace.routing import Binding
@@ -117,16 +117,14 @@ def test_a_pad_closed_lets_go_of_what_its_buttons_held_and_stops_its_reader(pad_
         d.close()
     assert closed == [1] and d.io is None
 
-    stopped = threading.Event()
-    t = threading.Thread(target=stopped.wait, daemon=True)
-    t.start()
-    usb = SimpleNamespace(close=stopped.set, _thread=t, latest=lambda: None)
+    usb = Wired(padwire.decode(bytes((0x00, 0x14)) + bytes(18)))
     pad = gp.Pad(usb=True)
-    pad.usb_pad, pad.source, pad.buttons = usb, "usb", [1, 0]
-    assert pad.on
+    pad.attach(Plugged(wired=usb).claims())
+    pad.poll()
+    assert pad.on and not usb.closed
     pad.close()
-    assert stopped.is_set() and not t.is_alive()
-    assert pad.usb_pad is None and pad.source is None and not pad.on and pad.buttons == []
+    assert usb.closed == 1                                  # the program let it go
+    assert pad.hid_pad is None and pad.source is None and not pad.on and pad.buttons == []
     pad.close()                                             # twice is fine
     gp.Pad(usb=False).close()                               # never started: nothing to stop
 

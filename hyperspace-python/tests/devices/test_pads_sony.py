@@ -3,10 +3,10 @@ cannot load: the report format against real and computed vectors, the reader
 over fake hidapi devices, and a Sony pad through gamepad.Pad."""
 
 import struct
-from types import SimpleNamespace as NS
 
 import pytest
 from support.pads_hid import EDGE, FakeDev, stepped
+from support.pads_local import Joysticks, Plugged
 from support.pads_sony import CALIBRATION, FIRMWARE, bt_report, usb_report
 
 import hyperspace.gamepad as gp
@@ -37,32 +37,11 @@ class FakeReader:
         self.sent.append(effects)
 
 
-def sony_pad(monkeypatch, reader, controller="any"):
-    """A Pad on the hid road: no GLFW joystick, `reader` lent."""
-    monkeypatch.setattr(gp.glfw, "joystick_present", lambda j: False)
+def sony_pad(reader, controller="any"):
+    """A Pad lent `reader`."""
     pad = gp.Pad(hid=True, controller=controller)
-    pad._hid_reader = lambda: reader
+    pad._reader = lambda: reader
     return pad
-
-
-def glfw_sees(monkeypatch, guids: dict[int, str]):
-    """GLFW's raw API over joysticks with these GUIDs, all at rest."""
-    monkeypatch.setattr(gp.glfw, "joystick_present", lambda j: j in guids)
-    monkeypatch.setattr(gp.glfw, "get_joystick_guid", lambda j: guids[j])
-    monkeypatch.setattr(gp.glfw, "get_joystick_buttons", lambda j: ([0] * 19, 19))
-    monkeypatch.setattr(gp.glfw, "get_joystick_hats", lambda j: ([0], 1))
-    monkeypatch.setattr(gp.glfw, "get_joystick_axes", lambda j: ([0.0] * 4 + [-1.0, -1.0], 6))
-
-
-def claims_with_edge(found=(EDGE,)):
-    """The registry's shared claims, its hub over a fake hidapi seeing `found`."""
-    claims = gp.Claims()
-    claims.hub = hid.HidHub(start=False, enumerate_=lambda v, p: list(found),
-                            opener=lambda i: FakeDev(), start_readers=False)
-    claims.hub.scan()
-    for r in claims.hub.readers.values():
-        r._take(bytes(usb_report(p7=0x28)))          # reporting: the cross held
-    return claims
 
 
 def test_every_sony_report_bit_lands_as_its_vocabulary_name():
@@ -186,7 +165,7 @@ def test_the_reader_calibrates_learns_its_link_and_decodes_once_a_frame():
 
 def test_a_sony_pad_through_pad_reads_the_vocabulary_with_touch_and_motion(monkeypatch):
     r = FakeReader()
-    pad = sony_pad(monkeypatch, r)
+    pad = sony_pad(r)
     pad.poll(1 / 60)
     assert pad.on and pad.source == "hid" and pad.model.id == "edge" and pad.link == "usb"
     assert pad.lanes()[:6] == [pytest.approx(0.5, abs=0.01)] * 4 + [0.0, 0.0]
@@ -210,66 +189,51 @@ def test_a_sony_pad_through_pad_reads_the_vocabulary_with_touch_and_motion(monke
     pad.send_effects(sony.Effects(light=(1, 2, 3)))
     assert r.sent[-1].light == (1, 2, 3)
     # an Xbox pad has no extras
-    fake = NS(present=True, buttons=[0] * 20, hats=[0], axes=[0.0] * 4 + [-1.0, -1.0])
-    monkeypatch.setattr(gp.glfw, "joystick_present", lambda j: j == 0)
-    monkeypatch.setattr(gp.glfw, "get_joystick_buttons", lambda j: (fake.buttons, 20))
-    monkeypatch.setattr(gp.glfw, "get_joystick_hats", lambda j: (fake.hats, 1))
-    monkeypatch.setattr(gp.glfw, "get_joystick_axes", lambda j: (fake.axes, 6))
+    Joysticks(monkeypatch, 0)
     xbox = gp.Pad()
+    xbox.attach(Plugged().claims())
     xbox.poll()
     assert xbox.source == "glfw" and xbox.touch_lanes() is None and xbox.motion_lanes() is None
     assert set(xbox.buttons_named) == set(gp.BUTTONS)
     # a simple-report Sony pad has none either
     simple = FakeReader("dualsense", "bluetooth")
     simple.report = bytes([0x01, 0x80, 0x80, 0x80, 0x80, 0x08, 0, 0, 0, 0])
-    p2 = sony_pad(monkeypatch, simple)
+    p2 = sony_pad(simple)
     p2.poll(1 / 60)
     assert p2.on and p2.touch_lanes() is None and p2.motion_lanes() is None
 
 
-def test_glfw_reads_a_sony_pad_through_its_own_map(monkeypatch):
-    # hid off still reads a Sony pad through its own map
-    glfw_sees(monkeypatch, {0: EDGE_GUID})
-    hid_raw = [0] * 19
-    hid_raw[1] = 1                                        # cross, in GLFW's Sony order
-    monkeypatch.setattr(gp.glfw, "get_joystick_buttons", lambda j: (hid_raw, 19))
-    monkeypatch.setattr(gp.glfw, "get_joystick_axes",
-                        lambda j: ([0.0, 0.0, 0.0, -1.0, -1.0, 0.0], 6))
-    pad = gp.Pad(hid=False)
-    pad.poll()
-    assert pad.model.id == "edge" and pad.down(gp.A) and not pad.down(gp.B)
-    assert pad.lanes()[3] == pytest.approx(0.5)           # RY rests: no camera drift
-    guids = {0: "030000004c050000f20d000000010000", 1: "030000005e040000130b000009050000"}
-    raw = [0] * 19
-    raw[1] = 1                                               # cross, in GLFW's Sony order
-    raw[13] = 1                                              # the touchpad click
-    monkeypatch.setattr(gp.glfw, "joystick_present", lambda j: j in guids)
-    monkeypatch.setattr(gp.glfw, "get_joystick_guid", lambda j: guids[j])
-    monkeypatch.setattr(gp.glfw, "get_joystick_buttons", lambda j: (raw, len(raw)))
-    monkeypatch.setattr(gp.glfw, "get_joystick_hats", lambda j: ([0], 1))
-    axes = [0.0, 0.0, 0.0, -1.0, 1.0, 0.5]                   # LX LY RX L2 R2 RY
-    monkeypatch.setattr(gp.glfw, "get_joystick_axes", lambda j: (axes, 6))
-    monkeypatch.setattr(gp.Pad, "_hub", lambda self, make=True: None)   # no hidapi
-    sony_only = gp.Pad(hid=True, controller="sony")
-    sony_only.poll()
-    assert sony_only.jid == 0 and sony_only.model.id == "edge"
-    assert sony_only.down(gp.A) and sony_only.down(gp.TOUCH)
+def test_glfw_reads_a_sony_pad_through_its_own_map_where_hidapi_is_not_there(monkeypatch):
+    sticks = Joysticks(monkeypatch, guids={0: EDGE_GUID, 1: "030000005e040000130b000009050000"})
+    for stick in sticks.at.values():
+        stick.buttons[1] = 1                                 # cross, in GLFW's Sony order
+        stick.buttons[13] = 1                                # the touchpad click
+        stick.axes = [0.0, 0.0, 0.0, -1.0, 1.0, 0.5]         # LX LY RX L2 R2 RY
+    claims = Plugged().claims()
+    sony_only, xbox_only = gp.Pad(hid=True, controller="sony"), gp.Pad(hid=True, controller="xbox")
+    for p in (xbox_only, sony_only):
+        p.attach(claims)
+        p.poll()
+    assert sony_only.hid_pad.key == "0" and sony_only.model.id == "edge"
+    assert sony_only.down(gp.A) and not sony_only.down(gp.B) and sony_only.down(gp.TOUCH)
     assert sony_only.axes == [0.0, 0.0, 0.0, 0.5, -1.0, 1.0]  # RY, then L2 rests, R2 full
-    xbox_only = gp.Pad(hid=True, controller="xbox")
-    xbox_only.poll()
-    assert xbox_only.jid == 1
+    assert xbox_only.hid_pad.key == "1" and xbox_only.down(gp.B)
 
 
 def test_hid_reads_the_edge_even_when_glfw_sees_it_too(monkeypatch):
-    glfw_sees(monkeypatch, {0: EDGE_GUID})
-    claims = claims_with_edge()
+    Joysticks(monkeypatch, guids={0: EDGE_GUID})
+    plugged = Plugged([EDGE])
+    claims = plugged.claims()
     one, two = gp.Pad(hid=True), gp.Pad(hid=True)
-    one.attach(claims, "pad")
-    two.attach(claims, "p2")
+    for p, role in ((one, "pad"), (two, "p2")):
+        p.attach(claims, role)
+        p.poll(1 / 60)
+    (reader,) = plugged.readers                              # the same Edge, not twice
+    reader._take(bytes(usb_report(p7=0x28)))                 # reporting: the cross held
     for p in (one, two):
         p.poll(1 / 60)
-    assert one.source == "hid" and one.jid is None and one.touch_lanes() is not None
-    assert not two.on and two.jid is None, (two.source, two.jid, two._may_read(0))   # the same Edge, not twice
+    assert one.source == "hid" and one.touch_lanes() is not None and one.down(gp.A)
+    assert not two.on
 
 
 @pytest.mark.parametrize(("pad", "flat"), [("edge", None), ("joycon", "flat")])
@@ -282,19 +246,3 @@ def test_recorded_motion_turns_the_way_the_lanes_say(pad, flat):
     assert motion("far up")["pitch"] > 0.65                 # far edge up: pitch high
     turn = motion("turn right")
     assert turn["spin.yaw"] > 0.52 and turn["yaw"] > 0.5    # turning right: yaw high
-
-
-def test_hub_close_stops_its_scan_thread_at_once():
-    hub = hid.HidHub(start=True, enumerate_=lambda *a: [])
-    thread = hub._thread
-    hub.close()
-    assert not thread.is_alive()
-
-
-def test_claims_close_stops_the_hub_it_made():
-    claims = gp.Claims()
-    claims.hub = hid.HidHub(start=True, enumerate_=lambda *a: [])
-    thread = claims.hub._thread
-    claims.close()
-    assert claims.hub is None
-    assert not thread.is_alive()

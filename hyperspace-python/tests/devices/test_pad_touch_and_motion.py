@@ -137,9 +137,8 @@ def test_motion_lanes_read_tilt_spin_and_one_frame_shake(monkeypatch):
 
     # with no reports, energy and yaw ease to rest
     r = stepped(EDGE, FakeDev())
-    monkeypatch.setattr(gp.glfw, "joystick_present", lambda j: False)
     pad = gp.Pad(hid=True)
-    pad._hid_reader = lambda: r
+    pad._reader = lambda: r
     t0 = time.monotonic()
     for k in range(30):                                     # a fast turn: energy up
         r._take(gyro_report(z=20000, t=0.004 * k), t=t0 + 0.004 * k)

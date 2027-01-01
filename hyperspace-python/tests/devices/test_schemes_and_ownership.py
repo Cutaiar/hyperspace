@@ -82,7 +82,7 @@ def test_the_desk_whose_profile_wrote_the_table_owns_the_bare_rows_and_shift(bui
     assert only.midi_roles() == ("launch",)           # its only desk: it owns them
 
     # plugged in before the APC40, a generic box still leaves it the first midi role
-    found = detected.Detector(tmp_path, scans={}, usb=None)
+    found = detected.Detector(tmp_path, scans={})
     found.take([cat.Found(cat.MIDI, "Launch Control XL"), cat.Found(cat.MIDI, "Akai APC40")])
     listed, _, _ = detected.DeviceSet(found).checked()
     reg = devices.DeviceRegistry(listed, devices.Context())

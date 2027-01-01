@@ -181,7 +181,7 @@ def test_an_interface_with_no_catalog_record_waits_then_opens_by_its_detected_ro
 
 def test_the_registry_lists_the_analyzers_and_the_interface_they_listen_to(catalog):
     held = {"kick": groupmeta.definition(BAND["kick"])}
-    store = DeviceSet(Detector(None, usb=None, start=False), analyzers=lambda: held)
+    store = DeviceSet(Detector(None), analyzers=lambda: held)
     entries = store.checked()[0]
     assert [(e["role"], e["kind"]) for e in entries] == [("test-18", "audio-in"), ("kick", "analyzer")]
     assert entries[0]["catalog"] is True and entries[1]["source"] == "test-18"

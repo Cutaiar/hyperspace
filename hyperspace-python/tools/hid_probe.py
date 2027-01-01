@@ -43,6 +43,7 @@ import time
 from pathlib import Path
 
 from hyperspace.pads import gesture, hid, models, nintendo, sony
+from hyperspace.pads import tape as padtape
 
 NAMES = {i: n for n, i in models.CANON.items()}
 HATS = {1: "↑", 2: "→", 4: "↓", 8: "←"}
@@ -456,7 +457,7 @@ def main() -> None:
     rec = None
     if args.record:
         bus = {1: "usb", 2: "bluetooth"}.get(info.get("bus_type"), "")
-        rec = hid.Recorder(args.record, model.id, bus)
+        rec = padtape.Recorder(args.record, model.id, bus)
     live = Live(info, recorder=rec, shared=True if args.shared else None)
     out = args.out or Path("joycon-findings.json" if model.family == "nintendo"
                            else "edge-findings.json")

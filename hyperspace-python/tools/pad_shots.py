@@ -3,7 +3,7 @@
 
 Not the app: `tools/label_menu_shot.py`'s hidden control window with the
 real Panel, the panel hidden so the pad diagram has the room. The Edge is
-read from a tape this script writes (`pads.hid.Recorder`): a finger on
+read from a tape this script writes (`pads.padtape.Recorder`): a finger on
 the touchpad's upper right, a second one for a pinch, the pad tipped
 right side down and its far edge up, the right back button held — read
 by `gamepad.Pad` exactly as a pad entry with ``tape =`` reads one. A few
@@ -26,7 +26,8 @@ import label_menu_shot as shot
 from label_menu_shot import Hidden
 
 from hyperspace import gamepad, ui_pad_views
-from hyperspace.pads import hid, sony
+from hyperspace.pads import sony
+from hyperspace.pads import tape as padtape
 from hyperspace.routing import Binding
 
 OUT = Path(__file__).resolve().parents[1] / "docs" / "plans" / "assets" / "42-controllers"
@@ -41,7 +42,7 @@ ROWS = (  # touch and motion mapped as rows
 
 def edge_tape(path: Path) -> Path:
     """A second of an Edge held tipped, two fingers down, R4 held."""
-    rec = hid.Recorder(path, "edge", "usb")
+    rec = padtape.Recorder(path, "edge", "usb")
     for k in range(60):
         r = bytearray(64)
         r[0] = 0x01
@@ -64,7 +65,7 @@ def joycon_tape(path: Path, kind: str = "l") -> Path:
     held, the far end lifted and the right side down a little, the
     sensors' z up out of the face."""
     from hyperspace.pads import nintendo
-    rec = hid.Recorder(path, f"joycon-{kind}", "bluetooth")
+    rec = padtape.Recorder(path, f"joycon-{kind}", "bluetooth")
     for k in range(60):
         r = bytearray(49)
         r[0], r[1], r[2] = nintendo.REPORT_FULL, k & 0xFF, 0x60     # battery medium

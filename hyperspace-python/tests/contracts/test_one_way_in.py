@@ -43,7 +43,7 @@ PKG = ROOT / "hyperspace"
 
 # not the engine's process: the panel, its own libraries, the browser bridge, and the programs that
 # read hardware with what only they import
-ELSEWHERE = re.compile(r"(ui(_\w+)?|panelmain|imgui_gl|pinch|multitouch|hands/panel|\w+source|sourceprogram|\w+wire)\.py"
+ELSEWHERE = re.compile(r"(ui(_\w+)?|panelmain|imgui_gl|pinch|multitouch|hands/panel|\w+source|sourceprogram|hands/leapwire|pads/hid|usbbus|\w+wire)\.py"
                        r"|(dkit|browser|fonts)/.*")
 REGISTRY = "params.py"          # what the writes are made of
 
@@ -66,6 +66,7 @@ OBJECTS = {
     ("bank", "set"), ("self.banks()[scheme]", "set"),                # which modulators a patch has
     ("audio", "step"), ("chain", "step"), ("playing", "step"),
     ("self.surface", "step"), ("g", "step"),
+    ("hand", "nudge"),                                               # a controller's command
     ("env", "fire"), ("clock", "nudge"),                             # a param's own declaration
     ("k", "held"),                                                   # a key source's clock
     ("self._q", "put"), ("self.asks", "put"), ("closer", "put"), ("self._closer()", "put"),
@@ -113,6 +114,13 @@ INTERNAL: dict[str, str] = {
     "routing.py:Router.feed": "the lanes' store", "modbank.py:Bank.publish": "a modulator's lanes",
     "sequencer.py:Sequencer.publish": "the sequencer's lanes", "grip.py:publish": "the grip's lanes",
     "tempo.py:Clock.publish": "the clock's lanes",
+    "audio.py:AudioEngine.publish": "a source's lanes", "devices.py:DeviceRegistry.feed": "a source's lanes",
+    "devices.py:PadDevice._feed_extras": "a source's lanes", "gamepad.py:Pad.publish": "a source's lanes",
+    "gamepad.py:publish": "a source's lanes", "hands/core.py:HandsIO._publish": "a source's lanes",
+    "hands/core.py:HandsIO.poll": "a source's lanes", "kinect2.py:Kinect2Device.feed": "a source's lanes",
+    "osc.py:OscDevice.feed": "a source's lanes", "routing.py:Router.pad": "a source's lanes",
+    "routing.py:Router.pad_lost": "a source's lanes",
+    "surface/learns.py:_lane": "a client's command",
     "world.py:turn_params": "how a turn is put on three params: its callers count",
 }
 
@@ -122,45 +130,20 @@ ROADS: dict[str, tuple[int, str]] = {
     "app.py:_ride_depth": (1, "the output windows"),
     "app.py:_zoom_about": (3, "the output windows"),
     "app.py:frame": (3, "the output windows"),
-    "audio.py:AudioEngine.publish": (3, "sound"),
     "bridge.py:Bridge.publish": (2, "a MIDI bridge"),
     "bridge.py:Bridge.receive": (2, "a MIDI bridge"),
-    "devices.py:DeviceRegistry.feed": (1, "every device"),
-    "devices.py:PadDevice._feed_extras": (4, "a pad"),
-    "devices.py:PadDevice._totem": (2, "a pad"),
-    "devices.py:PadDevice.act": (4, "a pad"),
-    "devices.py:PadDevice.learn": (2, "a pad"),
-    "gamepad.py:Pad.publish": (1, "a pad"),
-    "gamepad.py:learn_from": (5, "a pad"),
-    "gamepad.py:publish": (6, "a pad"),
-    "gamepad.py:ride_depth": (1, "a pad"),
-    "gamepad.py:steer": (4, "a pad"),
-    "hands/core.py:HandsIO._learn": (1, "the hands"),
-    "hands/core.py:HandsIO._publish": (4, "the hands"),
-    "hands/core.py:HandsIO.poll": (2, "the hands"),
+    "devices.py:PadDevice._totem": (2, "the totem and the poi"),
+    "devices.py:PadDevice.act": (3, "the totem, beside a pad's lanes"),
     "ingest.py:Lanes.learn": (1, "the DAW plugin"),
     "ingest.py:Lanes.publish": (4, "the DAW plugin"),
-    "kinect2.py:Kinect2Device.feed": (4, "a Kinect"),
-    "osc.py:OscDevice._let_go": (1, "OSC"),
-    "osc.py:OscDevice.act": (1, "OSC"),
-    "osc.py:OscDevice.feed": (6, "OSC"),
-    "osc.py:OscDevice.learn": (2, "OSC"),
-    "osc.py:fire": (5, "OSC"),
     "poi.py:_buttons": (1, "the poi"),
     "poi.py:_release": (2, "the poi"),
     "poi.py:_write": (3, "the poi"),
     "poi.py:register": (2, "the poi"),
     "poi.py:step": (4, "the poi"),
-    "routing.py:Router._let_go_pad": (1, "keys and pads"),
-    "routing.py:Router._pair_step": (1, "keys and pads"),
-    "routing.py:Router.keys": (1, "keys and pads"),
-    "routing.py:Router.pad": (9, "keys and pads"),
-    "routing.py:Router.pad_left": (1, "keys and pads"),
-    "routing.py:Router.pad_lost": (3, "keys and pads"),
-    "routing.py:act": (5, "keys and pads"),
-    "routing.py:land": (4, "keys and pads"),
-    "routing.py:let_go_lost": (1, "keys and pads"),
-    "routing.py:press_momentary": (1, "keys and pads"),
+    "routing.py:Router.keys": (1, "keys"),
+    "routing.py:act": (5, "keys"),
+    "routing.py:land": (4, "keys"),
     "surface/wire/server.py:Server._handle": (1, "a panel's keys, a plugin's lanes"),
     "surface/wire/server.py:Server._put": (1, "a panel's keys, a plugin's lanes"),
     "totem.py:_buttons": (2, "the totem"),
@@ -189,6 +172,7 @@ LOADS: dict[str, tuple[set[str], str]] = {
     "media/proxy.py": ({"av"}, "a file"), "media/thumbs.py": ({"av"}, "a file"),
     "media/video.py": ({"av"}, "a file"), "media/mixer.py": ({"sounddevice"}, "sound out"),
     "audio.py": ({"sounddevice"}, "a file's sound out"),
+    "hands/core.py": ({"mido"}, "messages for a DAW, sent out"), "hands/signal.py": ({"mido"}, "messages for a DAW, made"),
     "media/record.py": ({"av"}, "a recording written"),
     "media/publish.py": ({"cyndilib", "objc", "socket", "syphon"}, "pictures sent out"),
     "channelnative.py": ({"ctypes.CDLL"}, "the channel"), "surface/wire/client.py": ({"zmq"}, "the channel"),
@@ -198,20 +182,13 @@ LOADS: dict[str, tuple[set[str], str]] = {
 LIBRARIES: dict[str, tuple[set[str], str]] = {
     "app.py": ({"glfw"}, "the output windows"),
     "bridge.py": ({"mido"}, "a MIDI bridge"),
-    "detected.py": ({"glfw"}, "a pad plugged in"),
-    "gamepad.py": ({"glfw", "libusb_package", "usb"}, "a pad"),
     "glfwreads.py": ({"ctypes.CDLL"}, "the output windows"),
-    "hands/core.py": ({"leap", "mido"}, "the hands"),
-    "hands/signal.py": ({"mido"}, "the hands over MIDI"),
     "linkfollow.py": ({"socket"}, "Link's tempo"),
     "media/camera.py": ({"AVFoundation", "av", "objc"}, "cameras"),
     "media/live.py": ({"import_module"}, "cameras, NDI and Syphon"),
     "media/ndi.py": ({"cyndilib"}, "NDI"),
     "media/syphon.py": ({"CoreFoundation", "objc", "syphon"}, "Syphon"),
     "midiports.py": ({"ctypes.CDLL", "mido"}, "MIDI ports"),
-    "osc.py": ({"pythonosc", "socket"}, "OSC"),
-    "pads/hid.py": ({"ctypes.CDLL", "hid"}, "a pad"),
-    "usbbus.py": ({"libusb_package", "usb"}, "a wired pad plugged in"),
 }
 
 # the device classes in the engine, by kind

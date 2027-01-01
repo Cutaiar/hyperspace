@@ -167,7 +167,7 @@ def _hub(*said: tuple[str, str]) -> sources.Hub:
 
 def test_a_unit_has_its_role_at_any_computer_and_a_second_one_its_own_seat():
     hub = _hub(("midi:Akai APC40", "studio"), ("midi:nanoKONTROL", "studio"), ("midi:Akai APC40", ""))
-    d = detected.Detector(usb=None, start=False)
+    d = detected.Detector()
     d.take(detected.midi_scan(hub, lambda: ["nanokontrol"])())
     assert {e["role"]: e["port"] for e in d.entries} == {
         "apc40": "Akai APC40", "apc40-2": "Akai APC40@studio", "nanokontrol": "nanoKONTROL@studio"}
@@ -175,7 +175,7 @@ def test_a_unit_has_its_role_at_any_computer_and_a_second_one_its_own_seat():
 
 def test_a_kinect_is_found_at_its_own_computer():
     hub = _hub(("kinect:0", "studio"), ("kinect:0", ""), ("kinect2:77", "studio"))
-    d = detected.Detector(usb=None, start=False)
+    d = detected.Detector()
     d.take(detected.kinect_scan(hub)())
     at = {e["role"]: e for e in d.entries}
     assert [at[r].get("at", "") for r in ("kinect-360", "kinect-360-2", "kinect-one")] == ["", "studio", "studio"]

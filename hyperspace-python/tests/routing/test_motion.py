@@ -7,6 +7,7 @@ import math
 
 import pytest
 from support.analyzer import feed
+from support.presses import deliver
 
 import hyperspace.gamepad as gp
 from hyperspace import motion
@@ -234,12 +235,12 @@ def test_a_stick_let_go_glides_home_through_its_route(rig):
     p = rig.reg["instances.1.amplitude"]
     p.set_norm(0.2)
     pad.frame(axes=[1.0, 0, 0, 0, -1, -1])
-    r.pad(pad)
+    deliver(r, pad)
     r.modulate(DT)
     rig.reg.apply()
     assert p.eff_norm == pytest.approx(0.7)          # attack 0: there at once
     pad.frame()                                      # let go: the spring snaps it to 0
-    r.pad(pad)
+    deliver(r, pad)
     r.modulate(DT)
     rig.reg.apply()
     assert p.eff_norm == pytest.approx(0.2 + pole(0.5, 0.0, DT, 0.4))   # still most of the way out

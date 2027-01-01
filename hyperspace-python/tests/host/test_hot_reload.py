@@ -255,7 +255,8 @@ def test_every_package_module_but_the_cold_core_is_watched():
             "segment", "stylework", "stylenet", "styleweights", "bodytrack", "peopletrack", "hwload", "media.record",
             "hot_slots",
             "imgui_gl", "cli", "probe", "probe_sample", "browser", "browser.bridge", "panelmain", "controlwindow", "glguard", "macapp",
-            "midisource", "apc40wire", "kinectsource", "kinectwire", "kinect2wire", "audiosource", "sourceprogram"}
+            "midisource", "apc40wire", "kinectsource", "kinectwire", "kinect2wire", "audiosource", "sourceprogram",
+            "oscsource", "leapsource", "hands.leapwire", "padsource", "padwire", "pads.hid", "usbbus"}
     names = {n for n in names if n != "dkit.dev" and not n.startswith("dkit.dev.")}
     assert names - cold == set(MODULES), sorted((names - cold) ^ set(MODULES))
 

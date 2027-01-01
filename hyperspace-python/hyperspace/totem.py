@@ -52,7 +52,7 @@ for the turn alone).
 **The turn is integrated per report**, not here: each report's rate,
 less a soft dead band (`gesture.TURN_DEADBAND_DPS`; a still Joy-Con reads
 up to ~2 deg/s), times its own time — summed on the hid reader's thread
-(`hid.Turn`), else by `gesture.Motion.step` — into an angle the totem
+(`pads.tape.Turn`), else by `gesture.Motion.step` — into an angle the totem
 takes each frame (`Motion.take_turn`). A report that stalls adds no turn,
 two reports between frames both count, a slow frame loses none.
 

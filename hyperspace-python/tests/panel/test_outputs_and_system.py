@@ -231,7 +231,7 @@ def test_system_draws_a_tile_per_device_its_state_as_a_word(rig, monkeypatch, tm
     midi = NS(on=False, name="", error="", last="", profile=None, bindings=[],
               close=lambda: None)
     rig.panel.devices = devices.DeviceRegistry(devices=[
-        devices.PadDevice("pad", io=NS(on=False, usb_pad=None, close=lambda: None)),
+        devices.PadDevice("pad", io=NS(on=False, close=lambda: None)),
         devices.MidiDevice("apc40", io=midi),
         devices.OffDevice("leap", "hands"),
         devices.BridgeDevice("bridge", io=bridge, audio=None)])

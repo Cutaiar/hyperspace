@@ -649,10 +649,8 @@ class PadDevice(Base):
     sticks' steering job its alone; each later pad publishes under its
     role (``pad@p2:S``, ``axis@p2:LX``) and starts with no rows. Each
     reads its own controller (`gamepad.Pad.attach` on the registry's
-    shared `Context.pads`): the next free GLFW joystick in list order, or
-    the entry's ``joystick = n``; the one libusb reader is lent, not
-    owned (`gamepad.Claims.lend`): to the pad holding it while it has no
-    GLFW joystick, else to the first ``usb = true`` pad with none. A
+    shared `Context.pads`): the next free one in list order
+    (`padlink.PadHub`), or GLFW's ``joystick = n``. A
     second pad also arms a Learn by its role (`wants_for`).
 
     **Any controller, any role.** The entry's ``controller =``
@@ -723,7 +721,8 @@ class PadDevice(Base):
 
     def open(self) -> None:
         from .gamepad import Claims, Pad
-        self.io = Pad(usb=bool(self.entry.get("usb", True)))
+        from .padlink import PadHub
+        self.io = Pad(usb=bool(self.entry.get("usb", True)), at=str(self.entry.get("at", "")))
         # which controllers it may take, the hid road, a tape
         tape = self.entry.get("tape")
         self.io.hid = bool(self.entry.get("hid", True))
@@ -732,6 +731,8 @@ class PadDevice(Base):
         claims = getattr(self.ctx, "pads", None)
         if claims is None:
             claims = self.ctx.pads = Claims()
+        if claims.hub is None:
+            claims.hub = PadHub(self.ctx.sources)
         if hasattr(self.io, "attach"):
             self.io.attach(claims, self.role, self.joystick)
         self.io.open()
@@ -747,16 +748,13 @@ class PadDevice(Base):
     def last(self) -> str:
         """Where the pad reads from — ``glfw 1`` (the GLFW joystick index,
         so two pads are told apart) or ``usb: <name>`` — and,
-        while lost, why: a pinned index waited for, the USB reader's note,
-        or that another pad owns the USB reader."""
+        while lost, why: a pinned index waited for, or the program's note."""
         io = self.io
         if io is None:
             return ""
-        own = getattr(io, "usb_note", "") or ""
+        reader = getattr(io, "hid_pad", None)
         if io.on:
-            usb = getattr(io, "usb_pad", None)
-            name = getattr(usb, "name", "") if io.source == "usb" else ""
-            jid = getattr(io, "jid", None) if io.source == "glfw" else None
+            name, key = getattr(reader, "name", ""), getattr(reader, "key", "")
             if io.source in ("hid", "tape"):
                 # which pad, how it is linked, its battery
                 model = getattr(getattr(io, "model", None), "name", "") or "pad"
@@ -766,17 +764,15 @@ class PadDevice(Base):
                 if isinstance(bat, int) and bat >= 0:
                     head += f"  ·  battery {min(100, bat * 10)} %"
             else:
-                head = (f"{io.source}: {name}" if name else
-                        f"{io.source} {jid}" if jid is not None else str(io.source))
-            return f"{head}  ·  {own}" if own else head
+                head = " ".join(w for w in (str(io.source), key) if w) + (f": {name}" if name else "")
+            return head
         pin = getattr(io, "joystick", None)
         why = [f"waiting for joystick {pin}"] if pin is not None else []
         spec = getattr(io, "controller", "any") or "any"
         if spec != "any":
             why.append(f"waiting for {spec}")
         hub = getattr(getattr(io, "claims", None), "hub", None)
-        why += [n for n in (getattr(getattr(io, "usb_pad", None), "note", "") or "", own,
-                            getattr(io, "tape_note", "") or "",
+        why += [n for n in (getattr(io, "tape_note", "") or "",
                             getattr(hub, "note", "") or "") if n]
         return "  ·  ".join(why)
 
@@ -919,6 +915,7 @@ class PadDevice(Base):
         # the buttons the totem holds while it reads this pad learn nothing
         # either (as their rows do not fire: `act`'s skip) — asked only
         # while a learn is armed
+        learn = self.door(learn)
         skip = (self._totem_skip(self.reg if self.reg is not None
                                  else getattr(learn, "reg", None), self.io)
                 if getattr(learn, "learning", None) is not None else frozenset())
@@ -954,6 +951,8 @@ class PadDevice(Base):
         quiet = self.quiet_stick(model, reg, router)
         if quiet:
             skip = {**skip, "quiet": quiet}
+        hand = self.hand.on(self._deck_of(router, reg))
+        skip = {**skip, "hand": hand}
         if q:
             router.pad(io, buttons=not self._taken, role=q, **skip)
         else:
@@ -969,11 +968,18 @@ class PadDevice(Base):
                 got = getattr(reg, "get", None)
                 chosen = getattr(got("world.sticks_target") if callable(got) else None,
                                  "value", None)
-                gamepad.steer(io, router, reg, self.__dict__.get("_dt", 0.0),
+                gamepad.steer(io, router, reg, hand, self.__dict__.get("_dt", 0.0),
                               routed={*(set(routed) - quiet), *self._no_steering_job(model, reg)},
                               scheme=axis,
                               target=chosen if isinstance(chosen, str) and chosen
                               else gamepad.TARGET)
+
+    def _deck_of(self, router, reg):
+        """Where its writes land: the deck it is on (None: the surface's own), else what `router` has."""
+        if self.deck is not None or self.reg is not None:
+            return self.deck
+        from .surface.controller import Bare
+        return Bare(reg, getattr(router, "table", None))
 
     def steers(self, router) -> bool:
         """Is the steering job this pad's: the first pad listed on the deck it is on?
@@ -2639,10 +2645,7 @@ class DeviceRegistry:
             self._close(d)
         pads = getattr(self.ctx, "pads", None)
         if pads is not None:
-            pads.close()                    # the hid hub's scan thread, joined
-        store = self.__dict__.get("store")
-        if store is not None:
-            store.close()
+            pads.close()
 
     # ---- the frame ----
 
