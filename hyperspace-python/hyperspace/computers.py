@@ -207,7 +207,8 @@ class Computers:
         here: dict[str, list[str]] = {}
         for link in list(links):
             if link.open and link.machine:
-                here.setdefault(link.machine, []).append(WORDS.get(link.name.partition(":")[0], link.unit))
+                bus = link.name.partition(":")[0]
+                here.setdefault(link.machine, []).append(WORDS.get(bus) or link.unit)
         return {"name": name(), "host": host(), "code": self.code, "left": max(0, round(self.until - self.clock())) if self.code else 0,
                 "error": self.error,
                 "paired": [{"key": c.key, "name": c.name, "sources": here.get(c.name, [])} for c in self.cards]}
