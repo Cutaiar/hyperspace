@@ -132,7 +132,7 @@ from types import SimpleNamespace
 
 from imgui_bundle import imgui
 
-from . import motion, ui, ui_client, ui_feel, ui_loadable
+from . import motion, ui, ui_client, ui_feel, ui_fields, ui_kit, ui_loadable
 from .graphmodel import RowRef
 from .learnspec import (
     CANCEL,
@@ -2157,6 +2157,38 @@ def listening(panel) -> None:
 
 
 def _listen_row(panel, r: dict, choices: list) -> None:
+    """A tag's row: its depth at the left, its param, what it listens to and
+    what that matched beside it."""
+    if not ui_kit.ready():
+        _listen_words(panel, r, choices, lambda: _listen_depth(panel, r, panel._raw_slider(
+            "depth", r["depth"], -DEPTH_MOD, DEPTH_MOD, "%+.2f", _depth_tip(r), DEPTH_W)))
+        return
+    at = imgui.get_cursor_screen_pos()
+    beside = ui_fields.raw_knob_size()[0] + imgui.get_style().item_spacing.x
+    _listen_depth(panel, r, ui_fields.raw_knob(
+        panel, ui_kit.begin(panel), "depth", r["depth"], -DEPTH_MOD, DEPTH_MOD, "%+.2f",
+        _depth_tip(r) + "\ndouble-click for the full throw", at.x, at.y, home=DEPTH_MOD))
+    imgui.set_cursor_screen_pos(imgui.ImVec2(at.x, at.y))
+    imgui.indent(beside)                # (a group would shift `ui.flush_right` by its own start)
+    _listen_words(panel, r, choices)    # three lines, taller than the knob
+    imgui.unindent(beside)
+
+
+def _depth_tip(r: dict) -> str:
+    return "Depth, signed" + DEPTH_TIP.get(r["op"], DEPTH_TIP["push"]) + "\nctrl-click to type"
+
+
+def _listen_depth(panel, r: dict, wrote: tuple[bool, float]) -> None:
+    """Write the depth control's `(changed, value)` to the tag of row `r`."""
+    changed, v = wrote
+    if changed:
+        pid = r["param"]
+        drag(panel, f"listen.{pid}", Command("listen", pid, {"depth": v}), f"depth {pid}")
+
+
+def _listen_words(panel, r: dict, choices: list, depth=None) -> None:
+    """The row's three lines: the param with Pin and ×, what it listens to
+    (`depth` draws beside it), what that matched."""
     pid, sp = r["param"], imgui.get_style().item_spacing.x
     chips = ui.chip_w("Pin", "×") + sp
     name = r["label"] if r["exists"] else f"{pid} (no such param)"
@@ -2184,12 +2216,9 @@ def _listen_row(panel, r: dict, choices: list) -> None:
             if sel and to != r["to"]:
                 listen(panel, pid, to)
         imgui.end_combo()
-    imgui.same_line()
-    changed, v = panel._raw_slider("depth", r["depth"], -DEPTH_MOD, DEPTH_MOD, "%+.2f",
-                                   "Depth, signed" + DEPTH_TIP.get(r["op"], DEPTH_TIP["push"])
-                                   + "\nctrl-click to type", DEPTH_W)
-    if changed:
-        drag(panel, f"listen.{pid}", Command("listen", pid, {"depth": v}), f"depth {pid}")
+    if depth is not None:
+        imgui.same_line()
+        depth()
     said = LISTEN_STATE.get(r["state"]) or r["source_words"]
     imgui.text_disabled(ui.fit_text(f"→ {said}", imgui.get_content_region_avail().x))
 
