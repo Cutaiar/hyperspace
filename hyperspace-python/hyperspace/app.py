@@ -1691,7 +1691,7 @@ class Mouse:
             # up, a drag down about its right, composed onto its orientation
             dx, dy = (x - drag["x"]) * TURN_PER_PX, (y - drag["y"]) * TURN_PER_PX
             if dx or dy:
-                was = [float(p.base) for p in turn]
+                was = [float(p.base or 0.0) for p in turn]
                 now = worlds.turned_vector(was, (dy, dx, 0.0))
                 hand.nudge(*zip(turn, (b - a for a, b in zip(was, now, strict=True)), strict=True))
             drag.update(x=x, y=y)

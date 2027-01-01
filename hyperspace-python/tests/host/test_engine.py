@@ -5,6 +5,7 @@ nothing behind, and a crashed engine's lock does not stop the next start."""
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
@@ -165,13 +166,19 @@ def test_kill_usr1_dumps_an_engine_into_its_stall_log_each_dump_whole(rig):
     hs, base, home = rig
     pid = _started(hs("engine", "start", "--no-window", "--wait", str(UP_S), timeout=UP_S + 10), base)
     log = home / "stall.log"
+
+    def whole() -> int:
+        """The dumps with the engine's own thread, the last of one: its first frame is a module's."""
+        return len(re.findall(r" in <module>\n(?!  File)", log.read_text() + "\n"))
     for n in (1, 2):                                  # the second while the engine moves the first
-        os.kill(pid, signal.SIGUSR1)
         end = time.monotonic() + ASK_S
-        while time.monotonic() < end and log.read_text().count("Current thread") < n:
-            time.sleep(0.05)
+        while time.monotonic() < end and whole() < n:
+            # (CPython cuts a dump short where a thread ends under it, as some do at the launch: asked again)
+            os.kill(pid, signal.SIGUSR1)
+            with contextlib.suppress(AssertionError):
+                _within(lambda n=n: whole() >= n, 1.0)
     text = log.read_text()
-    assert text.count("Current thread") == 2 and daemon.alive(pid), text[-2000:]
+    assert whole() >= 2 and daemon.alive(pid), text[-2000:]
     # every line one faulthandler writes in a dump (a thread caught in a
     # collection has "  Garbage-collecting" over its frames)
     assert all(ln.startswith(("Current thread", "Thread 0x", "  File ", "  <", "<"))
