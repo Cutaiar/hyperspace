@@ -23,7 +23,17 @@ from support.ui_shell import (
 from support.wire import heard, settled
 from ui_driver import Driver
 
-from hyperspace import graphmodel, tapers, ui, ui_client, ui_kit, ui_pattern, ui_routing
+from hyperspace import (
+    graphmodel,
+    tapers,
+    ui,
+    ui_client,
+    ui_fields,
+    ui_kit,
+    ui_macro,
+    ui_pattern,
+    ui_routing,
+)
 from hyperspace.bands import CEIL
 from hyperspace.field import NAMES
 from hyperspace.params import Kind
@@ -110,9 +120,8 @@ def _faces_input(tmp_path, monkeypatch):
 def _macro(tmp_path, monkeypatch):
     """A macro scales a route as its depth subscriber, so the row's scale combo offers every
     other continuous param (an analyzer's gain among them) and no macro, and the row shows the macro as a
-    read-only chip. The macros are still targets like any other, and draw in a strip over the
-    rows as the panel's own sliders: a hand that positions one shows as the usual
-    `base -> effective` readout and a ghost."""
+    read-only chip. The macros are still targets like any other: on its own panel the knob a
+    hand positions reads the effective value and draws a ghost."""
     with build_rig(tmp_path) as r:
         panel, reg = r.panel, r.reg
         client = ui_client.of(panel)
@@ -136,26 +145,24 @@ def _macro(tmp_path, monkeypatch):
         assert row["scaled"] == ["macro.2"]
         router.feed("hand", [0.6])
         router.labels["hand"] = ["R height"]
-        fmts: list[str] = []
-        real = imgui.slider_float
-        # what the slider shows: imgui reads the readout as a printf format,
-        # so the panel hands it "%%" for each "%" it is to print
-        monkeypatch.setattr(imgui, "slider_float",
-                            lambda label, v, lo, hi, fmt="%.3f", *a: (
-                                fmts.append(fmt.replace("%%", "%")),
-                                real(label, v, lo, hi, fmt, *a))[1])
+        shown_as: list[str] = []
+        real = ui_fields.readout
+        monkeypatch.setattr(ui_fields, "readout",
+                            lambda words, value: (shown_as.append(value), real(words, value))[1])
+        # the macro's panel, where its knob is
+        monkeypatch.setattr(ui_routing, "page", lambda p, dt: ui_macro.draw(p, "macro.2"))
         frame(panel, "routing")
-        assert panel.ghosts == 0 and "100 %" in fmts and "100 % → 60 %" not in fmts
+        assert panel.ghosts == 0 and "100 %" in shown_as and "→ 60 %" not in shown_as
         router.modulate()
         reg.apply()
         ui_client.frame(panel)  # the engine's change reaches the panel's reads at its next frame
         macro = reg["macro.2"]
         shown = panel._eff_text(heard(client, lambda: panel._view(macro.id)))
         assert macro.modulated and macro.text() == "100 %" and shown == "60 %"
-        fmts.clear()
+        shown_as.clear()
         frame(panel)
-        assert "100 % → 60 %" in fmts                  # the strip's slider, under a performer
-        assert panel.ghosts == 1                       # its ghost bar (no route row here) …
+        assert "→ 60 %" in shown_as                        # the knob, under a performer
+        assert panel.ghosts == 1                       # its ghost (no route row here) …
         rows(panel)
         assert panel.ghosts == 1                       # … and the row's live hairline, on GRAPH
         router.feed("hand", None)

@@ -358,7 +358,7 @@ def test_each_later_section_draws_in_the_pane_and_nothing_passes_its_edge(
 
 
 STAGE3_IDS = {
-    "routing": "macro.1",
+    "routing": "rows",
     "hands": "hands.mirror",
     "system": "ui.cheatsheet",
 }

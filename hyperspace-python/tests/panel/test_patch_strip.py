@@ -16,6 +16,7 @@ from support.wire import heard
 
 from hyperspace import loadable, ui, ui_client, ui_graph, ui_loadable
 from hyperspace.library import LOADABLE, PATCHES
+from hyperspace.surface import Command
 
 ACID_WASH = Path(__file__).resolve().parents[1] / "fixtures" / "patches" / "acid-wash.json"
 STRIP = f"strip.{LOADABLE}"
@@ -119,19 +120,9 @@ def test_edits_change_the_live_table_and_write_no_patch_file(tmp_path, monkeypat
         frame(panel)
         assert "desk layer: patch" in texts                       # the head names the layer
         assert not lib.is_dirty(LOADABLE)
-        # an edit on the page: a subscriber's `to` dragged
-        real = imgui.slider_float
-        hit = []
-
-        def drag(label, v, lo, hi, fmt="%.3f", *a):
-            if label == "##to" and not hit:
-                hit.append(label)
-                real(label, v, lo, hi, fmt, *a)
-                return True, 0.9
-            return real(label, v, lo, hi, fmt, *a)
-        monkeypatch.setattr(imgui, "slider_float", drag)
-        frame(panel)
-        frame(panel)                                              # the drag's write lands
+        # an edit from the panel: a subscriber's `at full` knob turned
+        ui_client.of(panel).send(Command("set", "macro.1.s1.hi", {"value": 0.9}))
+        frame(panel)                                              # the knob's write lands
         assert table.macros["macro.1"].subs[0].hi == pytest.approx(0.9)
         assert lib.is_dirty(LOADABLE)
         frame(panel)

@@ -105,22 +105,6 @@ def _kit_slider(rig, monkeypatch):
     assert plain > 0 and fine == pytest.approx(plain * ui.FINE, rel=0.1)
 
 
-def _macro_subscriber(rig, monkeypatch):
-    with build_rig(rig) as r:
-        imgui.get_io().display_size = imgui.ImVec2(1600, 1200)
-        table = r.router.table
-        table.set_macros({"macro.1": {"subs": [{"base": "shape.1.depth4", "from": 0.2, "to": 0.8}]}},
-                         r.reg)
-        d = Driver(step=lambda: page_frame(r.panel, "routing"))
-        d.record(monkeypatch.setattr)
-        d.run(d.wait(2))
-        s = table.macros["macro.1"].subs[0]
-        fine, plain = fine_and_plain(d, "from", lambda: s.lo, lambda: setattr(s, "lo", 0.2), 6)
-        assert plain > 0.05 and fine == pytest.approx(plain * ui.FINE, rel=0.1)
-        fine, plain = fine_and_plain(d, "to", lambda: s.hi, lambda: setattr(s, "hi", 0.5), 6)
-        assert plain > 0.05 and fine == pytest.approx(plain * ui.FINE, rel=0.1)
-
-
 def _route_depth_and_rest(rig, monkeypatch):
     _, d, b = rig
     fine, plain = fine_and_plain(d, "depth", lambda: b.value, lambda: setattr(b, "value", 0.2),
@@ -150,7 +134,6 @@ TENTH = {
     "float_slider": ("copies", _float_slider),
     "tapered_fader": ("shape", _tapered_fader),
     "kit_slider": ("pane", _kit_slider),
-    "macro_subscriber": ("bare", _macro_subscriber),
     "route_depth_and_rest": ("route", _route_depth_and_rest),
     "log_feel": ("route", _log_feel),
 }

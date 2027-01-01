@@ -3756,9 +3756,9 @@ class Edit:
 
     def subscribe(self, mid: str, kind: str, pid: str) -> Sub:
         """A macro's cable: into `pid`'s base (a base subscriber from where
-        the param sits to its fader's end, `routing.base_sub` — ROUTING's
-        "+ base") or onto the depth of the route landing on `pid` (a depth
-        subscriber over 0…1 — ROUTING's "+ depth")."""
+        the param sits to its fader's end, `routing.base_sub`, as the
+        macro panel's add) or onto the depth of the route landing on `pid` (a depth
+        subscriber over 0…1 — as its route add)."""
         if kind == BASE:
             s = base_sub(self._param(pid))
         else:
@@ -4005,7 +4005,7 @@ class Edit:
 
     def show_macro(self, mid: str):
         """An idle macro picked on the canvas: it gets a label ("macro 3"),
-        so ROUTING's macro strip and the canvas both name it as in use."""
+        so the canvas both name it as in use."""
         if not is_macro(mid) or mid not in self.reg:
             return Refusal(NO_PARAM.format(pid=mid))
         m = self.table.macros.setdefault(mid, Macro())

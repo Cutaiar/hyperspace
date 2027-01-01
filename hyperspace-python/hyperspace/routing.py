@@ -1499,7 +1499,7 @@ def base_sub(p) -> Sub:
     `to` the top of its fader — or its bottom when it already sits at the
     top — so the knob has a throw from the day it lands: at 0 the scene as
     designed, at 1 the fader's end. The ends stay the performer's to
-    edit on ROUTING's subscriber line."""
+    edit on the macro's panel."""
     at = float(p.norm)
     return Sub(base=p.id, lo=at, hi=1.0 if at < 1.0 else 0.0)
 

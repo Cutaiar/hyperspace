@@ -11,7 +11,16 @@ from support.paired_axes import rig as pad_rig  # noqa: F401
 from support.ui_shell import answered, deck_of, frame, landed, rig  # noqa: F401
 from support.wire import heard
 
-from hyperspace import devices, graphmodel, graphview, routing, ui_client, ui_graph, ui_routing
+from hyperspace import (
+    devices,
+    graphmodel,
+    graphview,
+    routing,
+    ui_client,
+    ui_graph,
+    ui_macro,
+    ui_routing,
+)
 from hyperspace.learn import TAKE_OVER, Learn
 from hyperspace.motion import DEFAULT_ROUTE_FEEL
 from hyperspace.routing import Binding, Bindings, Router
@@ -102,14 +111,16 @@ def test_each_routing_edit_is_one_undo_step(rig, tmp_path, monkeypatch):  # noqa
     def click(what):
         """One frame of the page with the first × of `what` pressed."""
         go = [what]
-        row, sub, cell, chip = (ui_routing._row, ui_routing._sub, ui_routing._control_cell,
+        row, sub, cell, chip = (ui_routing._row, ui_macro._sub, ui_routing._control_cell,
                                 ui.chip)
         in_desk = []
         with monkeypatch.context() as m:
             m.setattr(ui_routing, "_row", lambda *a: bool(
                 row(*a) or (go == ["route"] and a[1] == graphmodel.row_key(victim)
                                      and not go.clear())))
-            m.setattr(ui_routing, "_sub", lambda *a: bool(
+            if what == "sub":                # a subscriber's × is on its macro's panel
+                m.setattr(ui_routing, "page", lambda p, dt: ui_macro.draw(p, "macro.1"))
+            m.setattr(ui_macro, "_sub", lambda *a: bool(
                 sub(*a) or (go == ["sub"] and not go.clear())))
             m.setattr(ui_routing, "_control_cell",
                       lambda *a, **k: (in_desk.append(1), cell(*a, **k))[1])

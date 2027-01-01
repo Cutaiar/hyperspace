@@ -11,8 +11,7 @@ there: a route's row below is drawn by GRAPH's side pane, a modifier's
 block by `modifier_block`; their functions live here), the filter beside it; then,
 in one scrolling child, the **desk** (the patch layer: one line per row — the
 control in Akai's words, its target, its op, × — and one dimmed line per
-patch-layer control the loadable patch leaves dark), the **macros** (each knob
-with its label and its base / depth subscribers) and the **meta controller**
+patch-layer control the loadable patch leaves dark) and the **meta controller**
 (the invariant and global-layer MIDI rows, read-only: meta.desk's,
 never learned or edited here).
 
@@ -56,20 +55,6 @@ effective norm, so a route can be read working; on a client's lane no
 client feeds now (the routing read's ``stale``: it stopped sending, or
 went) the fill is dim and "stale" follows it, the value held. Edits land on the table
 at once (the router reads it every frame) — nothing here is copied.
-
-The macros (`macro.1–8`): each knob is the panel's
-ordinary compact slider, so a performer can own one (right-click: Learn,
-Route a lane here…) and its readout shows `base → effective` while it
-does, beside its label (editable) and its subscribers. A macro does
-nothing of its own; it acts through them: a **base** subscriber sets a
-param's base to from + m · (to − from) along its fader whenever the
-macro's base moves — a patch param's only, which is all its picker
-offers (`base_targets`: a loadable patch never moves a meta controller base); a **depth** subscriber runs a route at depth ×
-(from + m · (to − from)), one frame behind whatever moves the macro. A
-param two macros base-subscribe is marked on both lines — the last write
-wins. Each edit of a macro is a table verb (``label_macro``, ``add_sub``,
-``edit_sub``, ``remove_sub``), one undo step, through the table's macro
-doors, which re-land the base subscribers.
 
 One performer per target: the table's referee (`routing.Owned`) refuses
 a row on a target another enabled row performs, and the refusal is a
@@ -166,12 +151,7 @@ STALE = "stale"          # after the live bar: the client feeding this lane stop
 STALE_TIP = "The client feeding this lane has stopped sending or gone: the lane holds its last value"
 AUTO = "auto"            # the chip that gives a push row its source's rest back
 GATE_W = 62.0            # the pinch-gate combo on line 2
-MACRO_LABEL_W = 22.0     # a knob's number beside it; the section says "macros"
-MACRO_NAME_W = 96.0      # a macro's editable label
-MACRO_SLIDER_MIN = 60.0  # the knob's slider beside the chips, or the chips under it
-SUB_W = 58.0             # a subscriber's from / to fields
 CONTROL_W = 56.0         # the desk and meta controller lines' control column: a glyph
-INDENT = 18.0            # a subscriber line under its macro
 PROMPT = "replace##routing"   # the Replace / Keep modal's popup id
 PROMPT_W = 360.0
 FIND_W = 120.0           # the filter field on the pointer line
@@ -187,7 +167,6 @@ SPRING_W = 96.0          # a spring's loadable patch combo before them, at most
 FEEL_PLOT_H = 44.0       # the feel's live plot, the line under them, the row's width
 SMOOTH_PLOT_H = 56.0     # a smooth modifier's, under its params in GRAPH's side pane
 NO_MATCH = "no row matches"
-BASE_FIRST = "shape.1.bright"  # the param a new base subscriber starts on, where the patch has it
 LABEL_LINGER = 1.0       # s without a keystroke that ends a macro label's typing, one step
 
 
@@ -390,32 +369,15 @@ def control_hay(panel, line: dict, mapped: bool = True) -> tuple[str, ...]:
     return (*hay, line["target"], _label(panel, line["target"])) if mapped else hay
 
 
-def macro_hay(panel, mid: str) -> tuple[str, ...]:
-    """What a macro says: its id, its label, and each subscriber's param
-    (and its label) or route (as the subscriber's combo names it)."""
-    read = table_read(panel)
-    m = read["macros"].get(mid) or {"label": "", "subs": []}
-    hay = [mid, m["label"]]
-    for s in m["subs"]:
-        if s["route"] is not None:
-            hay += list(s["route"])
-            hay += [r["words"] for r in read["routes"]
-                    if [r["source"], r["target"]] == list(s["route"])]
-        else:
-            hay += [s["base"], _label(panel, s["base"])]
-    return tuple(hay)
-
-
 def found(panel) -> tuple[int, int]:
     """(lines the filter leaves, lines there are) over the whole page: the
-    desk's rows and its dark controls, the macros, the meta controller's rows,
+    desk's rows and its dark controls, the meta controller's rows,
     the sinks, the listening tags and the named inputs (the routes and the
     modifiers are GRAPH's)."""
     text, lines = _state(panel)["find"], desk_lines(panel)
     read = table_read(panel)
     hays = [control_hay(panel, ln) for ln in lines["desk"]]
     hays += [control_hay(panel, ln, mapped=False) for ln in lines["dark"]]
-    hays += [macro_hay(panel, mid) for mid in read["macros"]]
     hays += [control_hay(panel, ln) for ln in (*lines["invariant"], *lines["global"])]
     hays += [sink_hay(panel, s) for s in read["sinks"]]
     hays += [listen_hay(panel, r) for r in read["listens"]]
@@ -1626,152 +1588,13 @@ def desk(panel) -> None:
         imgui.text_disabled("an empty desk — every patch control is dark")
 
 
-# ---- the macros ----
+# ---- the macros' pickers (`ui_macro`) ----
 
 def base_targets(panel) -> list[dict]:
     """What a base subscriber may set: a persisted, non-alias
     **performance** param — never a meta controller one, which a loadable patch never
     moves (`routing.base_refusal`) — and not a macro (the ``base`` rule)."""
     return offered(panel, "base")
-
-
-def _route_combo(panel, s: dict, width: float) -> tuple[str, str] | None:
-    """The route a depth subscriber scales, over the table's performer rows:
-    the (source, target) picked, or None."""
-    routes = table_read(panel)["routes"]
-
-    def name(r: dict) -> str:
-        return f"{r['words']} → {r['target']}"
-    key = list(s["route"])
-    cur = next((r for r in routes if [r["source"], r["target"]] == key), None)
-    shown = name(cur) if cur is not None else f"{key[0]} → {key[1]} (no route)"
-    imgui.set_next_item_width(width)
-    picked = None
-    if imgui.begin_combo("##route", shown):
-        for i, r in enumerate(routes):
-            sel, _ = imgui.selectable(f"{name(r)}##r{i}", r is cur)
-            if sel:
-                picked = (r["source"], r["target"])
-        imgui.end_combo()
-    return picked
-
-
-def _sub(panel, mid: str, s: dict, shared: dict[str, list[str]],
-         j: int = 0) -> bool:
-    """One subscriber line, subscriber `j` of macro `mid` as the routing read
-    has it; True when it asked to be removed. An edit is ``edit_sub``, a
-    from / to drag one undo step."""
-    sp = imgui.get_style().item_spacing.x
-    imgui.dummy(imgui.ImVec2(INDENT, 0))
-    imgui.same_line()
-    base = s["base"]
-    others = [m for m in shared.get(base, []) if m != mid] if base is not None else []
-    mark = "shared" if others else ""
-    right = 2 * SUB_W + ui.chip_w("×") + 3 * sp + (imgui.calc_text_size(mark).x + sp
-                                                  if mark else 0.0)
-    kind = "depth" if s["route"] is not None else "base"
-    imgui.text_disabled(f"{kind:<5}")
-    imgui.same_line()
-    label = f"subscriber of {mid}"
-    if s["route"] is not None:
-        route = _route_combo(panel, s, -right)
-        if route is not None:
-            edit(panel, Command("edit_sub", mid, {"at": j, "route": list(route)}), label=label)
-        lo, hi, fmt = -DEPTH_MOD, DEPTH_MOD, "%+.2f"
-        tip = "× the route's depth at the macro's 0 / 1 — a range may cross zero"
-    else:
-        picked = _param_combo(panel, "##base", base, -right, lambda: base_targets(panel))
-        if picked:
-            edit(panel, Command("edit_sub", mid, {"at": j, "base": picked}), label=label)
-        lo, hi, fmt = 0.0, 1.0, "%.2f"
-        tip = "the param's fader position at the macro's 0 / 1 — from > to runs the other way"
-    imgui.same_line()
-    for end, now, cell in (("from", s["lo"], "lo"), ("to", s["hi"], "hi")):
-        changed, v = panel._raw_slider(end, now, lo, hi, f"{end} " + fmt, tip, SUB_W, num=False)
-        if changed:
-            drag(panel, f"sub.{mid}.{j}.{cell}", Command("edit_sub", mid, {"at": j, cell: v}),
-                 label)
-        if end == "from":
-            imgui.same_line()
-    if mark:
-        imgui.same_line()
-        imgui.text_colored(ui.WARN, mark)
-        if imgui.is_item_hovered():
-            ui.tooltip(f"{base} is set by {', '.join(others)} too — "
-                              "the last write wins")
-    ui.flush_right(ui.chip_w("×"))
-    imgui.push_style_color(imgui.Col_.text, ui.DIM)
-    kill = ui.chip("×")
-    imgui.pop_style_color()
-    if imgui.is_item_hovered():
-        ui.tooltip("Remove this subscriber")
-    return kill
-
-
-def macros(panel) -> None:
-    """The eight macro knobs, each the panel's compact slider — so Learn,
-    "Route a lane here…" and the `base → effective` readout under a
-    performer come for free — with its label and its subscribers."""
-    read = table_read(panel)
-    ms = list(read["macros"])
-    if not ms:
-        return
-    ui._micro("macros")
-    if imgui.is_item_hovered():
-        ui.tooltip("Knobs that do nothing on their own: a base subscriber sets a "
-                          "param as the knob turns, a depth subscriber scales a route")
-    shared = read["shared"]
-    sp = imgui.get_style().item_spacing.x
-    routes = read["routes"]
-    drawn = 0
-    for k, mid in enumerate(ms):                 # a macro that matches is drawn whole
-        if not _shown(panel, ("macro", mid), macro_hay, mid):
-            continue
-        drawn += 1
-        imgui.push_id(f"macro{k}")
-        m = read["macros"][mid]
-        panel._label_cell(str(k + 1), width=MACRO_LABEL_W)
-        imgui.set_next_item_width(MACRO_NAME_W)
-        changed, text = ui.input_text_with_hint("##label", "label", m["label"])
-        if changed:                     # a burst of typing: one step
-            drag(panel, f"label.{mid}", Command("label_macro", mid, {"label": text}),
-                 f"label {mid}", linger=LABEL_LINGER)
-        imgui.same_line()
-        # in a narrow pane the chips go on a row of their own
-        chips = ui.chip_w("+ base", "+ depth") + sp
-        roomy = imgui.get_content_region_avail().x - chips >= MACRO_SLIDER_MIN
-        panel._slider(mid, -chips if roomy else -1)
-        if roomy:
-            imgui.same_line()
-        if ui.chip("+ base"):           # from where the param sits to its fader's end
-            base = BASE_FIRST if _label(panel, BASE_FIRST) else base_targets(panel)[0]["id"]
-            edit(panel, Command("add_sub", mid, {"base": base}),
-                 label=f"base subscriber of {mid}")
-        if imgui.is_item_hovered():
-            ui.tooltip("A param whose base this knob sets")
-        imgui.same_line()
-        imgui.begin_disabled(not routes)
-        if ui.chip("+ depth"):
-            r = routes[0]
-            edit(panel, Command("add_sub", mid, {"route": [r["source"], r["target"]], "lo": 0.0,
-                                                 "hi": 1.0}),
-                 label=f"depth subscriber of {mid}")
-        imgui.end_disabled()
-        if imgui.is_item_hovered(imgui.HoveredFlags_.allow_when_disabled):
-            ui.tooltip("A route whose depth this knob scales" if routes
-                              else "no routes to scale")
-        dead = None
-        for j, s in enumerate(m["subs"]):
-            imgui.push_id(j)
-            if _sub(panel, mid, s, shared, j):
-                dead = j
-            imgui.pop_id()
-        if dead is not None:
-            edit(panel, Command("remove_sub", mid, {"at": dead}),
-                 label=f"delete subscriber of {m['label'] or mid}")
-        imgui.pop_id()
-    if not drawn:
-        imgui.text_disabled(NO_MATCH)
 
 
 # ---- the modifiers ----
@@ -2295,14 +2118,12 @@ def page(panel, dt: float) -> None:
             ui.tooltip(POINTER_TIP)
     _find_field(panel)
     imgui.dummy(imgui.ImVec2(0, 0))             # ends the line the field leaves open
-    # the desk, the macros, the meta controller, the sinks and the listening
+    # the desk, the meta controller, the sinks and the listening
     # tags scroll together if they must; the head and the pointer stay put
     if imgui.begin_child("##routes", imgui.ImVec2(0, 0)):
         # a child does not inherit its parent's wrap: a long target wraps at this one's edge
         imgui.push_text_wrap_pos(0.0)
         desk(panel)
-        imgui.separator()
-        macros(panel)
         imgui.separator()
         meta_rows(panel)
         imgui.separator()
