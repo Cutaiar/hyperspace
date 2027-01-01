@@ -2161,7 +2161,6 @@ def sinks(panel) -> None:
 LISTEN_TO = "Listen to"                 # the param menu's submenu
 PIN_WORDS, UNLISTEN_WORDS = "Pin as a route", "Stop listening"
 TO_W = 120.0                            # a tag's combo
-DEPTH_W = 112.0               # a listening tag's depth
 INPUT_W = 64.0                          # an input's name
 ITSELF = "auto"                         # an input that fills itself
 LISTEN_STATE = {"held": "a route has it", "waiting": "nothing yet"}
@@ -2238,14 +2237,10 @@ def _listen_row(panel, r: dict, choices: list) -> None:
     """A tag's row: its amount at the left; its param with Pin and ×, what it
     listens to and what that matched beside it."""
     pid, sp = r["param"], imgui.get_style().item_spacing.x
-    at = imgui.get_cursor_screen_pos()
-    w = 2 * (ui.KNOB_R + ui.KNOB_MARGIN) if ui_kit.ready() else DEPTH_W
-    changed, v = _knob(panel, "depth", "amount", r["depth"], -DEPTH_MOD, DEPTH_MOD, "%+.2f",
-                       "Amount, signed" + DEPTH_TIP.get(r["op"], DEPTH_TIP["push"]), w)
-    if changed:
-        drag(panel, f"listen.{pid}", Command("listen", pid, {"depth": v}), f"depth {pid}")
-    imgui.set_cursor_screen_pos(at)
-    imgui.indent(w + sp)                # (a group would shift `ui.flush_right` by its own start)
+    at, kit = imgui.get_cursor_screen_pos(), ui_kit.ready()
+    knob = 2 * (ui.KNOB_R + ui.KNOB_MARGIN)
+    if kit:
+        imgui.indent(knob + sp)         # (a group would shift `ui.flush_right` by its own start)
     chips = ui.chip_w("Pin", "×") + sp
     name = r["label"] if r["exists"] else f"{pid} (no such param)"
     room = imgui.get_content_region_avail().x - chips - sp
@@ -2272,9 +2267,23 @@ def _listen_row(panel, r: dict, choices: list) -> None:
             if sel and to != r["to"]:
                 listen(panel, pid, to)
         imgui.end_combo()
+    if kit:                             # over the combo: a typed amount's field reaches across it
+        under = imgui.get_cursor_screen_pos()
+        imgui.set_cursor_screen_pos(at)
+    else:
+        imgui.same_line()
+    tip = "Amount, signed" + DEPTH_TIP.get(r["op"], DEPTH_TIP["push"])
+    span = (r["depth"], -DEPTH_MOD, DEPTH_MOD, "%+.2f")
+    changed, v = (_knob(panel, "depth", "amount", *span, tip, knob) if kit
+                  else panel._raw_slider("depth", *span, tip + "\nctrl-click to type"))
+    if changed:
+        drag(panel, f"listen.{pid}", Command("listen", pid, {"depth": v}), f"depth {pid}")
+    if kit:
+        imgui.set_cursor_screen_pos(under)
     said = LISTEN_STATE.get(r["state"]) or r["source_words"]
     imgui.text_disabled(ui.fit_text(f"→ {said}", imgui.get_content_region_avail().x))
-    imgui.unindent(w + sp)
+    if kit:
+        imgui.unindent(knob + sp)
 
 
 def inputs(panel) -> None:

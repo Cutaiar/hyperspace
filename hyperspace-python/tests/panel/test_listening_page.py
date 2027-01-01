@@ -13,7 +13,7 @@ from support.ui_shell import rig as shell_rig  # noqa: F401 — the headless pan
 from support.wire import heard
 from ui_driver import Driver
 
-from hyperspace import ui, ui_client, ui_fields, ui_graph, ui_menu, ui_routing
+from hyperspace import ui, ui_client, ui_fields, ui_graph, ui_kit, ui_menu, ui_routing
 from hyperspace.listening import Tag
 
 BRIGHT = "shape.1.bright"
@@ -112,6 +112,49 @@ def test_a_tags_row_keeps_pin_and_its_cross_inside_the_page(turned, rig, monkeyp
     assert x0 < chips["Pin"] < chips["×"] <= x1
     h = 2 * (ui.KNOB_R + ui.KNOB_MARGIN) + 2 * ui_fields.head_h()
     assert y0 + h <= y1 <= by0 and bx0 == x0           # the next row starts under the knob
+
+
+def test_an_amount_being_typed_is_drawn_over_the_source_picker(turned, monkeypatch):
+    d, _depth = turned
+    drawn, combo, entry = [], imgui.begin_combo, imgui.internal.temp_input_text
+    monkeypatch.setattr(imgui, "begin_combo", lambda *a: (drawn.append(a[0]), combo(*a))[1])
+    monkeypatch.setattr(imgui.internal, "temp_input_text",
+                        lambda *a: (drawn.append("typing"), entry(*a))[1])
+    d.run(d.move("depth"))
+    imgui.get_io().add_key_event(d.ctrl, True)
+    d.run(d.wait(1), d.press(True), d.press(False))
+    imgui.get_io().add_key_event(d.ctrl, False)
+    drawn.clear()
+    d.run(d.wait(1))
+    assert drawn.index("##to") < drawn.index("typing")
+
+
+@pytest.mark.parametrize("kit", [True, False])
+def test_a_tags_name_can_be_read_in_the_narrowest_pane(rig, monkeypatch, kit):
+    """With the kit's knob beside it, and with the stock slider under it."""
+    if not kit:
+        monkeypatch.setattr(ui_kit, "ready", lambda: False)
+    rig.router.table.set_tags([Tag(BRIGHT, "audio:bass")])
+    said, text = [], imgui.text_disabled
+    monkeypatch.setattr(imgui, "text_disabled", lambda s: (said.append(s), text(s))[1])
+    d = Driver(step=lambda: _narrow(rig.panel))
+    d.record(monkeypatch.setattr)
+    d.run(d.wait(3))
+    assert any(s.startswith("Bright") for s in said)        # cut to fit, not to an ellipsis
+    assert d.rect("depth")[2] <= 10 + ui_graph.SIDE_MIN
+
+
+def _narrow(panel):
+    """One frame of the listening section in a pane `ui_graph.SIDE_MIN` wide."""
+    imgui.new_frame()
+    ui_client.frame(panel)
+    panel._fine_frame()
+    imgui.set_next_window_pos(imgui.ImVec2(10, 10))
+    imgui.set_next_window_size(imgui.ImVec2(ui_graph.SIDE_MIN, 700))
+    imgui.begin("pane")
+    ui_routing.listening(panel)
+    imgui.end()
+    imgui.end_frame()
 
 
 def test_listen_to_offers_every_choice_and_a_pick_tags_the_param(rig):
