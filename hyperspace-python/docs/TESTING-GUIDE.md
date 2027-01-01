@@ -1266,7 +1266,7 @@ tempo pulse feels, or whether the depths suit.
 1. With music playing, right-click Brightness → **Listen to ▸ audio: bass**.
    Right-click another param of the shape → **Listen to ▸ tempo: beat**.
 2. Look at GRAPH, then at ROUTING's **listening** and **inputs** sections.
-   Drag the tempo tag's depth.
+   Turn the tempo tag's amount knob (drag up and down).
 3. Save as a new preset. Load another preset, then the new one again.
 4. In **inputs**, point **bass** at another band. Load the other preset and
    come back. Set **bass** to auto.
@@ -1278,7 +1278,7 @@ tempo pulse feels, or whether the depths suit.
 
 **Right if:** (1) both params move at once, with nothing wired. (2) each
 match is a dashed cable you can tell from a solid one at your usual zoom, in
-every wire style; a drag of the depth does not make the motion jump. (3) the
+every wire style; turning the amount does not make the motion jump. (3) the
 params move again as soon as the preset is back. (4) Brightness follows the
 band you pointed at after every load, and the old one after auto. (5) the
 cable turns solid and moves the same; deleting it brings the dashed one back.
