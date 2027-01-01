@@ -507,6 +507,17 @@ the model; its roundup (`plans/67-roundup.md`) the effects measured against it.
 | **Every effect that changes for fields ships a field example** — a loadable patch and a short Markdown — in the Drive library's `loadable/field-examples/`, the one place patches are saved; the repository's copies are `tests/fixtures/field-examples/`. | `tests/fixtures/field-examples/` | owner (2026-11-23) |
 | **Perlin octaves are one node, Octaves, equal to a patch of Noises**: octave k is Noise at Scale × 2^k read from the Point shifted by a fixed irrational step of its own cells (so no octave's lattice meets another's and no grid of zeros runs through the sum), weighted Roughness^k over the root of the weights' squares (so every count keeps one octave's height: the count adds detail, never flattens the lumps). The doubling is fixed, not a knob: a lacunarity would multiply the drift's clock and move the noise by a step that grows with time. Only Roughness takes a field; Octaves counts, Scale and Drift are the clock's rates. One octave, and Roughness 0, are Noise. | `shaders/fx/octaves.glsl`, `tests/render/test_octaves.py`, `tests/fixtures/field-examples/field-octaves` | owner (2026-11-29: "Perlin noise of different octaves composed together … in our graph today") |
 
+## The Style effect (plan 119)
+
+| Decision | Where | Who |
+|---|---|---|
+| **The Style redraws a picture's small and medium features in a patch's look, and never its large ones**; nothing of the patch's own layout shows. The larger a feature, the less it changes | `stylenet.by_size`, `stylenet.Look` | owner (2026-12) |
+| **Eight controls and a Quality choice**: Mark size, Medium, Fine, Colour, Light, Reach, Steady, Freeze. The rest is fixed: the patch read turned four ways, the split of sizes, how much of the picture's own detail stays | `shaders/fx/style.glsl`, `stylenet`'s constants | owner (2026-12-29 and 31) |
+| **Its strip is knobs in three sections**, Look, Time and Setup, the last folded | `stylehook.SECTIONS` | owner, 2026-12-31 |
+| **Its worker is a process, not a thread**, spawned by its first picture: the network's Python would hold the frame thread's lock, and a crash there ends the style and not the show | `stylework` | (rec) |
+| **Colour, Light and Reach are done in the shader**, over the picture the answer was drawn from: they act at once whatever the network's rate, and what shows never misregisters | `stylehook`, `shaders/fx/style.glsl` | (rec) |
+| **Two targets: the show Mac and a desktop with a Radeon RX 6900 XT** | `stylenet.load` | owner, 2026-12-31 |
+
 ## History and the dream (plan 90)
 
 The owner (2026-11-25/26): the dream subsystem is legacy, "rebuilding a lot of stuff

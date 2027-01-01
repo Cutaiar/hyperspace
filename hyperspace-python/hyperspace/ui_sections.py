@@ -61,6 +61,8 @@ def draw(panel, pre: str, spec: dict, words: dict, veil) -> dict:
     in a rect. Its controls' item rects, by param id."""
     rects: dict = {}
     folds = panel.__dict__.setdefault(FOLDS, {})
+    # the effect's own words: under what they are about, a "live" section, else under the first
+    speaks = next((s for s in spec["sections"] if s["risk"] == "live"), spec["sections"][0])
     for s in spec["sections"]:
         rows = [[c for c in row if all(panel._view_of(f"{pre}.{k}") is not None for k in _keys(c))]
                 for row in s["rows"]]
@@ -73,7 +75,7 @@ def draw(panel, pre: str, spec: dict, words: dict, veil) -> dict:
             folds[key] = shut = not shut
         if shut:
             continue
-        if s["risk"] == "live" and spec["reading"]["says"]:
+        if s is speaks and spec["reading"]["says"]:
             imgui.push_style_color(imgui.Col_.text, ui.FAINT)
             imgui.text_wrapped(spec["reading"]["says"])
             imgui.pop_style_color()
