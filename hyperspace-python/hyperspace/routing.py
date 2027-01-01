@@ -255,6 +255,7 @@ import copy
 import json
 import math
 import os
+import re
 import sys
 import time
 import tomllib
@@ -1381,30 +1382,116 @@ def seed_factory(rows: Iterable[Binding], profile: str = "apc40"
 # a macro moves its depth subscribers only. Polarity is per subscriber; a
 # depth range may cross zero, flipping the route partway through the throw.
 
+# A subscriber's range is four params, ``macro.<k>.s<n>.<key>``, over its two
+# stored ends: the ends themselves, and the window's centre and width. The pair
+# the range is shown as (`Sub.window`) is the one a lane may drive.
+RANGE_GROUP = "macro.range"
+RANGE_KEYS = ("lo", "hi", "center", "width")
+WINDOW_KEYS = ("center", "width")
+DEPTH_REACH = 1.0        # a depth subscriber's ends: -DEPTH_REACH … DEPTH_REACH
+_RANGE_ID = re.compile(r"(macro\.\d+)\.s\d+\.(?:lo|hi|center|width)")
+
+
+def range_id(mid: str, n: int, key: str) -> str:
+    return f"{mid}.s{n}.{key}"
+
+
+def range_macro(pid: str | None) -> str | None:
+    """The macro whose range param `pid` is, or None."""
+    m = _RANGE_ID.fullmatch(pid or "")
+    return m.group(1) if m else None
+
+
 @dataclass
 class Sub:
     """One subscriber: `base` names a param, or `depth` names a route by
-    (source, target); `lo` / `hi` are the file's `from` / `to`."""
+    (source, target); `lo` / `hi` are the file's `from` / `to`. `window`: the
+    range is held by its centre and width, not by its ends. `n` numbers it
+    within its macro, for its range params' ids."""
     base: str | None = None
     depth: tuple[str, str] | None = None
     lo: float = 0.0
     hi: float = 1.0
+    window: bool = False
+    n: int | None = field(default=None, compare=False)
+    # its range params by key, while a registry has them
+    params: dict = field(default_factory=dict, compare=False, repr=False)
+
+    @property
+    def limits(self) -> tuple[float, float]:
+        """What the range lives in: a fader's 0…1, or a depth's reach."""
+        return (0.0, 1.0) if self.depth is None else (-DEPTH_REACH, DEPTH_REACH)
+
+    def _span(self, lo: float, hi: float) -> tuple[float, float]:
+        """`lo`…`hi` as it acts: a window keeps its width and stops its centre
+        where an end would pass a limit. (Rounded: a centre put back must not
+        read as an edit.)"""
+        if self.window:
+            bottom, top = self.limits
+            half = min(abs(hi - lo), top - bottom) / 2
+            mid = min(max((lo + hi) / 2, bottom + half), top - half)
+            lo, hi = (mid - half, mid + half) if hi >= lo else (mid + half, mid - half)
+        return round(lo, 9), round(hi, 9)
+
+    def stored(self) -> tuple[float, float]:
+        """(from, to) as set: the params' bases, whatever is riding them."""
+        p = self.params
+        if self.window and "center" in p and p["center"].modulated | p["width"].modulated:
+            c, w = float(p["center"].base), float(p["width"].base)
+            return round(c - w / 2, 9), round(c + w / 2, 9)
+        ends = [float(p[k].base) if k in p and p[k].modulated else v
+                for k, v in (("lo", self.lo), ("hi", self.hi))]
+        return round(ends[0], 9), round(ends[1], 9)
+
+    @property
+    def ridden(self) -> bool:
+        """Is a lane on its range this frame?"""
+        return any(p.modulated for p in self.params.values())
 
     def at(self, m: float) -> float:
-        return self.lo + m * (self.hi - self.lo)
+        """The range's value at `m`, a lane on the range included."""
+        lo, hi = self._span(self.lo, self.hi)
+        return lo + m * (hi - lo)
+
+    def rest_at(self, m: float) -> float:
+        """The range's value at `m` as set."""
+        lo, hi = self._span(*self.stored())
+        return lo + m * (hi - lo)
+
+    def release(self) -> None:
+        """Hand the stored ends their bases back."""
+        for p in self.params.values():
+            if p.modulated:
+                p._held = False
+                p.apply()
+
+    def show_as(self, window: bool) -> None:
+        """Hold the range by its window or by its ends; neither moves it."""
+        if window == self.window:
+            return
+        self.release()
+        if not window:
+            self.lo, self.hi = self._span(self.lo, self.hi)
+        self.window = window
 
     def to_json(self) -> dict:
         d: dict = ({"base": self.base} if self.depth is None else
                    {"depth": {"source": self.depth[0], "target": self.depth[1]}})
-        return {**d, "from": self.lo, "to": self.hi}
+        lo, hi = self.stored()
+        d = {**d, "from": lo, "to": hi}
+        if self.window:
+            d["window"] = True
+        return d
 
     @classmethod
     def from_json(cls, d: dict) -> Sub:
         lo, hi = float(d.get("from", 0.0)), float(d.get("to", 1.0))
+        rest = {"lo": lo, "hi": hi, "window": bool(d.get("window", False)),
+                "n": int(d["id"]) if "id" in d else None}
         if "depth" in d:
             dep = d["depth"]
-            return cls(depth=(str(dep["source"]), str(dep["target"])), lo=lo, hi=hi)
-        return cls(base=str(d["base"]), lo=lo, hi=hi)
+            return cls(depth=(str(dep["source"]), str(dep["target"])), **rest)
+        return cls(base=str(d["base"]), **rest)
 
 
 def base_sub(p) -> Sub:
@@ -1422,9 +1509,26 @@ class Macro:
     label: str = ""
     subs: list[Sub] = field(default_factory=list)
 
+    def number(self) -> None:
+        """Give every subscriber a number no other has."""
+        taken: set[int] = set()
+        for s in self.subs:
+            if s.n is not None and s.n not in taken:
+                taken.add(s.n)
+            else:
+                s.n = None
+        for s in self.subs:
+            if s.n is None:
+                s.n = max(taken, default=0) + 1
+                taken.add(s.n)
+
     def to_json(self) -> dict:
+        self.number()
         d: dict = {"label": self.label} if self.label else {}
-        return {**d, "subs": [s.to_json() for s in self.subs]}
+        # (a number is written only where its place does not give it)
+        subs = [s.to_json() if s.n == k else {**s.to_json(), "id": s.n}
+                for k, s in enumerate(self.subs, 1)]
+        return {**d, "subs": subs}
 
     def meta_subs(self) -> list[str]:
         """The meta params this macro's subscribers name, a depth
@@ -1434,7 +1538,13 @@ class Macro:
 
     @classmethod
     def from_json(cls, d: dict) -> Macro:
-        return cls(str(d.get("label", "")), [Sub.from_json(s) for s in d.get("subs", [])])
+        m = cls(str(d.get("label", "")), [Sub.from_json(s) for s in d.get("subs", [])])
+        # a subscriber with no number written has its place's
+        for k, s in enumerate(m.subs, 1):
+            if s.n is None:
+                s.n = k
+        m.number()
+        return m
 
     @property
     def empty(self) -> bool:
@@ -1695,6 +1805,31 @@ def declare_modifiers(reg: Registry, mods: Iterable[Modifier]) -> None:
                 reg.continuous(pid, label, lambda v=vals, k=k: v[k],
                                lambda x, v=vals, k=k: v.__setitem__(k, float(x)),
                                lo=sp.lo, hi=sp.hi, group=g, tip=tip)
+
+
+def _declare_range(reg: Registry, mid: str, s: Sub, label: str) -> None:
+    """Subscriber `s`'s four range params on `reg`, over its stored ends."""
+    bottom, top = s.limits
+    wide = top - bottom
+    fmt = ((lambda v: f"{v * 100:.0f} %") if s.depth is None else (lambda v: f"{v:+.2f}"))
+
+    def centre_put(v: float, s=s) -> None:
+        half = (s.hi - s.lo) / 2
+        s.lo, s.hi = float(v) - half, float(v) + half
+
+    def width_put(v: float, s=s) -> None:
+        mid_ = (s.lo + s.hi) / 2
+        s.lo, s.hi = mid_ - float(v) / 2, mid_ + float(v) / 2
+
+    rows = {"lo": ("at 0", lambda s=s: s.lo, lambda v, s=s: setattr(s, "lo", float(v)), bottom, top),
+            "hi": ("at full", lambda s=s: s.hi, lambda v, s=s: setattr(s, "hi", float(v)), bottom, top),
+            "center": ("center", lambda s=s: (s.lo + s.hi) / 2, centre_put, bottom, top),
+            "width": ("width", lambda s=s: s.hi - s.lo, width_put, -wide, wide)}
+    for key, (word, get, put, lo, hi) in rows.items():
+        s.params[key] = reg.continuous(
+            range_id(mid, s.n, key), f"{label} {word}", get, put, lo=lo, hi=hi, fmt=fmt,
+            group=RANGE_GROUP, persist=False, widget="knob",
+            modulatable=(key in WINDOW_KEYS) == s.window)
 
 
 PAD_FEEL = "desk.pad"     # the pad's feel: PAD_FEEL + ".feel" / ".attack" / …
@@ -2742,25 +2877,31 @@ class Bindings:
         `base_refusal` refuses."""
         if sub.base is not None and (why := base_refusal(sub.base, reg)) is not None:
             raise ValueError(f"{sub.base}: {why}")
-        self.macros.setdefault(mid, Macro()).subs.append(sub)
+        m = self.macros.setdefault(mid, Macro())
+        m.subs.append(sub)
+        m.number()
         self.macros_serial += 1
 
     def set_sub(self, mid: str, k: int, reg: Registry | None = None, **cells: Any) -> None:
         """Subscriber `k` of macro `mid` given `cells` (``base``, ``depth``,
-        ``lo``, ``hi``); a base subscriber's ``base`` and a depth one's
+        ``lo``, ``hi``, ``window``); a base subscriber's ``base`` and a depth one's
         ``depth`` only. Raises `ValueError` before anything moves for no
         such subscriber, a cell it has not, or a base `base_refusal` refuses."""
         m = self.macros.get(mid)
         if m is None or not 0 <= k < len(m.subs):
             raise ValueError(f"{mid} has no subscriber {k}")
         s = m.subs[k]
-        allowed = {"lo", "hi", "depth" if s.depth is not None else "base"}
+        allowed = {"lo", "hi", "window", "depth" if s.depth is not None else "base"}
         bad = sorted(set(cells) - allowed)
         if bad:
             raise ValueError(f"subscriber {k} of {mid} takes {', '.join(sorted(allowed))}, "
                              f"not {', '.join(bad)}")
         if cells.get("base") is not None and (why := base_refusal(cells["base"], reg)) is not None:
             raise ValueError(f"{cells['base']}: {why}")
+        if "window" in cells:
+            s.show_as(bool(cells.pop("window")))
+        if {"lo", "hi"} & set(cells):
+            s.release()
         for name, v in cells.items():
             setattr(s, name, v)
         self.macros_serial += 1
@@ -2771,9 +2912,21 @@ class Bindings:
         m = self.macros.get(mid)
         if m is None or not 0 <= k < len(m.subs):
             raise ValueError(f"{mid} has no subscriber {k}")
+        m.number()
         gone = m.subs.pop(k)
+        self.forget_range(mid, gone)
         self.macros_serial += 1
         return gone
+
+    def forget_range(self, mid: str, s: Sub) -> None:
+        """A subscriber is going: the rows onto its range go with it."""
+        s.release()
+        if s.n is None:
+            return
+        ids = {range_id(mid, s.n, key) for key in RANGE_KEYS}
+        if any(b.target in ids for b in self.bindings):
+            self.bindings = [b for b in self.bindings if b.target not in ids]
+            self.rows_serial = getattr(self, "rows_serial", 0) + 1
 
     def depth_subs(self, b: Binding) -> list[tuple[str, Sub]]:
         """(macro id, subscriber) for every depth subscriber naming `b`'s route."""
@@ -3310,7 +3463,10 @@ class Router:
         # macros_serial as last seen — a start acts on nothing (the bases
         # the project landed stand) until a macro's base moves
         self._macro_bases: dict[str, float] = {}
+        self._range_ends: dict[int, tuple[float, float, bool]] = {}
+        self._range_key: tuple = ()
         self._macros_seen = table.macros_serial
+        self._sync_ranges()
         self._note_macro_bases()
 
     # ---- the shared sources (routing_sources.py), read through ----
@@ -3444,6 +3600,33 @@ class Router:
     def _note_macro_bases(self) -> None:
         for p in self.reg.group("macro"):
             self._macro_bases[p.id] = float(p.base)
+        self._range_ends = {id(s): (*s.stored(), s.window)
+                            for m in self.table.macros.values() for s in m.subs}
+
+    def _sync_ranges(self) -> None:
+        """The range params follow the table's subscribers, declared afresh
+        when one comes, goes or changes the pair it is shown as."""
+        reg = self.reg
+        macros = self.table.macros
+        for m in macros.values():
+            if any(s.n is None for s in m.subs):
+                m.number()
+        subs = [(mid, m, s) for mid, m in sorted(macros.items()) for s in m.subs]
+        key = tuple((mid, id(s), s.n, s.window, s.depth is None) for mid, _, s in subs)
+        if key == self._range_key and all(
+                range_id(mid, s.n, "lo") in reg for mid, _, s in subs if mid in reg):
+            return
+        self._range_key = key
+        for p in reg.group(RANGE_GROUP):
+            reg.remove(p.id)
+        for mid, m, s in subs:
+            s.params.clear()
+            if mid not in reg:
+                continue
+            what = s.base if s.depth is None else s.depth[1]
+            target = reg.get(what)
+            said = target.label if target is not None else what
+            _declare_range(reg, mid, s, f"{m.label or reg.get(mid).label} → {said}")
 
     def sync_macros(self) -> None:
         """Mark the macros as they stand — every macro's base and the
@@ -3453,30 +3636,40 @@ class Router:
         itself, and a re-landing would write the subscribers over the
         values restored."""
         self._macros_seen = self.table.macros_serial
+        self._sync_ranges()
         self._note_macro_bases()
 
     def follow_macros(self, force: bool = False) -> list[str]:
         """The macros' base subscribers, a scene-setter step: once a frame, before the hands and the
-        modulation pass, every macro whose **base** moved since the last
+        modulation pass, every subscriber whose macro's **base** or whose own
+        stored range moved since the last
         call — a knob, the panel, a restore; never a performer's offset —
-        sets each base subscriber's param base to `from + m · (to − from)`
+        sets its param's base to `from + m · (to − from)`
         along that param's fader, without snapping to a detent. Through the
         ordinary base setter, so a performer on the target keeps its offset
         on top. Two macros on one param: the later in id order wins. A
         `set_macros` (or `force`) re-lands every macro. Returns the ids
         written."""
+        self._sync_ranges()
         if self.table.macros_serial != self._macros_seen:
             self._macros_seen, force = self.table.macros_serial, True
         written: list[str] = []
+        moved_range = False
         for mid in sorted(self.table.macros, key=_macro_n):
             p = self.reg.get(mid)
             if p is None:
                 continue
             m = float(p.base)
-            if not force and self._macro_bases.get(mid) == m:
-                continue
+            turned = force or self._macro_bases.get(mid) != m
             self._macro_bases[mid] = m
             for s in self.table.macros[mid].subs:
+                ends = (*s.stored(), s.window)
+                was = self._range_ends.get(id(s))
+                self._range_ends[id(s)] = ends
+                if was is not None and was != ends:
+                    moved_range = True
+                elif not turned:
+                    continue
                 if s.base is None:
                     continue
                 q = self.reg.get(s.base)
@@ -3487,9 +3680,28 @@ class Router:
                     continue
                 if not self.reg.lands(q):
                     continue                  # (a shared meta param is the lead's)
-                q.set(q._value_of_norm(min(1.0, max(0.0, s.at(m)))))
+                q.set(q._value_of_norm(min(1.0, max(0.0, s.rest_at(m)))))
                 written.append(q.id)
+        if moved_range:
+            # what reads the table's ranges by its serial reads them again
+            self.table.macros_serial += 1
+            self._macros_seen = self.table.macros_serial
         return written
+
+    def _push_ranges(self, pid: str, ranged: list) -> None:
+        """A lane on a base subscriber's range moves its param by what the
+        range now says less what it is set to say: an offset, so the base
+        stays the knobs'."""
+        p = self.reg.get(pid)
+        if p is None or not p.modulatable or p.kind in (Kind.TRIGGER, Kind.TEXT):
+            return
+        mid, s = ranged[-1]             # two macros on one param: the later wins
+        mp = self.reg.get(mid)
+        if mp is None or not s.ridden:
+            return
+        m = float(mp.base)
+        clamp = lambda u: min(1.0, max(0.0, u))
+        p.modulate(clamp(s.at(m)) - clamp(s.rest_at(m)))
 
     def describe(self, b: Binding) -> str:
         """`Binding.describe` with the adapter's names in place of the
@@ -4022,6 +4234,11 @@ class Router:
             for s in t.macros[mid].subs:
                 if s.base is not None:
                     g.link(param(mid), param(s.base), "base")
+                onto = s.base if s.depth is None else s.depth[1]
+                for key in RANGE_KEYS:
+                    rid = range_id(mid, s.n, key) if s.n is not None else None
+                    if rid in g.nodes:
+                        g.link(rid, param(onto), "range")
         voices = [(n.id, n.kind) for n in g.nodes.values() if n.kind in BANKS]
         for nid, scheme in voices:
             cls = BANKS[scheme]
@@ -4136,6 +4353,11 @@ class Router:
         early = {e.dst for e in live if id(e) not in ordered}
         dormant = {node for _, node in cut_in}
         plan: list[tuple] = []
+        ranged: dict[str, list] = {}
+        for mid in sorted(t.macros, key=_macro_n):
+            for s in t.macros[mid].subs:
+                if s.base is not None:
+                    ranged.setdefault(s.base, []).append((mid, s))
         self._forget_lost_rows(by_target)
         for node in modgraph.order(g):
             if node.kind in banks:
@@ -4148,8 +4370,9 @@ class Router:
             elif node.kind in ("param", "macro"):
                 rows = by_target.get(node.id, [])
                 land = node.id in reads
-                if rows or land:
-                    plan.append(("param", node.id, rows, land))
+                on = ranged.get(node.id, [])
+                if rows or land or on:
+                    plan.append(("param", node.id, rows, land, on))
         d = self.__dict__
         d["_modgraph"], d["_plan"], d["_modgraph_seen"] = g, plan, key
         d["_modgraph_notes"], d["_modgraph_cut"] = notes, cut | cut_in
@@ -4286,6 +4509,7 @@ class Router:
         dt = 1 / 60 if dt is None else dt
         reg = self.reg
         self._sync_modifiers()                   # the ``mod:<n>`` lanes
+        self._sync_ranges()
         self.modgraph                                # noqa: B018 — the cached plan, current
         plan = self.__dict__["_plan"]
         begin = getattr(self.reg, "begin_frame", None)
@@ -4377,6 +4601,8 @@ class Router:
                 # (a position row's share: the base chase's ledger leaves it out;
                 # a played row's: the only share the chase commits)
                 p.modulate(x, position=b.op != "push", played=b.is_played)
+            if step[4]:
+                self._push_ranges(step[1], step[4])
             if step[3]:              # something later in the pass reads it: land it now
                 q = reg.get(step[1])
                 if q is not None and q._base is not None:

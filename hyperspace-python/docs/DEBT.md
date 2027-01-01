@@ -48,6 +48,13 @@ fix deletes the entry and its pointers.
 - **The proper fix:** move `FILE`, `old_midi_map` and the old map's words into `tools/migration/bindings.py`, and `tools/retaper_routes.py` into `tools/migration/`; the app refuses nothing for a map it never reads (the migration reads it into `meta.desk` whenever it runs); lower `KNOWN` in the contract test to match.
 - **Cost while it stays:** the app's launch path reads a retired file to decide whether to refuse the desk's rows, and a reader of `routing.py` meets the old file's name beside the store's.
 
+### routing-macro-lines
+
+- **Where:** `hyperspace/ui_routing.py:macros`, `_sub`
+- **What it does now:** ROUTING still edits a macro's subscribers on lines of its own, as from / to sliders, beside the macro node's panel (`ui_macro.py`). It does not show or flip a window, and a from or to dragged there on a window moves both its centre and its width.
+- **The proper fix:** take the macros section off ROUTING; the macro node's panel is its home.
+- **Cost while it stays:** two editors of one thing, one of them unaware of half of it.
+
 ### render-graph-placement-leftovers
 
 - **Where:** `hyperspace/graph.py`: `Output.folds`, `Output._stood_down`, the fold branch of `Output.run`, `Effect.fold`, `FieldEffect.fold`, `Graph.folds`, `Graph.stood`, `Graph.placed_names`, the `folded` term in `Graph.pool`, the `folds` check in `Shown.run`, and the `after` parameter of `Node` / `Effect`, which the build never passes

@@ -284,6 +284,7 @@ from . import (
     ui_kit,
     ui_lfo,
     ui_loadable,
+    ui_macro,
     ui_media,
     ui_menu,
     ui_nav,
@@ -6777,6 +6778,10 @@ def _node_side(panel, st: dict, view: graphmodel.View, n: graphmodel.VNode) -> N
         _name_line(panel, n, n.label)
         ui_fx.strip(panel, n.ref.effect)
         _key_rows(panel, n)
+        return
+    if n.kind == "macro":
+        _name_line(panel, n, "macro " + n.id.partition(".")[2])    # (the label is a field below)
+        ui_macro.draw(panel, n.id)
         return
     if n.kind == "modifier" and ui_routing._modifier(panel, n.id) is not None:
         _name_line(panel, n, "")                # (its editor names it: "mod 1")

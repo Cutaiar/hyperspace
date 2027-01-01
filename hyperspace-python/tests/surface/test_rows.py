@@ -533,8 +533,10 @@ def test_the_routing_read_gives_each_route_its_cells_and_where_its_source_is_off
     assert r["label"] == rig.reg[BRIGHT].label and r["words"]
     assert got["sources"][r["at_source"]][0] == LANE
     assert got["macros"]["macro.1"] == {"label": "heat", "subs": [
-        {"base": None, "route": [LANE, BRIGHT], "lo": 0.0, "hi": 1.0},
-        {"base": "shape.1.scale", "route": None, "lo": 0.2, "hi": 0.8}]}
+        {"base": None, "route": [LANE, BRIGHT], "lo": 0.0, "hi": 1.0, "window": False,
+         "range": {k: f"macro.1.s1.{k}" for k in ("lo", "hi", "center", "width")}},
+        {"base": "shape.1.scale", "route": None, "lo": 0.2, "hi": 0.8, "window": False,
+         "range": {k: f"macro.1.s2.{k}" for k in ("lo", "hi", "center", "width")}}]}
     assert set(got["macros"]) >= {f"macro.{k}" for k in range(1, 9)}
     assert got["modifiers"] == [] and got["shared"] == {}
 

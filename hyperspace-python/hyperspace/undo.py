@@ -268,7 +268,7 @@ def _macros(table) -> tuple:
     out = []
     for mid, m in sorted(table.macros.items()):
         if m.label or m.subs:
-            out.append((mid, m.label, tuple((s.base, s.depth, s.lo, s.hi) for s in m.subs)))
+            out.append((mid, m.label, tuple((s.base, s.depth, *s.stored(), s.window) for s in m.subs)))
     return tuple(out)
 
 

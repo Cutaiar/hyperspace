@@ -283,6 +283,7 @@ from .routing import (
     is_meta_row,
     meta_refusal,
     meta_row_refusal,
+    range_macro,
     row_words,
 )
 from .schema import group_number
@@ -1717,6 +1718,14 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
             group = kept.group[at] = _sub_group(pid, p)
         return _PortSpec(f"param:{pid}", p.label or pid, IN, typ, group=group, pins=pins, param=pid)
 
+    def macro_node(mid: str) -> VNode:
+        node = nodes.get(mid)
+        if node is None:
+            m = macros.get(mid)
+            node = add_node(VNode(mid, "macro", (m.label if m and m.label else mid), ref=m))
+            add_port(node, _PortSpec(f"bus:{mid}", "out", OUT, VALUE, param=mid))
+        return node
+
     for pid in targets:
         p = reg.get(pid)
         if p is None:
@@ -1737,12 +1746,9 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
             mid = ".".join(pid.split(".")[:2])
             owner = nodes.get(mid) or _group_node(nodes, p.group, add_node)
         elif is_macro(pid):
-            owner = nodes.get(pid)
-            if owner is None:
-                m = macros.get(pid)
-                owner = add_node(VNode(pid, "macro", (m.label if m and m.label else pid),
-                                       ref=m))
-                add_port(owner, _PortSpec(f"bus:{pid}", "out", OUT, VALUE, param=pid))
+            owner = macro_node(pid)
+        elif (mid := range_macro(pid)) is not None:
+            owner = macro_node(mid)             # its ranges' ports sit on it
         else:
             at = (pid, p.group)
             if at in kept.owner:
@@ -3758,7 +3764,9 @@ class Edit:
         else:
             r = self._route_on(pid)
             s = Sub(depth=(r.source, r.target), lo=0.0, hi=1.0)
-        self.table.macros.setdefault(mid, Macro()).subs.append(s)
+        m = self.table.macros.setdefault(mid, Macro())
+        m.subs.append(s)
+        m.number()
         self.table.macros_serial += 1
         return s
 
@@ -3884,7 +3892,9 @@ class Edit:
             m = table.macros.get(mid)
             if m is None:
                 return Refusal(NOT_A_PORT)
+            m.number()
             m.subs = [x for x in m.subs if x is not s]
+            table.forget_range(mid, s)
             table.macros_serial += 1
             return None
         if cable.kind == "input":
@@ -4066,6 +4076,8 @@ class Edit:
         if kind == "modifier" and self.table.modifier(nid) is not None:
             return self.table.remove_modifier(nid, self.reg)
         if kind == "macro" and nid in self.table.macros:
+            for s in self.table.macros[nid].subs:
+                self.table.forget_range(nid, s)
             return self.table.set_macros(
                 {k: v for k, v in self.table.macros_doc().items() if k != nid}, self.reg)
         return Refusal(NOT_REMOVABLE.format(label=node.label if node is not None else nid))

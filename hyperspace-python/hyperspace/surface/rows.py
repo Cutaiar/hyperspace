@@ -84,6 +84,7 @@ from ..routing import (
     MOD_OPS,
     OP_WORDS,
     QUALIFIER,
+    RANGE_KEYS,
     TURN_OP,
     Binding,
     Sub,
@@ -93,6 +94,7 @@ from ..routing import (
     is_continuous,
     is_macro,
     meta_row_refusal,
+    range_id,
     whole_circle,
 )
 from . import listens
@@ -607,6 +609,11 @@ def _sub_cells(deck: Any, table: Any, cmd: Command) -> dict[str, Any] | Refusal:
         if not any(b.op in MOD_OPS and (b.source, b.target) == tuple(r) for b in table.bindings):
             return Refusal(REFUSED, f"no route from {r[0]} goes into {r[1]}")
         cells["depth"] = (r[0], r[1])
+    if "window" in a:
+        if not isinstance(a["window"], bool):
+            return Refusal(BAD_VALUE, f"{cmd.verb} {cmd.id} takes window as on or off, "
+                                      f"not {a['window']!r}")
+        cells["window"] = a["window"]
     for k in ("lo", "hi"):
         if k in a:
             if not finite(a[k]):
@@ -944,7 +951,7 @@ def _structure_key(surface: Any, deck: Any, table: Any, router: Any, reg: Any) -
     and gates, and the analyzers' names and bands."""
     cells = (tuple((b.source, b.target, b.op, b.value, b.rest, b.scale, b.when, b.enabled,
                     id(b.motion)) for b in table.bindings if b.op in MOD_OPS or b.is_sink),
-             tuple((mid, m.label, tuple((x.base, x.depth, x.lo, x.hi) for x in m.subs))
+             tuple((mid, m.label, tuple((x.base, x.depth, *x.stored(), x.window) for x in m.subs))
                    for mid, m in (getattr(table, "macros", {}) or {}).items()))
     if router is None:
         return (table_mark(table), getattr(reg, "serial", 0), cells)
@@ -973,7 +980,10 @@ def _structure(surface: Any, deck: Any, table: Any, router: Any, reg: Any) -> di
     ids = [p.id for p in reg.group("macro")] if hasattr(reg, "group") else []
     out["macros"] = {mid: {"label": macros[mid].label if mid in macros else "",
                            "subs": [{"base": s.base, "route": None if s.depth is None else list(s.depth),
-                                     "lo": s.lo, "hi": s.hi} for s in
+                                     "lo": s.stored()[0], "hi": s.stored()[1],
+                                     "window": s.window,
+                                     "range": {k: range_id(mid, s.n, k) for k in RANGE_KEYS}}
+                                    for s in
                                     (macros[mid].subs if mid in macros else [])]}
                      for mid in ids}
     by_base: dict[str, list[str]] = {}

@@ -117,7 +117,7 @@ def test_routes_onto_settings_or_meta_params_drop_with_a_note_and_the_file_is_un
     doc = json.loads(path.read_text())
     assert [x["target"] for x in doc["routes"]] == ["shape.1.speed"]
     assert [x["target"] for x in doc["desk"]] == ["shape.1.bright"]
-    assert doc["macros"]["macro.1"]["subs"] == [{"base": "shape.1.bright", "from": 0.0, "to": 0.5}]
+    assert doc["macros"]["macro.1"]["subs"] == [{"base": "shape.1.bright", "from": 0.0, "to": 0.5, "id": 2}]
     r.loaded_patch.load("LEANS")
     assert not [n for n in r.loaded_patch.notes if "meta controller" in n]
 
