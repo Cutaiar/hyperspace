@@ -1888,7 +1888,7 @@ def picture_key(chain, name: str, prog: moderngl.Program, said: dict, valid: boo
 
 
 def run(chain, name: str, prog: moderngl.Program, vao: moderngl.VertexArray,
-        src: moderngl.Texture, dst: moderngl.Framebuffer) -> None:
+        src: moderngl.Texture, dst: moderngl.Framebuffer, aux: moderngl.Texture | None = None) -> None:
     """The effect's pass (from `FxChain.run_one`, every uniform of the file
     already set): the tier's uniforms, the skip's two pre-passes when valid,
     the picture at the Size's lines, and the upscale into `dst`. A pass that

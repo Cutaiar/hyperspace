@@ -1356,7 +1356,7 @@ def _rest(panel, r: dict, width: float) -> None:
         + "\nturn to set the row's own", width, dim=auto)
     if changed:                                 # turned: the row's own number
         drag(panel, f"rest.{r['source']}.{target}",
-             Command("tune", target, {**_row_args(r), "rest": v}), f"rest {target}")
+             Command("tune", target, {**_row_args(r), "rest": min(max(v, 0.0), 1.0)}), f"rest {target}")
     if auto:
         return
     imgui.push_style_color(imgui.Col_.text, ui.DIM)

@@ -229,3 +229,21 @@ def test_an_off_on_choice_is_a_switch(tmp_path, monkeypatch):
         d.run(d.click(f"{N}.lock"), d.park(), d.wait(1))
         assert r.reg[f"{N}.lock"].base == 1 - was
         assert not ui_sections.is_switch(NS(_view=lambda pid: NS(kind=r.reg[f"{N}.skip"].kind, names=["on", "off"])), "")
+
+
+@pytest.mark.parametrize("width", [240, 320])
+def test_the_style_is_knobs_two_to_a_row_and_says_what_its_worker_says(tmp_path, monkeypatch, width):
+    n = "style.1"
+    with strip(tmp_path, monkeypatch, n) as (r, d, _st):
+        ui_graph._state(r.panel)["side_w"] = float(width)
+        said = []
+        real = ui_sections.imgui.text_wrapped
+        monkeypatch.setattr(ui_sections.imgui, "text_wrapped", lambda s: (said.append(s), real(s))[1])
+        monkeypatch.setattr("hyperspace.surface.effects.reading", lambda *_: {
+            "idle": [], "spans": {}, "says": "downloading the network, 40%", "picks": {}})
+        d.run(d.wait(30))
+        for a, b in (("marks", "reach"), ("medium", "fine"), ("colour", "light")):
+            (x0, y0, x1, y1), other = d.rect(f"{n}.{a}"), d.rect(f"{n}.{b}")
+            assert x1 - x0 == pytest.approx(y1 - y0) and y0 == other[1], a      # dials, side by side
+        assert f"{n}.quality" not in d.rects                    # set before a show: folded
+        assert "downloading the network, 40%" in said
