@@ -1559,6 +1559,15 @@ Consequences:
   table's edit doors and loaders (§3.5); a table mutated directly could
   still stack two performers on one target.
 
+**One way in.** Everything live is to reach the engine through the control
+API, as a client's command or a lane (DECISIONS, "The control API"). What
+reads hardware in the engine's own process and writes, feeds or learns by
+itself is an exception, and `tests/contracts/test_one_way_in.py` holds every
+one by function, library and device kind: it fails on a new one, and its
+lists only shrink (DEBT `roads-round-the-channel`). The writers the table
+above names as the engine's own (a load, an undo, a macro, a dive's flight)
+are its `INTERNAL`.
+
 ### 3.3 Sources and rows
 
 A `routing.Binding` is one row: `source` (`scheme:address`), `target` (a
