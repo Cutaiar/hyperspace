@@ -55,8 +55,8 @@ class CameraReader:
 
     def __init__(self, name: str):
         self.name = name
-        self._c = None
-        self._packets = None
+        self._c: Any = None
+        self._packets: Any = None
         self.mode: dict[str, str] | None = None    # the one that opened
 
     def open(self) -> None:

@@ -272,12 +272,19 @@ fix deletes the entry and its pointers.
 - **The proper fix:** send a spectrum as the columns written since the client's last (a ring delta) or pooled, in a binary frame, encoded off the frame thread, and publish only the ids that changed.
 - **Cost while it stays:** a remote client watching a spectrum costs the engine's frame several milliseconds, so none should until a remote panel needs one.
 
-### roads-round-the-channel
+### syphon-read-in-the-engine
 
-- **Where:** `tests/contracts/test_one_way_in.py` (`ROADS`, `LIBRARIES`, `KINDS`: every site, by function)
-- **What it does now:** the MIDI bridge, the cameras, NDI, Syphon, Link and the output windows' mouse and keys are read in the engine's process, and write, feed and complete a Learn there directly, each by its own code. The totem and the poi read a pad that comes over the channel, but write their params directly. The panel's keys and the plugin's lanes come over the control API but by messages of their own (``keys``, the ingest).
-- **The proper fix:** each becomes a source, a client of the one channel that declares ports, and its entries go from the lists, as a MIDI desk, a pad, the hands, an OSC sender, a Kinect and a sound input are (`sourcewatch.PROGRAMS`), and the totem's and the poi's writes go by the pad's hand (`surface/controller.py`); its engine-side device class (`devices.MidiDevice`, so `midi` in `KINDS`) and its rows' own schemes stay until rows name any source's ports alike; the output windows' own input stays in the engine's process and goes into the same intake (DECISIONS, "The control API").
-- **Cost while it stays:** those inputs work only on the engine's own computer, and every new kind of input needs engine code.
+- **Where:** `hyperspace/media/syphon.py`, `tests/contracts/test_one_way_in.py` (`LIBRARIES`)
+- **What it does now:** another app's Syphon picture is read by a client in the engine's own process, which samples the texture where it lies in the GPU's memory. Every other input is a program's, over the channel.
+- **The proper fix:** a program that lists the servers and hands over a surface the engine can look up, as a picture's shared memory is handed over, and on another computer sends its pixels. Reading the pixels back to send them on the same Mac would cost a copy out of the GPU and one into it for each frame.
+- **Cost while it stays:** a Syphon server on another computer cannot be shown (NDI can), and Syphon's library can take the engine down with it.
+
+### a-device-class-for-each-controller
+
+- **Where:** `hyperspace/devices.py` (`kinds`), `tests/contracts/test_one_way_in.py` (`KINDS`)
+- **What it does now:** what a controller says comes over the channel, by port, but what it means is a device class of its own in the engine, whose rows have a scheme of their own (`cc:`, `pad:`, `hand:`).
+- **The proper fix:** rows that name any source's ports alike, so a new controller is a program and its rows.
+- **Cost while it stays:** every new kind of controller needs engine code.
 
 ### new-input-while-another-is-heard
 

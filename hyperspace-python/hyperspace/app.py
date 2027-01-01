@@ -1641,7 +1641,7 @@ class Mouse:
         ids = worlds.pose_ids(self.target) or {}
         got = {k: reg.get(pid) for k, pid in ids.items()}
         turn = [got.get(k) for k in worlds.TURN_KEYS]
-        self.turn = turn if all(p is not None for p in turn) else None
+        self.turn = [p for p in turn if p is not None] if all(p is not None for p in turn) else None
         self.zoom, self.pan_x, self.pan_y = got.get("scale"), got.get("x"), got.get("y")
 
     def _on_scroll(self, _win, _dx: float, dy: float) -> None:

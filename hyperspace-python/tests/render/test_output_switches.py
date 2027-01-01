@@ -4,6 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 from support.analyzer import engine
+from support.presses import hand_on
 
 from hyperspace.control import Control
 from hyperspace.overlay import Output
@@ -239,7 +240,8 @@ def test_overlay_is_shut_by_default_and_every_road_respects_it():
                 if b.target == "output.overlay"], "no key row on the overlay"
     master = next(d for d in apc40.DEFAULT_MAP if d["source"] == "note:0:80")
     assert master["target"] == "output.overlay"
-    routing.act(r, routing.Binding.from_json(master))         # MASTER select
+    b = routing.Binding.from_json(master)
+    hand_on(r).move(r[b.target], b.op, b.value)         # MASTER select
     r["output.overlay"].set(True)                             # the panel's toggle
     r.restore({"output.overlay": True})                       # a loadable patch naming it
     out.apply()

@@ -430,7 +430,8 @@ def test_a_real_ndi_sender_is_received_as_rgba(tmp_path):
     snd.open()
     th = threading.Thread(target=send, daemon=True)
     th.start()
-    k = NdiKind("ndi", {}, devices.Context(sources=running.hub))
+    # (by its address, so it is found with no service announcing it)
+    k = NdiKind("ndi", {"extra_ips": ["127.0.0.1"]}, devices.Context(home=tmp_path, sources=running.hub))
     k.open()
     try:
         t0 = time.monotonic()

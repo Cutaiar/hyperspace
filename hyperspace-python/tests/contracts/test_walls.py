@@ -106,6 +106,8 @@ SURFACE = {
     ("dream", "config"): ({"DEFAULTS"}, "the dream's model paths; lazily, on its worker"),
     ("stylework", "config"): ({"DEFAULTS"}, "the style's model paths; lazily, as its worker is made"),
     ("media.live", "devices"): ({"*"}, "a live source is a device kind (`Port`)"),
+    ("media.feeds", "sources"): ({"*"}, "a live feed is a source of the channel's"),
+    ("media.feeds", "channelnative"): ({"SAID"}, "likewise"),
     ("media.record", "machinestore"): ({"*"}, "this Mac's preset and sound: the store's `record`"),
     ("media.publish", "machinestore"): ({"*"}, ("this Mac's NDI and Syphon choices per output: "
                                                  "the store's `publish` and `output.syphon_chosen`")),

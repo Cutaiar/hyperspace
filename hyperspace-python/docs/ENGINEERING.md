@@ -1279,7 +1279,7 @@ delay matters. Once: on the engine's SYSTEM page press *Pair a computer*, and at
 the other type the line it shows (`hyperspace sources pair <computer> <code>`).
 Then, whenever it should play, run `hyperspace sources run` there, and leave it
 running: it finds the engine again by itself after either restarts. Its desks,
-pads, hands, Kinects and sound inputs are listed beside this computer's own; a sound input's
+pads, hands, Kinects, sound inputs and cameras are listed beside this computer's own; a sound input's
 name ends in where it is (`Microphone@studio`). It does not run beside an engine on
 the same computer, which reads that hardware itself. The engine is heard at TCP
 ports 47800, and 47801 while a code is shown: a firewall has to let those in.
@@ -1599,7 +1599,7 @@ GRAPH: an empty cell opens the source picker.
 - **Live feeds** are the app's own devices, always listed
   (`detected.OWN`): `ndi` (its device setting `extra_ips`,
   `["10.0.0.5"]`, for a sender on another subnet, is written to
-  `<home>/ndi/ndi-config.v1.json` before `cyndilib` loads; unverified
+  `<home>/ndi/ndi-config.v1.json` before NDI's program (`ndisource`) loads `cyndilib`; unverified
   against a real second subnet, and a change after NDI was first loaded
   needs a restart), `syphon` and `camera` (macOS asks for the camera on the
   first open; a refusal is `error: camera permission (System Settings ▸

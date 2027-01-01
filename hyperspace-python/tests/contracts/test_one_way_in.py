@@ -11,14 +11,14 @@ load, an undo, a macro: `INTERNAL`). The scan below finds them in the source, by
 - a **feed** into the lanes routes read, or one of the router's own entrances (`ENTRANCES`);
 - a **Learn** completed (`LEARNS`);
 - a call to a module's function that does one of these, so a new caller of
-  `routing.act` counts as much as a new `p.fire()` does;
+  such a function counts as much as a new `p.fire()` does;
 - an import of a **library** that is not known to read no live input (`QUIET`), a library
   loaded by path, or a socket;
 - a **class for one kind of device** (`devices.kinds`).
 
 It refuses by default: a site in a function no list names fails, and so does a library
 nothing here has judged. `ROADS`, `LIBRARIES` and `KINDS` are the exceptions
-(DEBT ``roads-round-the-channel``). Their counts may fall, never rise, and one that fell
+(DEBT ``syphon-read-in-the-engine``, ``a-device-class-for-each-controller``). Their counts may fall, never rise, and one that fell
 fails until its number here is lowered.
 
 What it cannot see: an attribute of an engine object written directly where a param reads
@@ -355,7 +355,7 @@ def test_what_is_named_internal_is_there():
 
 def test_the_roads_wait_on_a_debt_entry():
     debt = (ROOT / "docs" / "DEBT.md").read_text(encoding="utf-8")
-    assert "### roads-round-the-channel\n" in debt or not (ROADS or LIBRARIES)
+    assert "### syphon-read-in-the-engine\n" in debt or not (ROADS or LIBRARIES)
 
 
 # ---- the scan itself: each way round is seen, and what is not one is not ----

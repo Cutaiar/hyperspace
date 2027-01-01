@@ -63,6 +63,7 @@ class Looker(Protocol):
 
     def find(self, settings: dict[str, Any]) -> dict[str, Callable[[], Reader]]:
         """Those there now: a feed's name → its reader. May raise (`Fault`)."""
+        ...
 
     def close(self) -> None: ...
 

@@ -84,8 +84,20 @@ def surface_device(folder):
     return ControlDevice("control", {"dir": str(folder), "roles": [CONTROLLER]})
 
 
+def _at_once(p, op, value):
+    """`op` by the param's own writers."""
+    if op == "step":
+        p.step(value)
+    elif op == "toggle":
+        p.cycle(1) if p.kind is Kind.ENUM else p.toggle()
+    elif p.kind is Kind.CONTINUOUS:
+        p.set_norm(float(value))
+    else:
+        p.set(bool(value) if p.kind is Kind.TOGGLE else value)
+
+
 def test_a_buttons_op_as_a_command_writes_what_the_op_itself_would(api):
-    """`routing.move` says as a command what `routing.act` does at once, for every kind of param."""
+    """`routing.move` says as a command what the param's own writer does, for every kind of param."""
     seen = set()
     for p in list(api.reg):
         shape = (p.kind, p.wrap, p.taper is None, p.has is None, p.integer, bool(p.alias), p.steps)
@@ -105,7 +117,7 @@ def test_a_buttons_op_as_a_command_writes_what_the_op_itself_would(api):
                 for how in ("act", "command"):
                     p.set_norm(start) if p.kind is Kind.CONTINUOUS else p.set(start)
                     if how == "act":
-                        routing.act(api.reg, routing.Binding("note:0:1", p.id, op, value))
+                        _at_once(p, op, value)
                     elif (made := routing.move(p, op, value)) is not None:
                         assert api.do(made[0], p.id, **made[1]).ok, (p.id, op, value)
                     ends.append(p.base)

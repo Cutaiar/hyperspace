@@ -1,5 +1,4 @@
-# ruff: noqa: F811 — `shell_rig` is taken from support.presses import hand_on
-from support.ui_shell as the fixture argument
+# ruff: noqa: F811 — `shell_rig` is taken from support.ui_shell as the fixture argument
 """The analyzer's band params on the panel: band presets opened and reloaded,
 band resets, and band edits through the registry."""
 
@@ -11,6 +10,7 @@ import numpy as np
 import pytest
 from support import band_presets
 from support.analyzer import engine
+from support.presses import hand_on
 from support.ui_shell import rig as shell_rig  # noqa: F401
 from support.undo import boot
 

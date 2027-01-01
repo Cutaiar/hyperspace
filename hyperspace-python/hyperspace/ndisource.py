@@ -76,7 +76,8 @@ class NdiReader:
 
     def __init__(self, lookup, finder):
         self.lookup, self.finder = lookup, finder
-        self._rx = self._vfs = None
+        self._rx: Any = None
+        self._vfs: Any = None
         self._name: str | None = None
         self._ts = None
 
