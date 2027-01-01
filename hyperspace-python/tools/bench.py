@@ -311,7 +311,9 @@ def child(kind: str, folder: str, size: tuple[int, int], out_fd: int,
         detector = detected.Detector.__init__
 
         def alone(self: Any, home: Any = None, **kw: Any) -> None:
-            detector(self, home, **{**kw, "scans": {}, "usb": None})
+            # (a build whose engine looks at the USB bus itself is told not to)
+            usb = {"usb": None} if "usb" in detector.__code__.co_varnames else {}
+            detector(self, home, **{**kw, "scans": {}, **usb})
         detected.Detector.__init__ = alone
         app.main(["--engine", "--no-window", "--panel", "none"])
         return
