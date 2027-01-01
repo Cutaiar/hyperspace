@@ -22,7 +22,7 @@ from support.ui_shell import (
 )
 from ui_driver import Driver
 
-from hyperspace import fx, ui, ui_client, ui_fx, ui_graph, ui_pattern
+from hyperspace import fx, ui, ui_client, ui_fx, ui_graph, ui_pattern, ui_routing
 from hyperspace.app import CONTROL_SIZE
 from hyperspace.field import NAMES
 from hyperspace.fx import FxState
@@ -229,6 +229,50 @@ def route_page(tmp_path, monkeypatch):
         d.record(monkeypatch.setattr)
         d.run(d.wait(2))
         yield r, d, b
+
+
+def open_set_up(r, b) -> None:
+    """Route `b`'s folded set-up, open."""
+    ui_routing._state(r.panel).setdefault("set_up", {})[(b.source, b.target)] = False
+
+
+@contextmanager
+def raw_slider_page(tmp_path, monkeypatch):
+    """A rig drawing two `Panel._raw_slider`s over values of their own: "depth", and "dur",
+    logarithmic."""
+    with build_rig(tmp_path) as r:
+        imgui.get_io().display_size = imgui.ImVec2(*CONTROL_SIZE)
+        held = SimpleNamespace(value=0.2, ms=200.0)
+
+        def step():
+            imgui.new_frame()
+            ui_client.frame(r.panel)
+            r.panel._fine_frame()
+            imgui.set_next_window_pos(imgui.ImVec2(10, 10))
+            imgui.set_next_window_size(imgui.ImVec2(900, 300))
+            imgui.begin("raw")
+            held.value = r.panel._raw_slider("depth", held.value, -1.0, 1.0, "%+.2f", "Depth")[1]
+            held.ms = r.panel._raw_slider("dur", held.ms, 50.0, 5000.0, "%.0f ms", "Time", 160, True)[1]
+            imgui.end()
+            imgui.end_frame()
+        d = Driver(step=step)
+        d.record(monkeypatch.setattr)
+        d.run(d.wait(2))
+        yield r, d, held
+
+
+def turned(d, key, read, reset, dy=-40):
+    """How far a Shift drag and a plain drag up a raw knob turn it, `dy` px."""
+    out = []
+    for held in (True, False):
+        reset()
+        d.run(d.wait(1), d.reveal(key))
+        before = read()
+        x, y = d.centre(key)
+        d.run(d.move((x, y)), shift(held), d.press(True), d.wait(1), d.move((x, y + dy), 8),
+              d.press(False), shift(False), d.park())
+        out.append(read() - before)
+    return out
 
 
 def fine_and_plain(d, key, read, reset, dx=DX):

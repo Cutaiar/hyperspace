@@ -64,7 +64,7 @@ from imgui_bundle import imgui
 from . import ui, ui_client, ui_dial, ui_kit, ui_ribbon
 from .paramspec import Kind, Widget
 from .surface import Command
-from .surface.schema import UNIPOLAR
+from .surface.schema import BIPOLAR, UNIPOLAR
 from .ui_client import ParamView
 
 SELECT_SIZE = "sm"       # 28 tall, as `ui.FIELD_ROW_H`
@@ -898,14 +898,15 @@ def _typed(p: ParamView, v: float) -> Command | None:
     return Command("set", p.id, {"value": float(round(v) if p.integer else v)})
 
 
-def _turn(p: ParamView, fm: FaderMarks, st: dict, dy: float) -> Command | None:
+def _turn(p: ParamView | _Raw, fm: FaderMarks, st: dict, dy: float) -> float:
     """A held knob moved `dy` px (down positive): its unrounded throw `st`
-    turned, wrapped or clamped, and the base's write — onto the detent when
-    a plain drag comes back within `ui.DETENT_PX` of it. None: no write."""
+    turned, wrapped or clamped, and where that lands the knob — on the detent
+    when a plain drag comes back within `ui.DETENT_PX` of it."""
     io = imgui.get_io()
     fine = io.key_shift and not p.integer
     t = st["t"][0] - dy / ui.KNOB_THROW * (ui.FINE if fine else 1.0)
-    t = ui_dial.wrap(t) if p.wrap else min(max(t, 0.0), 1.0)
+    lo, hi = st.get("ends", (0.0, 1.0))
+    t = ui_dial.wrap(t) if p.wrap else min(max(t, lo), hi)
     st["t"][0] = t
     land = t
     if fm.detent is not None and not p.wrap:
@@ -914,14 +915,27 @@ def _turn(p: ParamView, fm: FaderMarks, st: dict, dy: float) -> Command | None:
             land = fm.detent
         elif not near:
             st["out"] = True
-    return _norm_write(p, land)
+    return land
 
 
 def _entry(panel, a: ParamView, p: ParamView, x0: float, y0: float, side: float, iid: int) -> bool:
-    """Ctrl+click's text entry over a knob whose square is at (`x0`, `y0`),
-    `side` across: imgui's own (`temp_input_text`) in the readout face, as
-    wide as `ui.KNOB_ENTRY_W` and as tall as the square, so the click that
-    opened it lands inside it. True when a typed value was written."""
+    """Ctrl+click's text entry over a param's knob (`_typed_over`). True when
+    a typed value was written."""
+    v = _typed_over(a.id, _typed_text(p), x0, y0, side, iid)
+    cmd = None if v is None else _typed(p, v)
+    c = ui_client.of(panel)
+    if cmd is None or c is None:
+        return False
+    c.send(cmd, label=a.label)
+    return True
+
+
+def _typed_over(key: str, now: str, x0: float, y0: float, side: float, iid: int) -> float | None:
+    """The text entry over a knob whose square is at (`x0`, `y0`), `side`
+    across, opened on `now`: imgui's own (`temp_input_text`) in the readout
+    face, as wide as `ui.KNOB_ENTRY_W` and as tall as the square, so the
+    click that opened it lands inside it. The number typed this frame, else
+    None."""
     w = max(side, ui.KNOB_ENTRY_W)
     bb = imgui.internal.ImRect(x0, y0, x0 + w, y0 + side)
     imgui.push_font(ui._FONTS["num"], ui.FONT_NUM)
@@ -929,23 +943,17 @@ def _entry(panel, a: ParamView, p: ParamView, x0: float, y0: float, side: float,
                          imgui.ImVec2(imgui.get_style().frame_padding.x, (side - ui.FONT_NUM) / 2))
     try:
         edited, s = imgui.internal.temp_input_text(
-            bb, iid, f"##{a.id}", _typed_text(p),
+            bb, iid, f"##{key}", now,
             imgui.InputTextFlags_.auto_select_all | imgui.InputTextFlags_.chars_scientific)
     finally:
         imgui.pop_style_var()
         imgui.pop_font()
     if not edited:
-        return False
+        return None
     try:
-        v = float(s)
+        return float(s)
     except ValueError:
-        return False
-    cmd = _typed(p, v)
-    c = ui_client.of(panel)
-    if cmd is None or c is None:
-        return False
-    c.send(cmd, label=a.label)
-    return True
+        return None
 
 
 def dial(panel, k, a: ParamView, p: ParamView, cx: float, cy: float, r: float,
@@ -983,7 +991,7 @@ def dial(panel, k, a: ParamView, p: ParamView, cx: float, cy: float, r: float,
                 st["out"] = fm.detent is None or \
                     abs(p.norm - fm.detent) * ui.KNOB_THROW > ui.DETENT_PX
             elif io.mouse_delta.y:
-                write = _turn(p, fm, st, io.mouse_delta.y)
+                write = _norm_write(p, _turn(p, fm, st, io.mouse_delta.y))
         if hovered and imgui.is_mouse_double_clicked(0):
             home = fm.home
             if home is not None:
@@ -1006,7 +1014,7 @@ def dial(panel, k, a: ParamView, p: ParamView, cx: float, cy: float, r: float,
     return moved, rect
 
 
-def _draw_dial(panel, dl, p: ParamView, fm: FaderMarks, cx: float, cy: float, r: float, *,
+def _draw_dial(panel, dl, p: ParamView | _Raw, fm: FaderMarks, cx: float, cy: float, r: float, *,
                hot: bool, fade: float, region: Region | None = None) -> None:
     """A knob's picture (the section's rules above): its track, fill,
     marks, cap and pointer, and the effective value while a lane rides it."""
@@ -1048,7 +1056,7 @@ def _draw_dial(panel, dl, p: ParamView, fm: FaderMarks, cx: float, cy: float, r:
         panel.ghosts += 1
 
 
-def _marks(dl, p: ParamView, fm: FaderMarks, cx: float, cy: float, r: float, fade: float) -> None:
+def _marks(dl, p: ParamView | _Raw, fm: FaderMarks, cx: float, cy: float, r: float, fade: float) -> None:
     """A stopped knob's marks outside its ring: a log range's 1-2-5 ticks
     (the decades longer), a stepped range's dots, and its notches — the
     detent lit while the base is on it."""
@@ -1139,6 +1147,106 @@ def knob_field(panel, k, pid: str, rect, label: str | None = None,
     if eff:
         text(k.dl, tx, ty + 2 * hh, hh, eff, "num", ui.FONT_NUM, col)
     return changed
+
+
+class _Raw(NamedTuple):
+    """What a knob's drawing and turning read of a param, for a value that has none."""
+
+    base: float
+    lo: float
+    hi: float
+    log: bool
+    integer: bool = False
+    wrap: bool = False
+    modulated: bool = False
+    eff_norm: float = 0.0
+    taper: None = None
+
+    def _norm_of(self, v: float) -> float:
+        if self.log:
+            return math.log(v / self.lo) / math.log(self.hi / self.lo)
+        return (v - self.lo) / (self.hi - self.lo)
+
+    def _value_of_norm(self, t: float) -> float:
+        return self.lo * (self.hi / self.lo) ** t if self.log else self.lo + t * (self.hi - self.lo)
+
+    @property
+    def norm(self) -> float:
+        return self._norm_of(self.base)
+
+
+def raw_knob(panel, key: str, label: str, value: float, lo: float, hi: float, fmt: str,
+             tip: str = "", width: float = -1, *, log: bool = False, dim: bool = False,
+             r: float | None = None) -> tuple[bool, float]:
+    """A knob with no param behind it (a route's amount, its spring's time),
+    at the cursor: `inline_raw`'s contract, `(changed, value)`, drawn and
+    turned as `knob_field` does a param's, its label and readout (`fmt %
+    value`) beside it, or over and under it in a `width` too narrow for that,
+    as `knob_upright`. A range through 0 fills from 0 and stops there, where
+    a double-click takes it. A typed number is given back as typed, past the
+    range too: the caller bounds what must be; `log` is a logarithmic throw (`lo` > 0), `dim` a
+    value that is not the knob's own, `r` its radius (`ui.KNOB_R`). A value a
+    file left outside the range is not pulled in: it can come in, and go no
+    further out. Its imgui id is ``##<key>``, and its item the last when this returns."""
+    k, T = ui_kit.begin(panel), _m("tokens")
+    r = ui.KNOB_R if r is None else r
+    reach, hh = r + ui.KNOB_MARGIN, head_h()
+    avail = imgui.get_content_region_avail().x
+    w = avail if width < 0 else width
+    # the widest the readout gets, at either end: the layout holds still through a turn
+    words = max(ui._micro_width(label), *(ui._readout_width(fmt % v) for v in (lo, hi)))
+    upright = w < 2 * reach + T.SPACE[2] + words
+    x, y, _, h = ui_kit.block(2 * reach + (2 * hh if upright else 0.0))
+    value = max(float(value), lo) if log else float(value)
+    cx, cy = x + (w / 2 if upright else reach), y + h / 2
+    zero = -lo / (hi - lo) if lo < 0 < hi else None
+    fm = FaderMarks(polarity=UNIPOLAR if zero is None else BIPOLAR, origin=zero or 0.0, detent=zero,
+                    notches=() if zero is None else (zero,), home=zero,
+                    log_range=(lo, hi) if log else None)
+    p = _Raw(value, lo, hi, log)
+    shown, ink = fmt % value, ui.DIM if dim else ui.TEXT
+    if upright:
+        text(k.dl, cx - ui._micro_width(label) / 2, y, hh, label, "micro", ui.FONT_MICRO, ui.DIM)
+        _centred(k.dl, cx, y + h - hh, hh, shown, w, ink)
+    else:
+        tx = x + 2 * reach + T.SPACE[2]
+        text(k.dl, tx, cy - hh, hh, label, "micro", ui.FONT_MICRO, ui.DIM)
+        text(k.dl, tx, cy, hh, shown, "num", ui.FONT_NUM, ink)
+    io, iid = imgui.get_io(), imgui.get_id(f"##{key}")
+    typing = imgui.internal.temp_input_is_active(iid)
+    if typing:
+        imgui.internal.item_add(imgui.internal.ImRect(cx - r, cy - r, cx + r, cy + r), iid)
+    else:
+        imgui.set_cursor_screen_pos(imgui.ImVec2(cx - r, cy - r))
+        imgui.invisible_button(f"##{key}", imgui.ImVec2(2 * r, 2 * r))
+        typing = bool(imgui.is_item_activated() and io.key_ctrl)
+    active, hovered = imgui.is_item_active() and not typing, imgui.is_item_hovered()
+    out: float | None = None
+    st = _held(panel, f"knob.{iid}", active, lambda: (p.norm,))
+    if st is not None:
+        if "out" not in st:                 # the press frame: motion before it is not a drag
+            st["ends"] = (min(p.norm, 0.0), max(p.norm, 1.0))
+            st["out"] = zero is None or abs(p.norm - zero) * ui.KNOB_THROW > ui.DETENT_PX
+        elif io.mouse_delta.y:
+            out = p._value_of_norm(_turn(p, fm, st, io.mouse_delta.y))
+    if hovered and zero is not None and imgui.is_mouse_double_clicked(0):
+        out = 0.0
+        if st is not None:                  # the second press held on into a drag: from 0
+            st["t"][0], st["out"] = zero, False
+    if active and io.key_shift and not hovered:
+        ui.tooltip(ui.FINE_TIP)
+    elif hovered and not typing:
+        ui.tooltip(f"{ui.FINE_TIP}\n{tip}" if io.key_shift else tip)
+    _draw_dial(panel, k.dl, p._replace(base=min(max(value, lo), hi)), fm, cx, cy, r,
+               hot=active or hovered, fade=1.0)
+    if typing:
+        v = _typed_over(key, f"{value:.6g}", cx - r, cy - r, 2 * r, iid)
+        if v is not None and math.isfinite(v):
+            out = v
+    ui_kit.end_block((x, y, w, h))
+    if out is None or out == value:
+        return False, value
+    return True, out
 
 
 def knob_upright_h() -> float:
