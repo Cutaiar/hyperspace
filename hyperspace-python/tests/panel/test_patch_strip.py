@@ -14,7 +14,7 @@ from support.loadable import put
 from support.ui_shell import _click, _output_page, build_rig, frame, page_frame
 from support.wire import heard
 
-from hyperspace import loadable, ui, ui_client, ui_loadable
+from hyperspace import loadable, ui, ui_client, ui_graph, ui_loadable
 from hyperspace.library import LOADABLE, PATCHES
 
 ACID_WASH = Path(__file__).resolve().parents[1] / "fixtures" / "patches" / "acid-wash.json"
@@ -78,21 +78,15 @@ def test_the_dirty_dot_follows_edits_undo_save_and_load(tmp_path):
         assert not lib.is_dirty(LOADABLE) and reg["shape.1.bright"].value == pytest.approx(0.37)
 
 
-def test_the_footer_names_the_loaded_patch(tmp_path, monkeypatch):
+def test_the_top_bar_names_the_loaded_patch_and_whether_the_deck_moved_off_it(tmp_path):
     with build_rig(tmp_path) as r:
         panel, lib, reg = r.panel, r.lib, r.reg
         lib.loaded_patch.save_as("shown")
         _page(panel)
-        names = heard(ui_client.of(panel), panel._footer_names)
-        assert [(t, d) for t, d, _ in names] == [("shown", False)]
+        assert heard(ui_client.of(panel), lambda: ui_graph.loaded_name(panel)) == ("shown", False)
         reg["shape.1.bright"].set(reg["shape.1.bright"].value * 0.5 + 0.1)
         _poll(panel)
-        assert [(t, d) for t, d, _ in panel._footer_names()] == [("shown ●", True)]
-        texts = _texts(monkeypatch)
-        frame(panel)
-        assert texts[-1:] == ["shown ●"]                         # drawn, at the line's end
-        # the message slot leaves room for the name with its dot
-        assert [t for t, _, _ in panel._footer_names(widest=True)] == ["shown ●"]
+        assert ui_graph.loaded_name(panel) == ("shown", True)
 
 
 def _texts(monkeypatch) -> list[str]:
@@ -328,7 +322,7 @@ def test_the_saved_groups_list_trashes_and_renames_and_a_pick_loads_nothing(tmp_
 
 
 
-def test_a_library_verb_the_engine_refuses_is_said_on_the_footer(tmp_path):
+def test_a_library_verb_the_engine_refuses_is_said_on_the_status_line(tmp_path):
     from hyperspace import ui_client
     from hyperspace.surface import Command
     with build_rig(tmp_path) as r:

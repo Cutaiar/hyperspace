@@ -27,7 +27,7 @@ error) or the cell that holds it — of the shared folder, this Mac's own folder
 by hand, or the device registry's live feeds, Find NDI under the Live
 list. A row clicked goes into the cell the picker is for.
 
-Elsewhere: the footer says how many channels name a source this Mac
+Elsewhere: the status line says how many channels name a source this Mac
 lacks (`missing_words`, asked once a second), OUTPUT sends an output over
 NDI (`ndi_send_row`), SYSTEM says the mixer's line (`mixer_line`), and a
 file dropped on a window or pasted goes into the channel last selected
@@ -371,16 +371,16 @@ def ndi_send_row(panel) -> None:
                        "for the other Mac (Find NDI there). This Mac remembers it.")
 
 
-# ---- the footer: the channels that name a source this Mac lacks ----
+# ---- the status line: the channels that name a source this Mac lacks ----
 
-MISSING_EVERY_S = 1.0      # how often the footer asks the engine again
+MISSING_EVERY_S = 1.0      # how often the status line asks the engine again
 MISSING_CHIP = "{n} channel{s} missing media"
-MISSING_ID = "media.missing"       # its imgui id on the footer
+MISSING_ID = "media.missing"       # its imgui id on the status line
 
 
 def missing_now(panel, now: float) -> dict[str, list[str]]:
     """The channels whose bins name ids this Mac lacks, by channel, asked at
-    most once a `MISSING_EVERY_S` (the footer draws every frame) and held between;
+    most once a `MISSING_EVERY_S` (the status line draws every frame) and held between;
     a read with no answer yet is held as nothing."""
     st = _state(panel)
     at, got = st.get("missing", (None, {}))
@@ -396,7 +396,7 @@ def missing_now(panel, now: float) -> dict[str, list[str]]:
 
 
 def missing_words(panel, now: float) -> tuple[str, str, Callable[[], None]] | None:
-    """**N channels missing media** for the footer's standing warnings
+    """**N channels missing media** for the status line's standing warnings
     while any is (`ui.Panel._standing`): the words, their hover — one line
     per channel and id — and a click's doing, which selects the first such
     channel. None while nothing is missing."""
@@ -1344,7 +1344,7 @@ def keyed(panel, c: str) -> bool:
 
 def set_keyed(panel, c: str, on: bool) -> ui_client.Asked:
     """Black is clear on channel `c`, or off: GRAPH's node verb on its node
-    (``set_node`` with ``key``), one undo step, said on the footer. Comes to
+    (``set_node`` with ``key``), one undo step, said on the status line. Comes to
     the refusal, or None."""
     from . import ui_graph  # (the page's edits are GRAPH's; imported late: a cycle)
     ch = channels(panel).get(c)

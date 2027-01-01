@@ -71,6 +71,7 @@ OBJECTS = {
     ("self._q", "put"), ("self.asks", "put"), ("closer", "put"), ("self._closer()", "put"),
     ("self._jobs", "put"), ("w.jobs", "put"), ("self.free", "put"), ("self._free", "put"),
     ("self._requests", "put"),                                       # queues between threads
+    ("self.table.inputs", "put"), ("self.inputs", "put"),            # which lane each named input is
     ("rec", "put"), ("self.recorder", "put"), ("self.log", "put"), ("self._queue", "put"),   # the action log's
     ("self._latest", "put"), ("pic", "put"),                         # a picture handed over
     ("gs", "put"), ("marks", "put"), ("self.aside", "put"), ("players", "put"),   # what an undo keeps
@@ -109,6 +110,7 @@ INTERNAL: dict[str, str] = {
     "routing.py:Router.follow_macros": "a macro", "routing.py:Router._turn": "a route",
     "routing.py:Router.feed": "the lanes' store", "modbank.py:Bank.publish": "a modulator's lanes",
     "sequencer.py:Sequencer.publish": "the sequencer's lanes", "grip.py:publish": "the grip's lanes",
+    "tempo.py:Clock.publish": "the clock's lanes",
     "world.py:turn_params": "how a turn is put on three params: its callers count",
 }
 

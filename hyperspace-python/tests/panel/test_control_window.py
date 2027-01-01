@@ -184,7 +184,7 @@ def test_the_renderer_draws_in_cpp_or_as_it_did(monkeypatch, native):
     assert said == (["textures", "new", "draw", (2.0, 2.0)] if native else ["python"])
 
 
-def test_the_footer_rates_are_whole_and_read_twice_a_second(rig):  # noqa: F811
+def test_the_status_line_rates_are_whole_and_read_twice_a_second(rig):  # noqa: F811
     panel = rig.panel
     assert panel._rates(59.6, now=10.0) == ("60 FPS", "")
     assert panel._rates(71.2, now=10.0 + ui.FPS_HOLD_S - 0.01) == ("60 FPS", "")

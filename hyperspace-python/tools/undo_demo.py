@@ -7,7 +7,7 @@ desk rows (``meta.desk`` in the home's machine.json), the loadable patches, a Le
 over synthetic hands, the startup loadable patch, then the `Undo` — with no
 window, and prints a transcript: a slider drag, a knob sweep, a hand
 moving, a loadable patch load, Ctrl+Z down the stack with the status line the
-footer shows, a redo, a save over a loadable patch and a delete with the trash
+status line shows, a redo, a save over a loadable patch and a delete with the trash
 listed, and what `Undo.tick` costs a frame.
 
 It always runs on a fresh temp home of its own (`HYPERSPACE_HOME` is set
@@ -202,7 +202,7 @@ def press(r, name: str, *mods: str) -> None:
     """A key press through the table's key rows, then the status line."""
     chord = "+".join((*mods, name))
     frames(r, keys=Keys(getattr(glfw, f"KEY_{name}"), *mods))
-    say(f"  {chord:<16} footer: ·  {r.undo.status}")
+    say(f"  {chord:<16} status line: ·  {r.undo.status}")
 
 
 def main() -> None:
@@ -288,7 +288,7 @@ def main() -> None:
     stack(r)
 
     say()
-    say("5. Ctrl+Z down the stack (the key rows fire edit.undo); the footer's line each time")
+    say("5. Ctrl+Z down the stack (the key rows fire edit.undo); the status line each time")
 
     def where() -> str:
         return (f"preset {lib.current(LOADABLE)}, {bright.label} {bright.fmt(bright.base)}, "

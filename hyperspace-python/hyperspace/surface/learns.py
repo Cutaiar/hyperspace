@@ -16,6 +16,12 @@ its own call, so each keeps the Learn's rules and words:
   `row_name`'s words. A meta row
   is never taken off: with nothing else to take, it is refused in the
   Learn's words.
+- ``bind`` (`Learn.bind`): `id` takes the control ``source``, a desk's
+  (``cc:0:48``) or a pad's button or D-pad direction (``pad:S``), with no learn
+  armed: what a gesture on it would have learned, its undo step and its
+  refusals the Learn's. Refused in the words ``pick`` says on a control the
+  sequencer page holds or the FINE button. A continuous source is ``drive``'s
+  (`listens`).
 - ``sink`` (`Learn.learn_sink`): `id` sent out on ``port``
   (``<role>:<channel>``), the meta controller's row, written at once, no
   undo step.
@@ -41,7 +47,7 @@ its result's ``said``, and a Learn that refused it once it landed
 (`Learn.refused`: a meta row, a port that is no sink's) says ``refused``
 there, nothing having changed.
 
-Imports `apc40`, the desk's rules (`desks`) and the board's words for a
+Imports `apc40`, `routing`'s names for a source, the desk's rules (`desks`) and the board's words for a
 controller (`players.device`); the Learn and the device registry are duck-typed."""
 
 from __future__ import annotations
@@ -50,6 +56,7 @@ from collections.abc import Callable
 from typing import Any
 
 from .. import apc40, generic
+from ..routing import Binding, base_scheme
 from .commands import Command, finite
 from .desks import FINE_OWNS, PAGE_OWNS, is_fine, on_page
 from .players import device
@@ -57,7 +64,7 @@ from .read import real
 from .refusal import BAD_COMMAND, BAD_VALUE, NO_LEARN, NO_PARAM, REFUSED, Refusal
 
 PROFILES = {"apc40": apc40, "generic": generic}      # a desk's, by name
-VERBS = ("arm", "disarm", "unbind", "sink", "map", "pick", "complete")
+VERBS = ("arm", "disarm", "unbind", "bind", "sink", "map", "pick", "complete")
 
 
 def row_name(b: Any, table: Any, router: Any) -> str:
@@ -118,6 +125,15 @@ def check(deck: Any, cmd: Command, words: str) -> Callable[[], dict[str, Any]] |
             return Refusal(BAD_VALUE, f"nothing here completes a learn of {want!r}: "
                                       f"{', '.join(lrn.wants()) or 'no source'} can")
         return lambda: (lrn.arm(cmd.id, want), _said(lrn, cmd, want=want))[1]
+    if cmd.verb == "bind":
+        source = cmd.args["source"]
+        if not isinstance(source, str) or not _bindable(source):
+            return Refusal(BAD_VALUE, f"bind {cmd.id} takes a desk control or a pad's button, "
+                                      f"not {source!r}")
+        owns = _owns(deck, source)
+        if owns is not None:
+            return Refusal(REFUSED, owns)
+        return lambda: (lrn.bind(source, cmd.id, apc40), _said(lrn, cmd, source=source))[1]
     if cmd.verb == "unbind":
         desk, routes = _flag(cmd, "desk"), _flag(cmd, "routes")
         if isinstance(desk, Refusal):
@@ -139,6 +155,12 @@ def check(deck: Any, cmd: Command, words: str) -> Callable[[], dict[str, Any]] |
     if getattr(lrn, "control", None) is None:
         return Refusal(NO_LEARN, "no desk control is picked: pick one first")
     return lambda: (lrn.map_picked(cmd.id, apc40), _said(lrn, cmd))[1]
+
+
+def _bindable(source: str) -> bool:
+    """Is `source` one control of a desk or a button of a pad, which `Learn.bind` takes?"""
+    head, _, address = source.partition(":")
+    return bool(address) and (Binding(source, "").is_midi or base_scheme(head) in ("pad", "hat"))
 
 
 def _pick(deck: Any, lrn: Any, cmd: Command) -> Callable[[], dict[str, Any]] | Refusal:

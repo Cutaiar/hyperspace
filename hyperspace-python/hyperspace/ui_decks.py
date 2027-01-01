@@ -258,7 +258,7 @@ def rail(panel, decks: dict[str, Any]) -> None:
 
 
 def copy_on_air(panel) -> None:
-    """The rail's copy, the client's ``copy_on_air``: said in the footer when
+    """The rail's copy, the client's ``copy_on_air``: said on the status line when
     it lands, with what the deck lacked (`ui_client.PanelClient.note`, `warn`).
     Refused while the deck off air is in the picture, in the engine's words. A look
     that will not land is said, and the panel goes on: a refused load leaves that

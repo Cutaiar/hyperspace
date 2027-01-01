@@ -114,13 +114,19 @@ def decks_of(surface: Any) -> list[Any]:
 
 def table_mark(table: Any) -> tuple:
     """A cheap reading of a table that moves with every edit of its rows,
-    macros or modifiers, a row edited in place among them (any table's: a
+    macros, modifiers or listening tags, a row edited in place among them (any table's: a
     row's cells count edits by class): what a per-frame reader compares,
     never the rows."""
     rows = getattr(table, "bindings", None)
     return (id(rows), len(rows) if rows is not None else 0, getattr(table, "rows_serial", 0),
             getattr(table, "macros_serial", 0), getattr(table, "modifiers_serial", 0),
-            writes.edits(Binding))
+            *_listening(table), writes.edits(Binding))
+
+
+def _listening(table: Any) -> tuple:
+    """The table's tags as matched, and the inputs a person pointed."""
+    matches = getattr(table, "matches", None)
+    return (matches(), table.meta_table.inputs.pointed) if matches is not None else ()
 
 
 def landing_of(deck: Any) -> Any:
@@ -130,11 +136,15 @@ def landing_of(deck: Any) -> Any:
 
 def owners(table: Any) -> dict[str, Any]:
     """Each performed param's performer row, as `Bindings.owner` answers it
-    (the first performer row on it), read in one pass over the rows."""
+    (the first performer row on it), read in one pass over the rows, else what
+    its listening tag matched (`Bindings.heard`)."""
     out: dict[str, Any] = {}
     for b in getattr(table, "bindings", None) or ():
         if b.is_performer:
             out.setdefault(b.target, b)
+    heard = getattr(table, "heard", None)
+    for b in heard() if heard is not None else ():
+        out.setdefault(b.target, b)
     return out
 
 

@@ -935,7 +935,7 @@ class MidiIO:
         for b, p in taps:
             k = int(b.value)
             kept = self._do("keep_live", p.id, at=k, over=True)
-            if kept is None or not kept["done"]:      # not in the slot: no blink (the footer says why)
+            if kept is None or not kept["done"]:      # not in the slot: no blink (the status line says why)
                 self._log_press(source, f"save into slot {k + 1}: did not land there", layer)
                 continue
             blinks[b.control] = self._now() + BLINK_S

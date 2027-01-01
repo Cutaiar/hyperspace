@@ -213,7 +213,12 @@ The verbs and their arguments (`VERBS`):
   modifier of kind `id` reading ``inputs`` with ``params``;
   ``modifier_input``: modifier `id`'s input ``at`` reading ``source``
   (absent: none); ``remove_modifier``: modifier `id` taken out, the chain
-  closed over it. The table's verbs (`rows`), landed
+  closed over it; ``listen``: param `id` tagged to listen ``to`` a kind of
+  source at ``depth``; ``drive``: param `id` following ``to`` or ``source`` in
+  place of what moves it, asking nothing; ``unlisten``: its tag taken off; ``pin``: what its tag
+  matched made a route; ``rematch``: the named inputs filled again, no undo
+  step; ``point_input``: named input `id` reading ``source`` (absent: it fills
+  itself), a step on the meta controller's stack (`listens`). The table's verbs (`rows`), landed
   through the binding table's own doors, in the ``panel`` role alone. A
   ``route``, ``enable`` or ``move`` onto a param a performer holds, or from
   a pair of controls whose poles have rows, asks instead (`questions`), a
@@ -316,6 +321,7 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "arm": ((), ("want",)),
     "disarm": ((), ()),
     "unbind": ((), ("desk", "routes")),
+    "bind": (("source",), ()),
     "sink": (("port",), ()),
     "map": ((), ()),
     "pick": ((), ("source", "idle")),
@@ -350,6 +356,12 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "add_sub": (("base", "route"), ("lo", "hi")),
     "edit_sub": ((), ("at", "base", "route", "lo", "hi")),
     "remove_sub": ((), ("at",)),
+    "listen": ((), ("to", "depth")),
+    "drive": (("to", "source"), ()),
+    "unlisten": ((), ()),
+    "pin": ((), ()),
+    "rematch": ((), ()),
+    "point_input": ((), ("source",)),
     "add_modifier": ((), ("inputs", "params")),
     "modifier_input": ((), ("at", "source")),
     "remove_modifier": ((), ()),
@@ -401,7 +413,7 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "actions": ((), ("do",)),
 }
 # Learn's verbs (`learns`)
-LEARN_VERBS = ("arm", "disarm", "unbind", "sink", "map", "pick", "complete")
+LEARN_VERBS = ("arm", "disarm", "unbind", "bind", "sink", "map", "pick", "complete")
 # a Kinect's verbs (`kinects`)
 KINECT_VERBS = ("request", "place", "fit", "people")
 # the players' moves (`players`)
@@ -427,8 +439,8 @@ NODE_MODE_VERBS = ("enter_node_mode", "leave_node_mode")
 BLOB_VERBS = ("patch_out", "patch_in")
 NO_ID = ("undo", "redo", "select", "disarm", "dismiss", "link", "find_ndi", "record_as",
          "empty_trash", "pick", "complete", "group", "leave", "crossfade", "copy_on_air",
-         "keep_layout",
-         *SOURCE_VERBS, *BLOB_VERBS, "actions")
+         "keep_layout", "actions", "rematch",
+         *SOURCE_VERBS, *BLOB_VERBS)
 ALONE = ("undo", "redo", "answer", "link", *LEARN_VERBS, *KINECT_VERBS, *PLAYER_VERBS,
          *DEVICE_VERBS, *DISPLAY_VERBS,
          "copy_shared", "find_ndi", "send_ndi", "send_syphon", "record_as", *HANDS_VERBS, *SOURCE_VERBS,
@@ -446,9 +458,11 @@ FILE_VERBS = ("rename_patch", "trash", "restore", "empty_trash", "move_patch", "
               "retake", "launch_opens")
 LIBRARY_VERBS = ("load", "step", "reset", "new", "save", "save_as", *FILE_VERBS)
 PLAYLIST_VERBS = ("choose", "create", "append", "remove", "dwell", "play_at_launch")
+# the listening tags' verbs and the named inputs' (`listens`)
+LISTEN_VERBS = ("listen", "drive", "unlisten", "pin", "rematch", "point_input")
 TABLE_VERBS = ("route", "unroute", "enable", "gate", "move", "tune", "unmap", "label_macro",
                "add_sub", "edit_sub", "remove_sub", "add_modifier", "modifier_input",
-               "remove_modifier")
+               "remove_modifier", *LISTEN_VERBS)
 MODIFIER_VERBS = ("add_modifier", "modifier_input", "remove_modifier")   # named by no param
 MEDIA_VERBS = ("bin_add", "bin_remove", "file_add", "copy_shared", "find_ndi", "send_ndi", "send_syphon",
                "record_as")

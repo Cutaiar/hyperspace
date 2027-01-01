@@ -53,7 +53,7 @@ and a click that completes an armed learn the ``complete`` verb
 (`surface.learns`), so each lands a frame later.
 An invariant control, or any control while the global layer is up, is
 picked for the look only (`mappable` says why) and dims nothing. A click
-on the picked control, on the desk's empty ground or on the footer's
+on the picked control, on the desk's empty ground or on the status line's
 line lets go, and so does `PICK_S` seconds without a click (`tick`) —
 a dimmed page is never left standing. While "Learn desk" is armed a
 click completes it instead, as a knob bump would.
@@ -100,7 +100,7 @@ BIG, PANEL = "big", "panel"    # the header's chip: hide the panel / bring it ba
 CLOSE = "×"                # the header's last chip: close the desk (`ui.desk`)
 PICK_S = 20.0              # a picked control lets go by itself after this long with no click
 PICK_MOVE = 12.0           # px the mouse must leave a pick's click by before a click can map
-LET_GO_TIP = "click to let go"     # the footer's picked line: on it where it fits, and on hover
+LET_GO_TIP = "click to let go"     # the status line's picked line: on it where it fits, and on hover
 # The offer: where the picked control's list of this loadable patch's
 # params is drawn, in layout units (x, y, w, h) — the right-hand section's
 # empty ground between the transport row and the crossfader, so it covers
@@ -279,7 +279,7 @@ def _stamp(panel, source: str, now: float | None = None, frame: int = -1,
            pos: tuple[float, float] | None = None) -> dict:
     """The pick's own state: when the count last started (`at`), the
     frame of the click that made it and where that click was (`pos`,
-    until the mouse has left it: `armed`), whether the footer has shown
+    until the mouse has left it: `armed`), whether the status line has shown
     it yet (`foot`)."""
     now = time.monotonic() if now is None else now
     pk = _state(panel)["pick"] = {"source": source, "at": now, "frame": frame, "pos": pos,
@@ -289,7 +289,7 @@ def _stamp(panel, source: str, now: float | None = None, frame: int = -1,
 
 def let_go(panel, client: ui_client.PanelClient | None = None) -> None:
     """Let the picked control go (a click on it, on the desk's ground, on
-    the footer's line): the ``pick`` verb with no control, sent through
+    the status line): the ``pick`` verb with no control, sent through
     `client` (the panel's own when None)."""
     c = client if client is not None else ui_client.of(panel)
     if c is not None and picked(panel) is not None:
@@ -306,7 +306,7 @@ def left(panel, now: float | None = None) -> float:
 
 
 def first_sight(panel) -> bool:
-    """True once per pick, the first time the footer asks: whatever line
+    """True once per pick, the first time the status line asks: whatever line
     the slot held then was said before the pick (or while the panel was
     hidden) and gives way to it; a line said later shows first."""
     pk = _state(panel).get("pick")
@@ -405,8 +405,8 @@ def _layer_up(d: dict | None) -> str:
     return d["layer_words"].get(d["layer"], str(d["layer"]))
 
 
-def footer_line(panel, now: float | None = None) -> tuple[str, bool] | None:
-    """The footer's picked line, with the seconds left: (words, whether a
+def status_line(panel, now: float | None = None) -> tuple[str, bool] | None:
+    """The status line's picked line, with the seconds left: (words, whether a
     click on a param would map), None with nothing picked."""
     c, got = picked(panel), _control(panel)
     if c is None or got is None or not got["desk"]:
@@ -551,7 +551,7 @@ def click(panel, c: apc40spec.Control) -> None:
        would: the ``complete`` verb (`Learn.learn_control`), its refusals
        (an invariant control, the global layer), its undo step. Nothing
        else happens.
-    2. A hand learn is armed → nothing: the footer keeps saying what the
+    2. A hand learn is armed → nothing: the status line keeps saying what the
        learn waits for.
     3. The control is the picked one → it is let go.
     4. Otherwise → it is picked (``pick``); ROUTING scrolls to its line if

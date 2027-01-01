@@ -662,6 +662,22 @@ def test_a_folded_group_loaded_with_some_positions_saved_stacks_no_members(undra
     assert apart([("m1", *at["m1"], tall(view)("m1")), ("m2", *saved["m2"], tall(view)("m2"))])
 
 
+def test_a_folded_groups_node_is_clear_once_its_members_are_apart(undrawn):
+    """Setting an unsaved member clear of a saved one does not carry the group's node onto a
+    saved node above it: it keeps to the saved member's corner."""
+    view = grouped_view()
+    x, y = ui_graph_layout.layout(view, collapsed=lambda nid: True).nodes["m1"]
+    height, by = tall(view), ui_graph.NODE_W
+    saved = {"m2": (x, y + 10.0), "src": (x, y - height("src") - graphview.GAP)}
+    at, _ = settled(view, {}, stored=saved, hide=("m1", "m2"))
+    assert apart([("m1", *at["m1"], height("m1")), ("m2", *saved["m2"], height("m2"))])
+    gx, gy = (min(at["m1"][i], saved["m2"][i]) for i in (0, 1))
+    assert (gx, gy) == saved["m2"]
+    folded = ui_graph_layout.folded_height(view.groups[0])
+    assert not overlapping({"group": (gx, gy, gx + by, gy + folded),
+                            "src": (x, saved["src"][1], x + by, saved["src"][1] + height("src"))})
+
+
 def test_an_idle_member_has_no_part_in_where_its_folded_group_sits(undrawn):
     view = grouped_view()
     idle = graphview.VNode("lfo.1", "lfo", "lfo.1", idle=True)

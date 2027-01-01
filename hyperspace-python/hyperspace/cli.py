@@ -610,7 +610,7 @@ def parser() -> argparse.ArgumentParser:
                    help="how long: 30s, 2m, 1h (default: until Ctrl-C)")
     for name, words in (("undo", "one step back"), ("redo", "the step an undo took, landed again")):
         u = verbs.add_parser(name, help=f"{words} on the panel's deck (the engine's own stack, "
-                                        "as the footer's undo says it)")
+                                        "as the status line's undo says it)")
         u.add_argument("--stack", choices=("deck", "meta"), default="deck",
                        help="the deck's stack or the meta controller's (default deck)")
     pr = verbs.add_parser("probe", help="read what the screen shows as JSON: the engine's frame "
@@ -628,7 +628,7 @@ def parser() -> argparse.ArgumentParser:
     pp = pv.add_parser("passes", help="GPU ms of each render node, dearest first, as SYSTEM lists them")
     pp.add_argument("--top", type=int, default=10, metavar="N", help="nodes a deck (default 10)")
     pv.add_parser("state", help="each deck's patch, the devices, the desk's last presses, undo "
-                                "depth, the footer, people found, analyzer levels")
+                                "depth, the status line, people found, analyzer levels")
     pv.add_parser("stages", help="each stage of the engine's frame against its budget (p50, p99, "
                                  "worst), the pressure, the newest hitches and the deferred GPU work")
     pa = pv.add_parser("activity", help="wait, then say which params' bases moved and which "

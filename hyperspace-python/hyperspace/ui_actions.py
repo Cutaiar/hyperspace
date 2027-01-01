@@ -17,11 +17,11 @@ from typing import Any
 
 from imgui_bundle import imgui
 
-from . import ui, ui_client
+from . import ui, ui_client, ui_ribbon
 
 BADGE = "##actions.badge"
 BADGE_GAP = 12.0          # px from the window's left edge
-BADGE_RAISE = 44.0        # px above its foot: clear of the status line
+BADGE_RAISE = ui_ribbon.HEIGHT + 8.0       # px above its foot: clear of the ribbon
 IDLE = ("Log what you do (panel, keys, controllers), to describe it afterwards and export "
         "it as training pairs. It stays on this Mac.")
 MARK = "Cut here: what comes next is another stretch."
