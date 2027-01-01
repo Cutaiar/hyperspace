@@ -12,8 +12,9 @@ from fake_hands import hand
 from hyperspace import app
 from hyperspace import ghost as GH
 from hyperspace import world as W
-from hyperspace.hands import HandSettings, HandsIO, features, skeleton
+from hyperspace.hands import HandSettings, HandsIO
 from hyperspace.hands import tape as T
+from hyperspace.hands.leapwire import features, skeleton
 from hyperspace.hands.room import palm_axes
 from world._2 import placed
 

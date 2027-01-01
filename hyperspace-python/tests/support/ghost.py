@@ -6,7 +6,7 @@ from types import SimpleNamespace as NS
 
 from fake_hands import hand
 
-from hyperspace.hands import skeleton
+from hyperspace.hands.leapwire import skeleton
 
 W, H = 480, 320
 

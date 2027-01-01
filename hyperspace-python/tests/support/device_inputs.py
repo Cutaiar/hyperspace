@@ -10,6 +10,7 @@ import pytest
 import hyperspace.gamepad as gp
 from hyperspace import devices, hands, lfo, midiports, tempo
 from hyperspace.control import Control
+from hyperspace.hands import leapwire
 from hyperspace.learn import Learn
 from hyperspace.library import Library
 from hyperspace.loadable import LoadedPatch
@@ -92,7 +93,7 @@ class HandSource:
                palm=NS(position=palm, normal=NS(x=0.0, y=-1.0, z=0.0),
                        direction=NS(x=0.0, y=0.0, z=-1.0), width=90.0))
         self.n += 1
-        return self.n, 0.0, {"right": (hands.features(h), 1.0)}
+        return self.n, 0.0, {"right": (leapwire.features(h), 1.0)}
 
 
 def entries(*extra: dict, apc: bool = True, launch: bool = True) -> list[dict]:
@@ -116,7 +117,7 @@ def build(tmp_path, monkeypatch):
     monkeypatch.setattr(gp, "Pad", ScriptedPad)
     real_io = hands.HandsIO
     tracker = HandSource()
-    monkeypatch.setattr(hands, "HandsIO", lambda settings, cfg, cal_path=None: real_io(
+    monkeypatch.setattr(hands, "HandsIO", lambda settings, cfg, cal_path=None, **_: real_io(
         settings, {**cfg, "out": ""}, source=tracker, out=None))
 
     def make(ents, plug=(APC, LAUNCH), bindings: str | None = None):

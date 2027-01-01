@@ -9,6 +9,7 @@ import pytest
 from fake_hands import hand as fake_hand
 
 from hyperspace.hands import core as hc
+from hyperspace.hands import leapwire
 from hyperspace.hands import tape as T
 from hyperspace.routing import TURN_OP, Binding
 from support.hands import make_app, v3
@@ -37,8 +38,8 @@ def write(path, script, at=(40.0, 200.0, 0.0)):
             (normal, direction), closed = step
             h = fake_hand("right", "fist" if closed else "open", at)
             h.palm.normal, h.palm.direction = v3(*normal), v3(*direction)
-            hands["right"] = {"features": hc.features(h), "confidence": 1.0,
-                              "skeleton": hc.skeleton(h)}
+            hands["right"] = {"features": leapwire.features(h), "confidence": 1.0,
+                              "skeleton": leapwire.skeleton(h)}
         frames.append({"t": k / FPS, "hands": hands})
     T.save({"schema": T.TAPE_SCHEMA, "mode": "desktop", "frames": frames}, path)
     return path

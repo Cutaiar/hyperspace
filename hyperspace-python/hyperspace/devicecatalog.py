@@ -167,6 +167,8 @@ def _everything(_f: Found) -> bool:
     return True
 
 
+LEAP = "Ultraleap"           # what the program that hears the tracking service calls its camera
+
 MODELS: tuple[Model, ...] = (
     *_pad_models(),
     Model("apc40", "APC40", "midi", MIDI, port_has(APC40_PORT), "apc40",
@@ -180,6 +182,7 @@ MODELS: tuple[Model, ...] = (
     Model("kinect-one", "Xbox One Kinect", "kinect2", USB,
           usb_ids(kinectspec.USB_VENDOR, kinectspec.USB_ONE, kinectspec.USB_ONE_WINDOWS),
           "kinect-one", positional=True),
+    Model("leap", "Ultraleap hand tracker", "hands", USB, lambda f: f.name == LEAP, "leap"),
 )
 
 GENERIC: dict[str, Model] = {m.bus: m for m in (

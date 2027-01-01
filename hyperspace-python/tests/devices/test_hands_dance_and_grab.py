@@ -12,19 +12,11 @@ from conftest import boot_home
 from fake_hands import hand
 
 from hyperspace import hands
-from hyperspace.hands import (
-    Gate,
-    HandSettings,
-    HandsIO,
-    curls,
-    features,
-    fist,
-    skeleton,
-    spread,
-)
+from hyperspace.hands import Gate, HandSettings, HandsIO, curls, fist, spread
 from hyperspace.hands import core as hc
 from hyperspace.hands import signal as hs
 from hyperspace.hands import tape as T
+from hyperspace.hands.leapwire import features, skeleton
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 FIXTURE = FIXTURES / "dance-sources" / "dance-sources.json"

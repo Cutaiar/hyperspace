@@ -117,6 +117,11 @@ def kinect_scan(hub: Any) -> Scan:
     return lambda: [found(kind, link.unit, link.machine) for kind in ("kinect", "kinect2") for link in hub.units(kind)]
 
 
+def hands_scan(hub: Any) -> Scan:
+    """The hand trackers whose sources are there (`sources.Hub`, `leapsource`)."""
+    return lambda: [cat.Found(cat.USB, cat.LEAP, at=link.machine) for link in hub.units("leap")]
+
+
 # ---------------------------------------------------------------- what a unit is listed as
 
 def identity(model: cat.Model, found: cat.Found, n: int) -> dict[str, Any]:
@@ -137,7 +142,7 @@ def identity(model: cat.Model, found: cat.Found, n: int) -> dict[str, Any]:
     if model.kind in SERIAL_KINDS:
         # libfreenect2's order of its sensors is libusb's, which a replug can change
         return {"serial": found.serial, **at} if found.serial else {"index": n, **at}
-    return {}
+    return at
 
 
 class Detector:

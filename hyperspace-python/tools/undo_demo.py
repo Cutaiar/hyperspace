@@ -53,7 +53,7 @@ from hyperspace import hands, lfo, tempo, undo
 from hyperspace.audio import AudioEngine
 from hyperspace.control import Control
 from hyperspace.fx import FxState
-from hyperspace.hands.core import features
+from hyperspace.hands.leapwire import features
 from hyperspace.headless import ANALYZER
 from hyperspace.learn import Learn
 from hyperspace.library import LOADABLE, TRASH, Library, Marks

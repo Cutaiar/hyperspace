@@ -117,7 +117,7 @@ def test_the_hands_instrument_imports_nothing_from_the_host_and_runs_without_it(
             h.palm = ns()
             h.palm.position = h.palm.normal = h.palm.direction = palm
             h.palm.width = 90.0
-            from hyperspace.hands import features
+            from hyperspace.hands.leapwire import features
             return 1, 0.0, {"right": (features(h), 1.0)}
 
     io = HandsIO(HandSettings.from_config({}), {}, source=Source(), out=None)

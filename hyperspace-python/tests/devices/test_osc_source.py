@@ -31,13 +31,14 @@ def test_the_program_holds_the_port_and_a_new_one_takes_it_up(tmp_path):
     d = e.devices.get("phone")
     programs = [_run(e.dir)]
     try:
+        was = 0
         for again in (False, True):
             if again:
                 was = d.io.port
                 os.kill(programs[-1].pid, signal.SIGKILL)
                 assert until(lambda: not d.io._door.open, 10), "its end is seen"
                 programs.append(_run(e.dir))
-                assert until(lambda: d.io.port != was, 20)
+                assert until(lambda was=was: d.io.port != was, 20)
             assert until(lambda: d.io.port != 0, 20), "it says which port it took"
             phone = SimpleUDPClient("127.0.0.1", d.io.port)
 

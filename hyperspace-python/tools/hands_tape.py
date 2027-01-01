@@ -71,7 +71,7 @@ def main() -> None:
 
 def _record(args) -> None:
     from hyperspace import devicesettings, library
-    from hyperspace.hands.core import LeapSource
+    from hyperspace.hands.leapwire import LeapSource
 
     mode = args.mode or devicesettings.settings(library.home(), devicesettings.LEAP).get("mode", "desktop")
     try:
@@ -169,7 +169,7 @@ def _synth(args) -> None:
     sys.path.insert(0, str(ROOT / "tests"))
     from fake_hands import hand
 
-    from hyperspace.hands import features, skeleton
+    from hyperspace.hands.leapwire import features, skeleton
 
     frames = []
     for k in range(60):

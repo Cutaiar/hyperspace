@@ -1330,7 +1330,7 @@ def _hand_settings(reg: Registry, home: Path | None = None):
     tracker is on, so a loadable patch carries it either way: the Leap's
     options on this Mac (`devicesettings.settings`, ``devices.leap``) over the
     hands' defaults (`hands.core.filled_config`).
-    hands/core.py imports the SDK only inside LeapSource, so this costs nothing."""
+    The tracker's SDK is its program's (`leapsource`), so this costs nothing."""
     try:
         from . import hands
         mine = devicesettings.settings(home, devicesettings.LEAP)
@@ -1349,7 +1349,7 @@ def _open_devices(cfg: dict, ctx: devices.Context, store: detected.DeviceSet,
     plugged in, the app's own and the meta controller's — from the first
     frame, every device opened behind its own entry, and watching the store
     for units arriving and the meta controller's devices changing. One that
-    would not open (no `leap` package, a hands device's `tape` that is
+    would not open (a hands device's `tape` that is
     missing) is said on stderr and in `cfg["notes"]`, which the SYSTEM page
     lists and the HANDS page shows in place of "tracker off", and is tried
     again on the Ports schedule. The first look for MIDI ports is made here,
@@ -2537,6 +2537,7 @@ def main(argv: list[str] | None = None) -> None:
     hub = sources.Hub()                     # the programs that read hardware, once they are there
     scans = {"pads": detected.glfw_scan}
     scans["kinects"] = detected.kinect_scan(hub)
+    scans["hands"] = detected.hands_scan(hub)
     scans["midi"] = detected.midi_scan(hub, lambda: detected.sink_ports(_meta_devices(library)))
     # the app's own: the engine's control server on, with an owner token, for this run
     # (the engine's owner token is also what its panel process says hello with)

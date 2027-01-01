@@ -86,3 +86,20 @@ def sounds() -> None:
                                                {"name": "Speakers", "max_input_channels": 0}],
                         InputStream=Stream, _terminate=lambda: None, _initialize=lambda: None)
     sys.exit(audiosource.main(sys.argv[1:]))
+
+
+def hands() -> None:
+    """`leapsource` with a made-up tracking service: two hands, a frame every 5 ms."""
+    import fake_hands
+
+    from hyperspace import leapsource
+    from support.hands_leap import FakeLeap
+    fake = sys.modules["leap"] = FakeLeap()
+
+    def play() -> None:
+        while True:
+            time.sleep(0.005)
+            for conn in fake.connections:
+                conn.fire("on_tracking_event", NS(hands=[fake_hands.hand("left"), fake_hands.hand("right")]))
+    threading.Thread(target=play, daemon=True).start()
+    sys.exit(leapsource.main(sys.argv[1:]))

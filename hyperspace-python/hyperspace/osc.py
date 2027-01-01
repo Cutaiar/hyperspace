@@ -290,7 +290,7 @@ class OscDevice(Base):
         for name, vel in self.hits:
             source = f"{self.role}:{name}"
             if vel > 0 and learn.accepts(source):
-                learn.button(source)
+                learn.land_button(source)
                 self._taken = True
                 return True
         target = learn.target_for(learn.learning)
@@ -300,7 +300,7 @@ class OscDevice(Base):
             rest = self.layout.rests[i]
             source = f"{self.role}:{self.layout.names[i]}"
             if abs(self.values[i] - rest) >= LEARN_TRAVEL and learn.accepts(source):
-                learn.lane(source, centred=0.0 < rest < 1.0)
+                learn.land_lane(source, centred=0.0 < rest < 1.0)
                 return False
         return False
 

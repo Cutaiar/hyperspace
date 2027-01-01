@@ -31,8 +31,9 @@ from hyperspace import outputs as O
 from hyperspace.fx import FxState
 from hyperspace.ghost import GhostState
 from hyperspace.ghost import register as declare_ghost
-from hyperspace.hands import HandSettings, HandsIO, room, skeleton
+from hyperspace.hands import HandSettings, HandsIO, room
 from hyperspace.hands import core as hc
+from hyperspace.hands.leapwire import skeleton
 from hyperspace.params import SHARED_META_GROUPS, Registry, declare_nodes, part_of
 from hyperspace.render import Renderer
 from hyperspace.view import CameraState

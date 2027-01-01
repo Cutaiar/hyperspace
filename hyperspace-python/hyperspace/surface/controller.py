@@ -115,11 +115,11 @@ class Door:
         if self._hand.do("complete", "", self._deck, source=source, **args) is None:
             self._learn.refuse(self._hand.said)
 
-    def button(self, source: str) -> None:
+    def land_button(self, source: str) -> None:
         """`Learn.learn_pad_button`."""
         self._complete(source, how="button")
 
-    def lane(self, source: str, when: str | None = None, *, centred: bool = False, depth: float | None = None) -> None:
+    def land_lane(self, source: str, when: str | None = None, *, centred: bool = False, depth: float | None = None) -> None:
         """`Learn.learn_source`."""
         more = {k: v for k, v in (("when", when), ("depth", depth)) if v is not None}
         self._complete(source, how="lane", centred=centred, **more)

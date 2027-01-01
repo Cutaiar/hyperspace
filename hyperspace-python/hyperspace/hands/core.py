@@ -91,14 +91,12 @@ Leap point at the world's centre, the tilt toward the eye; null for
 it is read, a save never writes over it, and the words name
 ``tools/migrate_library.py``, which lifts an older one.
 
-The tracking service calls back on its own thread; `LeapSource` keeps
-the newest frame under a lock and the render loop reads it once per
-frame (`HandsIO.poll`), so nothing from the SDK thread touches the
-registry.
+The tracking service is read by a program of its own (`leapsource`, through
+`leapwire`), and the render loop takes the newest frame it sent once per
+frame (`HandsIO.poll`; `handslink`).
 
-Beside the features, each frame keeps each hand's skeleton (`skeleton`):
-the palm frame and every digit's four bones, copied into plain floats on
-the SDK thread. The ghost hands draw it (hyperspace/ghost.py) and it goes
+Beside the features, each frame keeps each hand's skeleton (`leapwire.skeleton`):
+the palm frame and every digit's four bones, in plain floats. The ghost hands draw it (hyperspace/ghost.py) and it goes
 through none of the axes' shaping: no axis and no MIDI reads it. The
 dance sources do (below).
 
@@ -165,7 +163,6 @@ import itertools
 import json
 import math
 import sys
-import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -211,9 +208,10 @@ from .spec import (
     GRAB_OPEN,
     GROUP,
     LEVEL_DRAWN,
+    PINCHES,
     SIDES,
 )
-from .tape import STALE_S, TapeSource  # STALE_S: no frame for this long, no hands
+from .tape import TapeSource  # STALE_S: no frame for this long, no hands
 
 LEARN_MOVE = 0.25        # y an axis must travel to win a learn
 CAL_SCHEMA = "hyperspace.hands/3"
@@ -241,8 +239,6 @@ LEVEL_TILT_DEG = 60.0
 Box = dict[str, tuple[float, float] | None]
 
 # the four thumb-to-finger pinches, in the order they are reported
-PINCHES = ("index", "middle", "ring", "pinky")
-PALM_W = 85.0            # mm, the fallback when the SDK reports no palm width
 # each hand works its own side of the camera
 X_RANGE = {"left": (-220.0, 20.0), "right": (-20.0, 220.0)}
 # shaped about their middle: a neutral hand reads 0.5
@@ -275,68 +271,9 @@ DEFAULTS: dict = {
     "tape": "",              # a recorded hand tape (tape.py) to play instead of the camera
 }
 # config mode → leap.TrackingMode member
-TRACKING_MODES = {"desktop": "Desktop", "screentop": "ScreenTop", "hmd": "HMD"}
 
 
 # ------------------------------------------------------------- features
-
-def _side(hand) -> str:
-    t = getattr(hand.type, "name", None) or str(hand.type)
-    return "left" if t.rsplit(".", 1)[-1].lower() == "left" else "right"
-
-
-def _tip(digit):
-    """The fingertip: the far end of the distal bone."""
-    return digit.distal.next_joint
-
-
-def pinches(hand) -> dict[str, float]:
-    """Thumb tip to each finger tip, divided by palm width.
-
-    A ratio, not a distance, so one threshold fits every hand: a big hand
-    and a small hand touching read alike. Empty when the bindings gave no
-    digits (the palm-only namespaces the tests build).
-    """
-    thumb = getattr(hand, "thumb", None)
-    if thumb is None:
-        return {}
-    t = _tip(thumb)
-    scale = float(getattr(hand.palm, "width", 0.0) or 0.0) or PALM_W
-    out = {}
-    for f in PINCHES:
-        d = _tip(getattr(hand, f))
-        out[f"pinch_{f}"] = math.dist((t.x, t.y, t.z), (d.x, d.y, d.z)) / scale
-    return out
-
-
-def features(hand) -> dict[str, float]:
-    """Every feature of one ``leap`` Hand in its native unit (see the table).
-
-    Duck-typed on the bindings' attribute names, so tests pass plain
-    namespaces. Rotations are already mirrored for the left hand.
-    """
-    palm = hand.palm
-    p, n, d = palm.position, palm.normal, palm.direction
-    roll = math.degrees(math.atan2(n.x, -n.y))
-    pitch = math.degrees(math.atan2(d.y, -d.z))
-    yaw = math.degrees(math.atan2(d.x, -d.z))
-    if _side(hand) == "right":
-        roll = -roll         # thumb-up is −roll on the right hand
-    else:
-        yaw = -yaw           # fingers-outward is −x on the left hand
-    return {
-        "x": float(p.x), "y": float(p.y), "z": float(p.z),
-        "roll": roll, "pitch": pitch, "yaw": yaw,
-        "grab": float(hand.grab_strength), "pinch": float(hand.pinch_strength),
-        "grab_angle": math.degrees(float(hand.grab_angle)),
-        "pinch_mm": float(hand.pinch_distance),
-        **pinches(hand),
-    }
-
-
-# the skeleton's digits and bones, in the bindings' attribute names and order
-BONES = ("metacarpal", "proximal", "intermediate", "distal")
-_NO_ROT = (0.0, 0.0, 0.0, 1.0)
 
 # ---- the dance sources: beside the twelve axes, never
 # instead of them. Per hand, after the pinch switches in the `hand` vector:
@@ -388,61 +325,6 @@ PAIR_S = 0.05                  # s, the pair's smoothing
 # not bend as far as the curl range's top, still closes it
 GRAB_FINGERS = ("index", "middle", "ring", "pinky")
 GRAB_HOLD_S = 0.05
-
-
-def _v3(v) -> tuple[float, float, float]:
-    return (float(v.x), float(v.y), float(v.z))
-
-
-def _quat(q) -> tuple[float, float, float, float]:
-    if q is None:
-        return _NO_ROT
-    return (float(q.x), float(q.y), float(q.z), float(q.w))
-
-
-def _bone(b) -> dict:
-    return {"prev": _v3(b.prev_joint), "next": _v3(b.next_joint),
-            "width": float(getattr(b, "width", 0.0) or 0.0),
-            "rot": _quat(getattr(b, "rotation", None))}
-
-
-def _digit_bones(digit) -> list:
-    """A digit's four bones, base to tip: by name, else the `bones` list."""
-    named = [getattr(digit, n, None) for n in BONES]
-    if all(b is not None for b in named):
-        return named
-    return list(getattr(digit, "bones", ()))[:len(BONES)]
-
-
-def skeleton(hand) -> dict:
-    """One ``leap`` Hand's skeleton as plain floats (mm, the SDK's frame):
-
-      palm, normal, direction   3-tuples; width (mm, PALM_W when unreported)
-      digits                    five lists (DIGITS order) of four bones
-                                (BONES order), each {prev, next, width, rot}:
-                                joints as 3-tuples, rot a quaternion (x, y, z, w)
-      arm                       one bone (elbow → wrist), or None
-
-    Copied, so nothing the SDK owns outlives its callback. `digits` is
-    empty when the bindings gave none (the palm-only namespaces tests build).
-    """
-    palm = hand.palm
-    digits = []
-    if getattr(hand, "thumb", None) is not None:
-        for name in DIGITS:
-            bones = _digit_bones(getattr(hand, name))
-            if len(bones) != len(BONES):
-                digits = []
-                break
-            digits.append([_bone(b) for b in bones])
-    arm = getattr(hand, "arm", None)
-    return {
-        "palm": _v3(palm.position), "normal": _v3(palm.normal),
-        "direction": _v3(palm.direction),
-        "width": float(getattr(palm, "width", 0.0) or 0.0) or PALM_W,
-        "digits": digits,
-        "arm": _bone(arm) if arm is not None and hasattr(arm, "prev_joint") else None,
-    }
 
 
 def _sub(a, b) -> tuple[float, float, float]:
@@ -1148,122 +1030,6 @@ def save_calibration(path: Path | CalPlace, ranges: dict[str, tuple[float, float
 
 # --------------------------------------------------------------- source
 
-class LeapSource:
-    """The Ultraleap tracking service through the ``leap`` bindings.
-
-    Connects on a thread (the service may be slow or absent; the show
-    must not wait), sets the tracking mode, and keeps the newest frame.
-    `latest()` is what the render loop reads.
-    """
-
-    def __init__(self, mode: str = "desktop", clock=time.monotonic):
-        import leap  # optional: only here, only when a hands entry is on
-
-        self.clock = clock
-        self.status = "connecting"
-        self._lock = threading.Lock()
-        self._hands: dict[str, tuple[dict, float]] = {}
-        self._skel: dict[str, dict] = {}
-        self._seq = 0
-        self._t = -1.0
-        src = self
-
-        class _Listener(leap.Listener):
-            def on_connection_event(self, event):
-                src.status = "connected"
-
-            def on_connection_lost_event(self, event):
-                src.status = "service lost"
-
-            def on_device_event(self, event):
-                src.status = "tracking"
-
-            def on_device_lost_event(self, event):
-                src.status = "no camera"
-
-            def on_tracking_event(self, event):
-                src._frame(event.hands)
-
-            def on_error(self, error):
-                # the SDK's poll thread reports anything that raised in a
-                # callback here — _frame included — and otherwise drops it,
-                # so a hand that never shows would have no reason given
-                src.status = f"error: {type(error).__name__}: {error}"[:120]
-
-        self.conn = leap.Connection()
-        self.conn.add_listener(_Listener())
-        tmode = getattr(leap.TrackingMode, TRACKING_MODES.get(mode.lower(), "Desktop"))
-
-        def connect():
-            try:
-                self.conn.connect(auto_poll=True)
-                self.conn.set_tracking_mode(tmode)
-            except Exception as e:  # noqa: BLE001 — service missing / refused
-                self.status = f"{type(e).__name__}: {e}"[:120]
-
-        # kept so a test (or a probe) can wait for the attempt to finish
-        self.connecting = threading.Thread(target=connect, name="leap-connect", daemon=True)
-        self.connecting.start()
-
-    def _frame(self, hands) -> None:
-        """SDK thread: one tracking frame. Two hands of one side (rare,
-        briefly, on a crossover) keep the more confident — for the
-        features and the skeleton alike, so both are the same hand."""
-        out: dict[str, tuple[dict, float]] = {}
-        skel: dict[str, dict] = {}
-        for h in hands:
-            side, conf = _side(h), float(h.confidence)
-            if side not in out or conf > out[side][1]:
-                out[side] = (features(h), conf)
-                try:
-                    skel[side] = skeleton(h)
-                except Exception:  # noqa: BLE001 — display only: never cost the axes a frame
-                    skel.pop(side, None)
-        with self._lock:
-            self._hands, self._skel = out, skel
-            self._seq, self._t = self._seq + 1, self.clock()
-        # a tracking frame is proof the tracker is live: an error, a lost
-        # service or a lost camera the SDK reported before it (a USB or
-        # HDMI re-sync, one callback that raised) is over. Without this the
-        # status stayed bad while frames kept coming, `on` stayed false and
-        # HandsIO fed the router nothing: the ghost hands drew, but no
-        # route moved, in any loadable patch, until the next launch
-        self.status = "tracking"
-
-    def latest(self) -> tuple[int, float, dict[str, tuple[dict, float]]]:
-        """(frame seq, receipt time, side → (features, confidence))."""
-        with self._lock:
-            seq, t, hands = self._seq, self._t, self._hands
-        if self.clock() - t > STALE_S:
-            hands = {}
-        return seq, t, hands
-
-    def skeletons(self) -> tuple[int, float, dict[str, dict]]:
-        """(frame seq, receipt time, side → `skeleton`), under the same
-        lock and the same staleness rule as `latest()`."""
-        seq, t, _, skel = self.snapshot()
-        return seq, t, skel
-
-    def snapshot(self) -> tuple[int, float, dict, dict]:
-        """`latest()` and `skeletons()` of one frame, read under one lock:
-        (seq, receipt time, side → (features, confidence), side → skeleton)."""
-        with self._lock:
-            seq, t, hands, skel = self._seq, self._t, self._hands, self._skel
-        if self.clock() - t > STALE_S:
-            hands, skel = {}, {}
-        return seq, t, hands, skel
-
-    @property
-    def on(self) -> bool:
-        return self.status in ("connected", "tracking")
-
-    def close(self) -> None:
-        try:
-            self.conn.disconnect()
-        except Exception:  # noqa: BLE001, S110
-            pass
-
-
 # -------------------------------------------------------------- adapter
 
 @dataclass
@@ -1427,7 +1193,9 @@ class HandsIO:
             # a recorded tape instead of the camera: its frames, its mode
             source = TapeSource(Path(self.cfg["tape"]), clock)
             self.cfg["mode"] = source.mode
-        self.source = source if source is not None else LeapSource(self.cfg["mode"], clock)
+        if source is None:
+            raise ValueError("no hands to read: a source, or a tape")
+        self.source = source
         # the room's levelling: the file's entry, kept whole so a save
         # never loses one this run does not apply; `level` what applies now,
         # None for the tracking mode's frame
@@ -1857,7 +1625,7 @@ class HandsIO:
             # table — and the meta controller's depth for a push
             centred = bool(self.axes[best].bipolar)
             depth = float(self.settings.learn_depth)
-            learn.learn_source(self.address(best), when=gate, centred=centred, depth=depth)
+            learn.land_lane(self.address(best), when=gate, centred=centred, depth=depth)
 
     # ---- the DAW messages, out ----
 

@@ -45,6 +45,7 @@ PROGRAMS = (
     Program("hyperspace.kinectsource", "Kinects", (4.4, 0.2, 0.2)),
     Program("hyperspace.audiosource", "sound inputs"),
     Program("hyperspace.oscsource", "OSC"),
+    Program("hyperspace.leapsource", "hands"),
 )
 
 
