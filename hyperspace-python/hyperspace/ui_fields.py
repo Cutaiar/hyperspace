@@ -61,7 +61,7 @@ from typing import NamedTuple
 
 from imgui_bundle import imgui
 
-from . import ui, ui_client, ui_dial, ui_kit
+from . import ui, ui_client, ui_dial, ui_kit, ui_ribbon
 from .paramspec import Kind, Widget
 from .surface import Command
 from .surface.schema import BIPOLAR, UNIPOLAR
@@ -238,7 +238,7 @@ def _head(panel, k, a, p, x, y, w, h, label) -> None:
     lab, val = B.flex(B.Rect(x, y, w, h), [B.Item(grow=1), B.Item(w=tw, shrink=0)],
                       direction="row", gap=T.SPACE[2])
     text(k.dl, lab.x, y, h, ui.fit_micro(words, lab.w), "micro", ui.FONT_MICRO, ui.DIM)
-    text(k.dl, val.x, y, h, value, "num", ui.FONT_NUM, ui.RED if p.modulated else ui.TEXT)
+    text(k.dl, val.x, y, h, value, "num", ui.FONT_NUM, ui_ribbon.ink(panel, p) if p.modulated else ui.TEXT)
     _label_hit(panel, a, lab.x, y, lab.w, h)
 
 
@@ -312,7 +312,7 @@ def _slider(panel, k, a: ParamView, p: ParamView, x, y, w, h, box=None) -> bool:
     if p.modulated:                         # the effective value: a white tick on the track
         gx = x + thumb / 2 + span * min(max(p.eff_norm, 0.0), 1.0)
         k.dl.add_rect_filled(imgui.ImVec2(gx - 1.5, cy - 5), imgui.ImVec2(gx + 1.5, cy + 5),
-                             ui.u32(ui.GHOST), 1.5)
+                             ui.u32(ui_ribbon.ghost(panel, p)), 1.5)
         panel.ghosts += 1
     if not changed:
         return False
@@ -759,11 +759,12 @@ def _square(panel, k, acts, ps, x, y, side, label, flip: str = "") -> None:
         dl.add_circle_filled(dot, halo(ps[2].norm), ui.u32(ui.FILL), 48)
         dl.add_circle(dot, halo(ps[2].norm), ui.u32(ui.RED), 48, 1.5)
     if any(p.modulated for p in ps):        # where the lanes have it now
+        ghost = ui.u32(ui_ribbon.ghost(panel, next(p for p in ps if p.modulated)))
         g = at(view(px.eff_norm, fx), view(py.eff_norm, fy))
-        dl.add_line(dot, g, ui.u32(ui.GHOST), 1.5)
+        dl.add_line(dot, g, ghost, 1.5)
         if len(ps) > 2:
-            dl.add_circle(g, halo(ps[2].eff_norm), ui.u32(ui.GHOST), 48, 1.5)
-        dl.add_circle_filled(g, ui.PAD_DOT_R * 0.6, ui.u32(ui.GHOST), 24)
+            dl.add_circle(g, halo(ps[2].eff_norm), ghost, 48, 1.5)
+        dl.add_circle_filled(g, ui.PAD_DOT_R * 0.6, ghost, 24)
         panel.ghosts += 1
     dl.pop_clip_rect()
     dl.add_circle_filled(dot, ui.PAD_DOT_R, ui.u32(ui.RED), 32)
@@ -1041,7 +1042,7 @@ def _draw_dial(panel, dl, p: ParamView | _Raw, fm: FaderMarks, cx: float, cy: fl
     dl.add_line(at(cx, cy, 3, u), at(cx, cy, ring - 1, u), _ink(ui.TEXT, fade), 2.5)
     if p.modulated:                         # where the lanes have it now
         g = p.eff_norm
-        ghost = ui.GHOST
+        ghost = ui_ribbon.ghost(panel, p)
         span = _ink(imgui.ImVec4(ghost.x, ghost.y, ghost.z, ghost.w * 0.35), fade)
         if endless:
             arc(dl, cx, cy, ring + 3, t, g, span, 2.0, endless=True)
@@ -1094,7 +1095,7 @@ def knob(panel, k, a: ParamView, p: ParamView, x, y, words: str, room: float | N
     # the base, then — a lane riding it — "→ effective" on a line of its own
     # (`base → effective` on one line runs past the column)
     room = ui.KNOB_COL if room is None else room
-    col = ui.RED if p.modulated else ui.TEXT
+    col = ui_ribbon.ink(panel, p) if p.modulated else ui.TEXT
     value = p.text()
     ty = y + 2 * r + PAD_LABEL_GAP
     lw = ui._micro_width(words)
@@ -1136,7 +1137,7 @@ def knob_field(panel, k, pid: str, rect, label: str | None = None,
     ty = cy - (3 if p.modulated else 2) * hh / 2
     _label_hit(panel, a, tx, ty, tw, hh)
     changed, _rect = dial(panel, k, a, p, cx, cy, r, region)
-    col = ui.RED if p.modulated else ui.TEXT
+    col = ui_ribbon.ink(panel, p) if p.modulated else ui.TEXT
     text(k.dl, tx, ty, hh, ui.fit_micro(words, tw), "micro", ui.FONT_MICRO, ui.DIM)
     imgui.push_font(ui._FONTS["num"], ui.FONT_NUM)
     value = ui.fit_text(readout(words, p.text()), tw)
@@ -1265,7 +1266,8 @@ def knob_upright(panel, k, pid: str, rect, label: str | None = None) -> bool:
     changed, _rect = dial(panel, k, a, p, cx, y + hh + reach, ui.KNOB_R)
     text(k.dl, cx - ui._micro_width(words) / 2, y, hh, words, "micro", ui.FONT_MICRO, ui.DIM)
     value = f"→ {panel._eff_text(p)}" if p.modulated else p.text()
-    _centred(k.dl, cx, y + hh + 2 * reach, hh, readout(words, value), w, ui.RED if p.modulated else ui.TEXT)
+    _centred(k.dl, cx, y + hh + 2 * reach, hh, readout(words, value), w,
+             ui_ribbon.ink(panel, p) if p.modulated else ui.TEXT)
     return changed
 
 
@@ -1713,7 +1715,7 @@ def inline_slider(panel, pid: str, width: float = -1) -> bool:
     fh = imgui.get_frame_height()
     x, y, _, _ = ui_kit.block(fh)
     value = readout(a.label, panel._mod_text(p) if p.modulated else p.text())
-    col = ui.RED if p.modulated else ui.TEXT
+    col = ui_ribbon.ink(panel, p) if p.modulated else ui.TEXT
     gap = _m("tokens").SPACE[2]
     track = _track_w(panel, a, p, value, w)
     beside = track != w
@@ -1808,13 +1810,13 @@ def vfader(panel, pid: str, label: str, x: float, y: float, w: float, h: float) 
     if p.modulated:
         ey = at_y(p.eff_norm)
         dl.add_rect_filled(imgui.ImVec2(x + 2, ey - 1.5), imgui.ImVec2(x + w - 2, ey + 1.5),
-                           ui.u32(ui.GHOST), 1.5)
+                           ui.u32(ui_ribbon.ghost(panel, p)), 1.5)
         panel.ghosts += 1
         shown = p.lo + p.eff_norm * (p.hi - p.lo)
     for words, font, size, col, ty, th in (
             (label, "micro", ui.FONT_MICRO, ui.DIM, y, head),
             (f"{round(float(shown) * 100)}%", "num", ui.FONT_NUM,
-             ui.RED if p.modulated else ui.TEXT, top + height, foot)):
+             ui_ribbon.ink(panel, p) if p.modulated else ui.TEXT, top + height, foot)):
         imgui.push_font(ui._FONTS[font], size)
         tw = imgui.calc_text_size(words).x
         imgui.pop_font()

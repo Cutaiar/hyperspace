@@ -18,7 +18,7 @@ answered for it, so nothing here is a real right-click.
            and with "Learn hand ▸ left"; a knob bump during a hand learn
            doing its own job; SHIFT through a desk learn, a fader and a
            knob on the global layer refused and the learn left armed —
-           with the footer's line at each step.
+           with the status line at each step.
 
 It always runs on a fresh temp home of its own (`undo_demo` sets
 `HYPERSPACE_HOME` before anything reads it): it cannot touch ~/Hyperspace.
@@ -111,7 +111,7 @@ def rows_on(r, pid: str) -> str:
 def ctrl_z(r) -> None:
     undo.undo()
     demo.frames(r, 3)
-    say(f"  Ctrl+Z   footer: ·  {r.undo.status}")
+    say(f"  Ctrl+Z   status line: ·  {r.undo.status}")
 
 
 def unbind_pass(r, panel, pid: str, fader: str) -> list[str]:
@@ -179,8 +179,8 @@ def unbind_demo() -> None:
     say(f"   the two transcripts are the same, line for line: {first == second}")
 
 
-def footer(r, panel) -> str:
-    """The footer's message slot as the panel draws it now (one frame of
+def status(r, panel) -> str:
+    """The status line's message slot as the panel draws it now (one frame of
     the open page; the panel's clock is the demo's), with its colour."""
     from hyperspace import ui
 
@@ -205,14 +205,14 @@ def footer(r, panel) -> str:
 
 
 def step(r, panel, what: str, *msgs, hands=None, n: int = 1) -> None:
-    """One thing happens (desk messages, or hands in view), then the footer."""
+    """One thing happens (desk messages, or hands in view), then the status line."""
     r.ports.queue.extend(msgs)
     for _ in range(n):
         if hands is not None:
             r.tracker.put(*hands)
         demo.frames(r)
     say(f"  {what}")
-    say(f"      footer: {footer(r, panel)}")
+    say(f"      status line: {status(r, panel)}")
 
 
 def hand_cases(r, panel, pid: str) -> None:
@@ -232,7 +232,7 @@ def hand_cases(r, panel, pid: str) -> None:
                 r.tracker.put(frames[0][0])
                 demo.frames(r)
             lrn.arm(pid, want)
-            armed = footer(r, panel)
+            armed = status(r, panel)
             at = None
             for k, (left, right) in enumerate(frames + [frames[-1]] * 60):
                 r.tracker.put(*[h for h in (left, right) if h is not None])
@@ -246,7 +246,7 @@ def hand_cases(r, panel, pid: str) -> None:
             say(f"    {'':<24} the route: {row.source if row else None}")
             lrn.unbind(pid, desk=False)                      # clear it between cases
             demo.settle(r)
-            footer(r, panel)                                 # …and let the footer forget it
+            status(r, panel)                                 # …and let the status line forget it
             r.t += 5.0
         say()
 
@@ -279,7 +279,7 @@ def learn_demo() -> None:
     say("A learn that cannot pick the wrong source (headless: no window, no "
         "device, no camera;")
     say("the desk's messages are put on fake ports, the hands are synthetic, the menu and the "
-        "footer are read as text)")
+        "status line are read as text)")
     say(f"home: <home>  ·  preset: {r.lib.current(LOADABLE)}")
     say()
     say("1. The menu")
@@ -297,7 +297,7 @@ def learn_demo() -> None:
     say(f"      Brightness {b0} → {bright.text()}  ·  still armed: {lrn.learning} / {lrn.want}"
         f"  ·  desk rows changed: {[b.to_json() for b in table.desk()] != desk}")
     lrn.arm(None)
-    step(r, panel, "click the footer's line (Learn.arm(None))")
+    step(r, panel, "click the status line (Learn.arm(None))")
     say()
     say("4. SHIFT works through a desk learn; a fader and a knob on the global layer are "
         "refused and it stays armed")
@@ -332,7 +332,7 @@ def learn_demo() -> None:
     say("   takes clicks nothing can complete it, and the line says so")
     panel.midi = None
     r.undo.clear()                  # the Ctrl+Z's line stands until the history moves
-    footer(r, panel)
+    status(r, panel)
     r.t += 5.0
     lrn.arm(pid, "desk")
     step(r, panel, f"right-click {reg[pid].label} → Learn desk")

@@ -18,7 +18,9 @@
   ``{"patch", "members"}`` (`groupmeta`);
 - ``bridge``, ``osc``, ``midi_out``: its own outputs, the bridge's fields and
   each OSC and MIDI-out entry's by role;
-- ``clouds``: each recorded point cloud's entry (kind ``cloud``) by role.
+- ``clouds``: each recorded point cloud's entry (kind ``cloud``) by role;
+- ``inputs``: the named inputs a person pointed at a source, id → address
+  (`listening.Inputs`); one that fills itself is not here.
 
 Two more keys of ``meta`` are written by their own owners, never by a
 `Saver`: ``desk``, the meta controller's rows (`routing.DESK`), and
@@ -56,10 +58,10 @@ SAVE_S = 2.0            # a change is written this long after the last one
 JOIN_S = 2.0            # how long a flush waits for a write under way
 WORDS = {machinestore.META: "the meta controller", machinestore.DEVICES: "this Mac's device settings"}
 KEYS = ("values", "modules", "bank", "startup", "plays", "layout", "analyzers", "groups",
-        "bridge", "osc", "midi_out", "clouds")
+        "bridge", "osc", "midi_out", "clouds", "inputs")
 _EMPTY: dict[str, Any] = {"values": {}, "modules": {}, "bank": [], "startup": None,
                           "plays": None, "layout": {}, "analyzers": {}, "groups": {},
-                          "bridge": {}, "osc": {}, "midi_out": {}, "clouds": {}}
+                          "bridge": {}, "osc": {}, "midi_out": {}, "clouds": {}, "inputs": {}}
 
 
 def read(machine: Path) -> dict[str, Any]:

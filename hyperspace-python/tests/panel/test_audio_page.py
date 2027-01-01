@@ -1,7 +1,7 @@
 # ruff: noqa: F811 — `fake_sd` is support.audio's fixture, taken as each test's argument
 """The AUDIO page on the panel's client: a track picked in the file dialog
 plays by ``play_file`` and the page reads it back, and a dialog that would
-not open says why on the footer."""
+not open says why on the status line."""
 
 from __future__ import annotations
 
@@ -41,7 +41,7 @@ def test_a_picked_track_plays_and_the_page_reads_it(tmp_path, fake_sd):
         assert said is not None and said["mode"] == "file" and said["label"] == "tone.wav"
 
 
-def test_a_dialog_that_would_not_open_says_why_on_the_footer(tmp_path, monkeypatch):
+def test_a_dialog_that_would_not_open_says_why_on_the_status_line(tmp_path, monkeypatch):
     from hyperspace import ui
     with build_rig(tmp_path) as r:
         r.panel.dialog_error = "no file dialog on this Mac"

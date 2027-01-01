@@ -43,7 +43,7 @@ through `routing.Bindings`' own doors, the ``panel`` role's alone but for
 
 A route is a continuous source's row, never a desk control's: a MIDI row is
 Learn's to make (`learns`); ``move`` and ``unmap`` re-point and take out the
-loaded patch's own desk rows. Each verb is one undo step on the deck's
+loaded patch's own desk rows. The listening tags' verbs are `listens`'. Each verb is one undo step on the deck's
 stack, which keeps the loaded patch's routes, and its change is the
 ``table`` event the event log says.
 
@@ -95,7 +95,8 @@ from ..routing import (
     meta_row_refusal,
     whole_circle,
 )
-from .commands import MODIFIER_VERBS, Command, finite
+from . import listens
+from .commands import LISTEN_VERBS, MODIFIER_VERBS, Command, finite
 from .learns import row_name
 from .questions import RouteAsk, deck_table, route_pair_question, route_question
 from .read import table_mark
@@ -180,14 +181,15 @@ def rows(surface: Any, by: Any, ids: Iterable[str]) -> dict[str, dict[str, Any]]
     ``op_words`` (`op_words`), a meta row with its ``layer`` (None: invariant);
     ``macros``, the macros that set its base; and ``sinks``, the meta
     controller's rows sending it out, each its port ``target`` and
-    ``enabled``. All empty with no table."""
+    ``enabled``; and ``listens``, its listening tag (`listens.row`). All empty with no table."""
     deck = surface.deck_of(by)
     table = table_of(deck)
     router = getattr(deck, "router", None)
     out: dict[str, dict[str, Any]] = {}
     for pid in ids:
         if table is None:
-            out[pid] = {"routes": [], "desk": [], "meta": [], "macros": [], "sinks": []}
+            out[pid] = {"routes": [], "desk": [], "meta": [], "macros": [], "sinks": [],
+                        "listens": None}
             continue
         desk, routes, meta = bound(table, (pid,))
         macros = getattr(table, "macros", {}) or {}
@@ -204,6 +206,7 @@ def rows(surface: Any, by: Any, ids: Iterable[str]) -> dict[str, dict[str, Any]]
                        if any(s.base == pid for s in m.subs)],
             "sinks": [{"target": b.target, "enabled": bool(b.enabled)}
                       for b in sinks_of(table, (pid,))],
+            "listens": listens.row(table, pid),
         }
     return out
 
@@ -257,6 +260,8 @@ def check(surface: Any, by: Any, deck: Any, cmd: Command, words: str) -> Landing
         return Refusal(REFUSED, f"{words} has no binding table")
     if cmd.verb in MODIFIER_VERBS:
         return _modifier(deck, table, cmd)
+    if cmd.verb in LISTEN_VERBS:
+        return listens.check(deck, table, cmd, words)
     if cmd.verb in ("route", *MACRO_VERBS) and deck.reg.get(cmd.id) is None:   # a row may outlive its param
         return Refusal(NO_PARAM, f"there is no param {cmd.id} on {words}")
     if cmd.verb in ("route", "unroute") and (why := by.own_lane(cmd.args.get("source"))) is not None:
@@ -887,7 +892,8 @@ def routing(surface: Any, by: Any) -> dict[str, Any]:
     ``dropped``, each row the referee refused from the last load and why
     ("source → target: why"), ``table``, what a migration dropped or moved,
     and ``loops``, each cable the patch keeps off to break a loop no delay
-    breaks; and ``router``, whether the deck has a router to route through.
+    breaks; ``router``, whether the deck has a router to route through; and
+    the listening tags and named inputs (`listens.read`).
     All empty with no table."""
     deck = surface.deck_of(by)
     table = table_of(deck)
@@ -895,7 +901,8 @@ def routing(surface: Any, by: Any) -> dict[str, Any]:
     if table is None:
         return {"routes": [], "sources": [], "gates": [], "macros": {}, "shared": {},
                 "modifiers": [], "mod_sources": [], "sinks": [], "dropped": [],
-                "notes": {"dropped": [], "table": [], "loops": []}, "router": router is not None}
+                "notes": {"dropped": [], "table": [], "loops": []}, "router": router is not None,
+                **listens.EMPTY}
     reg = deck.reg
     key = _structure_key(surface, deck, table, router, reg)
     held = surface.__dict__.setdefault("routing_reads", {}).get(id(deck))
@@ -993,4 +1000,5 @@ def _structure(surface: Any, deck: Any, table: Any, router: Any, reg: Any) -> di
                      "scheme": b.scheme,
                      "words": router.describe(b) if router is not None else b.describe()}
                     for b in table.sinks(enabled=False)]
+    out.update(listens.read(deck, table, sources))
     return out

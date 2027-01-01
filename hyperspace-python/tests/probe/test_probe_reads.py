@@ -72,7 +72,7 @@ def test_state_says_what_the_owner_reads_by_eye(served, eng):
     assert [d["on_air"] for d in got["decks"]] == [True, False]
     assert got["decks"][0]["patch"] == "kinetic/kinetic-tunnel"
     assert got["undo"]["deck"] == {"undo": 2, "redo": 1} and got["undo"]["meta"] is not None
-    assert got["footer"] == "undid Brightness 1.20x"
+    assert got["status_line"] == "undid Brightness 1.20x"
     assert any(d["role"] == "control" for d in got["devices"])
     assert got["people"] == [] and got["analyzers"] == [] and "missing" not in got
 

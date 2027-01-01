@@ -10,7 +10,7 @@ desk. A move stays until someone moves it back.
 - **A controller:** drag it to another token, or click it and then the token.
 
 Each is said as it lands: on the line under the lanes and in the
-footer (`PanelClient.note`, or `warn` for a move the file did not keep). The board reads and moves through the panel's client
+status line (`PanelClient.note`, or `warn` for a move the file did not keep). The board reads and moves through the panel's client
 (`ui_client`) alone: who holds what is its `players` read, and the moves are the
 control API's ``move_player`` and ``register`` (`surface.players`), which land through
 `MetaController.move_player` and `register` and nothing else: where a player's deck is,
@@ -259,7 +259,7 @@ def words_of(item: dict) -> str:
 
 
 def summary(panel) -> str:
-    """Who is where, in a line, for a folded header and the footer's chip: the
+    """Who is where, in a line, for a folded header and the status line's chip: the
     players holding a controller, "—" for a lane with none of them."""
     view = _view(panel)
     if view is None:
@@ -295,7 +295,7 @@ def give_words(role: str, number: int, deck: int, reopened: bool, address: str |
 
 
 def _say(panel, st: dict, words: str, error: str = "", *, takes_back: bool = False) -> None:
-    """The line under the lanes and the footer. A move the file did not keep says so
+    """The line under the lanes and the status line. A move the file did not keep says so
     (`error`), in the warning colour, and does not promise it stays (`Players.save`).
     `takes_back`: ⌘Z over the board takes the move back, so it is promised."""
     if error:

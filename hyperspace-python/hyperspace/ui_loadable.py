@@ -130,7 +130,7 @@ def _listing(panel, key: str) -> list[str] | None:
 def _send(panel, cmd: Command, label: str, keys: tuple[str, ...] = (), heard=None) -> bool:
     """A library verb through the panel's client; once it has landed, the
     listings `keys` are read again and `heard` is handed the reply. A refusal
-    goes on the footer (`PanelClient.warn`); what the library refuses as it
+    goes on the status line (`PanelClient.warn`); what the library refuses as it
     lands it says on its own lines. False with no client, or when it was not
     queued."""
     client = ui_client.of(panel)
@@ -244,7 +244,7 @@ def _strip_beside(chips: tuple[str, ...], dirty_: bool) -> float:
 
 def _guard(panel, fn, *args):
     """Run `fn`, a library call its caller makes; a bad file or a full disk
-    goes on the footer as the page's warning (`PanelClient.warn`), never
+    goes on the status line as the page's warning (`PanelClient.warn`), never
     raises."""
     try:
         return fn(*args)
@@ -515,7 +515,7 @@ def duplicate(panel) -> bool:
     presses (`MetaState.save_new`: the live state as a new loadable patch beside
     the loaded one, never over a file), carrying this panel's layout; once it
     has landed, the new name is kept for the pad. False with nothing to save
-    (why a save made nothing is on the footer and under the bank)."""
+    (why a save made nothing is on the status line and under the bank)."""
     client = ui_client.of(panel)
     said = _loaded(panel)               # None while not heard: the save goes all the same
     if client is None or client.describe(SAVE_PARAM) is None:
@@ -529,7 +529,7 @@ def save_named(panel, name: str, folder: str | None = None, *,
     """Save the panel's deck as a new patch called `name` (`save_new`:
     `MetaState.save_named`, never over a file); `name` is folder-qualified, or with
     `folder` one leaf in it. Once it has landed the pad says so, as `duplicate`'s
-    does; refused (why is on the footer), the pad's field opens again on the
+    does; refused (why is on the status line), the pad's field opens again on the
     name with `reopen`, to type another. The name sent, or None with nothing sent."""
     said = _loaded(panel)               # None while not heard: the save goes all the same
     args = {"name": name} if folder is None else {"name": name, "folder": folder}
@@ -1312,7 +1312,7 @@ def groups_chip(panel) -> None:
 def notes(lines: dict) -> None:
     """The library's warning and error lines, as its `lines` read says them.
     Its status line is news from every part of the app (a device connected,
-    a playlist stepping): the footer says that, this page does not."""
+    a playlist stepping): the status line says that, this page does not."""
     imgui.push_style_color(imgui.Col_.text, ui.WARN)
     if lines["warning"]:
         imgui.text_wrapped(lines["warning"])

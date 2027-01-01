@@ -98,7 +98,7 @@ pins are `graphmodel`'s, re-exported here. A client holds the view as values
 Imports `routing`, `params`, `graph`, `modgraph`, `modifiers` — the device
 registry is handed in and read through `devices.Device`'s protocol
 (`role`, `kind`, `status`, `sources`, `schemes`), so of
-`devices.py` only its `SCHEME_ROLE` table is imported — and never imgui (tests/panel/test_import_walls.py
+`devices.py` only its `SCHEME_ROLE` table and `CLOCK_SCHEME` are imported — and never imgui (tests/panel/test_import_walls.py
 holds it)."""
 
 from __future__ import annotations
@@ -110,13 +110,13 @@ from collections.abc import Callable, Container, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from . import crops, fx, groupmeta, modbank, modgraph, patches, undo
+from . import crops, fx, groupmeta, listening, modbank, modgraph, patches, undo
 from . import envelope as envmod
 from . import graph as rgraph
 from . import learn as learnmod
 from . import modifiers as modmod
 from . import sequencer as seqmod
-from .devices import SCHEME_ROLE
+from .devices import CLOCK_SCHEME, SCHEME_ROLE
 from .framewords import (
     COVER_PIN,
     DEPTH_PIN,
@@ -155,6 +155,7 @@ from .graphmodel import (  # noqa: F401 — the model's words, re-exported  # no
     KINDS,
     LANE_NO_DELETE,
     LEAVE_WORDS,
+    LISTEN,
     MASK,
     MASK_PIC,
     META_GROUP,
@@ -554,8 +555,9 @@ DESK_GROUPS = (INVARIANT, "track knobs", "device knobs", "knobs", "faders", "cli
 # meta controller's usual name for the kind behind it; a
 # scheme not here is a role of its own (an OSC device's scheme is its role)
 # — `SCHEME_ROLE`, devices.py's (imported above)
-# schemes that are no device's: the keyboard, the built-in lanes, the modifiers
-NO_DEVICE = ("key", "lane", "lfo", "env", SEQ, modmod.SCHEME)
+# schemes that are no device's: the keyboard, the built-in lanes, the clock's,
+# the modifiers
+NO_DEVICE = ("key", "lane", CLOCK_SCHEME, "lfo", "env", SEQ, modmod.SCHEME)
 PLACEHOLDER_STATUS = ("not set up on this Mac: its cables wait for it. "
                       "it is listed once it is plugged in")
 
@@ -1543,6 +1545,9 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
             owner = nodes.get(nid) or add_node(VNode(nid, "device", who, grey=True,
                                                      status=PLACEHOLDER_STATUS, role=who,
                                                      placeholder=True))
+        if owner is None and base == CLOCK_SCHEME:
+            nid = f"source:{CLOCK_SCHEME}"      # the tempo clock is always there
+            owner = nodes.get(nid) or add_node(VNode(nid, "source", "tempo"))
         if owner is None:
             nid = f"source:{scheme}"
             owner = nodes.get(nid) or add_node(VNode(nid, "source", scheme, grey=True,
@@ -1670,6 +1675,7 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
     rows = list(table.bindings)
     routes = [b for b in rows if b.op in MOD_OPS]
     setters = [b for b in rows if b.op not in MOD_OPS and not b.is_sink]
+    heard = _heard(table)
     macros = dict(getattr(table, "macros", {}) or {})
     targets: list[str] = []
     seen_t: set[str] = set()
@@ -1688,7 +1694,7 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
     # what the loadable patch's node mode derives, drawn whether or not it acts here
     node_desk = getattr(table, "node_desk", None)
     held = node_desk.held() if node_desk is not None else ()
-    for b in (*routes, *setters, *(r for h in held for r in h.rows)):
+    for b in (*routes, *heard, *setters, *(r for h in held for r in h.rows)):
         want(b.target)
     for mid, m in macros.items():
         if m.subs or m.label:
@@ -1777,6 +1783,13 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
         view.cables.append(VCable(cable_id(f"route:{b.source}>{b.target}"), src, dst,
                                   pin_type.get(src, VALUE), ref=b, kind="route", off=off,
                                   depth=depth, label=said, addr=b.source))
+    for b in heard:                             # what a listening tag matched
+        src, p = source_pin(b.source), reg.get(b.target)
+        depth, said = route_said(b, table, reg, (b.source, b.target) in cut)
+        view.cables.append(VCable(cable_id(f"listen:{b.target}"), src, f"{MOD}:{b.target}",
+                                  pin_type.get(src, VALUE), ref=b, kind=LISTEN,
+                                  off=p is None or not p.modulatable or (b.source, b.target) in cut,
+                                  depth=depth, label=f"{LISTEN_SAID}  {said}", addr=b.source))
     inv_rows = table.invariant_rows() if hasattr(table, "invariant_rows") else []
     shadows = kept.shadowing((tuple(x.source for x in inv_rows),
                               tuple(getattr(table, "midi_roles", ()) or ()),
@@ -1961,6 +1974,15 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
     return view
 
 
+LISTEN_SAID = "it listens"         # what a listening tag's cable says before its depth
+
+
+def _heard(table) -> list:
+    """The rows the table's listening tags run (`Bindings.heard`); none for a stand-in."""
+    heard = getattr(table, "heard", None)
+    return heard() if heard is not None else []
+
+
 def route_said(b, table, reg: Registry, cut: bool = False) -> tuple[float, str]:
     """A route's effective depth — `value × scale × Π depth subscribers`,
     the arithmetic `Router.modulate` runs — and the words its hover says:
@@ -2081,6 +2103,9 @@ def refresh(view: View, reg: Registry, router: Router | None,
         if c.kind == "route" and table is not None:
             b = c.ref
             c.depth, c.label = route_said(b, table, reg, (b.source, b.target) in cut)
+        elif c.kind == LISTEN and table is not None:
+            c.depth, said = route_said(c.ref, table, reg, (c.ref.source, c.ref.target) in cut)
+            c.label = f"{LISTEN_SAID}  {said}"
         grey = False
         if hit is not None and (hit[0].grey or (hit[1] is not None and not hit[1].up)):
             grey = True                  # a lost device, or a desk layer that is down
@@ -2270,7 +2295,7 @@ def key(table: Bindings, reg: Registry, router: Router | None, devices,
     on switch (an off effect is idle). The page builds
     a new view only when this moves."""
     rows = tuple((id(b), b.source, b.target, b.op, b.enabled, b.scale, b.when)
-                 for b in table.bindings)          # not `value`: `refresh` follows a depth
+                 for b in (*table.bindings, *_heard(table)))    # not `value`: `refresh` follows a depth
     node_desk = getattr(table, "node_desk", None)
     subs = tuple((mid, len(m.subs), m.label) for mid, m in
                  (getattr(table, "macros", {}) or {}).items())
@@ -2683,7 +2708,7 @@ def _boundary(view: View, g: VGroup, mem) -> None:
             hit = view.owner(c.dst_port)
             if c.ref is not None and hit is not None and any(n is hit[0] for n in g.members):
                 side = patches.CONTROL
-        elif c.kind in ("route", "setter") and isinstance(c.ref, Binding):
+        elif c.kind in ("route", "setter", LISTEN) and isinstance(c.ref, Binding):
             b = c.ref
             if patches.touches(mem, b.source, b.target):
                 side = patches.side(mem, b.source, b.target)
@@ -3835,7 +3860,8 @@ class Edit:
         return self.disconnect_value(cable)
 
     def disconnect_value(self, cable: VCable):
-        """A route → `remove` (its depth subscribers go with it); a desk
+        """A route → `remove` (its depth subscribers go with it); what a tag
+        matched → the tag off its param; a desk
         row of the loaded patch → `remove`; a macro subscriber → out of
         its macro; a modifier's input → unset. The meta controller's rows (keys,
         the pad, an invariant or global-layer desk row) are `meta.desk`'s
@@ -3843,6 +3869,9 @@ class Edit:
         table = self.table
         if cable.kind == "route":
             return table.remove(cable.ref)
+        if cable.kind == LISTEN and table is not None:
+            table.set_tags(listening.without(table.tags, cable.ref.target))
+            return None
         if cable.kind == "setter":
             b = cable.ref
             if is_meta_row(b):
@@ -3909,7 +3938,7 @@ class Edit:
             return META_ROW.format(what=cable.ref.source) if is_meta_row(cable.ref) else None
         if cable.kind == "sub":
             return None if self.table.macros.get(cable.ref[0]) is not None else NOT_A_PORT
-        return None if cable.kind in ("route", "input") else NOT_A_PORT
+        return None if cable.kind in ("route", "input", LISTEN) else NOT_A_PORT
 
     def insert_refusal(self, cable: VCable, kind: str) -> str | None:
         """Why `insert_modifier` would refuse `kind` (a new modifier's kind,
@@ -4486,6 +4515,8 @@ class Edit:
         rows kept for the loadable patch (`kept_by_host`: the row as the patch had
         it, renamed, and the control in `words`)."""
         table = self.table
+        if table is None:
+            return []
         conflicts = list(landing.conflicts)
         glyph = getattr(self.profile, "glyph", None)
 
@@ -4501,6 +4532,11 @@ class Edit:
                               else None)
             return {**copy.deepcopy(c.row), "words": words}
 
+        tags = table.tags
+        for t in getattr(landing, "listens", ()):
+            tags = listening.with_tag(tags, t)      # (over one a node removed left on that id)
+        if tags is not table.tags:
+            notes += table.set_tags(tags)
         kept: list[dict] = []
         for r in landing.routes:
             b = Binding.from_json(dict(r))

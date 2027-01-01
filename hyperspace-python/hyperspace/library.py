@@ -133,7 +133,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from . import filewatch, libraryspec, machinestore, metastore, undo
+from . import filewatch, libraryspec, listening, machinestore, metastore, undo
 from . import patches as patchdoc
 from . import schema as schemawords
 from .graphmodel import LayoutMap
@@ -873,6 +873,7 @@ class MetaState:  # DEBT: meta-state-in-an-install-files-shape
         self.osc: dict[str, dict] = {}
         self.midi_out: dict[str, dict] = {}
         self.clouds: dict[str, dict] = {}     # the recorded point clouds by role
+        self.inputs = listening.Inputs()      # the named inputs listening tags match against
         self.active = -1          # the slot last loaded, -1 until one is
         self.bank_error = ""
         self._saved: tuple = ([None] * SLOTS, None)   # bank and startup as on disk
@@ -923,6 +924,7 @@ class MetaState:  # DEBT: meta-state-in-an-install-files-shape
                          if isinstance(v, dict)}
         self.clouds = {str(k): dict(v) for k, v in (meta.get("clouds") or {}).items()
                        if isinstance(v, dict)}
+        self.inputs.put(meta.get("inputs"))
 
     def device_entries(self) -> list[dict[str, Any]]:
         """The meta controller's own devices as the registry's entries: the bridge
@@ -969,7 +971,8 @@ class MetaState:  # DEBT: meta-state-in-an-install-files-shape
                 "bridge": copy.deepcopy(getattr(self, "bridge", {})),
                 "osc": copy.deepcopy(getattr(self, "osc", {})),
                 "midi_out": copy.deepcopy(getattr(self, "midi_out", {})),
-                "clouds": copy.deepcopy(getattr(self, "clouds", {}))}
+                "clouds": copy.deepcopy(getattr(self, "clouds", {})),
+                "inputs": dict(self.inputs.pointed)}
 
     @property
     def stem(self) -> str:
@@ -1295,7 +1298,7 @@ class MetaState:  # DEBT: meta-state-in-an-install-files-shape
         names the new loadable patch; False for a
         slot the bank does not have, or a save that failed, or a bank
         that could not take the slot (the loadable patch is then saved and in the
-        list, slot k is as it was, and `bank_error` and the footer say why)."""
+        list, slot k is as it was, and `bank_error` and the status line say why)."""
         if not 0 <= k < len(self.bank):
             return False
         return self._save_new(k)
@@ -1807,7 +1810,7 @@ class Library:
         self.error = ""
         self.warning = ""
         # how many times `say` set each of `status` and `warning`: a line
-        # said again in the same words shows again (the footer, ui.py).
+        # said again in the same words shows again (the status line, ui.py).
         # Every line is set through `say`; only a clear ("") is assigned
         self.said: dict[str, int] = {}
         self._fresh: dict[str, Any] = {}
@@ -1845,14 +1848,14 @@ class Library:
             raise LibraryError(missing_text(missing))
 
     def say(self, status: str | None = None, *, warning: str | None = None) -> None:
-        """Set `status` or `warning` and count it in `said`, so the footer
+        """Set `status` or `warning` and count it in `said`, so the status line
         shows the line again even when its words are the ones it showed
         last (two loadable patches put into slots one after the other,
         a slot cleared twice). Every line that reports something that just
         happened goes through here (an empty F-key pressed
         twice, home with no startup loadable patch pressed twice); a plain assignment
         is for clearing a line, and is not counted — so nothing that
-        assigned the same words every frame could hold the footer open."""
+        assigned the same words every frame could hold the status line open."""
         said = self.__dict__.setdefault("said", {})   # (a Library from before a hot reload)
         if status is not None:
             self.status = status

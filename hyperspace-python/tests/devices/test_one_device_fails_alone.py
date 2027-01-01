@@ -112,12 +112,12 @@ def test_a_broken_said_hook_is_a_note_never_the_frames_end():
     rig = devices.DeviceRegistry(devices=[d], notes=[])
 
     def boom(role, was, now):
-        raise RuntimeError("no footer")
+        raise RuntimeError("no status line")
     rig.said = boom
     rig.open_all()
     d.on = True
     rig.poll(1 / 60, 0.0)
-    assert any("no footer" in n for n in rig.notes)
+    assert any("no status line" in n for n in rig.notes)
 
 
 def _bad_tape(tmp_path, capsys, bad):

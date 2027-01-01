@@ -2241,6 +2241,7 @@ def frame(h: Host, now: float, dt: float) -> bool:
         audio = h.audio
         audio.step(dt)
         audio.publish(sources)      # every analyzer's lanes and their names, like every source
+        h.clock.publish(sources)    # the clock's, a pulse a beat and one a bar
         if h.recorder is not None:
             h.recorder.hear(audio)  # this frame's samples of the recording's sound
         if devs is not None:
@@ -2692,7 +2693,7 @@ def main(argv: list[str] | None = None) -> None:
         router.use(device_reg)
         learn.devices = device_reg
         device_reg.listeners.append(point_at_devices)
-        # a device coming or going, said in the footer with what it brings
+        # a device coming or going, said on the status line with what it brings
         device_reg.said = lambda role, was, now: library.say(
             devices.arrival(device_reg.table_of(role, router.table), device_reg, role, was, now) or None)
         point_at_devices()

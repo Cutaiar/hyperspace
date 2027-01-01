@@ -1795,6 +1795,36 @@ The other keys of `ui.PAGE_KEYS` (`view`, `faces`, `media`, `camera`,
 so a binding's stored index still names a slot; each shows the selection
 (`ui_pane.section_of`).
 
+**Choosing a control.** A new control is chosen for its value, never left to
+the default:
+
+| The value | The control | How an effect file says it |
+|---|---|---|
+| An amount, size, rate, time, angle or hue | A knob | `knob` on its `@param` line |
+| A position: two params that are one place | An XY square, a knob an axis | `@pair`; three, `@volume` |
+| On or off | A switch | `@param choice [off\|on]` |
+| One of a few | A picker, with pictures where they help | `@param choice [a\|b\|c]` |
+| An action that happens once | A button | an extra of its Python half (`fx.extras`) |
+| A level that is mixed against others | A fader: a node's Mix, an audio strip | built in; not for a new param |
+
+- **A slider is an exception to argue for** in the change that adds it. "The
+  panel drew it that way" is no argument: `Widget.SLIDER` is still what a param
+  gets when it says nothing (DEBT `sliders-in-older-strips`).
+- **An XY square is for a position only.** Its axes read x and y, so two
+  amounts put on one lose their names.
+- **Group by purpose.** Past about five controls, set the strip out in sections
+  (`SECTIONS` in the effect's Python half, drawn by `ui_sections`): what is
+  played live first, set-up last and folded, two knobs to a row, a pair that
+  belongs together side by side. The section's risk word must be true of
+  everything in it.
+- **Fewer is better.** A control that hardly changes the picture is a constant.
+- **Look before proposing.** Draw the real panel with the control in it and
+  judge it at the side pane's width: labels whole, the main control first,
+  nothing to scroll past that is not needed.
+
+The Mandelbrot's strip (`mandel.SECTIONS`) and the clock's controls
+(`ui_clock`) are the ones to copy.
+
 **The shape's panel** (`ui_shape.py`: a shape node selected on GRAPH,
 under its wireframe), top to bottom (`ui_shape.SECTIONS`): **shape** (the
 cell count, the shape's names, the shape menu and the atlas chip);
