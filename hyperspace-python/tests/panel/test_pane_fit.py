@@ -31,6 +31,7 @@ from hyperspace import (
     ui_client,
     ui_graph,
     ui_kinect,
+    ui_kit,
     ui_loadable,
     ui_pane,
     ui_players,
@@ -70,7 +71,7 @@ def _with_seq(r):
 def _tabs() -> tuple[str, ...]:
     """The sections the switcher drew as tabs last frame; at the kit's width
     the rest are behind the ellipsis (`ui_switcher.split`)."""
-    from hyperspace import ui_kit, ui_switcher
+    from hyperspace import ui_switcher
     return tuple(ui_switcher.SHOWN) if ui_kit.ready() else ui_pane.TABS
 
 

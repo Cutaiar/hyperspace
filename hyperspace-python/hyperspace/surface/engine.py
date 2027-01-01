@@ -1180,6 +1180,16 @@ class Surface:
             if clock is not None:
                 clock.daw = daw
 
+    def hand_links(self, said: Any) -> bool:
+        """Every deck's clock that is linked to a source (`tempo.Linked`) reads
+        `said` (`tempo.Said`); whether any is."""
+        found = False
+        for deck in getattr(self.meta, "decks", None) or (self.deck,):
+            link = getattr(getattr(deck, "clock", None), "link", None)
+            if link is not None and hasattr(link, "said"):
+                link.said, found = said, True
+        return found
+
     def deck_of(self, c: Client) -> Any:
         return c.pointer.deck if c.pointer is not None else self.deck
 

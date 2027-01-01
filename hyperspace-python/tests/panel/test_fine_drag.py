@@ -21,12 +21,15 @@ from panel._1 import (
     copies_page,
     drag,
     fine_and_plain,
+    open_set_up,
     plain_and_fine,
+    raw_slider_page,
     route_page,
     shape_page,
     shape_pane,
     shift,
     strip,
+    turned,
 )
 
 
@@ -42,6 +45,9 @@ def _open(kind, tmp_path, monkeypatch):
             yield rig
     elif kind == "route":
         with route_page(tmp_path, monkeypatch) as rig:
+            yield rig
+    elif kind == "raw":
+        with raw_slider_page(tmp_path, monkeypatch) as rig:
             yield rig
     elif kind == "pane":
         with shape_pane(tmp_path, monkeypatch) as rig:
@@ -105,37 +111,32 @@ def _kit_slider(rig, monkeypatch):
     assert plain > 0 and fine == pytest.approx(plain * ui.FINE, rel=0.1)
 
 
-def _route_depth_and_rest(rig, monkeypatch):
-    _, d, b = rig
-    fine, plain = fine_and_plain(d, "depth", lambda: b.value, lambda: setattr(b, "value", 0.2),
-                                 20)
-    assert plain > 0.1 and fine == pytest.approx(plain * ui.FINE, rel=0.05)
-    fine, plain = fine_and_plain(d, "rest", lambda: b.rest, lambda: setattr(b, "rest", 0.4), 6)
+def _raw_slider(rig, monkeypatch):
+    _, d, held = rig
+    fine, plain = fine_and_plain(d, "depth", lambda: held.value,
+                                 lambda: setattr(held, "value", 0.2), 60)
     assert plain > 0.1 and fine == pytest.approx(plain * ui.FINE, rel=0.05)
 
 
-def _log_feel(rig, monkeypatch):
-    """`dur` is logarithmic: a fine drag is a tenth of the plain drag along the throw, where its
-    log moves evenly, not its value."""
-    _, d, b = rig
-    start = Motion("spring", dur=0.2, bounce=0.0)
+def _route_knobs(rig, monkeypatch):
+    """A cable's knobs. `dur` is logarithmic: its log moves evenly along the throw."""
+    r, d, b = rig
+    open_set_up(r, b)
 
     def reset():
-        b.motion = start
-    reset()
-    d.run(d.wait(1))
-    fine, plain = fine_and_plain(d, "dur", lambda: math.log(b.motion.dur), reset, 30)
-    assert plain > 0.1 and fine == pytest.approx(plain * ui.FINE, rel=0.1)
-    fine, plain = fine_and_plain(d, "bounce", lambda: b.motion.bounce, reset, 30)
-    assert plain > 0.05 and fine == pytest.approx(plain * ui.FINE, rel=0.1)
+        b.value, b.rest, b.motion = 0.2, 0.4, Motion("spring", dur=0.2, bounce=0.1)
+    for key, read in (("depth", lambda: b.value), ("rest", lambda: b.rest),
+                      ("dur", lambda: math.log(b.motion.dur)), ("bounce", lambda: b.motion.bounce)):
+        fine, plain = turned(d, key, read, reset)
+        assert plain > 0.05 and fine == pytest.approx(plain * ui.FINE, rel=0.05), key
 
 
 TENTH = {
     "float_slider": ("copies", _float_slider),
     "tapered_fader": ("shape", _tapered_fader),
     "kit_slider": ("pane", _kit_slider),
-    "route_depth_and_rest": ("route", _route_depth_and_rest),
-    "log_feel": ("route", _log_feel),
+    "raw_slider": ("raw", _raw_slider),
+    "route_knobs": ("route", _route_knobs),
 }
 
 
@@ -161,7 +162,8 @@ def _press_far_from_the_grab(rig, monkeypatch):
 
 def _press_on_an_auto_rest(rig, monkeypatch):
     """A press with no move writes nothing: a rest following its source stays so."""
-    _, d, b = rig
+    r, d, b = rig
+    open_set_up(r, b)
     b.rest = None
     d.run(d.wait(1))
     x, y = d.centre("rest")
@@ -300,16 +302,15 @@ def _letting_go_on_the_pad(rig, monkeypatch):
 
 
 def _depth_out_of_range(rig, monkeypatch):
-    """A fine drag does not jump: it holds for 1.5 on a +-1 slider: it creeps in, no further
-    out."""
+    """A fine drag does not jump from 1.5 on a +-1 knob: it creeps in, no further out."""
     _, d, b = rig
     b.value = 1.5
     d.run(d.wait(1))
     x, y = d.centre("depth")
-    d.run(shift(True), d.move((x, y)), d.press(True), d.move((x - 10, y), 2))
+    d.run(shift(True), d.move((x, y)), d.press(True), d.wait(1), d.move((x, y + 10), 2))
     moved = b.value
     assert 1.4 < moved < 1.5
-    d.run(d.move((x + 200, y), 4))
+    d.run(d.move((x, y - 200), 4))
     assert moved < b.value <= 1.5
     d.run(d.press(False), shift(False), d.park())
 
@@ -356,8 +357,6 @@ def _slider_keeps_its_shape(rig, monkeypatch):
     slider's room for it is the widest it ever says, so the control under the pointer keeps one
     width all through a drag."""
     _, d, b = rig
-    b.motion = Motion("spring", dur=0.2, bounce=0.0)
-    d.run(d.wait(1))
     widths: list[float] = []
     real = imgui.slider_float
 
@@ -372,13 +371,13 @@ def _slider_keeps_its_shape(rig, monkeypatch):
     x0, y0, x1, y1 = d.rect("dur")
     y = (y0 + y1) / 2
     d.run(d.move((x0 + 4, y)), d.press(True), d.move((x1 + 200, y), 12), d.press(False), d.park())
-    assert b.motion.dur > 1.0                           # it went the whole way...
+    assert b.ms > 1000.0                                # it went the whole way...
     assert len(set(widths)) == 1, sorted(set(widths))   # ...in one shape
 
 
 SLOW = {
     "tapered_knob_adds_up": ("strip:zoomblur.1", _slow_drag_on_a_tapered_knob),
-    "raw_slider_keeps_its_shape": ("route", _slider_keeps_its_shape),
+    "raw_slider_keeps_its_shape": ("raw", _slider_keeps_its_shape),
 }
 
 
@@ -458,7 +457,8 @@ def _tooltip_over_a_raw_slider(rig, monkeypatch):
     assert said and not any("FINE" in s for s in said)
     said.clear()
     d.run(shift(True), d.wait(1))
-    assert said and said[-1].startswith(ui.FINE_TIP) and "Depth" in said[-1]
+    assert said and said[-1].startswith(ui.FINE_TIP)
+    assert said[-1] != ui.FINE_TIP
     x, y = d.centre("depth")
     d.run(d.press(True), d.move((x, y + 200), 4))        # off the track, still held
     said.clear()
@@ -469,7 +469,8 @@ def _tooltip_over_a_raw_slider(rig, monkeypatch):
 
 TIPS = {
     "float_and_integer": ("copies", _tooltip_over_a_float_and_an_integer),
-    "raw_slider": ("route", _tooltip_over_a_raw_slider),
+    "raw_slider": ("raw", _tooltip_over_a_raw_slider),
+    "raw_knob": ("route", _tooltip_over_a_raw_slider),
 }
 
 
@@ -488,7 +489,7 @@ def test_the_readout_and_fill_follow_the_value_through_a_fine_drag(kit, tmp_path
     slider, the mouse far right of a depth at +0.20."""
     if not kit:
         monkeypatch.setenv(ui_kit.ENV, "0")
-    with route_page(tmp_path, monkeypatch) as (_r, d, b):
+    with raw_slider_page(tmp_path, monkeypatch) as (_r, d, b):
         assert ui_kit.ready() is kit
         shown: list[str] = []
         fills: list[float] = []

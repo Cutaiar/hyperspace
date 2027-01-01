@@ -230,7 +230,7 @@ def _say(chain, name: str, words: str) -> None:
 
 
 def run(chain, name: str, prog: moderngl.Program, vao: moderngl.VertexArray,
-        src: moderngl.Texture, dst: moderngl.Framebuffer) -> None:
+        src: moderngl.Texture, dst: moderngl.Framebuffer, aux: moderngl.Texture | None = None) -> None:
     """The dream's pass (module docstring): pull, submit when free, draw."""
     gl = gl_of(chain)
     now = getattr(chain, "_frame", 0)

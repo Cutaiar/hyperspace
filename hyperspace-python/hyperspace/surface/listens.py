@@ -57,7 +57,7 @@ Landing = Callable[[], dict[str, Any]]
 # the param, or its input has no source yet
 MATCHED, HELD, WAITING = "matched", "held", "waiting"
 # the schemes whose lanes are the patch's own
-PATCH_SCHEMES = MODULATOR_SCHEMES - {"lane", CLOCK_SCHEME}
+PATCH_SCHEMES = MODULATOR_SCHEMES - {"lane", "tone", CLOCK_SCHEME}
 
 
 def pointable(source: Any) -> bool:

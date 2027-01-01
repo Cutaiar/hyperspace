@@ -2894,6 +2894,21 @@ def build_meta(control, audio, restart=None, media=None) -> MetaRegistry:
                lambda: json.dumps(ch().layout(), sort_keys=True), set_layout, group=g,
                tip="The analyzer's bands, where each listens. Kept by the meta controller.")
         master_params(pre, lst.label, ch, g)
+
+        def set_notes(on: bool) -> None:
+            lst.notes = bool(on)
+            lst.tone.rest()
+
+        r.toggle(f"{pre}.notes", f"{lst.label} hear notes", lambda: lst.notes, set_notes,
+                 group=g, modulatable=False,
+                 tip="Also name the note one instrument plays here, at concert pitch: five "
+                     "more outputs, pitch, note, gate, level and bend. Wire pitch into a keys "
+                     "modifier to give each key its own value. One note at a time.")
+        r.continuous(f"{pre}.floor", f"{lst.label} note floor", lambda: lst.tone.floor,
+                     lambda v: setattr(lst.tone, "floor", v), lo=-80.0, hi=-10.0,
+                     fmt=tapers.fmt_db, group=g, modulatable=False, widget=Widget.KNOB,
+                     tip="The quietest sound heard as a note. Raise it until what spills in "
+                         "from other instruments starts no note.")
         for i, name in enumerate(ch().band_names):
             band_params(f"{pre}.{i}", (lambda i=i: i),
                         lambda lb, b=name: f"{lst.label} {b} {lb.lower()}",

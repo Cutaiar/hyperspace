@@ -34,6 +34,8 @@ Sources are one string, ``scheme:address``:
   cc:<ch>:<n>      MIDI control change n on 0-based channel ch, or * for any
   note:<ch>:<n>    MIDI note n
   pitch:<ch>       MIDI pitch bend
+  tone@<id>:<name> the note analyzer `id` hears: pitch, note, gate, level,
+                   bend (`tones.LANES`), fed while it hears notes
   lane@<id>:<i>    analyzer `id`'s lane i (an analyzer device's, `audio.Listener`) —
                    continuous, held every frame it is live
   ext:<i>          an external MIDI lane
@@ -264,7 +266,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass, field, replace
 from functools import cache, lru_cache
 from pathlib import Path
-from typing import Any, NamedTuple, Protocol
+from typing import Any, NamedTuple, Protocol, cast
 
 import numpy as np
 
@@ -317,6 +319,7 @@ from .routing_sources import (  # noqa: F401
     PAIR_SEP,
     QUALIFIER,
     ROW_SCHEMES,
+    TONE_SCHEME,
     LaneLayer,
     Layered,
     Sources,
@@ -827,6 +830,7 @@ def row_words(row: Binding | str, names=None) -> str:
 
       ``hand:right.y`` → "right hand y"    ``hands:gap`` → "hands gap"
       ``lane@kick:0`` → "analyzer 1"       ``pad:S`` → "pad south"
+      ``tone@horn:note`` → "heard note"
       ``hat:N`` → "d-pad up"              ``axis@p2:LX`` → "axis LX"
       ``cc:0:48`` → "CC 48 ch1"            ``pitch:*`` → "pitch bend any ch"
       ``lfo:0`` → "LFO 1"                  ``mod:3`` → "mod.3"
@@ -854,6 +858,8 @@ def row_words(row: Binding | str, names=None) -> str:
     k = int(n) + 1 if n.isdecimal() else None
     if scheme == "lane":
         return f"analyzer {k}" if k is not None else f"analyzer {addr}"
+    if scheme == TONE_SCHEME:
+        return f"heard {addr}"
     if scheme in ("lfo", "env"):
         return f"{scheme.upper() if scheme == 'lfo' else scheme} {k if k is not None else addr}"
     if scheme == "seq":
@@ -1392,7 +1398,7 @@ DEPTH_REACH = 1.0        # a depth subscriber's ends: -DEPTH_REACH … DEPTH_REA
 _RANGE_ID = re.compile(r"(macro\.\d+)\.s\d+\.(?:lo|hi|center|width)")
 
 
-def range_id(mid: str, n: int, key: str) -> str:
+def range_id(mid: str, n: int | None, key: str) -> str:
     return f"{mid}.s{n}.{key}"
 
 
@@ -1804,7 +1810,7 @@ def declare_modifiers(reg: Registry, mods: Iterable[Modifier]) -> None:
             else:
                 reg.continuous(pid, label, lambda v=vals, k=k: v[k],
                                lambda x, v=vals, k=k: v.__setitem__(k, float(x)),
-                               lo=sp.lo, hi=sp.hi, group=g, tip=tip)
+                               lo=sp.lo, hi=sp.hi, group=g, tip=tip, widget=sp.widget)
 
 
 def _declare_range(reg: Registry, mid: str, s: Sub, label: str) -> None:
@@ -3621,12 +3627,13 @@ class Router:
             reg.remove(p.id)
         for mid, m, s in subs:
             s.params.clear()
-            if mid not in reg:
+            macro = reg.get(mid)
+            if macro is None:
                 continue
-            what = s.base if s.depth is None else s.depth[1]
+            what = s.depth[1] if s.depth is not None else s.base or ""
             target = reg.get(what)
             said = target.label if target is not None else what
-            _declare_range(reg, mid, s, f"{m.label or reg.get(mid).label} → {said}")
+            _declare_range(reg, mid, s, f"{m.label or macro.label} → {said}")
 
     def sync_macros(self) -> None:
         """Mark the macros as they stand — every macro's base and the
@@ -3699,7 +3706,7 @@ class Router:
         mp = self.reg.get(mid)
         if mp is None or not s.ridden:
             return
-        m = float(mp.base)
+        m = float(cast("float", mp.base))
         clamp = lambda u: min(1.0, max(0.0, u))
         p.modulate(clamp(s.at(m)) - clamp(s.rest_at(m)))
 
@@ -4234,7 +4241,7 @@ class Router:
             for s in t.macros[mid].subs:
                 if s.base is not None:
                     g.link(param(mid), param(s.base), "base")
-                onto = s.base if s.depth is None else s.depth[1]
+                onto = s.depth[1] if s.depth is not None else s.base or ""
                 for key in RANGE_KEYS:
                     rid = range_id(mid, s.n, key) if s.n is not None else None
                     if rid in g.nodes:
@@ -4413,6 +4420,9 @@ class Router:
             return None
         states = self.__dict__.setdefault("_mod_states", {})
         reads = [self._reading(a, feeds) for a in m.inputs]
+        loud = modifiers.loudness(m)
+        if loud is not None:
+            reads.append(self._reading(loud))
         if early and m.kind == "delay" and not cut:
             # a delay closing a loop runs before its input: its
             # input's lane as it stands is last frame's value — the loop's
@@ -4425,8 +4435,10 @@ class Router:
             vec[m.n] = math.nan
             return None
         hit = states.get(mid)
-        if hit is None or hit[0] != m.kind:
-            hit = states[mid] = (m.kind, ModState())
+        # a key held through silence is its input's: another input starts afresh
+        what = (m.kind, tuple(m.inputs) if m.kind == "keys" else None)
+        if hit is None or hit[0] != what:
+            hit = states[mid] = (what, ModState())
         out = modifiers.step(m, tuple(reads), hit[1], dt)
         if not math.isfinite(out):
             # a non-finite output (an input that read ±inf): not live, and

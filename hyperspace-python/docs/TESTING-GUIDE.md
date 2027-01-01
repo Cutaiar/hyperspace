@@ -226,6 +226,7 @@ libraries gets `@pytest.mark.live` as well.
 | L208 | Drag a band, an LFO or a controller from the ribbon | 1 | laptop, music, a controller, the copy | none |
 | L209 | Open a controller in the tray and drag its knobs | 1 | laptop, a desk and a pad, the copy | none |
 | L210 | Read the top bar, wide and narrow | 1 | laptop, the copy | none |
+| L211 | The clock follows Rekordbox's window | 1 | laptop, Rekordbox and its controller | none |
 | L40 | Rename a preset | 1 | laptop, the copy | 87 |
 | L41 | The trash | 1 | laptop, the copy | 53, 88 |
 | L42 | The unsaved dot from a step back | 1 | laptop, the copy | 89 |
@@ -1266,7 +1267,7 @@ tempo pulse feels, or whether the depths suit.
 1. With music playing, right-click Brightness → **Listen to ▸ audio: bass**.
    Right-click another param of the shape → **Listen to ▸ tempo: beat**.
 2. Look at GRAPH, then at ROUTING's **listening** and **inputs** sections.
-   Drag the tempo tag's depth.
+   Turn the tempo tag's amount knob (drag up and down).
 3. Save as a new preset. Load another preset, then the new one again.
 4. In **inputs**, point **bass** at another band. Load the other preset and
    come back. Set **bass** to auto.
@@ -1278,7 +1279,7 @@ tempo pulse feels, or whether the depths suit.
 
 **Right if:** (1) both params move at once, with nothing wired. (2) each
 match is a dashed cable you can tell from a solid one at your usual zoom, in
-every wire style; a drag of the depth does not make the motion jump. (3) the
+every wire style; turning the amount does not make the motion jump. (3) the
 params move again as soon as the preset is back. (4) Brightness follows the
 band you pointed at after every load, and the old one after auto. (5) the
 cable turns solid and moves the same; deleting it brings the dashed one back.
@@ -4632,6 +4633,34 @@ sub" … "kick air", then "vox …". (5) `kick` and `vox` stand indented under t
 band after +; the analyzers listed by id where they have a name.
 
 **Changes:** the analyzer's tuning, which the meta controller keeps.
+
+## Rekordbox's tempo (L211)
+
+#### L211. The clock follows Rekordbox's window
+
+**Needs:** Rekordbox with its two-deck layout, two analysed tracks and one
+that is not, and the controller that plays them.
+
+**Do:**
+1. Press **Link to Rekordbox** under the tempo block; allow the app macOS
+   names under Privacy & Security ▸ Accessibility.
+2. Play a track on deck 1; press **one** on a downbeat; ride its tempo.
+3. Play deck 2, then stop deck 1; stop both.
+4. Play the unanalysed track. Quit Rekordbox and open it again.
+5. Unlink, then run `pgrep -f rekordboxsource`. Link, quit the app, and run
+   it again.
+
+**Right if:** (1) the row leaves "Allow Accessibility access". (2) it reads
+"Deck 1 · <bpm>", and the beat stays on the kick for three minutes, back on
+it within 2 s of a tempo move. (3) it moves to deck 2, then reads "Play a
+deck". (4) "tempo only", then "Rekordbox isn't running", then it reads the
+deck again. (5) `pgrep` finds nothing, and `$TMPDIR` holds no
+`hyperspace-rb-*` folder.
+
+**Wrong if:** the beat drifts; the row reads "Can't read Rekordbox" with no
+dialog open there; the frame rate falls while linked.
+
+**Changes:** nothing of Rekordbox's; the clock's tempo.
 
 ## (a) The APC40
 

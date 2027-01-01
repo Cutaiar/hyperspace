@@ -6,7 +6,7 @@ plugged in, and the meta controller saves itself. What a Mac keeps of its
 own is one file, `~/Hyperspace/machine.json` (the home folder;
 `$HYPERSPACE_HOME` moves it), and the app does not need it to exist: every
 key has a default. The keys a person sets by hand are in its namespaces
-`library` (`path`), `output`, `record`, `dream`, `trackpad`, `totem`,
+`library` (`path`), `output`, `record`, `dream`, `style`, `trackpad`, `totem`,
 `segment` and `poi`, and in `devices` (this Mac's settings for one unit).
 **Edit `machine.json` with the app closed:** the app writes the file while
 it runs and may write over an edit made meanwhile, and the SYSTEM page does
@@ -95,6 +95,20 @@ dream's node says there is no worker. To turn it off, in `machine.json`:
 ```json
 "dream": {"enabled": false}
 ```
+
+## The Style
+
+The Style effect uses the same `dream` dependency group. The first time one
+draws, its network is downloaded (600 MB, kept as 44 MB) into
+`~/Hyperspace/weights`; its strip says how far it is. With no internet, copy
+another machine's `style.npz` there. To turn it off:
+`"style": {"enabled": false}` in `machine.json`.
+
+On a Linux desktop with an AMD card, `uv sync` installs PyTorch's build for
+NVIDIA, which runs on the CPU there. Put AMD's in its place, from the ROCm index
+PyTorch's own install page gives, and run `uv run --no-sync` from then on, or
+the next sync puts the other back. The strip says "on the GPU" once it is right,
+and `tools/style_bench.py` how fast.
 
 ## The segment
 
@@ -312,23 +326,16 @@ adds a name and an input count that the check holds the taps to.
 
 ## Rekordbox's tempo
 
-With Rekordbox on the same Mac, the clock can follow the DJ: tempo and beat.
+Press **Link to Rekordbox** under the tempo block. On macOS, Hyperspace reads
+the tempo and the playing time off Rekordbox's window, so Rekordbox needs no
+setting, but macOS must allow it: System Settings ▸ Privacy & Security ▸
+Accessibility, then turn on Hyperspace (or the terminal that started it). The
+row names the deck it follows. "tempo only" means the track's beatgrid was not
+found, or the deck has only just started. Press **one** on the downbeat to
+place bar 1.
 
-1. In Rekordbox (Performance mode), turn on the global **LINK** button,
-   then **LINK** on the deck that should set the tempo — usually the one
-   you press **MASTER** on.
-2. In Hyperspace, press **Link to Rekordbox** under the tempo pad on
-   GRAPH's head. The row says what it hears: "Rekordbox isn't running",
-   "Turn on LINK in Rekordbox", then "Linked · 1 Link peer". The pad
-   says LINK.
-3. Press **one** on a downbeat. Rekordbox's bar 1 does not come over
-   Link, so the clock keeps yours; it lands on Rekordbox's nearest beat.
-   **Nudge** shifts the grid against the DJ's beat, to make up for a
-   projector's delay.
-
-Nothing Hyperspace does changes Rekordbox's tempo. Press the row again to
-unlink; the clock runs on from where it was. A launch starts unlinked.
-CDJs and DJM mixers on a network (Pro DJ Link) are not followed.
+Keep Rekordbox's window open. If the row says it can't read Rekordbox, close
+any dialog or menu there.
 
 ## The Ultraleap hands
 

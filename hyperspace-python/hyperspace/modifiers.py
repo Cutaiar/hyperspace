@@ -15,6 +15,8 @@ and never in `meta.desk`.
                      balance
   threshold  1       on, off (hysteresis), hold        trigger
   delay      1       —                                 value (last frame's input)
+  keys       1       a value per key C … B, blend,     value
+                     loudness, hold
 
 `step(m, inputs, state, dt)` is pure but for `state` (the smoother's
 follower, the threshold's gate and hold, the delay's held value); the
@@ -22,7 +24,7 @@ Router steps each modifier once a frame and feeds the output into its
 ``mod`` lane (`routing.Router._step_modifier`). The registry params
 ``mod.<n>.<p>`` are the router module's to declare — this module is a
 leaf and imports nothing from the package but `motion`, `tapers` and
-`routespec` (the kinds' names): it says what each kind's params are
+`routespec` (the kinds' names, the keys of the octave): it says what each kind's params are
 (`PARAMS`), the declaration is `routing.declare_modifiers`.
 
 Ids follow the naming rule: ``mod.1``, ``mod.2``… (`next_id`: one past
@@ -37,7 +39,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 
 from .motion import Follower, Motion
-from .routespec import MODIFIER_KINDS
+from .routespec import KEYS, MODIFIER_KINDS, keys_at, loudness_of
 from .tapers import clamp
 
 SCHEME = "mod"              # the output lanes' scheme: ``mod:<n>``
@@ -46,7 +48,8 @@ GROUP = "mod"               # the registry group (params.PATCH_GROUPS)
 KINDS = MODIFIER_KINDS
 HOW = ("add", "mul", "min", "max", "cross")
 # how many inputs each kind reads
-INPUTS = {"curve": 1, "scale": 1, "smooth": 1, "combine": 2, "threshold": 1, "delay": 1}
+INPUTS = {"curve": 1, "scale": 1, "smooth": 1, "combine": 2, "threshold": 1, "delay": 1,
+          "keys": 1}
 VALUE, TRIGGER = "value", "trigger"     # the two signal kinds
 OUT = {"threshold": TRIGGER}            # every other kind's output is a value
 REST = 0.0                  # where every modifier's lane rests (`Router.rests`)
@@ -57,7 +60,8 @@ SPRING_BOUNCE = 0.4         # `smooth` with spring on: motion.Motion's bounce (�
 @dataclass(frozen=True)
 class Spec:
     """One param of a kind: its key (``mod.<n>.<key>``), label, range,
-    default, and what it is — "continuous", "toggle" or "enum" (`choices`)."""
+    default, what it is — "continuous", "toggle" or "enum" (`choices`) — and
+    how the panel draws a continuous one."""
 
     key: str
     label: str
@@ -67,6 +71,7 @@ class Spec:
     kind: str = "continuous"
     choices: tuple[str, ...] = ()
     tip: str = ""
+    widget: str = "slider"          # a `Widget`, by its value
 
 
 PARAMS: dict[str, tuple[Spec, ...]] = {
@@ -100,6 +105,20 @@ PARAMS: dict[str, tuple[Spec, ...]] = {
         Spec("hold", "hold", 0.1, 0.0, 2.0, tip="Seconds the output stays at 1 after a fire"),
     ),
     "delay": (),
+    "keys": (
+        *(Spec(key, name, round(k / (len(KEYS) - 1), 2),
+               tip=f"The output while {name} is played, in any octave")
+          for k, (key, name) in enumerate(KEYS)),
+        Spec("blend", "blend", 0.5, widget="knob",
+             tip="How a slide between two keys crosses over: 1 all the way from one to the "
+                 "next, 0 a step halfway. Between them a key holds steady about its centre, "
+                 "so vibrato doesn't move it. What a jump does is each wire's own feel"),
+        Spec("loudness", "follow loudness", 0.0, kind="toggle",
+             tip="The louder the note, the more of its key's value comes out, and silence is 0. "
+                 "Off, a quiet note gives as much as a loud one"),
+        Spec("hold", "hold last note", 1.0, kind="toggle",
+             tip="Keep the last key's value between notes; off, it falls to 0"),
+    ),
 }
 
 
@@ -225,7 +244,8 @@ def param_id(mid: str, key: str) -> str:
 class ModState:
     """A modifier's memory between frames: the smoother's follower, the
     threshold's gate and the time its fire has left, the delay's held
-    input. Fresh when the modifier is made, or when its input goes away."""
+    input or the value of the last key played. Fresh when the modifier is
+    made, or when its input goes away."""
 
     follower: Follower | None = None
     gate: bool = False
@@ -292,9 +312,30 @@ def _threshold(x: float, p: dict, state: ModState, dt: float) -> float:
     return 0.0
 
 
+def loudness(m: Modifier) -> str | None:
+    """The lane a `keys` modifier's output is scaled by: its input's loudness,
+    where it has one and the modifier follows it. `step` takes its reading
+    after the inputs'."""
+    if m.kind != "keys" or m.params.get("loudness", 0.0) < 0.5:
+        return None
+    return loudness_of(m.inputs[0]) if m.inputs else None
+
+
+def _keys(x: float, loud: float, p: dict, state: ModState) -> float:
+    """`x` is a pitch lane: a MIDI number / `NOTE_TOP`, 0 while no note sounds;
+    `loud` scales what comes out."""
+    on = keys_at(x, p.get("blend", 0.5))
+    if on:
+        state.held = sum(share * p.get(KEYS[k][0], 0.0) for k, share in on)
+    elif state.held is None or p.get("hold", 1.0) < 0.5:
+        state.held = REST
+    return state.held * loud
+
+
 def step(m: Modifier, inputs: tuple[float, ...], state: ModState, dt: float) -> float:
     """One frame of `m` on its inputs' readings (every one live: the
-    caller makes the node dormant otherwise), reading its params as they
+    caller makes the node dormant otherwise; the lane `loudness` names after
+    them), reading its params as they
     are now (`m.params`). Pure but for `state`."""
     p, x = m.params, float(inputs[0])
     k = m.kind
@@ -308,6 +349,8 @@ def step(m: Modifier, inputs: tuple[float, ...], state: ModState, dt: float) -> 
         return _combine(x, float(inputs[1]), p)
     if k == "threshold":
         return _threshold(x, p, state, dt)
+    if k == "keys":
+        return _keys(x, float(inputs[1]) if len(inputs) > 1 else 1.0, p, state)
     # delay: last frame's input — at its rest on the first frame
     out = REST if state.held is None else state.held
     state.held = x

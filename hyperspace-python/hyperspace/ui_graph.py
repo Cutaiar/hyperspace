@@ -6889,7 +6889,7 @@ def _sends_block(panel, view: graphmodel.View, n: graphmodel.VNode) -> None:
     ui._micro(SENDS_HEAD)
     for c in sent:
         src, dst = view.owner(c.src_port), view.owner(c.dst_port)
-        if src is None or dst is None:
+        if src is None or dst is None or src[1] is None or dst[1] is None:
             continue
         on = c.ref.enabled
         key = f"{c.ref.source}>{c.ref.target}"

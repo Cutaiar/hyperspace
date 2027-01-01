@@ -1064,8 +1064,10 @@ def summary(n: VNode) -> list[str]:
     elif n.kind in ("device", "source"):
         # "band" here is the plain audio word for one of an analyzer's
         # parts, not the fixture's name
-        noun = "band" if getattr(n.ref, "kind", "") == "analyzer" else "port"
-        lines = [f"{_count(len(n.ports), noun)} · {patched} patched",
+        analyzer = getattr(n.ref, "kind", "") == "analyzer"
+        notes = sum((p.addr or "").startswith("tone@") for p in n.ports) if analyzer else 0
+        held = _count(len(n.ports) - notes, "band" if analyzer else "port")
+        lines = [f"{held}{' and its note' if notes else ''} · {patched} patched",
                  _loudest(p for p in outs if p.patched)]
         if n.layer:
             lines.append(f"{n.layer} layer · {'up' if n.up else 'down'}")
