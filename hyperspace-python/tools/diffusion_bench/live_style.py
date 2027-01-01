@@ -34,6 +34,7 @@ the scene move further to make the control. `--weight` is the ControlNet's.
 from __future__ import annotations
 
 import argparse
+import itertools
 import json
 import math
 import os
@@ -42,6 +43,7 @@ import sys
 import tempfile
 import threading
 import time
+from collections.abc import Iterator
 from pathlib import Path
 
 import cv2
@@ -297,22 +299,39 @@ def bench(a: argparse.Namespace, device: str) -> None:
         print(f"\nwrote {a.json}")
 
 
+def paired(base, control, base_fps: float, control_fps: float) -> Iterator[tuple[np.ndarray, np.ndarray]]:
+    """Each frame of `base` with the frame of `control` on show at that time, control frames
+    dropped or repeated as their rates ask, until either clip runs out."""
+    n, at, held = 0, -1, None
+    while True:
+        ok, frame = base.read()
+        want = int(n * control_fps / base_fps + 1e-6)
+        while ok and at < want:
+            ok, held = control.read()
+            at += 1
+        if not ok:
+            return
+        yield frame, held
+        n += 1
+
+
 def files(a: argparse.Namespace, device: str) -> None:
+    for p in (a.base, a.control):       # opening the writer empties the file it is given
+        if os.path.exists(p) and os.path.exists(a.out) and os.path.samefile(p, a.out):
+            raise SystemExit(f"{a.out} is {p}: write the result to another file")
     st, lv = Styler(device, a.size, a.prompt), Levels(a.shrink, a.widen, a.fine)
     ins = [cv2.VideoCapture(p) for p in (a.base, a.control)]
     for p, v in zip((a.base, a.control), ins):
         if not v.isOpened():
             raise SystemExit(f"cannot read {p}")
     fps = ins[0].get(cv2.CAP_PROP_FPS) or 30.0
+    control_fps = ins[1].get(cv2.CAP_PROP_FPS) or fps
     out = cv2.VideoWriter(a.out, cv2.VideoWriter_fourcc(*"mp4v"), fps, a.size)
     if not out.isOpened():
         raise SystemExit(f"cannot write {a.out}")
     n, change, last = 0, [], None
-    while not a.frames or n < a.frames:
-        got = [v.read() for v in ins]
-        if not all(ok for ok, _ in got):
-            break
-        base, ctl = (fitted(cv2.cvtColor(f, cv2.COLOR_BGR2RGB), a.size) for _, f in got)
+    for got in itertools.islice(paired(*ins, fps, control_fps), a.frames or None):
+        base, ctl = (fitted(cv2.cvtColor(f, cv2.COLOR_BGR2RGB), a.size) for f in got)
         img = st(base, lv(ctl), a.strength, a.weight, a.protect)
         out.write(cv2.cvtColor(img, cv2.COLOR_RGB2BGR))
         if last is not None:

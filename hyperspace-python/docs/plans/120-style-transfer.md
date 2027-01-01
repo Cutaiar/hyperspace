@@ -449,6 +449,9 @@ building. The cut and composite after it exist [V].
 
 ## 6. The live design
 
+The Style effect is in the app with [plan 119](119-adain-and-depth.md)'s feed-forward network. What follows is the design
+made before it, for diffusion; ARCHITECTURE says how the effect and its worker are built.
+
 ```text
 base ──► src ┐                        ┌► composite ► output
              ├► style (effect) ───────┤
@@ -487,7 +490,7 @@ control ► aux┘    │   ▲               └► cut (mask) ► …
 | **P2** the second backend, mask gating and crop | | |
 | **P3** channel follow, and the proxy opt-out | Can come first if B0 wins | |
 
-**S0's script is `tools/style_bench/live_style.py`:** `bench` times each part, `files` restyles a pair of videos,
+**S0's script is `tools/diffusion_bench/live_style.py`:** `bench` times each part, `files` restyles a pair of videos,
 `live` takes the pair in by NDI and sends the result back. It has run only on a CPU, with NDI between processes of one
 machine [T]. On the desktop: a ROCm build of PyTorch, then `bench` first. Without the frame rate, try 448² first.
 
