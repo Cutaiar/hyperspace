@@ -141,6 +141,15 @@ its own keys (`metastore`). A device entry is checked by `deviceentry`.
       "weights_dir": ""     pretrained weights; "" = <library home>/weights
     }
 
+    "style": {              the Style effect's network (stylework.py, stylenet.py: torch,
+                            in a process of its own that its first picture spawns)
+      "enabled": true       false: the effect passes its picture through
+      "device": "auto"      "auto" (an AMD or NVIDIA GPU, Apple's, else the CPU),
+                            "cuda" (AMD's too: ROCm's torch calls it that), "mps", "cpu"
+      "precision": "fp32"   or "fp16"
+      "weights_dir": ""     the network's weights; "" = <library home>/weights
+    }
+
     "trackpad": {           the GRAPH canvas's trackpad (multitouch.py)
       "multitouch": false   true reads every contact from the private
                             MultitouchSupport framework, so one gesture pans and
@@ -197,6 +206,8 @@ DEFAULTS: dict = {
     # dream.py: the temporal Deep Dream behind the look-back — on by default
     # a worker that will not start is said on the panel
     "dream": {"enabled": True, "device": "auto", "precision": "fp32", "weights_dir": ""},
+    # stylework.py: the Style effect's network, in a process of its own, spawned by its first picture
+    "style": {"enabled": True, "device": "auto", "precision": "fp32", "weights_dir": ""},
     # multitouch.py: every trackpad contact from a private framework, so the
     # GRAPH canvas pans and zooms from one gesture — off, and the public
     # scroll and pinch stand
@@ -424,7 +435,7 @@ def _screen_entries(data: dict) -> list:
 
 
 # the store's namespaces that are config sections (`load`)
-SECTIONS = ("library", "output", "record", "dream", "trackpad", "totem", "segment", "poi")
+SECTIONS = ("library", "output", "record", "dream", "style", "trackpad", "totem", "segment", "poi")
 LIBRARY_KEYS = ("path",)        # the `library` namespace's keys that are config's
 
 

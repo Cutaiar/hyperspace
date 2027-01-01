@@ -512,7 +512,7 @@ def estimate(chain, st: State, values, answer: Target) -> None:
 
 
 def run(chain, name: str, prog: moderngl.Program, vao: moderngl.VertexArray,
-        src: moderngl.Texture, dst: moderngl.Framebuffer) -> None:
+        src: moderngl.Texture, dst: moderngl.Framebuffer, aux: moderngl.Texture | None = None) -> None:
     """The Flow's pass (module docstring): take an answer once a chain frame,
     then draw the file with the held answer on unit 2."""
     ctx = chain.ctx
