@@ -102,6 +102,11 @@ is ZeroMQ"), and a fourth for what clients feed:
   could land first and meet the old patch's values. Its values want an `at`,
   or one sent earlier on the ingest socket and read later replaces them.
 
+  A message may also say a ``transport`` (a ``plugin``'s, `tempo.Daw`) or a
+  ``tempo`` (`tempo.Said`), taken from the client named
+  `sourcewatch.REKORDBOX_NAME` alone: the source the engine runs while a
+  clock is linked to Rekordbox (`ControlDevice._run_source`).
+
 **Who may connect.** `dir` is the user's alone (mode 0700; one readable by
 others is refused), and in it `control.json` (mode 0600) names the protocol,
 the endpoints and a token made at each open. A `hello` must carry the
@@ -190,7 +195,8 @@ from ...daemon import alive
 from ...devices import Base, Port
 from ...graphmodel import View
 from ...ingest import LANE, MAX_LANES, SCHEME, Lanes, unpublish
-from ...tempo import Daw
+from ...sourcewatch import REKORDBOX, REKORDBOX_NAME, Source
+from ...tempo import Daw, Said
 from ..clients import PANEL, PERFORMER, PLUGIN, ROLES, VERBS_OF
 from ..commands import PROTOCOL, VERBS, Batch, Reply
 from ..refusal import (
@@ -566,6 +572,7 @@ class Server:
         self.keys = {}                      # ingest key → its session
         self.lanes = Lanes()          # the lanes clients feed, each session's under its ident
         self.daw = Daw()              # the transport a plugin sends, for the clocks to follow
+        self.said = Said()            # the tempo the Rekordbox source says, for a linked clock
         self.ingested = 0                   # the last frame's ingest messages read
         self.ingest_cost = 0.0              # the last frame's ingest, in ms
         self.unkeyed = 0                    # ingest messages under no live session's key
@@ -704,9 +711,12 @@ class Server:
     def _fed(self, s: Session, body: bytes, lanes: Lanes) -> None:
         try:
             msg = decode(body)
-            got, transport = msg.get("lanes"), msg.get("transport")
+            got, transport, tempo = msg.get("lanes"), msg.get("transport"), msg.get("tempo")
         except (ValueError, AttributeError, RecursionError):
-            got = transport = None
+            got = transport = tempo = None
+        if tempo is not None and (s.client.id.split(".")[0] != REKORDBOX_NAME or self.said is None
+                                  or not self.said.hear(tempo, s.ident)):
+            self.unread += 1
         if transport is not None and (s.client.role != PLUGIN or self.daw is None
                                       or not self.daw.hear(transport, s.ident)):
             self.unread += 1
@@ -1016,6 +1026,8 @@ class Server:
             self.lanes.drop(s.ident)
         if self.daw is not None:
             self.daw.drop(s.ident)
+        if self.said is not None:
+            self.said.drop(s.ident)
 
     def _end(self, s: Session, surface: Any) -> None:
         self._forget(s)
@@ -1106,6 +1118,19 @@ class ControlDevice(Base):
         io.serve(clients, now)
         if io.daw is not None:
             clients.surface.follow_daw(io.daw)
+        if io.said is not None:
+            self._run_source(io, clients.surface.hand_links(io.said))
+
+    def _run_source(self, io: Server, wanted: bool) -> None:
+        """The Rekordbox source's process, running while a clock is linked to it."""
+        source = self.__dict__.get("_source")
+        if source is None:
+            if not wanted:
+                return
+            source = self.__dict__["_source"] = Source(REKORDBOX, io.folder)
+        source.tick(wanted)
+        if not wanted:
+            io.said.drop()
 
     def learn(self, learn) -> bool:
         """An armed Learn a lane its clients feed may complete (`Lanes.learn`)."""
@@ -1136,6 +1161,9 @@ class ControlDevice(Base):
         return lanes is None or lanes.stale(full)
 
     def close(self) -> None:
+        source = self.__dict__.pop("_source", None)
+        if source is not None:
+            source.close()
         io, self.io = self.io, None
         if io is not None:
             clients = self._clients()

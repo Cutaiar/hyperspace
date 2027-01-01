@@ -7,24 +7,24 @@
   follows (`linkfollow.Follower.words`, and whether it is linked) or None, and
   whether it is following a DAW (`tempo.Daw`) instead.
   JSON as it stands; None where the deck has no clock.
-- **``link``** (`check`): the clock follows Rekordbox (``on`` true:
-  `rekordboxfollow.connect`, its window read on macOS; else
+- **``link``** (`check`): the clock follows Rekordbox (``on`` true: a
+  `tempo.Linked`, for the source that reads its window, on macOS; else
   `linkfollow.connect`, its Link session, the follower watching Rekordbox's
   process) or runs free from where it is (``on`` false,
   `linkfollow.disconnect`). Named by no id, a batch of its own, no undo step:
   the link is no param and no patch holds it. Asking for what already is
   lands and changes nothing. A deck with no clock refuses it.
 
-Imports `idle_lights`, `linkfollow`, `rekordboxfollow` and `tempo`'s `GAP`; the
-clock is duck-typed."""
+Imports `idle_lights`, `linkfollow`, `sourcewatch` and `tempo`'s `GAP` and
+`Linked`; the clock is duck-typed."""
 
 from __future__ import annotations
 
 from collections.abc import Callable
 from typing import Any
 
-from .. import idle_lights, linkfollow, rekordboxfollow
-from ..tempo import GAP
+from .. import idle_lights, linkfollow, sourcewatch
+from ..tempo import GAP, Linked
 from .commands import Command
 from .refusal import BAD_VALUE, NO_CLOCK, Refusal
 
@@ -71,8 +71,8 @@ def check(deck: Any, cmd: Command, words: str) -> Callable[[], dict[str, Any]] |
 
     def land() -> dict[str, Any]:
         if on and clock.link is None:
-            if rekordboxfollow.available():
-                rekordboxfollow.connect(clock)
+            if sourcewatch.rekordbox_readable():
+                clock.link = Linked("Rekordbox")
             else:
                 linkfollow.connect(clock, watch=idle_lights.AppWatch([REKORDBOX]))
         elif not on and clock.link is not None:

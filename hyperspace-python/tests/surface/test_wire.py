@@ -24,7 +24,7 @@ import pytest
 import zmq
 from support.wire import Engine as Rig
 
-from hyperspace import surface
+from hyperspace import surface, tempo
 from hyperspace.learn import centred_target
 from hyperspace.media import shared
 from hyperspace.params import part_of
@@ -1686,3 +1686,54 @@ def test_two_outside_clients_drive_the_engine_while_the_panel_reads_their_writes
         writers = {e.get("by") for e in rig.api.watched.log if e.get("kind") == "written"}
         assert {"telephone", "daw"} <= writers, writers
     assert not rig.errors
+
+
+# ---- the Rekordbox source ----
+
+
+def _frames_until(rig, want, wait: float = 20.0):
+    end = time.monotonic() + wait
+    while time.monotonic() < end:
+        rig.frames(1)
+        with rig.held() as r:
+            if want(r.deck.clock):
+                return
+        time.sleep(0.02)
+    raise AssertionError("never")
+
+
+def test_a_linked_clock_starts_the_source_and_reads_what_it_says(rig):
+    with rig.held() as r:
+        r.deck.clock.link = tempo.Linked("Rekordbox")
+    # the real program, which finds no Rekordbox here
+    _frames_until(rig, lambda c: c.link.words() == "Rekordbox isn't running")
+    source = rig.control.__dict__["_source"]
+    proc = source.proc
+    with rig.held() as r:
+        r.deck.clock.link = None
+    rig.frames(2)
+    assert source.proc is None and proc.wait(timeout=10) == 0
+
+
+def test_a_linked_clock_takes_a_tempo_from_the_source_alone(rig, monkeypatch):
+    monkeypatch.setattr(wire_server, "Source", lambda *a: SimpleNamespace(tick=lambda w: None, close=lambda: None))
+    with rig.held() as r:
+        r.deck.clock.link = tempo.Linked("Rekordbox")
+    said = {"bpm": 141.0, "beat": None, "words": "Deck 1 · 141.00"}
+    other = Engine.connect(rig.dir, name="telephone")
+    mine = Engine.connect(rig.dir, name="rekordbox")
+    try:
+        for _ in range(5):
+            other.tempo({**said, "bpm": 99.0, "at": time.monotonic()})
+            rig.frames(2)
+        with rig.held() as r:
+            assert r.deck.clock.bpm != 99.0
+
+        def heard(clock):
+            mine.tempo({**said, "at": time.monotonic()})
+            return clock.bpm == 141.0
+
+        _frames_until(rig, heard)
+    finally:
+        other.close()
+        mine.close()

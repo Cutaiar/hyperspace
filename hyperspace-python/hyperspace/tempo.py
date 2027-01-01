@@ -53,7 +53,7 @@ step's time, so it too reads exactly phase 0 (lfo.py). Nothing here
 imports from the host but the leaf `modspec`: `register` takes the registry as a
 duck-typed argument, the way hands/core.py does.
 
-**Linked** (`link`, a `linkfollow.Follower` or anything with its `poll`),
+**Linked** (`link`, a `Linked`, a `linkfollow.Follower` or anything with `poll`),
 each `tick` takes the session's BPM and the phase of its beat: the BPM
 through `set_bpm`, then the downbeat moved by under half a beat so the
 clock's beat, nudge aside, lands on the session's. The whole beats are
@@ -89,8 +89,8 @@ GROUP = TEMPO_GROUP
 
 
 class Followed(Protocol):
-    """What a clock may follow (`linkfollow.Follower`,
-    `rekordboxfollow.Follower`, `Daw`): at `t`, a tempo,
+    """What a clock may follow (`linkfollow.Follower`, `Linked`, `Daw`): at
+    `t`, a tempo,
     a beat (None: the tempo alone) and, from one that knows where bars start,
     a meter (an index into METERS) after them."""
 
@@ -166,6 +166,86 @@ class Daw:
         if beat is not None:
             beat += (now - at) * bpm / 60.0
         return bpm, beat, meter
+
+
+class Said:
+    """The tempo and beat a source says (`hear`): the newest reading of one
+    sender.
+
+    A reading is ``{"bpm": beats a minute or null, "beat": the beat or null,
+    "at": seconds on the machine's monotonic clock at "beat", "words": the
+    source's state for the panel}``. Null ``bpm``: nothing to follow. Null
+    ``beat``: the tempo alone. A reading `STALE` seconds old is none."""
+
+    STALE = 1.0      # s a reading is followed for
+    SKEW = 5.0       # s past which "at" is taken to be on another clock
+    MAX_BPM = 1000.0 # past these a reading is nonsense, and its
+    MAX_BEAT = 1e9   # arithmetic unsafe
+    WORDS = 80       # characters of "words" kept
+
+    def __init__(self, now=time.perf_counter):
+        self.now = now
+        self.owner = None          # who sent the reading held
+        self.got: tuple | None = None
+
+    def hear(self, said, owner=None) -> bool:
+        """Keep `said` as `owner`'s reading; False when it is not one."""
+        try:
+            bpm, beat = (None if said[k] is None else float(said[k]) for k in ("bpm", "beat"))
+            at, words = float(said["at"]), str(said.get("words", ""))[:self.WORDS]
+        except (KeyError, TypeError, ValueError, AttributeError, OverflowError):
+            return False
+        if not (math.isfinite(at) and (bpm is None or 0.0 < bpm <= self.MAX_BPM)
+                and (beat is None or abs(beat) <= self.MAX_BEAT)):
+            return False
+        heard = self.now()
+        if abs(heard - at) > self.SKEW:
+            at = heard
+        self.owner = owner
+        self.got = (bpm, beat, words, at, heard)
+        return True
+
+    def drop(self, owner=None) -> None:
+        """`owner` has gone, and its reading with it (None: whoever's it is)."""
+        if owner is None or owner == self.owner:
+            self.got = None
+
+    def fresh(self) -> tuple | None:
+        """The reading held, unless it is too old."""
+        got = self.got
+        return None if got is None or self.now() - got[4] > self.STALE else got
+
+    def poll(self, t: float) -> tuple[float, float | None] | None:
+        """``(bpm, beat or None)`` as of now, or None."""
+        got = self.fresh()
+        if got is None or got[0] is None:
+            return None
+        bpm, beat, _, at, _ = got
+        return bpm, None if beat is None else beat + (self.now() - at) * bpm / 60.0
+
+
+class Linked:
+    """A clock's link to a source named `name`: what the source says, once the
+    engine hands it over (`said`), and nothing until then."""
+
+    def __init__(self, name: str):
+        self.name = name
+        self.said: Said | None = None
+
+    def poll(self, t: float) -> tuple[float, float | None] | None:
+        return None if self.said is None else self.said.poll(t)
+
+    @property
+    def linked(self) -> bool:
+        got = None if self.said is None else self.said.fresh()
+        return got is not None and got[0] is not None
+
+    def words(self) -> str:
+        got = None if self.said is None else self.said.fresh()
+        return got[2] if got is not None else f"Reading {self.name}…"
+
+    def close(self) -> None:
+        pass
 
 
 PULSES = ("beat", "bar")             # the clock's lanes, by name

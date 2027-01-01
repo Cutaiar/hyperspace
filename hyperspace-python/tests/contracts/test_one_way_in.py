@@ -41,8 +41,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 PKG = ROOT / "hyperspace"
 
-# not the engine's process: the panel, its own libraries, and the browser bridge
-ELSEWHERE = re.compile(r"(ui(_\w+)?|panelmain|imgui_gl|pinch|multitouch|hands/panel)\.py|(dkit|browser|fonts)/.*")
+# not the engine's process: the panel, its own libraries, the browser bridge, and a
+# source's program (`SOURCES`, which no module of the engine may import)
+SOURCES = ("rbscreen", "rbgrid", "rekordboxfollow", "rekordboxsource")
+ELSEWHERE = re.compile(r"(ui(_\w+)?|panelmain|imgui_gl|pinch|multitouch|hands/panel|" + "|".join(SOURCES)
+                       + r")\.py|(dkit|browser|fonts)/.*")
 REGISTRY = "params.py"          # what the writes are made of
 
 # `Param`'s writers, with how many arguments each takes
@@ -193,8 +196,6 @@ LOADS: dict[str, tuple[set[str], str]] = {
     "peopletrack.py": ({"Quartz", "objc"}, "a picture handed to Vision"),
     "segment.py": ({"Quartz", "objc"}, "a picture handed to Vision"),
     "routing_sources.py": ({"glfw"}, "the keys' names"),
-    "rbgrid.py": ({"pyrekordbox"}, "a copy of Rekordbox's collection, a file"),
-    "rekordboxfollow.py": ({"objc"}, "an autorelease pool for its thread"),
     "media/proxy.py": ({"av"}, "a file"), "media/thumbs.py": ({"av"}, "a file"),
     "media/video.py": ({"av"}, "a file"), "media/mixer.py": ({"sounddevice"}, "sound out"),
     "media/record.py": ({"av"}, "a recording written"),
@@ -390,6 +391,13 @@ def test_nothing_new_reads_hardware_in_the_engine():
     new = {f: libs for f, libs in new.items() if libs}
     assert not new, (f"libraries nothing has judged: {new}. One that reads a device belongs in a client "
                      "of the control API; one that reads no live input goes in QUIET or LOADS.")
+
+
+def test_the_engine_imports_no_sources_program():
+    theirs = {f"{s}.py" for s in SOURCES}
+    got = {rel: sorted(theirs & {*(f for f, _ in names.values()), *mods.values()})
+           for rel, tree in files().items() for names, mods in [imported(rel, tree)]}
+    assert not {rel: g for rel, g in got.items() if g}
 
 
 def test_no_new_class_for_one_device():

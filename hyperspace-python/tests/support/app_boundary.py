@@ -114,7 +114,7 @@ def _host(log: list[str], *, pad_on=True, pressed=(), held=(), super_=False, sti
         audio=audio,
         # the router's sources are what the feeds go to
         router=Stub("router", log, sources=Stub("sources", log)),
-        clock=Stub("clock", log, link=None), lfos=Stub("lfos", log),
+        clock=Stub("clock", log), lfos=Stub("lfos", log),
         keys=keys, mouse=Stub("mouse", log), output=Stub("output", log, bg_alpha=0.5, dim=0.4),
         renderer=renderer, stage=app.Stage(), reloader=Stub("reloader", log, runtime_error="x"),
         draw_render=lambda dt: log.append("render.draw"),

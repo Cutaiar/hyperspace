@@ -1,4 +1,5 @@
-"""Rekordbox's tempo and beat, read off its window: a `tempo.Followed`.
+"""Rekordbox's tempo and beat, read off its window, in the process of
+`rekordboxsource`.
 
 The tempo is the followed deck's BPM readout. The beat's phase comes from
 where that deck's playhead is (`rbgrid.PlayheadFit` over its elapsed text)
@@ -15,18 +16,17 @@ only reads the last answer (`poll`). Every `SLOW_S` it reads all decks, and at
 `FAST_HZ` the followed deck's elapsed time.
 
 macOS only: the screen is `rbscreen`'s, loaded when the first read is due.
+Nothing in the engine's process imports this.
 """
 
 from __future__ import annotations
 
 import contextlib
-import importlib.util
-import sys
 import threading
 import time
 from dataclasses import dataclass
 
-from . import linkfollow, rbgrid, rbscreen
+from . import rbgrid, rbscreen
 
 FAST_HZ = 71.0        # not a multiple of a display rate, so the two clocks do not beat
 SLOW_S = 0.1          # every deck read this often
@@ -46,11 +46,6 @@ NOT_ALLOWED = "Allow Accessibility access"
 UNREADABLE = "Can't read Rekordbox"
 NOTHING_PLAYING = "Play a deck"
 READING = "Reading Rekordbox…"
-
-
-def available() -> bool:
-    """Can a window be read here: macOS, with pyobjc's ApplicationServices."""
-    return sys.platform == "darwin" and importlib.util.find_spec("ApplicationServices") is not None
 
 
 class Unreadable(Exception):
@@ -300,10 +295,3 @@ class Follower:
         library, self.library = self.library, None
         if library is not None:
             library.close()
-
-
-def connect(clock, follower: Follower | None = None) -> Follower:
-    """`clock` follows Rekordbox's window from now on."""
-    linkfollow.disconnect(clock)
-    clock.link = follower if follower is not None else Follower()
-    return clock.link
