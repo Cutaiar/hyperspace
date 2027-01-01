@@ -59,6 +59,32 @@ def test_the_set_up_is_folded_and_says_what_is_set_in_it(tmp_path, monkeypatch):
         assert "rest" in d.rects
 
 
+def type_over(d, key, text):
+    """Ctrl+click the knob `key` and type `text`."""
+    io = imgui.get_io()
+    d.run(d.move(key))
+    io.add_key_event(imgui.Key.mod_ctrl, True)
+    d.run(d.wait(1), d.press(True), d.press(False))
+    io.add_key_event(imgui.Key.mod_ctrl, False)
+    d.run(d.wait(2), d.type(text), d.wait(2))
+    io.add_key_event(imgui.Key.enter, True)
+    d.run(d.wait(1))
+    io.add_key_event(imgui.Key.enter, False)
+    d.run(d.wait(2))
+
+
+def test_a_rest_typed_past_its_range_lands_on_the_end(tmp_path, monkeypatch):
+    with build_rig(tmp_path) as r:
+        imgui.get_io().display_size = imgui.ImVec2(*CONTROL_SIZE)
+        b = r.router.table.add(Binding("lane@analyzer:1", "shape.1.bright", "push", 0.2, rest=0.4))
+        open_set_up(r, b)
+        d = Driver(step=lambda: pane(r, b, ui_graph.SIDE_W))
+        d.record(monkeypatch.setattr)
+        d.run(d.wait(3))
+        type_over(d, "rest", "1.2")
+        assert b.rest == 1.0
+
+
 def test_typing_over_the_amount_and_a_double_click_set_it(tmp_path, monkeypatch):
     with build_rig(tmp_path) as r:
         imgui.get_io().display_size = imgui.ImVec2(*CONTROL_SIZE)
@@ -66,18 +92,7 @@ def test_typing_over_the_amount_and_a_double_click_set_it(tmp_path, monkeypatch)
         d = Driver(step=lambda: pane(r, b, ui_graph.SIDE_W))
         d.record(monkeypatch.setattr)
         d.run(d.wait(3))
-        io = imgui.get_io()
-        d.run(d.move("depth"))
-        io.add_key_event(imgui.Key.mod_ctrl, True)
-        d.run(d.wait(1), d.press(True), d.press(False))
-        io.add_key_event(imgui.Key.mod_ctrl, False)
-        d.run(d.wait(2))
-        io.add_input_characters_utf8("-1.5")
-        d.run(d.wait(2))
-        io.add_key_event(imgui.Key.enter, True)
-        d.run(d.wait(1))
-        io.add_key_event(imgui.Key.enter, False)
-        d.run(d.wait(2))
+        type_over(d, "depth", "-1.5")
         assert b.value == pytest.approx(-1.5)        # past the turn's end: typed is as typed
         d.run(d.move("depth"), d.press(True), d.wait(1), d.press(False), d.wait(1), d.press(True),
               d.wait(1), d.press(False), d.wait(2))
