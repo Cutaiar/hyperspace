@@ -84,6 +84,16 @@ def test_a_strong_harmonic_is_not_taken_for_the_note(note, harmonic, strength):
     assert clear >= tones.CLEAR and got == pytest.approx(hz(note), rel=0.01)
 
 
+@pytest.mark.parametrize("rate", [44_100.0, 48_000.0])
+def test_a_bright_note_is_not_taken_for_one_whose_period_fits_the_samples(rate):
+    """Its dips are narrow, and one between two samples must not look shallow."""
+    t = 2 * np.pi * np.arange(tones.window(rate)) / rate
+    for note in range(60, 88):
+        partials = range(1, int(20_000 // hz(note)) + 1)
+        got, clear = tones.pitch(sum(0.9 ** k * np.sin(k * hz(note) * t) for k in partials), rate)
+        assert clear >= tones.CLEAR and got == pytest.approx(hz(note), rel=0.01), note
+
+
 def test_an_analyzer_from_before_a_hot_reload_goes_on_and_can_hear_notes():
     eng, bus = engine()
     lst = eng.analyzer("horn")

@@ -35,6 +35,7 @@ REST = (0.0, 0.0, 0.0, 0.0, 0.5)
 F_LO, F_HI = 60.0, 1400.0      # the pitches looked for, Hz
 WINDOW_S = 0.040               # the samples read, seconds: two periods of F_LO and more
 DIP = 0.15                     # a lag this unlike or less is a period (YIN's threshold)
+FINE = 176_400.0               # a dip is measured at this many lags a second, or more
 NEAR = 0.02                    # …unless a longer one is less unlike by more than this
 CLEAR = 0.80                   # the least clarity a pitch is believed at
 SETTLE = 0.030                 # seconds a new note is agreed on before it starts
@@ -58,31 +59,44 @@ def pitch(x: np.ndarray, rate: float) -> tuple[float, float]:
     top = min(int(rate / F_LO) + 2, len(x) // 2)
     n = len(x) - top                                  # samples compared at every lag
     size = 1 << (len(x) + n - 1).bit_length()
-    cross = np.fft.irfft(np.fft.rfft(x, size) * np.conj(np.fft.rfft(x[:n], size)), size)[:top]
+    spectrum = np.fft.rfft(x, size) * np.conj(np.fft.rfft(x[:n], size))
+    fine = 1
+    while rate * fine < FINE:
+        fine *= 2
+    cross = fine * np.fft.irfft(spectrum, size * fine)[: top * fine]      # by 1/fine of a sample
     power = np.concatenate([[0.0], np.cumsum(x * x)])
-    diff = np.maximum(power[n] + power[n : n + top] - power[:top] - 2.0 * cross, 0.0)
+    power = power[n] + power[n : n + top] - power[:top]
+    diff = np.maximum(power - 2.0 * cross[::fine], 0.0)
     total = np.cumsum(diff[1:])
     if total[-1] <= 0.0:
         return 0.0, 0.0
-    d = np.ones(top)
-    d[1:] = diff[1:] * np.arange(1, top) / np.maximum(total, 1e-300)
+    scale = np.zeros(top)
+    scale[1:] = np.arange(1, top) / np.maximum(total, 1e-300)
+    d = diff * scale
+    d[0] = 1.0
     lo = max(2, int(rate / F_HI))
     mid = d[2 : top - 1]
     dips = np.nonzero((mid <= d[1 : top - 2]) & (mid < d[3 : top]))[0] + 2
     if not len(dips):
         return 0.0, 0.0
-    # each dip's bottom, between the samples: a parabola through its three
-    a, b, c = d[dips - 1], d[dips], d[dips + 1]
+    # each dip's bottom, between the samples: a bright note's dips are so
+    # narrow that one falling between two samples would look shallow
+    at = dips[:, None] * fine + np.arange(-fine, fine + 1)
+    near = np.interp(at / fine, np.arange(top), power) - 2.0 * cross[at]
+    low = np.clip(np.argmin(near, axis=1), 1, 2 * fine - 1)
+    row = np.arange(len(dips))
+    a, b, c = near[row, low - 1], near[row, low], near[row, low + 1]
     curve = np.maximum(a - 2.0 * b + c, 1e-300)
-    off = 0.5 * (a - c) / curve
-    depth = np.maximum(b - 0.25 * (a - c) * off, 0.0)
+    off = np.clip(0.5 * (a - c) / curve, -1.0, 1.0)
+    depth = np.maximum(b - 0.25 * (a - c) * off, 0.0) * scale[dips]
     best = int(np.argmin(depth))
     if depth[best] <= DIP:
         # a strong harmonic alone dips early, but not as deep as the period
         best = int(np.argmax(depth <= min(depth[best] + NEAR, DIP)))
     if dips[best] < lo:
         return 0.0, 0.0
-    return float(rate / (dips[best] + off[best])), float(max(0.0, 1.0 - depth[best]))
+    lag = dips[best] + (low[best] - fine + off[best]) / fine
+    return float(rate / lag), float(max(0.0, 1.0 - depth[best]))
 
 
 class NoteTracker:
