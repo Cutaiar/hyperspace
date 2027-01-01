@@ -153,8 +153,8 @@ LINK_WORDS = "Link to Rekordbox"
 DAW_WORDS = "Following the DAW"
 DAW_TIP = ("The DAW's plugin drives the tempo, and the bar while it plays; its Send tempo "
            "switch stops it. Click to follow Rekordbox instead.")
-LINK_TIP = ("Follow Rekordbox's tempo and beat, read off its window: macOS asks for "
-            "Accessibility permission. Away from macOS it follows Rekordbox over Link "
+LINK_TIP = ("Follow Rekordbox's tempo and beat, read off its window: allow Accessibility "
+            "access in System Settings. Away from macOS it follows Rekordbox over Link "
             "instead (LINK on, globally and on the deck). Nothing here changes Rekordbox. "
             "Linked, one still says which beat is bar 1.")
 LINKED_TIP = ("{words}. Rekordbox drives the clock; one puts bar 1 on the nearest beat, "

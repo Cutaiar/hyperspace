@@ -193,6 +193,8 @@ LOADS: dict[str, tuple[set[str], str]] = {
     "peopletrack.py": ({"Quartz", "objc"}, "a picture handed to Vision"),
     "segment.py": ({"Quartz", "objc"}, "a picture handed to Vision"),
     "routing_sources.py": ({"glfw"}, "the keys' names"),
+    "rbgrid.py": ({"pyrekordbox"}, "a copy of Rekordbox's collection, a file"),
+    "rekordboxfollow.py": ({"objc"}, "an autorelease pool for its thread"),
     "media/proxy.py": ({"av"}, "a file"), "media/thumbs.py": ({"av"}, "a file"),
     "media/video.py": ({"av"}, "a file"), "media/mixer.py": ({"sounddevice"}, "sound out"),
     "media/record.py": ({"av"}, "a recording written"),

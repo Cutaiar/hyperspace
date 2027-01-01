@@ -26,8 +26,6 @@ K_AX_ERROR_CANNOT_COMPLETE = -25204
 K_AX_ERROR_NO_VALUE = -25212
 
 
-
-
 def ax():
     """The ApplicationServices module (macOS, pyobjc); ImportError where there is none."""
     import ApplicationServices  # type: ignore[import-not-found]
@@ -107,9 +105,9 @@ class AX:
         """Rekordbox's main window: the largest AXWindow titled 'rekordbox'.
 
         Raises `WindowGone` when the application lists no AXWindow at all.
-        Rekordbox has been seen in that state with its window on screen: the
+        Rekordbox can be in that state with its window on screen: the
         application then reports itself as its own window and child, so a
-        walk from it never ends.
+        walk from it would never end.
         """
         err, wins = self.get(self.app, "AXWindows")
         if err or not wins:

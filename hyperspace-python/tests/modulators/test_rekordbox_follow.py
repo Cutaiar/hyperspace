@@ -2,6 +2,8 @@
 and what the clock takes from it."""
 
 import struct
+import threading
+import time
 
 import pytest
 
@@ -128,6 +130,28 @@ def test_an_unreadable_rekordbox_is_said_and_tried_again():
     now.t += rekordboxfollow.RETRY_S
     follower.step()
     assert len(tries) == 2 and follower.poll(now.t) is None
+
+
+def test_the_library_is_closed_on_the_thread_that_opened_it():
+    threads, closed = {}, threading.Event()
+
+    class Closing(Library):
+        def __init__(self):
+            threads["opened"] = threading.current_thread()
+
+        def close(self):
+            threads["closed"] = threading.current_thread()
+            closed.set()
+
+    screen = Screen(time.perf_counter)
+    follower = Follower(screen=lambda: screen, library=Closing)
+    screen.play(0)
+    deadline = time.monotonic() + 5
+    while "opened" not in threads and time.monotonic() < deadline:
+        screen.play(0, at=time.monotonic() % 100)
+        time.sleep(0.05)
+    follower.close()
+    assert closed.is_set() and threads["closed"] is threads["opened"]
 
 
 def test_the_clock_takes_a_tempo_with_no_beat_and_keeps_its_phase():

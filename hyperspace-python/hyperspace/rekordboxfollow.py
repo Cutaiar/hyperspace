@@ -127,7 +127,9 @@ def _pool():
 class Follower:
     """Follows the playing deck (see the module). `screen` makes the reader and
     `library` the collection, both on the reading thread; `start=False` leaves
-    the thread off and `step` to the caller."""
+    the thread off and `step` to the caller. The library is closed, and its
+    copy removed, on the thread that opened it: its database connection is
+    that thread's alone."""
 
     def __init__(self, *, screen=Screen, library=rbgrid.Library, now=time.perf_counter,
                  start: bool = True):
@@ -155,12 +157,15 @@ class Follower:
     # ---- the reading thread ----
 
     def _run(self) -> None:
-        while not self._stop.is_set():
-            began = time.perf_counter()
-            with _pool():
-                self.step()
-            period = 1.0 / FAST_HZ if self.deck is not None else IDLE_S
-            self._stop.wait(max(0.001, period - (time.perf_counter() - began)))
+        try:
+            while not self._stop.is_set():
+                began = time.perf_counter()
+                with _pool():
+                    self.step()
+                period = 1.0 / FAST_HZ if self.deck is not None else IDLE_S
+                self._stop.wait(max(0.001, period - (time.perf_counter() - began)))
+        finally:
+            self._close_library()
 
     def step(self) -> None:
         """One read: the decks when due, then the followed deck's playhead."""
@@ -287,11 +292,14 @@ class Follower:
     def close(self) -> None:
         self._stop.set()
         if self._thread is not None:
-            self._thread.join(2.0)
-        # a thread still in a read owns the library, and its copy is in the temporary folder
-        if self.library is not None and not (self._thread and self._thread.is_alive()):
-            self.library.close()
-            self.library = None
+            self._thread.join(2.0)       # a thread still in a read closes it after
+        else:
+            self._close_library()
+
+    def _close_library(self) -> None:
+        library, self.library = self.library, None
+        if library is not None:
+            library.close()
 
 
 def connect(clock, follower: Follower | None = None) -> Follower:

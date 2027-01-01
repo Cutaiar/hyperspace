@@ -162,6 +162,14 @@ def test_the_host_adapters_are_media_devices_dream_and_style_in_shutdown_order()
     assert all(d.io is None for d in h.devices) and h.pad is None
 
 
+def test_a_linked_clocks_link_is_closed_before_the_devices():
+    log: list[str] = []
+    h = _host(log)
+    h.clock = SimpleNamespace(link=SimpleNamespace(close=lambda: log.append("link.close")))
+    app.close_all(SimpleNamespace(stop=lambda: log.append("audio")), *h.adapters)
+    assert log[:2] == ["link.close", "media.close"]
+
+
 def test_both_exits_destroy_every_window_before_terminate(monkeypatch):
     """Both exits destroy each window themselves first, `None` skipped, one
     that raises stopping none, and the restart does so before terminate."""

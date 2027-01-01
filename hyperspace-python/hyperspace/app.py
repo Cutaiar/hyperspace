@@ -1888,8 +1888,11 @@ class Host:
         """What `close_all` closes, in shutdown order: the media channels
         and folder (their sources go before the devices that may
         feed them), the registry (every device, last listed first — the pad
-        included), the dream worker and the style worker."""
-        return (getattr(self, "media", None), self.devices, self.dream_io, self.style_io)
+        included), the dream worker and the style worker. A linked clock's
+        link goes first: it removes its copy of Rekordbox's library."""
+        link = getattr(getattr(self, "clock", None), "link", None)
+        return (*(() if link is None else (link,)),
+                getattr(self, "media", None), self.devices, self.dream_io, self.style_io)
 
     @property
     def pad(self):
