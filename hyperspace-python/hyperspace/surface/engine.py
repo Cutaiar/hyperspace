@@ -191,7 +191,23 @@ NOT_KIND = {
 # the verbs that land no undo step on any stack: a panel's batch of these alone
 # leaves the undo focus where it is
 NO_STEP = ("select", "rematch", "disarm", "dismiss", "rename", "retap", "open_band", "save_band_patch", "pick", "surface_editor",
-           "crossfade", "point", "patch_out", "keep_layout", "actions", *FILE_VERBS, *SOURCE_VERBS)
+           "crossfade", "point", "patch_out", "keep_layout", "actions", "computers", *FILE_VERBS, *SOURCE_VERBS)
+
+
+def _computers(other: Any, cmd: Command) -> Landing | Refusal:
+    """``computers`` checked (`computers.Computers`): what it does is done as it lands."""
+    do, key = cmd.args["do"], cmd.args.get("key", "")
+    if do not in ("pair", "stop", "forget"):
+        return Refusal(BAD_VALUE, f"computers takes do as pair, stop or forget, not {do!r}")
+    if other is None:
+        return Refusal(REFUSED, "this engine pairs with no other computer")
+
+    def land() -> dict[str, Any]:
+        why = other.pair() if do == "pair" else other.forget(key) if do == "forget" else other.stop()
+        if why:
+            other.error = why
+        return {"verb": "computers", "id": "", "do": do, "error": why or ""}
+    return land
 
 
 class Surface:
@@ -256,6 +272,9 @@ class Surface:
     # the programs that read this computer's hardware, supervised (`sourcewatch.Watches`): their
     # lines on the SYSTEM page
     source_watch: Any = None
+    # the other computers paired with this one (`computers.Computers`); the app hands it over,
+    # None: none can be
+    computers: Any = None
     # what this engine's launch found that a panel shows (`launch`): the config's
     # ``config_error`` and ``config_notes``, ``dream_error`` and ``start_screen``
     # (does this Mac's launch open the start screen); the app hands it over,
@@ -1530,6 +1549,8 @@ class Surface:
             return why
         if cmd.verb == "actions":
             return actions.check(self, deck, cmd)
+        if cmd.verb == "computers":
+            return _computers(self.computers, cmd)
         if cmd.verb == "select":
             return self._select(c, deck, cmd)
         if cmd.verb == "answer":

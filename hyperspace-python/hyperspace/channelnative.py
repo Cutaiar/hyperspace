@@ -14,7 +14,11 @@ pictures and sound and hears what the engine sets, and no call of it waits. `Sta
 `Heard` one thing said on a port, on either end.
 
 There is no Python beside it: where the library is not built, an engine serves no client, and
-`WHY_NOT` says what to run."""
+`WHY_NOT` says what to run.
+
+Between two machines everything is encrypted: each is known by its `Keys`, and is made known to the
+other once (`pair`, `Intake.pair`). An `Intake` hears other machines only while it is told to
+(`Intake.listen`)."""
 
 from __future__ import annotations
 
@@ -27,7 +31,7 @@ from typing import Any, NamedTuple
 
 import numpy as np
 
-ABI = 3         # hs_channel's own (native/hs_channel/src/ffi.rs), moved with any change to what crosses
+ABI = 4         # hs_channel's own (native/hs_channel/src/ffi.rs), moved with any change to what crosses
 BUILD_HINT = "run tools/build_channel.sh"
 _NAME = {"darwin": "libhs_channel.dylib", "win32": "hs_channel.dll"}.get(sys.platform, "libhs_channel.so")
 PATH = Path(__file__).resolve().parent.parent / "native" / "hs_channel" / "out" / _NAME
@@ -80,11 +84,35 @@ class Port(NamedTuple):
 
 
 class Standing(NamedTuple):
-    """A source: its name, whether it is there, and its ports, each numbered by its place."""
+    """A source: its name, whether it is there, its ports, each numbered by its place, and the
+    machine it is on, by the name that was paired under ("" for this one)."""
 
     name: str
     open: bool
     ports: tuple[Port, ...]
+    machine: str = ""
+
+
+class Keys(NamedTuple):
+    """A machine's own, as text: the public one is who it is, the secret one proves it."""
+
+    public: str
+    secret: str
+
+
+class Card(NamedTuple):
+    """What one machine keeps of another."""
+
+    key: str
+    name: str
+
+
+class Pairing(NamedTuple):
+    """How a pairing goes: whether its code is good still, the wrong ones tried, and who knew it."""
+
+    open: bool
+    wrong: int
+    guest: Card | None
 
 
 class Heard(NamedTuple):
@@ -108,13 +136,14 @@ def _standing(data: bytes) -> Standing:
         n = int.from_bytes(data[at:at + 2], sys.byteorder)
         return data[at + 2:at + 2 + n].decode(), at + 2 + n
     said, at = name(1)
+    machine, at = name(at)
     ports = []
     while at < len(data):
         kind, out, width, a, *shape = struct.unpack_from("=BBH4I", data, at)
         port, at = name(at + 20)
         ports.append(Port(port, kind, width, bool(out), _flat(shape), ELEMENTS[a]) if kind == PICTURE else
                      Port(port, kind, width, bool(out), rate=a))
-    return Standing(said, bool(data[0]), tuple(ports))
+    return Standing(said, bool(data[0]), tuple(ports), machine)
 
 
 def _heard(data: bytes) -> list[Heard]:
@@ -165,7 +194,8 @@ def _load(path: Path) -> tuple[C.CDLL | None, C.PyDLL | None, str]:
                            ("hs_port", [at, how, C.c_uint16, how, C.POINTER(C.c_uint32), C.c_char_p, n]),
                            ("hs_wanted", [at, C.c_uint16]), ("hs_picture", [at, C.c_uint16, at, n, C.c_uint64]),
                            ("hs_sound", [at, C.c_uint16, at, n, C.c_uint64]), ("hs_given_up", [at]),
-                           ("hc_shelf", [at, out]), ("hc_release", [at, how]),
+                           ("hc_shelf", [at, out]), ("hc_keys", [at, n]),
+                           ("hc_afar", [at, how, C.c_char_p, n, at, n]), ("hs_pair", [C.c_char_p, n, at, n]), ("hc_release", [at, how]),
                            ("hc_read", [at, C.c_char_p, n, C.c_uint16, how, C.c_uint32, C.POINTER(_Read)]),
                            ("hs_send", [at, how, C.c_uint16, C.c_char_p, n]), ("hs_received", [at, out]),
                            ("hs_answered", [at]), ("hs_close", [at])):
@@ -194,6 +224,37 @@ def _done(lib: C.CDLL, said: int) -> int:
     if said < 0:
         raise ValueError("hs_channel refused its arguments")
     return said
+
+
+def _card(line: str) -> Card:
+    key, _, name = line.partition(" ")
+    return Card(key, name)
+
+
+def _line(card: Card) -> str:
+    return f"{card.key} {' '.join(card.name.split())}"
+
+
+def _said(lib: C.CDLL, call: Callable[[C.Array, int], int]) -> str:
+    return _words(lambda to, n: _done(lib, call(to, n)))
+
+
+def keys() -> Keys:
+    """A new pair."""
+    lib = WAITS
+    if lib is None:
+        raise RuntimeError(WHY_NOT)
+    return Keys(*_said(lib, lib.hc_keys).split("\n"))
+
+
+def pair(address: str, code: str, me: Card) -> Card:
+    """Make this machine known to the engine that takes a pairing at `address` and shows `code`, and
+    it to this one. Waits some seconds for it; `RuntimeError` in words."""
+    lib = WAITS
+    if lib is None:
+        raise RuntimeError(WHY_NOT)
+    words = "\n".join((address, code.replace("\n", " "), _line(me))).encode()
+    return _card(_said(lib, lambda to, n: lib.hs_pair(words, len(words), to, n)))
 
 
 class Intake:
@@ -263,6 +324,27 @@ class Intake:
         """Let in the sources that say one of `tokens`."""
         text = "\n".join(tokens).encode()
         _done(self._quick, self._quick.hc_admit(self._open(), text, len(text)))
+
+    def _afar(self, how: int, words: str) -> str:
+        h, text, lib = self._open(), words.encode(), self._waits
+        return _said(lib, lambda to, n: lib.hc_afar(h, how, text, len(text), to, n))
+
+    def listen(self, address: str, secret: str) -> str:
+        """Hear the sources of other machines at `address`, as the one whose secret key this is: where
+        that came to be. "": no more."""
+        return self._afar(0, f"{address}\n{secret}" if address else "")
+
+    def admit_machines(self, paired: list[Card]) -> None:
+        """Let in these machines and no other; one that is not among them any more is gone."""
+        self._afar(1, "\n".join(map(_line, paired)))
+
+    def pair(self, address: str, code: str, me: Card | None) -> str:
+        """Take one machine that knows `code` at `address`: where that came to be. "": none any more."""
+        return self._afar(2, "\n".join((address, code, _line(me))) if address and me is not None else "")
+
+    def pairing(self) -> Pairing:
+        good, wrong, guest = self._afar(3, "").split("\n")
+        return Pairing(good == "1", int(wrong), _card(guest) if guest else None)
 
     def set(self, whose: bytes, port: int, *value: float) -> None:
         """Source `whose` hears `value` on its port number `port`, one that goes out; of a port of
@@ -338,14 +420,16 @@ class Shelf:
 
 class Source:
     """A program's end: a source called `name` of the engine at `address` (its requests), let in by
-    `token`. The engine need not be there yet, and is found again whenever it goes. For one thread."""
+    `token`; or with `own`, of an engine on another machine, at the address it listens at, whose public
+    key is `token`. The engine need not be there yet, and is found again whenever it goes. For one
+    thread."""
 
-    def __init__(self, address: str, name: str, token: str):
+    def __init__(self, address: str, name: str, token: str, own: Keys | None = None):
         if WAITS is None or QUICK is None:
             raise RuntimeError(WHY_NOT)
         self._waits, self._quick = WAITS, QUICK
         self._h: C.c_void_p | None = None
-        h, text = C.c_void_p(), "\n".join((address, name.replace("\n", " "), token)).encode()
+        h, text = C.c_void_p(), "\n".join((address, name.replace("\n", " "), token, *(own or ()))).encode()
         _done(self._waits, self._waits.hs_connect(text, len(text), h))
         self._h = h
 

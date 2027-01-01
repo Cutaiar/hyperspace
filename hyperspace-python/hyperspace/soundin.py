@@ -1,5 +1,5 @@
 """The sound inputs as the engine hears them: each is a source (`audiosource`), on this computer or
-another. `Inputs` lists them and opens one; a `Capture` is one being heard, and stands where a
+another, whose name its own then ends in (``Built-in Microphone@studio``). `Inputs` lists them and opens one; a `Capture` is one being heard, and stands where a
 source's bus does (`audio.Bus`): drained once a frame for all that has come since.
 
 Imports `channelnative` and `sources`."""
@@ -12,7 +12,7 @@ from typing import Any
 import numpy as np
 
 from .channelnative import SAID
-from .sources import Hub, Link
+from .sources import Hub, Link, unit_name
 
 BUS = "audio"
 LOOPBACK_NAMES = ("blackhole", "loopback", "soundflower")
@@ -86,7 +86,7 @@ class Inputs:
         for link in self.hub.units(BUS):
             port = link.port("channels")
             if port is not None:
-                name = link.name.partition(":")[2]
+                name = unit_name(link.unit, link.machine)
                 out.append({"index": len(out), "name": name, "loopback": is_loopback(name), "channels": port.width})
         return out
 

@@ -41,6 +41,7 @@ from typing import Any
 
 from . import devicecatalog as cat
 from . import devicesettings, kinectspec, usbbus
+from .sources import unit_name
 
 # the device kinds this module lists
 DETECTED = ("midi", "gamepad", "kinect", "kinect2")
@@ -67,9 +68,9 @@ def midi_scan(hub: Any, sinks: Callable[[], Iterable[str]] = tuple) -> Scan:
     """The MIDI controllers whose sources are there (`sources.Hub`), less a sink's
     (`sinks`: the port names a sink's entry gives)."""
     def scan() -> list[cat.Found]:
-        names = [link.name.partition(":")[2] for link in hub.units(cat.MIDI)]
         theirs = [s.lower() for s in sinks() if s]
-        return [cat.Found(cat.MIDI, n) for n in names if not any(s in n.lower() for s in theirs)]
+        return [cat.Found(cat.MIDI, link.unit, at=link.machine) for link in hub.units(cat.MIDI)
+                if link.machine or not any(s in link.unit.lower() for s in theirs)]
     return scan
 
 
@@ -106,15 +107,14 @@ def usb_scan() -> list[cat.Found]:
 def kinect_scan(hub: Any) -> Scan:
     """The Kinects whose sources are there (`sources.Hub`, `kinectsource`), and an Xbox One
     Kinect's adaptor with no sensor behind it."""
-    def found(name: str) -> cat.Found:
-        kind, _, unit = name.partition(":")
+    def found(kind: str, unit: str, at: str) -> cat.Found:
         if kind == "kinect":
-            return cat.Found(cat.USB, "", kinectspec.USB_VENDOR, kinectspec.USB_CAMERA)
+            return cat.Found(cat.USB, "", kinectspec.USB_VENDOR, kinectspec.USB_CAMERA, at=at)
         if unit == "adaptor":
-            return cat.Found(cat.USB, ADAPTOR, kinectspec.USB_VENDOR, kinectspec.USB_ONE_ADAPTOR)
+            return cat.Found(cat.USB, ADAPTOR, kinectspec.USB_VENDOR, kinectspec.USB_ONE_ADAPTOR, at=at)
         return cat.Found(cat.USB, "", kinectspec.USB_VENDOR, kinectspec.USB_ONE,
-                         serial="" if unit.startswith("#") else unit)
-    return lambda: [found(link.name) for kind in ("kinect", "kinect2") for link in hub.units(kind)]
+                         serial="" if unit.startswith("#") else unit, at=at)
+    return lambda: [found(kind, link.unit, link.machine) for kind in ("kinect", "kinect2") for link in hub.units(kind)]
 
 
 # ---------------------------------------------------------------- what a unit is listed as
@@ -122,20 +122,21 @@ def kinect_scan(hub: Any) -> Scan:
 def identity(model: cat.Model, found: cat.Found, n: int) -> dict[str, Any]:
     """What tells a device which unit is its: a MIDI port's name and profile,
     a pad's controller, a Kinect's index (`n`, its place among its model's
-    units on the bus)."""
+    units on the bus) and the other computer it is on (``at``)."""
     if model.kind == "midi":
-        return {"port": found.name}
+        return {"port": unit_name(found.name, found.at)}
     if model.kind == "gamepad":
         if not model.generic:
             return {"controller": model.id}
         if found.vid is not None and found.pid is not None:
             return {"controller": f"{found.vid:04x}:{found.pid:04x}"}
         return {"controller": "generic"}
+    at = {"at": found.at} if found.at else {}
     if model.kind == "kinect":
-        return {"index": n}
+        return {"index": n, **at}
     if model.kind in SERIAL_KINDS:
         # libfreenect2's order of its sensors is libusb's, which a replug can change
-        return {"serial": found.serial} if found.serial else {"index": n}
+        return {"serial": found.serial, **at} if found.serial else {"index": n, **at}
     return {}
 
 
@@ -222,7 +223,7 @@ class Detector:
             self.notes.append(ADAPTOR_ALONE)
         self._adaptor_alone = alone
         new = False
-        counts: dict[str, int] = {}
+        counts: dict[tuple[str, str], int] = {}
         for f in found:
             model = cat.recognise(f)
             if model is None:
@@ -231,12 +232,12 @@ class Detector:
             if model.kind in SERIAL_KINDS and not f.serial and any(
                     e["kind"] == model.kind for e in self._entries.values()):
                 continue        # a sensor just plugged back gives no serial yet: the next look reads it
-            n = counts.get(base, 0)
-            counts[base] = n + 1
+            n = counts.get((base, f.at), 0)
+            counts[base, f.at] = n + 1
             # a MIDI port keeps its seat by name, a unit with a serial by its serial,
-            # any other by its place among its role's units on the bus
-            key = (f.bus, f.name if f.bus == cat.MIDI else
-                   f"{base}@{f.serial}" if f.serial else f"{base}#{n}")
+            # any other by its place among its role's units on the bus; each at its own computer
+            key = (f.bus, unit_name(f.name if f.bus == cat.MIDI else
+                                    f"{base}@{f.serial}" if f.serial else f"{base}#{n}", f.at))
             role = self._seats.get(key)
             if role is None:
                 taken = set(self._seats.values())

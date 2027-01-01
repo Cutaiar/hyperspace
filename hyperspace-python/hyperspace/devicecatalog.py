@@ -57,7 +57,9 @@ CONTROL = "control"     # the scheme the control server's clients feed (`ingest.
 class Found:
     """One unit as its bus reports it. `vid` and `pid` are USB ids (None where
     the bus gives none); `inputs` an audio device's input channels; `traits`
-    what else the bus said that tells models apart (`XINPUT`)."""
+    what else the bus said that tells models apart (`XINPUT`); `at` the other
+    computer it is on, by name, "" for this one. That is no part of what it is:
+    it has the same role wherever it is plugged in."""
 
     bus: str
     name: str = ""
@@ -66,6 +68,7 @@ class Found:
     serial: str = ""
     inputs: int = 0
     traits: frozenset[str] = frozenset()
+    at: str = ""
 
     def to_json(self) -> dict:
         """The unit as JSON, only what the bus gave: ids as ``vvvv`` hex."""
@@ -80,6 +83,8 @@ class Found:
             out["serial"] = self.serial
         if self.inputs:
             out["inputs"] = self.inputs
+        if self.at:
+            out["at"] = self.at
         if self.traits:
             out["traits"] = sorted(self.traits)
         return out

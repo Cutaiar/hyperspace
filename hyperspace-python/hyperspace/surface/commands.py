@@ -231,7 +231,9 @@ The verbs and their arguments (`VERBS`):
   NDI senders; ``send_ndi`` (``on``): output `id` sends over NDI;
   ``send_syphon`` (``on``): output `id` publishes as a Syphon server;
   ``record_as`` (``preset``, ``audio``), named by no id: the next
-  recording's. The media verbs (`media`, which says what each does), the
+  recording's. ``computers`` (``do``: ``pair`` shows a code for another computer,
+  ``stop`` takes it back, ``forget`` lets the one with ``key`` in no more: `computers`).
+  The media verbs (`media`, which says what each does), the
   ``panel`` role's alone.
 - ``add_voice``: an extra envelope in the bank `id` names (``env``);
   ``remove_voice``: the extra envelope `id` names (``env.7``). The envelope
@@ -411,6 +413,7 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "patch_out": ((), ()),
     "patch_in": ((), ("patch", "air")),
     "actions": ((), ("do",)),
+    "computers": (("do",), ("key",)),
 }
 # Learn's verbs (`learns`)
 LEARN_VERBS = ("arm", "disarm", "unbind", "bind", "sink", "map", "pick", "complete")
@@ -439,12 +442,12 @@ NODE_MODE_VERBS = ("enter_node_mode", "leave_node_mode")
 BLOB_VERBS = ("patch_out", "patch_in")
 NO_ID = ("undo", "redo", "select", "disarm", "dismiss", "link", "find_ndi", "record_as",
          "empty_trash", "pick", "complete", "group", "leave", "crossfade", "copy_on_air",
-         "keep_layout", "actions", "rematch",
+         "keep_layout", "actions", "computers", "rematch",
          *SOURCE_VERBS, *BLOB_VERBS)
 ALONE = ("undo", "redo", "answer", "link", *LEARN_VERBS, *KINECT_VERBS, *PLAYER_VERBS,
          *DEVICE_VERBS, *DISPLAY_VERBS,
          "copy_shared", "find_ndi", "send_ndi", "send_syphon", "record_as", *HANDS_VERBS, *SOURCE_VERBS,
-         *DECK_VERBS, *NODE_MODE_VERBS, *BLOB_VERBS)
+         *DECK_VERBS, *NODE_MODE_VERBS, *BLOB_VERBS, "computers")
 # a node added, a render node's setting (`nodes`)
 NODE_VERBS = ("add_node", "set_node")
 # the loaded patch's groups (`graphview.group_verb`)

@@ -37,15 +37,14 @@ import sys
 import threading
 import time
 from collections.abc import Callable, Iterable
-from pathlib import Path
 from typing import Any
 
 import mido
 
 from . import apc40spec, apc40wire, generic, idle_lights
-from .channelnative import BUTTON, MESSAGE, SAID, TOTAL, VALUE, Source
+from .channelnative import BUTTON, MESSAGE, SAID, TOTAL, VALUE
 from .midiports import Ports, port_names
-from .sourceprogram import engine, run
+from .sourceprogram import Engine, run
 
 # a profile's own side of the cable; one with none is a device this program knows nothing of
 WIRES = {"apc40": apc40wire, "generic": None}
@@ -276,8 +275,7 @@ class DeskSource:
 
 
 def main(argv: list[str] | None = None) -> int:
-    def work(folder: Path, over: threading.Event) -> None:
-        address, token = engine(folder)
+    def work(engine: Engine, over: threading.Event) -> None:
         desks: dict[str, DeskSource] = {}
         look, refused = float("-inf"), ""
         try:
@@ -291,7 +289,7 @@ def main(argv: list[str] | None = None) -> int:
                     refused = seen.in_why
                     for name in offered(seen.inputs):
                         if name not in desks:
-                            desks[name] = DeskSource(Source(address, f"midi:{name}", token), name)
+                            desks[name] = DeskSource(engine.source(f"midi:{name}"), name)
                 for d in desks.values():
                     try:
                         d.step()

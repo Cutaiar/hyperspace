@@ -118,6 +118,7 @@ from . import undo as undos
 from . import world as worlds
 from .audio import AudioEngine
 from .bands import CEIL
+from .computers import Computers
 from .control import Control
 from .controlwindow import CONTROL_SIZE, TITLE, Front
 from .deck import KEYS, MOUSE, Deck, DeckHooksMade, Fade, MetaController, Mix, register_xfade
@@ -2821,12 +2822,14 @@ def main(argv: list[str] | None = None) -> None:
     source_watch = sourcewatch.Watches()
     source_watch.follow(served)
     api.source_watch = source_watch
+    api.computers = Computers(library.machine)     # other computers' sources, let in once paired
     file_watch = filewatch.start()      # what stats the files hot reload watches, off the frame
     # the live objects that get re-classed on a hot reload; re-evaluated
     # each swap so recreated ones (an analyzer's trackers at a new rate) count
     reloader = HotReloader(targets=lambda: [
         *panel_watch.targets(),
         *source_watch.targets(),
+        *api.computers.targets(),
         (file_watch, "filewatch", "Watch"),
         # the deck's objects (deck.py): the renderer and its
         # parts, the view state, the registry and every param, the marks,
@@ -3065,7 +3068,9 @@ def main(argv: list[str] | None = None) -> None:
                 if front is not None:
                     _quiet(lambda w=front: glfw.focus_window(w))
             panel_watch.tick(api)           # what the panel's watch saw: the event feed, the log
-            source_watch.follow(getattr(device_reg.first("control"), "io", None))
+            served = getattr(device_reg.first("control"), "io", None)
+            source_watch.follow(served)
+            api.computers.follow(served)
             source_watch.tick(api)
             if plug is not None:
                 plug.between_frames()      # a display came or went: never inside the poll, or a frame

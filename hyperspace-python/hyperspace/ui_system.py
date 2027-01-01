@@ -1234,7 +1234,7 @@ def page(panel, dt: float) -> None:
     """The SYSTEM section, top to bottom (see the module)."""
     st = _status(panel)
     loud(panel, st)
-    from . import ui_actions
+    from . import ui_actions, ui_computers
     ui_actions.section(panel)
     imgui.dummy(imgui.ImVec2(0, TIGHT))
     heading("Performance")
@@ -1246,6 +1246,8 @@ def page(panel, dt: float) -> None:
     vision_card(st)
     imgui.dummy(imgui.ImVec2(0, TIGHT))
     devices(st)
+    imgui.dummy(imgui.ImVec2(0, TIGHT))
+    ui_computers.section(panel, st)
     imgui.dummy(imgui.ImVec2(0, TIGHT))
     outputs(panel, st)
     imgui.dummy(imgui.ImVec2(0, TIGHT))

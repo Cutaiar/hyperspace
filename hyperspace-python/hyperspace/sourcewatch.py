@@ -23,6 +23,13 @@ from typing import Any, NamedTuple
 from . import panelwatch
 
 
+class Afar(NamedTuple):
+    """What to `follow` where no engine runs: the one that the machine home `folder` is paired with."""
+
+    folder: Path
+    afar: bool = True
+
+
 class Program(NamedTuple):
     """One to keep running: its module, what it reads in words, and a stop's waits, which all end
     within the engine's deadline on its quit."""
@@ -40,8 +47,10 @@ PROGRAMS = (
 )
 
 
-def command_for(entry: str, folder: Path | str) -> list[str]:
-    return [sys.executable, "-m", entry, "--dir", str(folder), "--supervised"]
+def command_for(entry: str, folder: Path | str, afar: bool = False) -> list[str]:
+    """For the engine serving from `folder`; or `afar`, the one on another computer that the machine
+    home `folder` is paired with."""
+    return [sys.executable, "-m", entry, "--paired" if afar else "--dir", str(folder), "--supervised"]
 
 
 class Watch(panelwatch.Watch):
@@ -61,7 +70,7 @@ class Watch(panelwatch.Watch):
         if server is None or server is self.server:
             return
         self.server = server
-        self.command = command_for(self.program.entry, server.folder)
+        self.command = command_for(self.program.entry, server.folder, getattr(server, "afar", False))
         self._ask("restart")
         if self.thread is None:
             self.thread = threading.Thread(target=self._run, name="source-watch", daemon=True)

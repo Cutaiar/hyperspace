@@ -136,8 +136,8 @@ fn one_that_is_not_paired_says_nothing_until_it_is_and_nothing_once_it_is_not() 
     until(|| s.answered().then_some(()));
 
     e.admit_machines(vec![]);
-    let (gone, _) = comes(&e, false);
-    assert_eq!(gone, whose);
+    let (gone, standing) = comes(&e, false);
+    assert!(gone == whose && standing.machine == "studio", "it is still that machine's");
     until(|| (!s.answered()).then_some(()));
     assert_eq!(e.listen(None).unwrap(), "");
     assert!(e.listen(Some((&at, &keys.secret))).is_ok(), "its address is free again");

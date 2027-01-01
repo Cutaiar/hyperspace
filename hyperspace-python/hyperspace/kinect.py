@@ -280,12 +280,12 @@ class KinectDevice(devices.Base):
         return RemoteSensor(lambda: self._link(o), o)
 
     def _link(self, o: Any) -> Any:
-        """Its source (`sources.Link`): by its serial number, else its place among its kind."""
+        """Its source (`sources.Link`): by its serial number, else its place among its kind at its computer."""
         hub = self.ctx.sources
         if hub is None:
             return None
         serial = getattr(o, "serial", "")
-        links = [x for x in hub.units(self.kind) if not serial or x.name == f"{self.kind}:{serial}"]
+        links = [x for x in hub.units(self.kind) if x.machine == o.at and (not serial or x.unit == serial)]
         place = 0 if serial else o.index
         return links[place] if place < len(links) else None
 

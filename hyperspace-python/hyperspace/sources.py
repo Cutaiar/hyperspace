@@ -8,7 +8,9 @@ over what was said since the last look (`take`) and sets what the source hears (
 program that ends and starts again under one name takes up the same `Link`.
 
 A source's name is ``<bus>:<unit>`` (``midi:Akai APC40``): `Hub.units` is a bus's, which detection
-lists (`detected`). Nothing here knows a device.
+lists (`detected`). One on another computer has that one's name after it (``midi:Akai
+APC40@studio``), so the same unit at two computers is two sources; `Link.unit` is the name its own
+computer gives it. Nothing here knows a device.
 
 The hub is filled on the frame thread. A `Link` may be used from one other, a device's own: what is
 said waits there, and pictures and sound never pass by the frame at all.
@@ -31,12 +33,17 @@ class Said(NamedTuple):
     value: Any
 
 
+def unit_name(name: str, machine: str) -> str:
+    """What a source, or a unit, called `name` at the computer `machine` is called here."""
+    return f"{name}@{machine}" if machine else name
+
+
 class Link:
     """One source, by its name. `open`: it is there. `met` moves whenever it comes: another run of
     its program, or the same found again."""
 
-    def __init__(self, name: str):
-        self.name = name
+    def __init__(self, name: str, machine: str = ""):
+        self.name, self.machine = name, machine
         self.open = False
         self.met = 0
         self._whose: bytes | None = None
@@ -46,6 +53,11 @@ class Link:
         self._wants: dict[str, float] = {}
         self._said: list[Said] = []
         self._lock = threading.Lock()
+
+    @property
+    def unit(self) -> str:
+        """What its own computer calls the unit, with neither bus nor computer."""
+        return self.name.partition(":")[2].removesuffix(f"@{self.machine}" if self.machine else "")
 
     def stands(self, whose: bytes, now: Standing, intake: Any) -> None:
         """The source `whose` came, went or declared ports."""
@@ -96,7 +108,6 @@ class Link:
         self._intake.say(self._whose, i, message)
         return True
 
-
     def want(self, port: str, often: float) -> None:
         """Have pictures of `port`, or its sound, sent: so many a second, 0 for none."""
         got = self._ports.get(port)
@@ -121,17 +132,19 @@ class Hub:
         self.links: dict[str, Link] = {}
         self._of: dict[bytes, Link] = {}
 
-    def link(self, name: str) -> Link:
+    def link(self, name: str, machine: str = "") -> Link:
+        """The source called `name`, whose computer is part of that (`unit_name`)."""
         got = self.links.get(name)
         if got is None:
-            got = self.links[name] = Link(name)
+            got = self.links[name] = Link(name, machine)
+        got.machine = machine or got.machine
         return got
 
     def take(self, sources: Iterable[tuple[bytes, Standing]], heard: Iterable[tuple[bytes, list[Heard]]],
              intake: Any) -> None:
         """What the channel brought this frame (`channelnative.Taken`)."""
         for whose, now in sources:
-            link = self._of[whose] = self.link(now.name)
+            link = self._of[whose] = self.link(unit_name(now.name, now.machine), now.machine)
             link.stands(whose, now, intake)
         for whose, said in heard:
             link = self._of.get(whose)
@@ -145,5 +158,7 @@ class Hub:
         self._of.clear()
 
     def units(self, bus: str) -> list[Link]:
-        """The sources of `bus` that are there, in the order they came."""
-        return [link for k, link in list(self.links.items()) if link.open and k.startswith(f"{bus}:")]
+        """The sources of `bus` that are there: this computer's, then each other's, in the order they
+        came."""
+        got = [link for k, link in list(self.links.items()) if link.open and k.startswith(f"{bus}:")]
+        return sorted(got, key=lambda link: link.machine)

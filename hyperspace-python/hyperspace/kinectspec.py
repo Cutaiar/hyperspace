@@ -52,6 +52,7 @@ class Options:
     colors: bool = False
     motor: bool = True
     infrared: bool = False      # not the entry's: this run's video choice (`colors` and this exclude each other)
+    at: str = ""                # the other computer it is on, by name
 
     @property
     def video(self) -> str:
@@ -78,9 +79,13 @@ class Options:
                 raise ValueError(f"{key} = {v!r} is not true or false")  # noqa: TRY004
             return v
 
+        at = entry.get("at", "")
+        if not isinstance(at, str):
+            raise ValueError(f"at = {at!r} is not a string")  # noqa: TRY004
         o = cls(whole("index", 0, 0, 15), number("near", 0.5), number("far", 4.5),
                 number("centre", 2.0), whole("step", 2, 1, 16),
-                flag("mirror", True), flag("colors", False), flag("motor", True))
+                flag("mirror", True), flag("colors", False), flag("motor", True),
+                at=at)
         if not 0.0 <= o.near < o.far:
             raise ValueError(f"near = {o.near:g} and far = {o.far:g}: 0 <= near < far")
         return o

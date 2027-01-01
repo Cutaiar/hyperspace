@@ -26,14 +26,13 @@ from __future__ import annotations
 import json
 import sys
 import threading
-from pathlib import Path
 from typing import Any
 
 import numpy as np
 import sounddevice as sd
 
-from .channelnative import MESSAGE, SAID, VALUE, Source
-from .sourceprogram import engine, run
+from .channelnative import MESSAGE, SAID, VALUE
+from .sourceprogram import Engine, run
 
 TICK_S = 0.005          # how often what the engine asks is looked at
 LOOK_S = 3.0            # how often the devices are listed
@@ -112,8 +111,7 @@ class InputSource:
 
 
 def main(argv: list[str] | None = None) -> int:
-    def work(folder: Path, over: threading.Event) -> None:
-        address, token = engine(folder)
+    def work(engine: Engine, over: threading.Event) -> None:
         here: dict[str, InputSource] = {}
         ticks, said = 0, ""
         try:
@@ -133,7 +131,7 @@ def main(argv: list[str] | None = None) -> int:
                         here.pop(name).link.close()
                     for name, channels in names.items():
                         if name not in here:
-                            here[name] = InputSource(Source(address, f"audio:{name}", token), name, channels)
+                            here[name] = InputSource(engine.source(f"audio:{name}"), name, channels)
                 ticks += 1
                 for s in here.values():
                     s.step()

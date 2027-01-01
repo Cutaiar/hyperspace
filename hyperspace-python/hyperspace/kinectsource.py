@@ -35,7 +35,6 @@ import threading
 import time
 from collections import deque
 from collections.abc import Callable
-from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -225,10 +224,9 @@ class SensorSource:
 
 
 def main(argv: list[str] | None = None) -> int:
-    from .sourceprogram import engine, run
+    from .sourceprogram import Engine, run
 
-    def work(folder: Path, over: threading.Event) -> None:
-        address, token = engine(folder)
+    def work(engine: Engine, over: threading.Event) -> None:
         sensors: dict[str, SensorSource] = {}
         serials: set[str] = set()
         alone: Source | None = None
@@ -237,9 +235,9 @@ def main(argv: list[str] | None = None) -> int:
                 names = offered(usbbus.units(), serials)
                 for name in names:
                     if name != ADAPTOR and name not in sensors:
-                        sensors[name] = SensorSource(Source(address, name, token), name.partition(":")[0]).start()
+                        sensors[name] = SensorSource(engine.source(name), name.partition(":")[0]).start()
                 if ADAPTOR in names and alone is None:
-                    alone = Source(address, ADAPTOR, token)
+                    alone = engine.source(ADAPTOR)
                 elif ADAPTOR not in names and alone is not None:
                     alone.close()
                     alone = None

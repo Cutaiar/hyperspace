@@ -26,7 +26,8 @@
   supervises, how it is (`panelwatch.Watch.read`: its ``mode``, ``state``,
   ``pid``, ``line`` and whether the line is a warning, ``bad``); None when
   the app handed over no watch. ``sources``: the same of each program that reads
-  this computer's hardware, ``of`` what (`sourcewatch.Watches.read`).
+  this computer's hardware, ``of`` what (`sourcewatch.Watches.read`). ``computers``: the others
+  paired with this one, and the code shown (`computers.Computers.read`), or None.
 
 `wants(surface, deck)` is what the loaded patch wants that this Mac
 lacks, as the status line, the PRESET strip and OUTPUT say it: ``chip``, "2
@@ -269,6 +270,7 @@ def read(surface: Any, deck: Any) -> dict[str, Any]:  # DEBT: system-status-line
         "vision": None if registry is None else vision(registry),
         "panel": _panel(handle(surface, deck, "panels")),
         "sources": _sources(handle(surface, deck, "source_watch")),
+        "computers": None if (c := handle(surface, deck, "computers")) is None else c.read(),
     }
 
 

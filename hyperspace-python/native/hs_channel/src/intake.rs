@@ -343,13 +343,15 @@ struct Keeper<'a> {
     between: &'a Mutex<Between>,
     topics: HashMap<Vec<u8>, Topic>,
     sources: HashMap<Whose, EngineEnd>,
+    /// The name each source's machine was paired under, which it goes by as that is forgotten too.
+    machines: HashMap<Whose, String>,
     bulk: Bulk,
     host: Option<Host>,
 }
 
 impl Keeper<'_> {
     fn new(door: Door, between: &Mutex<Between>, bulk: Bulk) -> Keeper<'_> {
-        Keeper { door, between, topics: HashMap::new(), sources: HashMap::new(), bulk, host: None }
+        Keeper { door, between, topics: HashMap::new(), sources: HashMap::new(), machines: HashMap::new(), bulk, host: None }
     }
 
     fn between(&self) -> MutexGuard<'_, Between> {
@@ -508,9 +510,12 @@ impl Keeper<'_> {
     }
 
     /// The frame is told how the source `whose` stands now.
-    fn tell(&self, whose: &[u8]) {
+    fn tell(&mut self, whose: &[u8]) {
+        if let Some(name) = self.paired(whose) {
+            self.machines.insert(whose.into(), name);
+        }
         if let Some(s) = self.sources.get(whose) {
-            let machine = self.paired(whose).unwrap_or_default();
+            let machine = self.machines.get(whose).cloned().unwrap_or_default();
             let now = Source { name: s.name.clone(), machine, open: s.open(), ports: s.ports().to_vec() };
             self.between().news.insert(whose.into(), now);
         }
@@ -548,6 +553,7 @@ impl Keeper<'_> {
         let oldest = self.sources.iter().min_by_key(|(_, s)| (s.open(), s.heard())).map(|(w, _)| w.clone());
         if let Some(whose) = oldest {
             self.sources.remove(&whose);
+            self.machines.remove(&whose);
             self.bulk.forget(&whose);
             let mut b = self.between();
             b.news.remove(&whose);

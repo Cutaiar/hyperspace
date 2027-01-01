@@ -42,7 +42,7 @@ WIDE = frozenset({"press", "keep_live", "undo", "redo", "load", "step", "reset",
                   "answer", "remove_voice", "enter_node_mode", "leave_node_mode"})
 # verbs a panel sends by itself, or that change nothing the person made
 SILENT = frozenset({"actions", "complete", "light", "claim", "keep_layout", "dismiss", "surface_editor", "pick",
-                    "retake", "find_ndi"})
+                    "retake", "find_ndi", "computers"})
 
 
 def of(surface: Any) -> Recorder | None:
