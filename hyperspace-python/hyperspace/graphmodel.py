@@ -55,7 +55,8 @@ FRAME_VKINDS = ("render", "output", "channel")
 # ``listen`` is what a param's listening tag matched (`routing.Bindings.heard`:
 # a derived row, `ref`), drawn dashed
 LISTEN = "listen"
-CABLE_KINDS = ("route", "setter", "sub", "input", "render", "lane", LISTEN)
+SINK = "sink"       # a value going out to a device (a sink row)
+CABLE_KINDS = ("route", "setter", "sub", "input", "render", "lane", LISTEN, SINK)
 NODE_MODE = "node_mode"    # a controller's control on a node's param (`nodemode`)
 IN, OUT = "in", "out"
 BASE, MOD, DEPTH = "base", "mod", "depth"

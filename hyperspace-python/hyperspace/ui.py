@@ -2673,7 +2673,8 @@ class Panel:
         it is under full ("dim 40%", "dim black": a dark picture is never a
         mystery), the outputs black for another reason (their switches,
         their own dim), the devices the loaded patch waits for
-        (`ui_graph.panel_wants`), the channels whose media this Mac lacks
+        (`ui_graph.panel_wants`), what the patch's load dropped or keeps off
+        (`ui_routing.load_notes`), the channels whose media this Mac lacks
         (`ui_media.missing_words`; a click selects the first), and the
         windows the patch wires that are not open."""
         frame_n = imgui.get_frame_count()
@@ -2691,6 +2692,10 @@ class Panel:
         if wants["chip"] is not None:
             out.append((f"·  {wants['chip']}", "\n".join(
                 ["the patch's rows that wait for a device:", *wants["lines"]]), None))
+        notes = ui_routing.load_notes(self)
+        if notes:
+            count = f"{len(notes)} patch warning{'s' if len(notes) > 1 else ''}"
+            out.append((f"·  {count}", "\n".join(notes), None))
         media = ui_media.missing_words(self, time.monotonic())
         if media is not None:
             out.append((f"·  {media[0]}", media[1], (ui_media.MISSING_ID, media[2])))

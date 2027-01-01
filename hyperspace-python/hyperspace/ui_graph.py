@@ -6801,6 +6801,8 @@ def _node_side(panel, st: dict, view: graphmodel.View, n: graphmodel.VNode) -> N
         imgui.text_disabled(n.status.partition(" · id ")[0]
                             if n.kind in graphmodel.FRAME_VKINDS else n.status)
         imgui.pop_text_wrap_pos()
+    if n.kind == "device":
+        _sends_block(panel, view, n)
     if graphmodel.is_a(n.ref, "Shape"):         # the shape's panel: its state in sections
         ui_shape.draw(panel, n.ref.name, [pid for _, pids in side_groups(panel, n) for pid in pids],
                       _dive(panel, n.ref.name))
@@ -6865,8 +6867,46 @@ def _node_side(panel, st: dict, view: graphmodel.View, n: graphmodel.VNode) -> N
     if n.kind in FRAME_READINGS:            # (a source's readings are its content; a picture
         return                              # node's "image: not live" says nothing)
     for port in n.ports:
-        if port.patched:
+        if port.patched and port.group != "sends":   # (a send port's row is `_sends_block`'s)
             imgui.text_disabled(f"{port.name}: {_said(port.live)}")
+
+
+SENDS_HEAD = "sends out"
+SEND_TIP = "Lit: the value is going out. Click to hold it."
+STOP_TIP = "Stop sending this value"
+
+
+def _sends_block(panel, view: graphmodel.View, n: graphmodel.VNode) -> None:
+    """The values going out to device node `n`, a row each: the port and
+    what feeds it, its switch and a × that stops it."""
+    sent = [c for c in view.cables if c.kind == graphmodel.SINK
+            and graphmodel.node_of(view, c.dst_port) == n.id]
+    if not sent:
+        return
+    imgui.spacing()
+    ui._micro(SENDS_HEAD)
+    for c in sent:
+        src, dst = view.owner(c.src_port), view.owner(c.dst_port)
+        if src is None or dst is None:
+            continue
+        on = c.ref.enabled
+        key = f"{c.ref.source}>{c.ref.target}"
+        if ui.lit_chip(f"{'on' if on else 'off'}##graph.side.send.{key}", on):
+            _sink_send(panel, c, "enable", "hold" if on else "send", on=not on)
+        if imgui.is_item_hovered():
+            ui.tooltip(SEND_TIP)
+        imgui.same_line()
+        if ui.lit_chip(f"×##graph.side.stop.{key}", False):
+            _sink_send(panel, c, "unroute", "stop")
+        if imgui.is_item_hovered():
+            ui.tooltip(STOP_TIP)
+        imgui.same_line()
+        words = f"{dst[1].name} ← {src[0].label} {src[1].name}"
+        shown = ui.fit_text(words, imgui.get_content_region_avail().x)
+        imgui.text(shown)
+        if shown != words and imgui.is_item_hovered():
+            ui.tooltip(words)
+    imgui.spacing()
 
 
 def _node_mode(panel, nid: str) -> dict | None:
@@ -8771,10 +8811,24 @@ def _node_mode_cut(panel, st: dict, view: graphmodel.View, c: graphmodel.VCable)
     _note(st, graphmodel.LEAVE_WORDS)
 
 
+def _sink_send(panel, c: graphmodel.VCable, verb: str, said: str, **args) -> None:
+    """A verb on the sink row behind cable `c`: one step on the meta
+    controller's stack, written at once."""
+    r = c.ref
+    ui_routing.edit(panel, Command(verb, r.target, {"source": r.source, **args}),
+                    label=f"{said} {r.source} → {r.target}")
+
+
+def _sink_cut(panel, st: dict, view: graphmodel.View, c: graphmodel.VCable) -> None:
+    """Delete pressed on a cable going out: the value stops being sent."""
+    if ed.accept_deleted_item():
+        _sink_send(panel, c, "unroute", "stop")
+
+
 # a delete's handler by the cable's kind
 DELETE = {"route": _value_cut, graphmodel.LISTEN: _value_cut, "setter": _value_cut, "sub": _value_cut,
           "input": _value_cut, "render": _delete_render_cable,
-          graphmodel.NODE_MODE: _node_mode_cut}
+          graphmodel.NODE_MODE: _node_mode_cut, graphmodel.SINK: _sink_cut}
 
 
 def _value_node_cut(panel, st: dict, view: graphmodel.View, n: graphmodel.VNode) -> None:
@@ -9153,6 +9207,12 @@ def _cable_menu(panel, view: graphmodel.View, c: graphmodel.VCable, at,
         role = c.ref[0] if c.ref is not None else None
         if role is not None:
             m.item(f"{role}: leave node mode", lambda: leave_node_mode(panel, role))
+        return
+    if c.kind == graphmodel.SINK and c.ref is not None:
+        on = c.ref.enabled
+        m.item("hold" if on else "send",
+               lambda: _sink_send(panel, c, "enable", "hold" if on else "send", on=not on))
+        m.item("stop sending", lambda: _sink_send(panel, c, "unroute", "stop"))
         return
     if c.kind == graphmodel.LISTEN and c.ref is not None:
         pid = c.ref.target

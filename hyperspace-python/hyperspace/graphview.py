@@ -185,6 +185,7 @@ from .graphmodel import (  # noqa: F401 — the model's words, re-exported  # no
     SCENE_PIC,
     SCENE_SEEN_THROUGH,
     SEQ,
+    SINK,
     SPLICE_ONE,
     SPLICE_TYPE,
     STARTERS,
@@ -283,6 +284,7 @@ from .routing import (
     is_meta_row,
     meta_refusal,
     meta_row_refusal,
+    parse_sink,
     range_macro,
     row_words,
 )
@@ -1677,6 +1679,7 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
     routes = [b for b in rows if b.op in MOD_OPS]
     setters = [b for b in rows if b.op not in MOD_OPS and not b.is_sink]
     heard = _heard(table)
+    sent = [b for b in rows if b.is_sink]
     macros = dict(getattr(table, "macros", {}) or {})
     targets: list[str] = []
     seen_t: set[str] = set()
@@ -1697,6 +1700,9 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
     held = node_desk.held() if node_desk is not None else ()
     for b in (*routes, *heard, *setters, *(r for h in held for r in h.rows)):
         want(b.target)
+    for b in sent:                  # a param going out is drawn, to leave from
+        if b.scheme == "param":
+            want(b.source.partition(":")[2])
     for mid, m in macros.items():
         if m.subs or m.label:
             want(mid)
@@ -1884,6 +1890,51 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
                                       ref=(li, env), kind="lane", off=mute or not running,
                                       label=f"lane {li + 1} fires env {env}{why}",
                                       addr=spec_of(SEQ, src).addr))
+    # ---- what goes out: each sink row, into its port on the device's node ----
+    sink_devices = {str(getattr(d, "role", "") or ""): d for d in listed}
+
+    def sink_pin(target: str) -> str | None:
+        got = parse_sink(target)
+        if got is None:
+            return None
+        pin = f"sink:{target}"
+        if pin in view.pins:
+            return pin
+        role, channel = got
+        nid = f"device:{role}"
+        owner = nodes.get(nid) or add_node(VNode(nid, "device", role, grey=True,
+                                                 status=PLACEHOLDER_STATUS, role=role,
+                                                 placeholder=True))
+        d = sink_devices.get(role)
+        name = next((p.label for p in getattr(d, "sinks", ()) or () if p.address == target),
+                    f"out {channel}")
+        add_port(owner, _PortSpec(pin, name, IN, VALUE, group="sends", addr=None))
+        return pin
+
+    def sent_pin(b: Binding) -> str | None:
+        """The pin a sink row's value leaves from: the param's own output pin,
+        made when it is first sent, or the lane's."""
+        head, _, rest = b.source.partition(":")
+        if head != "param":
+            return source_pin(b.source)
+        pin = f"send:{rest}"
+        if pin not in view.pins:
+            at = view.pins.get(f"{BASE}:{rest}")
+            if at is None:
+                return None
+            p = reg.get(rest)
+            add_port(nodes[at[0]], _PortSpec(pin, (p.label if p else "") or rest, OUT, VALUE,
+                                             group="sends", param=rest))
+        return pin
+
+    for b in sent:
+        src, dst = sent_pin(b), sink_pin(b.target)
+        if src is None or dst is None:
+            continue
+        view.cables.append(VCable(cable_id(f"send:{b.source}>{b.target}"), src, dst,
+                                  pin_type.get(src, VALUE), ref=b, kind=SINK,
+                                  off=not b.enabled, label="sent" if b.enabled else "held",
+                                  addr=b.source if b.scheme != "param" else None))
     # each wire of the section, as it stands, a render cable —
     # `ground`'s from the Ground node, a wire into a
     # window this Mac has not open dormant (it builds nothing)
@@ -2103,6 +2154,8 @@ def refresh(view: View, reg: Registry, router: Router | None,
             c.live = _norm(reg.get(at[1].target)) if at is not None else c.live
         elif c.addr is not None:
             c.live = read(c.addr)
+        elif c.kind == SINK:
+            c.live = _norm(reg.get(c.ref.source.partition(":")[2]))
         elif c.kind == "sub":
             c.live = _norm(reg.get(c.ref[0]))
             c.label = sub_said(c.ref[1])

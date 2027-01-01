@@ -399,11 +399,32 @@ def edit(panel, *commands: Command, label: str = "") -> ui_client.Asked:
     def heard(reply) -> dict | None:
         st["lines_at"] = None           # the desk lines are read again
         if not reply.ok:
-            st["error"] = f"routing: {reply.refusal.words if reply.refusal else ''}"
+            words = reply.refusal.words if reply.refusal else ""
+            st["error"] = f"routing: {words}"
+            client.warn(words)          # the status line, whatever page is up
             return None
         st["error"] = ""
         return reply.results[0] if reply.results else {}
     return client.ask(*commands, label=label, heard=heard)
+
+
+def load_notes(panel) -> list[str]:
+    """What is wrong with the loaded patch for as long as it is, a line each:
+    the desk rows its load dropped, the routes the table refused, what the
+    table says of it, the cables kept off to break a loop, and a patch that
+    would not load."""
+    got: list[str] = []
+    pr = ui_loadable._loaded(panel) if ui_client.of(panel) is not None else None
+    if pr is not None:
+        got += [f"desk: {n}" for n in pr["desk_notes"]]
+    said = table_read(panel)["notes"]
+    got += [f"dropped {n}" for n in said["dropped"]]
+    got += [*said["table"], *said["loops"]]
+    c = ui_client.of(panel)
+    lines = c.lines(dirty=False) if c is not None else None
+    if lines is not None and lines["error"] and LOADABLE in lines["error"]:
+        got.append(lines["error"])
+    return got
 
 
 def drag(panel, key: str, command: Command, label: str = "", linger: float = 0.0) -> None:

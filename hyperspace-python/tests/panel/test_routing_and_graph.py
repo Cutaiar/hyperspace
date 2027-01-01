@@ -10,6 +10,7 @@ from support.paired_axes import ScriptedPad, clear_pad_rows
 from support.paired_axes import rig as pad_rig  # noqa: F401
 from support.ui_shell import answered, deck_of, frame, landed, rig  # noqa: F401
 from support.wire import heard
+from ui_driver import Driver
 
 from hyperspace import (
     devices,
@@ -24,6 +25,7 @@ from hyperspace import (
 from hyperspace.learn import TAKE_OVER, Learn
 from hyperspace.motion import DEFAULT_ROUTE_FEEL
 from hyperspace.routing import Binding, Bindings, Router
+from hyperspace.surface import Command
 from hyperspace.surface.rows import glyph
 
 from ._2 import TARGET, UP_DOWN, rows, with_router
@@ -290,3 +292,59 @@ def test_routings_head_says_the_learn_the_loads_notes_and_saves_by_the_librarys_
     assert rig.lib.unsaved("loadable")
     frame(panel, "routing")
     assert sent == [] and ui_routing.ui_loadable._state(panel)["naming"] == ui_routing.NAMING
+
+
+def test_what_is_wrong_with_the_patch_stands_on_the_status_line(rig, tmp_path):  # noqa: F811
+    """A loop the patch cannot run is said on every page for as long as it
+    stands, and a refused edit is said there when it is refused."""
+    panel = rig.panel
+    router = with_router(rig, tmp_path)
+    frame(panel)
+    assert not any("patch warning" in words for words, _, _ in panel._standing())
+    router.table.add(Binding("mod:1", "lfo.1.rate", "push", 0.2))
+    router.table.add_modifier("combine", ["lfo:0"], rig.reg)
+    router.modulate()
+    frame(panel)
+    frame(panel)
+    (got,) = [(w, hover) for w, hover, _ in panel._standing() if "patch warning" in w]
+    assert "needs a delay" in got[1]
+    answered(panel, ui_routing.edit(panel, Command("remove_sub", "macro.1", {"at": 9})))
+    assert ui_client.of(panel).warning
+
+
+def test_a_value_going_out_is_a_cable_into_its_devices_node(rig, tmp_path):  # noqa: F811
+    """A sink row is drawn from its param's own output pin into a port on the
+    receiving node, and deleting the cable stops the send."""
+    panel = rig.panel
+    router = with_router(rig, tmp_path)
+    router.table.add(Binding(f"param:{TARGET}", "bridge:2", "send"))
+    frame(panel)
+    view = graphview.build(router.table, panel.reg, router)
+    (c,) = [c for c in view.cables if c.kind == graphmodel.SINK]
+    assert graphmodel.node_of(view, c.src_port) == graphmodel.node_of(view, f"base:{TARGET}")
+    assert graphmodel.node_of(view, c.dst_port) == "device:bridge"
+    answered(panel, ui_routing.edit(panel, Command("unroute", "bridge:2",
+                                                   {"source": f"param:{TARGET}"})))
+    assert not router.table.sinks(enabled=False)
+    view = graphview.build(router.table, panel.reg, router)
+    assert not [c for c in view.cables if c.kind == graphmodel.SINK]
+
+
+def test_the_receiving_nodes_pane_holds_and_stops_a_value_going_out(rig, tmp_path, monkeypatch):  # noqa: F811
+    panel = rig.panel
+    router = with_router(rig, tmp_path)
+    router.table.add(Binding(f"param:{TARGET}", "bridge:2", "send"))
+
+    def draw(p, dt):
+        view = graphview.build(router.table, p.reg, router)
+        node = next((n for n in view.nodes if n.id == "device:bridge"), None)
+        if node is not None:
+            ui_graph._sends_block(p, view, node)
+
+    monkeypatch.setattr(ui_routing, "page", draw)
+    d = Driver(step=lambda: frame(panel, "routing"))
+    d.record(monkeypatch.setattr)
+    d.run(d.click(f"graph.side.send.param:{TARGET}>bridge:2"))
+    assert router.table.sinks(enabled=False) and not router.table.sinks()
+    d.run(d.click(f"graph.side.stop.param:{TARGET}>bridge:2"))
+    assert not router.table.sinks(enabled=False)
