@@ -78,6 +78,17 @@ def test_a_tags_depth_can_be_typed(turned):
     assert depth() == pytest.approx(-0.37)
 
 
+@pytest.mark.parametrize("fine", [False, True])
+def test_a_depth_typed_past_the_throw_turns_from_where_it_is(turned, fine):
+    d, depth = turned
+    rate = 2 / ui.KNOB_THROW * (ui.FINE if fine else 1.0)
+    d.run(d.enter("depth", 1.5), d.park(), d.wait(2))
+    d.run(d.turn("depth", 10, frames=5, fine=fine), d.park(), d.wait(40))   # (no double-click)
+    assert depth() == pytest.approx(1.5)               # no further out
+    d.run(d.turn("depth", -10, frames=5, fine=fine), d.park(), d.wait(2))
+    assert depth() == pytest.approx(1.5 - 10 * rate, abs=0.2 * 10 * rate)
+
+
 def test_a_tags_row_keeps_pin_and_its_cross_inside_the_page(turned, rig, monkeypatch):
     d, _depth = turned
     edges, real = [], ui_routing._listen_row

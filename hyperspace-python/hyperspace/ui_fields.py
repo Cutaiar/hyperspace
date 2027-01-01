@@ -1192,14 +1192,16 @@ def raw_knob(panel, k, key: str, value: float, lo: float, hi: float, fmt: str, t
     and `raw_knob_size` of room: `(changed, value)`, the caller owning the value.
     It turns as a param's does (`dial`): a drag, a tenth as far with ⇧, onto 0
     in a range that holds it; a double-click to `home`; Ctrl+click types a
-    value, past the range too. Its item is ``##<key>`` and the last one."""
+    value, past the range too, and a drag turns it from there. Its item is
+    ``##<key>`` and the last one."""
     r, io = ui.KNOB_R, imgui.get_io()
     reach = r + ui.KNOB_MARGIN
     cx, cy = x + reach, y + reach
     x0, y0, side = cx - r, cy - r, 2 * r
     span = (hi - lo) or 1.0
     value = float(value)
-    was = min(max((value - lo) / span, 0.0), 1.0)
+    at_t = (value - lo) / span              # past 0..1 for a value typed past the range
+    was = min(max(at_t, 0.0), 1.0)
     zero = -lo / span if lo < 0 < hi else None
     iid = imgui.get_id(f"##{key}")
     typing = imgui.internal.temp_input_is_active(iid)
@@ -1213,13 +1215,14 @@ def raw_knob(panel, k, key: str, value: float, lo: float, hi: float, fmt: str, t
     hovered = imgui.is_item_hovered()
     got = None
     if not typing:
-        st = _held(panel, f"raw.{iid}", active, lambda: (was,))
+        st = _held(panel, f"raw.{iid}", active, lambda: (at_t,))
         if st is not None:
             if "out" not in st:             # the press frame: motion before it is not a drag
                 st["out"] = zero is None or abs(was - zero) * ui.KNOB_THROW > ui.DETENT_PX
             elif io.mouse_delta.y:
                 step = io.mouse_delta.y / ui.KNOB_THROW * (ui.FINE if io.key_shift else 1.0)
-                t = st["t"][0] = min(max(st["t"][0] - step, 0.0), 1.0)
+                t = st["t"][0]             # out of range it comes in, and goes no further out
+                t = st["t"][0] = min(max(t - step, min(t, 0.0)), max(t, 1.0))
                 near = zero is not None and abs(t - zero) * ui.KNOB_THROW <= ui.DETENT_PX
                 st["out"] = st["out"] or not near
                 got = 0.0 if near and st["out"] and not io.key_shift else lo + t * span
