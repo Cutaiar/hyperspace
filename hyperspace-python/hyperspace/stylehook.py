@@ -256,6 +256,8 @@ def run(chain, name: str, prog: moderngl.Program, vao: moderngl.VertexArray,
                  ("u_detail_full", DETAIL_FULL)):
         if k in prog:
             cast(moderngl.Uniform, prog[k]).value = x
+    if not on and "u_mix" in prog:          # passed through: not blended with itself (`run_one` sets it each pass)
+        cast(moderngl.Uniform, prog["u_mix"]).value = 0.0
     vao.render(moderngl.TRIANGLES, vertices=3)
 
 

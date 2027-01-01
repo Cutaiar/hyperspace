@@ -179,13 +179,16 @@ def test_one_with_no_patch_leaves_the_worker_to_the_next(ctx):
 
 # ---- one pass, as a graph's node asks for it
 
+GREY = (100, 100, 100)
+
+
 @pytest.fixture
 def passes(ctx):
     """`draw(slot, colour)`: the pass over a flat picture, and the middle of what it drew."""
     chain = fx.FxChain(ctx, FxState())
     chain.style_source = Fake()
     chain.state.nodes["style.1"].update({"on": True, "reach": 1.0})
-    pictures = {c: ctx.texture(SIZE, 4, bytes((*c, 255)) * (SIZE[0] * SIZE[1])) for c in ((255, 0, 0), (0, 0, 255))}
+    pictures = {c: ctx.texture(SIZE, 4, bytes((*c, 255)) * (SIZE[0] * SIZE[1])) for c in ((255, 0, 0), (0, 0, 255), GREY)}
     dst = ctx.framebuffer([ctx.texture(SIZE, 4)])
     at = [0.0]
 
@@ -224,6 +227,17 @@ def test_a_nodes_other_slot_shows_its_own_picture(passes):
     _passes_until(passes, lambda p: p[1] > 250)
     assert is_green(passes()) and list(passes((0, 0, 255), "style.1.slot.2", tick=False)) == [0, 0, 255]
     assert "fake" in passes.chain.said["style.1"]
+
+
+@pytest.mark.slow
+def test_a_picture_that_passes_through_is_not_blended_with_itself(passes):
+    for blend in (1, 2, 3):
+        passes.chain.state.nodes["style.1"]["blend"] = blend
+        passes()
+        assert list(passes(GREY, "style.1.slot.2", tick=False)) == list(GREY)
+    passes.chain.style_source = None
+    passes.chain.tick()
+    assert list(passes(GREY, "style.1.slot.2")) == list(GREY)
 
 
 @pytest.mark.slow
