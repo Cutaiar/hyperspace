@@ -1444,12 +1444,15 @@ def test_an_osc_device_whose_role_is_client_keeps_its_scheme_and_its_rows(tmp_pa
     it always did and a row saved on its scheme reads it, not an ingest lane."""
     from pythonosc.udp_client import SimpleUDPClient
 
+    from hyperspace import oscin, oscsource
     from hyperspace.routing import Binding
+    from tools.local_source import LocalHub
 
     osc = {"role": "client", "kind": "osc", "enabled": True, "host": "127.0.0.1", "port": 0, "axes": ["/x"]}
-    rig = Rig(tmp_path / "home", more=[osc]).start()
+    rig = Rig(tmp_path / "home", more=[osc], hub=LocalHub(oscin.IN, oscsource.OscSource)).start()
     try:
         phone = rig.devices.get("client")
+        rig.frames(2)                       # (the program says which port it took)
         assert phone.error == "" and phone.io is not None and phone.feeds == ("client",)
         assert rig.control.feeds == ("control",)
         with rig.held() as r:

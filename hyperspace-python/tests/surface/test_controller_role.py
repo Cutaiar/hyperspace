@@ -67,7 +67,7 @@ def test_touch_and_keep_live_say_whether_the_param_took_it(api):
 
 
 def test_it_has_its_own_verbs_alone(api):
-    for verb, args in (("undo", {}), ("ramp", {"norm": 0.5}), ("nudge", {"norm": 0.1})):
+    for verb, args in (("undo", {}), ("ramp", {"norm": 0.5}), ("reset", {})):
         got = api.do(verb, "" if verb == "undo" else "shape.1.bright", **args)
         assert not got.ok and got.refusal.code == "role", verb
 

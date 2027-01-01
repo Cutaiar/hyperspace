@@ -327,7 +327,7 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "sink": (("port",), ()),
     "map": ((), ()),
     "pick": ((), ("source", "idle")),
-    "complete": ((), ("source", "op", "profile")),
+    "complete": ((), ("source", "op", "profile", "how", "when", "centred", "depth")),
     "request": ((), ("kind", "value")),
     "place": ((), ("near", "far", "centre", "step", "mirror")),
     "fit": ((), ("weights", "iterations", "height", "reseed")),

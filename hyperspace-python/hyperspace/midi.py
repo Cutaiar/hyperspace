@@ -144,7 +144,6 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from itertools import pairwise
 from pathlib import Path
-from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, cast
 
 from . import apc40, generic, seq_page
@@ -175,9 +174,7 @@ from .routing import (
     move,
     register_desk,
 )
-from .surface.clients import CONTROLLER
-from .surface.commands import Batch, Command
-from .surface.engine import Surface
+from .surface.controller import Bare, Hand
 
 if TYPE_CHECKING:
     from .sources import Link, Said
@@ -294,20 +291,6 @@ class Slew:
     fine: bool = False  # an abs14 row's: it rests on `target` itself, not a detent (`_rest`)
 
 
-class _Bare:
-    """The deck a desk with no meta controller is on (the tests', a tool's): what a
-    command reads of one."""
-
-    router = undo = clock = loaded_patch = None
-
-    def __init__(self, io: MidiIO):
-        self._io = io
-
-    reg = property(lambda self: self._io.reg)
-    table = property(lambda self: self._io.table)
-    learn = property(lambda self: self._io.learner)
-
-
 class MidiIO:
     """One controller's mapping: what its source says (`sources.Link`) to the
     params, by way of the table's rows, and what they are to its lights.
@@ -357,8 +340,8 @@ class MidiIO:
         self.settings = {"open": True, "profile": profile, **(settings or {})}
         self._met = 0                       # the source's `met` it was last said at
         self._state: dict[str, Any] = {}    # the source's word on the port
-        self._surface = surface
-        self._bare = _Bare(self)
+        self._bare = Bare(lambda: self.reg, lambda: self.table, lambda: self.learner)
+        self.hand = Hand(role or profile, surface, self._bare)      # what its writes go by
         self.clock = clock      # times a `hold` row's press and the blink after it
         self.last = ""          # last message seen, for the status line
         # the armed param and the held question (learn.py) — the app's
@@ -487,33 +470,18 @@ class MidiIO:
         self._land_all()        # knob smoothing: no value is left between detents at exit
         self.link.say("settings", json.dumps({"open": False}).encode())
         self._state = {}
-        client, self._client = self.__dict__.get("_client"), None
-        if client is not None:
-            client[0].bye(client[1].id)
+        self.hand.bye()
 
     # ---- its writes, as commands ----
 
     def _do(self, verb: str, pid: str, deck: Any = None, **args: Any) -> dict[str, Any] | None:
         """`verb` on `pid` landed by the control API, on this desk's deck or `deck`;
         what it landed on, or None: refused, the words on the status line."""
-        surface, client = self._session()
-        client.pointer = self.__dict__.get("pointer") if deck is None else SimpleNamespace(deck=deck)
-        reply = surface.land(Batch(client.id, (Command(verb, pid, args),)), client)
-        if reply.ok:
-            return reply.results[0]
-        self.last = f"{pid or verb}: {reply.refusal.words}"
-        return None
-
-    def _session(self) -> tuple[Any, Any]:
-        """The surface, and this desk's session on it."""
-        surface = self._surface() if self._surface is not None else None
-        had = self.__dict__.get("_client")
-        if had is not None and (surface is None or had[0] is surface):
-            return had
-        surface = surface if surface is not None else Surface(deck=self._bare)
-        client = surface.hello(self.role or self.profile_name, CONTROLLER)
-        self._client = (surface, client)
-        return self._client
+        pointer = self.__dict__.get("pointer")
+        landed = self.hand.do(verb, pid, pointer.deck if deck is None and pointer is not None else deck, **args)
+        if landed is None:
+            self.last = f"{pid or verb}: {self.hand.said}"
+        return landed
 
     def _deck(self) -> Any:
         """The deck this desk is on."""

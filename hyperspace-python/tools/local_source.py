@@ -150,3 +150,32 @@ class LocalLink(sources.Link):
             said, self.wire.said = self.wire.said, []
             self.hear(WHOSE, said)
         return super().take()
+
+
+class _Stepped:
+    """The source of a link that is another's to step."""
+
+    def __init__(self, step: Callable[[], None]):
+        self.step = step
+
+
+class LocalHub(sources.Hub):
+    """A hub where the source `name` (`make`, given its stand-in and a maker of more by name) makes
+    the others it offers, as a program does with the engine's (`sourceprogram.Engine.source`)."""
+
+    def __init__(self, name: str, make: Callable[[Any, Callable[[str], Any]], Any]):
+        super().__init__()
+        self.links[name] = self.first = LocalLink(name, lambda wire: make(wire, self.make))
+
+    def link(self, name: str, machine: str = "") -> sources.Link:
+        if name not in self.links:
+            self.links[name] = LocalLink(name, lambda wire: _Stepped(lambda: self.first.source.step()))
+        return self.links[name]
+
+    def make(self, name: str) -> Wire:
+        link = self.link(name)
+        source = link.wire.source
+        link.wire = Wire()
+        link.wire.source = source
+        link.met += 1
+        return link.wire

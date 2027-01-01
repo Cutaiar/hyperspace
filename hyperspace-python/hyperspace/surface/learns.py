@@ -32,9 +32,11 @@ its own call, so each keeps the Learn's rules and words:
   go, and with ``idle`` (seconds) the Learn says it let go after that long
   with no click. A control the sequencer page holds, and the FINE button, are
   never picked: the Learn says whose they are. No undo step.
-- ``complete`` (`Learn.learn_control`), named by no id: desk control
-  ``source`` completes the armed learn, as a bump of it would; one undo step,
-  the Learn's own. Refused while no learn is armed, or one the control
+- ``complete``, named by no id: ``source`` completes the armed learn, as a move
+  of it would: a desk control (`Learn.learn_control`), or by ``how`` a pad's or a
+  sender's ``button`` (`Learn.learn_pad_button`) or a ``lane``
+  (`Learn.learn_source`, with its ``when``, ``centred`` and ``depth``). The undo
+  step is the Learn's own. Refused while no learn is armed, or one the control
   cannot complete is, and on a control the sequencer page holds or the FINE
   button, in the words ``pick`` says.
 
@@ -110,6 +112,13 @@ def check(deck: Any, cmd: Command, words: str) -> Callable[[], dict[str, Any]] |
             return Refusal(REFUSED, owns)
         if not lrn.accepts(source):
             return Refusal(BAD_VALUE, f"the learn armed on {lrn.learning} takes no {source}")
+        how = cmd.args.get("how", "control")
+        if how == "button":
+            return lambda: (lrn.learn_pad_button(source), _said(lrn, cmd, source=source))[1]
+        if how == "lane":
+            return _lane(lrn, cmd, source)
+        if how != "control":
+            return Refusal(BAD_VALUE, f"complete takes how as control, button or lane, not {how!r}")
         name = cmd.args.get("profile", "apc40")
         if name not in PROFILES:
             return Refusal(BAD_VALUE, f"complete takes profile as one of {', '.join(PROFILES)}, not {name!r}")
@@ -155,6 +164,19 @@ def check(deck: Any, cmd: Command, words: str) -> Callable[[], dict[str, Any]] |
     if getattr(lrn, "control", None) is None:
         return Refusal(NO_LEARN, "no desk control is picked: pick one first")
     return lambda: (lrn.map_picked(cmd.id, apc40), _said(lrn, cmd))[1]
+
+
+def _lane(lrn: Any, cmd: Command, source: str) -> Callable[[], dict[str, Any]] | Refusal:
+    """``complete`` by a lane of a source's."""
+    when, centred, depth = cmd.args.get("when"), cmd.args.get("centred", False), cmd.args.get("depth")
+    if when is not None and not isinstance(when, str):
+        return Refusal(BAD_VALUE, f"complete takes when as a source, not {when!r}")
+    if not isinstance(centred, bool):
+        return Refusal(BAD_VALUE, f"complete takes centred as true or false, not {centred!r}")
+    if depth is not None and not finite(depth):
+        return Refusal(BAD_VALUE, f"complete takes depth as a number, not {depth!r}")
+    return lambda: (lrn.learn_source(source, when, centred=centred, depth=depth),
+                    _said(lrn, cmd, source=source))[1]
 
 
 def _bindable(source: str) -> bool:

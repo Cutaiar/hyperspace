@@ -52,7 +52,7 @@ CONTROLLER = "controller"               # …and what the engine alone makes
 # role → the verbs it may send (None: every verb)
 VERBS_OF: dict[str, frozenset[str] | None] = {
     PANEL: None,
-    CONTROLLER: frozenset({"set", "press", "touch", "keep_live", "complete"}),
+    CONTROLLER: frozenset({"set", "nudge", "press", "touch", "keep_live", "complete"}),
     PERFORMER: frozenset({"set", "nudge", "press", "ramp", "cancel", "undo", "redo",
                           "wire", "unwire", "drop", "picture", "select"}),
     PLUGIN: frozenset({"set", "nudge", "press", "ramp", "cancel", "undo", "redo", "select",

@@ -44,6 +44,7 @@ PROGRAMS = (
     # (libfreenect2 takes 4.1 to 4.3 s to close a sensor on macOS, and one left streaming may need its power pulled)
     Program("hyperspace.kinectsource", "Kinects", (4.4, 0.2, 0.2)),
     Program("hyperspace.audiosource", "sound inputs"),
+    Program("hyperspace.oscsource", "OSC"),
 )
 
 

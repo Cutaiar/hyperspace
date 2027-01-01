@@ -295,6 +295,7 @@ class Base:
     # which deck this controller is on (`pointer.Pointer`); None,
     # no meta controller yet: `ctx`'s registry and table, and the frame's router
     pointer = None
+    panel_pointer = None        # …and the panel's, whose deck an armed Learn is on
 
     def __init__(self, role: str, entry: dict | None = None, ctx: Context | None = None, *,
                  io=None):
@@ -307,7 +308,7 @@ class Base:
     def point(self, pointer, panel=None) -> None:
         """This controller's own pointer, and the panel's for what follows
         the panel (the learn); handed on to an adapter that reads a deck."""
-        self.pointer = pointer
+        self.pointer, self.panel_pointer = pointer, panel
         # a device that is its own adapter (a live media kind once open:
         # `LiveKind.open` sets io to self) has nothing to hand on to —
         # calling its own point again would recurse without end
@@ -326,6 +327,27 @@ class Base:
         """The binding table of the deck this controller is on."""
         p = self.pointer
         return p.deck.table if p is not None else self.ctx.table
+
+    @property
+    def deck(self):
+        """The deck this controller is on, None with no meta controller."""
+        return self.pointer.deck if self.pointer is not None else None
+
+    @property
+    def hand(self):
+        """What this controller's writes go by, each a command (`surface.controller.Hand`)."""
+        got = self.__dict__.get("_hand")
+        if got is None:
+            from .surface.controller import Bare, Hand
+            got = self._hand = Hand(
+                self.role, lambda: getattr(getattr(self.ctx.devices, "clients", None), "surface", None),
+                Bare(lambda: self.reg, lambda: self.table, lambda: self.ctx.learn))
+        return got
+
+    def door(self, learn):
+        """An armed Learn, as this controller completes it (`surface.controller.Door`)."""
+        from .surface.controller import Door
+        return Door(self.hand, learn, self.panel_pointer.deck if self.panel_pointer is not None else None)
 
     @property
     def status(self) -> str:
@@ -367,6 +389,9 @@ class Base:
         io, self.io = self.io, None
         if io is not None and hasattr(io, "close"):
             io.close()
+        hand = self.__dict__.pop("_hand", None)
+        if hand is not None:
+            hand.bye()
 
     def targets(self) -> list[tuple]:
         return []
