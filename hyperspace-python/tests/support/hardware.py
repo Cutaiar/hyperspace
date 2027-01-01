@@ -128,3 +128,11 @@ def pads() -> None:
     hid.available, hid.pad_devices = lambda: True, lambda enumerate_=None: [EDGE]
     hid.open_path = lambda path, shared: Dev()
     sys.exit(padsource.main(sys.argv[1:]))
+
+
+def link() -> None:
+    """`linksource` in a session at 120, its beat 0 where the monotonic clock's 0 is."""
+    from hyperspace import linksource
+    linksource.LinkSource.__init__.__defaults__ = (
+        lambda: NS(poll=lambda: (120.0, time.perf_counter() * 2), words=lambda: "Linked", close=lambda: None), time.monotonic)
+    sys.exit(linksource.main(sys.argv[1:]))

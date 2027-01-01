@@ -9,6 +9,8 @@ announces itself several times a second by UDP multicast to
 them, with multicast loopback on there — so a listener on the same Mac
 hears it with no network at all.
 
+It is read by the program `linksource`; the engine's clock follows what that says (`linkheard`).
+
 A follower **never announces itself**. It is no peer: no Link app counts
 it, and nothing it does can move the session's tempo. It does two things:
 
@@ -36,8 +38,7 @@ peer's own quantum, and Rekordbox's bar 1 is not reliable, so the clock
 takes the BPM and the beat's phase and leaves the bar to its trigger
 (`tempo.Clock` with `link`).
 
-Times are seconds from `now` (``time.perf_counter`` by default); a frame
-time from another clock is mapped through the moment `poll` is called.
+Times are seconds from `now` (``time.perf_counter`` by default).
 Imports nothing from the package.
 """
 
@@ -203,7 +204,7 @@ def unicast_socket() -> socket.socket:
 
 
 class Follower:
-    """A Link session followed, read once a frame by `poll`.
+    """A Link session followed, read by `poll`.
 
     `watch` is anything whose `running` says whether Rekordbox runs (the
     idle lights' `AppWatch`) and whose `stop` ends it; None says nothing.
@@ -211,7 +212,7 @@ class Follower:
     measurement is due. With its own sockets a thread runs it (`READ_WAIT_S`
     at most between steps), so a pong is stamped when it lands rather than
     at the next frame, which would put the offset half a frame out; handed
-    sockets, `poll` runs it. `poll(t)` answers ``(bpm, beat at t)`` once a
+    sockets, `poll` runs it. `poll` answers ``(bpm, beat)`` now once a
     session has a timeline and a measured offset, else None. `words` says
     where it is in words for the panel. `close` stops the thread and lets go
     of its sockets and its watch.
@@ -298,10 +299,10 @@ class Follower:
                     return
                 time.sleep(READ_WAIT_S)
 
-    # ---- once a frame ----
+    # ---- where the session is ----
 
-    def poll(self, t: float) -> tuple[float, float] | None:
-        """``(bpm, beat)`` at frame time `t` — taken as now — or None."""
+    def poll(self) -> tuple[float, float] | None:
+        """``(bpm, beat)`` now, or None."""
         if self._thread is None:
             self.step()
         with self._lock:
@@ -389,18 +390,3 @@ class Follower:
         self.mcast = self.ucast = None
         if self.watch is not None:
             self.watch.stop()
-
-
-def connect(clock, follower: Follower | None = None, watch=None) -> Follower:
-    """`clock` follows a Link session from now on: Rekordbox's, once its LINK is on."""
-    disconnect(clock)
-    clock.link = follower if follower is not None else Follower(watch=watch)
-    return clock.link
-
-
-def disconnect(clock) -> None:
-    """`clock` runs free again from where the session left it."""
-    link = getattr(clock, "link", None)
-    if link is not None:
-        link.close()
-    clock.link = None

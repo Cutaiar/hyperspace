@@ -69,7 +69,7 @@ def _rig(tmp_path):
 def _bridge_device(r, clock=None, **cfg):
     """A bridge device on fake ports over the meta controller's table, opened."""
     out = FakeOut()
-    io = Bridge(r.reg, cfg, inp=FakeIn(), out=out, clock=clock or Clock())
+    io = Bridge(r.reg, cfg, out=out, clock=clock or Clock())
     d = devices.BridgeDevice("bridge", {"role": "bridge", "kind": "bridge", **cfg},
                              devices.Context(reg=r.reg, table=r.table), io=io)
     return d, out

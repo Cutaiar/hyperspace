@@ -12,7 +12,6 @@ from support.hands import DT, FakeSource, hand
 
 from devices._2 import (
     Clock,
-    FakeIn,
     FakeOut,
     bridge,
     bridge_device,
@@ -290,8 +289,8 @@ def test_a_reconnect_resends_every_lane(monkeypatch):
     r.chain.out[:] = 1.0
     b.step(r.audio)
     n = len(out.sent)
-    b.ports.injected = False                  # pretend these were real ports
-    b.ports.inp = b.ports.out = None          # …and they went away
+    b.ports.injected = False                  # pretend it was a real port
+    b.ports.out = None                        # …and it went away
     clk.t += 10.0
     monkeypatch.setattr(mido, "get_input_names", list)
     monkeypatch.setattr(mido, "get_output_names", lambda: ["IAC Driver Bus 1"])
@@ -315,9 +314,9 @@ def test_slots_past_the_encodings_room_are_dropped():
 def test_a_bad_sink_entry_is_an_error_line(tmp_path):
     r = rig()
     with pytest.raises(ValueError):
-        Bridge(r.reg, {"encoding": "osc"}, inp=FakeIn(), out=FakeOut())
+        Bridge(r.reg, {"encoding": "osc"}, out=FakeOut())
     with pytest.raises(ValueError):
-        Bridge(r.reg, {"cc": 40}, inp=FakeIn(), out=FakeOut())
+        Bridge(r.reg, {"cc": 40}, out=FakeOut())
     reg = devices.DeviceRegistry([{"role": "o", "kind": "midi-out", "enabled": True,
                                    **deviceentry.MIDI_OUT}], devices.Context(notes=[]))
     reg.open_all()

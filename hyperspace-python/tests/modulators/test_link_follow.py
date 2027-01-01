@@ -1,18 +1,26 @@
-"""Following a Link session (linkfollow.py) and the clock locked to it
-(tempo.Clock.follow): the wire format, the measured offset, peers that come
+"""Following a Link session (linkfollow.py), what its program says of it (linksource.py, linkheard.py)
+and the clock locked to it (tempo.Clock.follow): the wire format, the measured offset, peers that come
 and go, and a lock that takes the tempo and the beat but leaves the bar."""
 
 from __future__ import annotations
 
+import os
 import socket
 import struct
+import subprocess
+import sys
 import threading
 import time
+from pathlib import Path
 
 import pytest
+from devices._12 import until
+from support.wire import Engine
 
 from hyperspace import linkfollow as lf
+from hyperspace import linkheard, linksource, sources
 from hyperspace.tempo import Clock
+from tools.local_source import LocalLink
 
 NODE = b"peer0001"
 SESS = b"session1"
@@ -73,7 +81,7 @@ def measured(now: Time, wire: Wire, f: lf.Follower) -> None:
     """Answer every ping the follower sends, with no delay on the wire, until it
     has an offset."""
     for _ in range(4 * lf.SAMPLES):
-        f.poll(now.t)
+        f.poll()
         while wire.sent:
             data, _to = wire.sent.pop(0)
             f.hear(pong(data, round(now.t * 1e6 + OFFSET_US)))
@@ -130,11 +138,11 @@ def test_a_ping_carries_the_host_time_and_a_pong_gives_it_back_with_the_ghost_ti
 def test_the_offset_is_measured_from_pongs_and_the_beat_follows_the_timeline(follower):
     now, wire, f = follower
     f.hear(announce(bpm=120.0, beat=10.0, origin_us=0))
-    assert f.poll(now.t) is None and f.words() == "Linking…"
+    assert f.poll() is None and f.words() == "Linking…"
     assert wire.sent[0][1] == ("127.0.0.1", 40000)    # the pings go to its endpoint
     measured(now, wire, f)
     assert f.offset_us == pytest.approx(OFFSET_US)
-    bpm, beat = f.poll(now.t)
+    bpm, beat = f.poll()
     assert bpm == pytest.approx(120.0)
     # ghost time is ours plus the offset; 120 BPM is two beats a second
     assert beat == pytest.approx(10.0 + 2 * (now.t + OFFSET_US / 1e6))
@@ -145,7 +153,7 @@ def test_a_pong_on_the_wire_halves_its_round_trip(follower):
     now, wire, f = follower
     f.hear(announce())
     for _ in range(lf.SAMPLES):
-        f.poll(now.t)
+        f.poll()
         data, _ = wire.sent.pop()
         # 4 ms out and 4 ms back: the peer stamps the middle
         f.hear(pong(data, round((now.t + 0.004) * 1e6 + OFFSET_US)), at=now.t + 0.008)
@@ -154,9 +162,9 @@ def test_a_pong_on_the_wire_halves_its_round_trip(follower):
 
 
 def test_a_pong_from_another_session_is_not_a_sample(follower):
-    now, wire, f = follower
+    _now, wire, f = follower
     f.hear(announce())
-    f.poll(now.t)
+    f.poll()
     data, _ = wire.sent.pop()
     f.hear(pong(data, 5, session=b"other..."))
     assert f._measuring is not None and f._measuring.samples == []
@@ -167,26 +175,26 @@ def test_a_peer_is_gone_after_its_ttl_or_at_its_byebye(follower):
     f.hear(announce(ttl=5))
     measured(now, wire, f)
     now.t += 6.0
-    assert f.poll(now.t) is None and not f.peers
+    assert f.poll() is None and not f.peers
     f.hear(announce())
-    assert f.poll(now.t) is not None                  # back, the offset still good
+    assert f.poll() is not None                  # back, the offset still good
     f.hear(announce(kind=lf.BYEBYE, bpm=None, session=None, endpoint=None))
-    assert f.poll(now.t) is None and not f.peers
+    assert f.poll() is None and not f.peers
 
 
 def test_it_measures_again_when_due_and_when_the_session_changes(follower):
     now, wire, f = follower
     f.hear(announce())
     measured(now, wire, f)
-    f.poll(now.t)
+    f.poll()
     assert not wire.sent                              # measured: no pings
     now.t += lf.REMEASURE_S + 0.1
     f.hear(announce())
-    f.poll(now.t)
+    f.poll()
     assert wire.sent                                  # due again
     wire.sent.clear()
     f.hear(announce(session=b"session2"))
-    f.poll(now.t)
+    f.poll()
     assert lf.parse_pong(pong(wire.sent[-1][0], 0, b"session2"))[0] == b"session2"
     assert f._measuring.session == b"session2"
 
@@ -194,10 +202,10 @@ def test_it_measures_again_when_due_and_when_the_session_changes(follower):
 def test_a_ping_with_no_answer_is_sent_again_after_the_timeout(follower):
     now, wire, f = follower
     f.hear(announce(ttl=60))
-    f.poll(now.t)
+    f.poll()
     wire.sent.clear()
     now.t += lf.PING_TIMEOUT_S + 0.01
-    f.poll(now.t)
+    f.poll()
     assert len(wire.sent) == 1 and f._measuring.samples == []
 
 
@@ -222,7 +230,7 @@ def test_a_follower_that_cannot_open_its_socket_says_so():
     f = lf.Follower(sockets=(None, None))
     f.error = "Address already in use"
     assert f.words() == "Link failed: Address already in use"
-    assert f.poll(0.0) is None
+    assert f.poll() is None
 
 
 # ---------------------------------------------------------------- over the wire
@@ -289,10 +297,10 @@ def test_a_follower_on_this_computer_hears_a_peer_by_multicast_and_locks_to_it()
             # polled as seldom as this, a pong stamped when the poll reads it
             # would put the beat some 25 ms out
             time.sleep(POLL_S)
-            got = f.poll(time.perf_counter())
+            got = f.poll()
         assert got is not None, f.words()
         before = time.perf_counter()
-        bpm, beat = f.poll(before)
+        bpm, beat = f.poll()
         after = time.perf_counter()
         assert bpm == pytest.approx(124.0, abs=1e-3)
         expect = ((before + after) / 2 + OFFSET_US / 1e6) * 124.0 / 60.0
@@ -380,12 +388,95 @@ def test_a_tempo_past_the_clocks_range_is_clamped_and_its_phase_not_followed():
     assert c.bpm == 300.0 and c.beat() == pytest.approx(2.0 * 300 / 120 * 0 + 2.0)
 
 
-def test_connect_and_disconnect_put_a_follower_on_the_clock_and_close_it():
+def test_connect_and_disconnect_put_a_session_on_the_clock_and_close_it():
     c = Clock(now=lambda: 0.0)
-    f = lf.connect(c, lf.Follower(sockets=(None, None)))
+    f = linkheard.connect(c, sources.Hub())
     assert c.link is f
     closed = []
     f.close = lambda: closed.append(True)
-    lf.disconnect(c)
+    linkheard.disconnect(c)
     assert c.link is None and closed == [True]
-    lf.disconnect(c)                                  # unlinked: nothing to do
+    linkheard.disconnect(c)                           # unlinked: nothing to do
+
+
+# ---------------------------------------------------------------- by way of its program
+
+class Made:
+    """A follower in a session at 124 whose beat 0 was `zero`."""
+
+    def __init__(self, zero: float = 0.0):
+        self.zero, self.bpm, self.here, self.closed = zero, 124.0, True, 0
+
+    def poll(self):
+        return (self.bpm, (time.perf_counter() - self.zero) * self.bpm / 60) if self.here else None
+
+    def words(self):
+        return "Linked" if self.here else "Listening"
+
+    def close(self):
+        self.closed += 1
+
+
+class OneLink(sources.Hub):
+    def __init__(self, source_link):
+        super().__init__()
+        self.links[source_link.name] = source_link
+
+
+def test_nothing_is_listened_to_until_a_clock_is_linked_and_a_session_gone_is_none():
+    made: list[Made] = []
+
+    def make():
+        made.append(Made(time.perf_counter()))
+        return made[-1]
+    hub = OneLink(LocalLink("link:0", lambda wire: linksource.LinkSource(wire, make)))
+    c = Clock(now=lambda: 0.0)
+    hub.links["link:0"].take()
+    assert not made
+    s = linkheard.connect(c, hub)
+    s.poll(0.0)
+    bpm, beat = s.poll(0.0)
+    assert bpm == 124.0 and s.linked and s.words() == "Linked"
+    assert beat == pytest.approx(made[0].poll()[1], abs=0.01)
+    made[0].here = False
+    assert s.poll(0.0) is None and not s.linked and s.words() == "Listening"
+    linkheard.disconnect(c)
+    assert made[0].closed == 1
+
+
+def test_a_program_that_stops_saying_is_a_session_no_longer_heard():
+    t = [0]
+    hub = OneLink(LocalLink("link:0", lambda wire: linksource.LinkSource(wire, lambda: Made(time.perf_counter()))))
+    s = linkheard.Session(hub, clock=lambda: t[0])
+    s.poll(0.0)
+    s.poll(0.0)
+    at = s._at[2]
+    t[0] = at + 500_000
+    s._take = lambda: None
+    assert s.poll(0.0)[1] == pytest.approx(s._at[1] + 0.5 * 124 / 60)
+    t[0] = at + linkheard.STALE_US + 1
+    assert s.poll(0.0) is None
+
+
+def test_the_beat_is_the_sessions_by_way_of_the_real_program(tmp_path):
+    e = Engine(tmp_path, patch=None, hub=sources.Hub()).start(hz=60)
+    tests = Path(__file__).parents[1]
+    p = subprocess.Popen([sys.executable, "-c", "from support import hardware; hardware.link()", "--dir", str(e.dir),
+                          "--supervised"], stdin=subprocess.PIPE,
+                         env={**os.environ, "PYTHONPATH": f"{tests}{os.pathsep}{tests.parent}"})
+    s = linkheard.Session(e.devices.ctx.sources)
+    try:
+        assert until(lambda: s.poll(0.0) is not None, 20)
+        off = []
+        for _ in range(40):
+            time.sleep(0.013)
+            got = s.poll(0.0)
+            off.append(got[1] - time.perf_counter() * 2)          # (hardware.link's: 120, its beat 0 at the clock's)
+        assert max(map(abs, off)) < 0.02, "within 10 ms of the session's own"
+        p.stdin.close()
+        assert p.wait(10) == 0
+        assert until(lambda: s.poll(0.0) is None and not s.linked, 5)
+    finally:
+        p.kill()
+        p.wait()
+        e.close()

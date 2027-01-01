@@ -25,6 +25,7 @@ from hyperspace.channelnative import (
     Heard,
     Port,
     Standing,
+    now,
 )
 
 WHOSE = b"local"
@@ -62,7 +63,7 @@ class Wire:
         return self._add(Port(name, SOUND, channels, rate=rate))
 
     def _say(self, port: int, what: int, value: Any) -> bool:
-        self.said.append(Heard(port, what, value, 0))
+        self.said.append(Heard(port, what, value, now()))
         return True
 
     def add(self, port: int, *by: int) -> None:

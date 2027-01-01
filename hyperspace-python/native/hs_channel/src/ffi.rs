@@ -22,7 +22,7 @@ use crate::source::Source;
 use crate::{now, Micros};
 
 /// Moved with any change to a signature or a struct here (`channelnative.ABI`).
-pub const ABI: i32 = 4;
+pub const ABI: i32 = 5;
 pub const FAILED: i64 = -1;
 pub const REFUSED: i64 = -2;
 
@@ -77,6 +77,12 @@ unsafe fn slice<'a>(at: *const u8, n: usize) -> Option<&'a [u8]> {
 #[no_mangle]
 pub extern "C" fn hc_abi() -> i32 {
     ABI
+}
+
+/// The time now on the clock that what is heard is timed by, in microseconds.
+#[no_mangle]
+pub extern "C" fn hc_now() -> i64 {
+    crate::now() as i64
 }
 
 /// The words of this thread's last `FAILED`: at most `n` bytes into `to`, and how many there are.

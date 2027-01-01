@@ -6,6 +6,7 @@ from support.pads_hid import EDGE as EDGE_INFO
 from support.pads_local import Joystick, Joysticks, Plugged, Wired
 from support.pads_nintendo import JOYCON_L, JOYCON_R, FakeJoyCon
 from support.pads_sony import usb_report
+from support.presses import totem_step
 from support.totem import DT
 
 import hyperspace.gamepad as gp
@@ -252,7 +253,7 @@ def test_a_models_layout_rows_stand_in_on_that_pad_alone():
     state.driving = "edge"
     state.ang[0] = 1.0
     pad.frame(hold=("S",))
-    totem.step(state, pad, reg, DT, "edge")
+    totem_step(state, pad, reg, DT, "edge")
     assert state.ang[0] == pytest.approx(0.0, abs=1e-6)     # A resets the Edge's totem
 
     # the Edge's unrouted stick keeps orbiting under the totem; a Joy-Con's is let go

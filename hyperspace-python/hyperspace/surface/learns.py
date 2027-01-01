@@ -35,7 +35,7 @@ its own call, so each keeps the Learn's rules and words:
 - ``complete``, named by no id: ``source`` completes the armed learn, as a move
   of it would: a desk control (`Learn.learn_control`), or by ``how`` a pad's or a
   sender's ``button`` (`Learn.learn_pad_button`) or a ``lane``
-  (`Learn.learn_source`, with its ``when``, ``centred`` and ``depth``). The undo
+  (`Learn.learn_source`, with its ``when``, ``centred``, ``depth`` and ``fader``). The undo
   step is the Learn's own. Refused while no learn is armed, or one the control
   cannot complete is, and on a control the sequencer page holds or the FINE
   button, in the words ``pick`` says.
@@ -168,14 +168,17 @@ def check(deck: Any, cmd: Command, words: str) -> Callable[[], dict[str, Any]] |
 
 def _lane(lrn: Any, cmd: Command, source: str) -> Callable[[], dict[str, Any]] | Refusal:
     """``complete`` by a lane of a source's."""
-    when, centred, depth = cmd.args.get("when"), cmd.args.get("centred", False), cmd.args.get("depth")
+    when, depth = cmd.args.get("when"), cmd.args.get("depth")
+    centred, fader = cmd.args.get("centred", False), cmd.args.get("fader", False)
     if when is not None and not isinstance(when, str):
         return Refusal(BAD_VALUE, f"complete takes when as a source, not {when!r}")
     if not isinstance(centred, bool):
         return Refusal(BAD_VALUE, f"complete takes centred as true or false, not {centred!r}")
+    if not isinstance(fader, bool):
+        return Refusal(BAD_VALUE, f"complete takes fader as true or false, not {fader!r}")
     if depth is not None and not finite(depth):
         return Refusal(BAD_VALUE, f"complete takes depth as a number, not {depth!r}")
-    return lambda: (lrn.learn_source(source, when, centred=centred, depth=depth),
+    return lambda: (lrn.learn_source(source, when, centred=centred, depth=depth, fader=fader),
                     _said(lrn, cmd, source=source))[1]
 
 

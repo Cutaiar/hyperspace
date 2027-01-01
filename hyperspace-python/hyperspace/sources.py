@@ -26,11 +26,12 @@ from .channelnative import Heard, Port, Standing
 
 
 class Said(NamedTuple):
-    """Something said on the port called `port`: `what` and `value` as `channelnative.Heard`'s."""
+    """Something said on the port called `port`: `what`, `value` and `at` as `channelnative.Heard`'s."""
 
     port: str
     what: int
     value: Any
+    at: int = 0
 
 
 def unit_name(name: str, machine: str) -> str:
@@ -76,7 +77,7 @@ class Link:
     def hear(self, whose: bytes, heard: Iterable[Heard]) -> None:
         if whose == self._whose:
             with self._lock:
-                self._said += [Said(self._names[h.port], h.what, h.value) for h in heard if h.port < len(self._names)]
+                self._said += [Said(self._names[h.port], h.what, h.value, h.at) for h in heard if h.port < len(self._names)]
 
     def take(self) -> list[Said]:
         """What it has said since the last look, in its order."""

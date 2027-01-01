@@ -49,6 +49,7 @@ from .. import graph as rgraph
 from ..params import Kind, Param, is_meta_id
 from ..pointer import Pointer
 from ..routing import Binding, is_macro
+from ..sources import Hub
 from . import (
     actions,
     analyzers,
@@ -1231,6 +1232,10 @@ class Surface:
 
     # ---- a batch ----
 
+    def _hub(self) -> Hub:
+        """The programs that read hardware, by the device registry; none of them without one."""
+        return getattr(getattr(self.devices, "ctx", None), "sources", None) or Hub()
+
     def land(self, batch: Batch, by: Client) -> Reply:
         """`batch` from session `by`, landed whole, or refused whole with
         nothing written. A batch that names another client, or a session that
@@ -1569,7 +1574,7 @@ class Surface:
         if cmd.verb in SURFACE_VERBS:
             return projection.check(self._rows(deck), cmd)
         if cmd.verb == "link":
-            return clock_api.check(deck, cmd, self.words(deck))
+            return clock_api.check(deck, cmd, self.words(deck), self._hub())
         if cmd.verb in MEDIA_VERBS:
             return media.check(self, c, deck, cmd)
         if cmd.verb in HANDS_VERBS:

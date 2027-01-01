@@ -5,7 +5,7 @@ computer.
     python -m hyperspace.midisource --dir <the engine's control folder>
 
 The engine starts one and keeps it running (`sourcewatch`). Every MIDI input is offered to the
-engine as a source called ``midi:<port>`` (`offered`), and its port is opened when the engine asks.
+engine as a source called ``midi:<port>``, and its port is opened when the engine asks.
 
 **A desk** (`DeskSource`) declares:
 
@@ -49,16 +49,10 @@ from .sourceprogram import Engine, run
 # a profile's own side of the cable; one with none is a device this program knows nothing of
 WIRES = {"apc40": apc40wire, "generic": None}
 IDLE_SETS = {"apc40": apc40spec.IDLE_SET, "generic": generic.IDLE_SET}
-OURS = "hyperspace"     # a virtual port of our own is listed as an input too: never a desk
 REENTER_S = 2.0         # a desk is put back into its mode at most this often
 TICK_S = 0.002          # how often the ports are read, a desk being there
 LOOK_S = 1.0            # how often the ports are listed
 REST_S = 0.05           # how often anything is looked at with no desk
-
-
-def offered(names: Iterable[str]) -> list[str]:
-    """The MIDI inputs that may be controllers."""
-    return [n for n in names if OURS not in n.lower()]
 
 
 class DeskSource:
@@ -287,7 +281,7 @@ def main(argv: list[str] | None = None) -> int:
                     if seen.in_why and seen.in_why != refused:
                         print(f"midi: no ports: {seen.in_why}", file=sys.stderr, flush=True)
                     refused = seen.in_why
-                    for name in offered(seen.inputs):
+                    for name in seen.inputs:
                         if name not in desks:
                             desks[name] = DeskSource(engine.source(f"midi:{name}"), name)
                 for d in desks.values():

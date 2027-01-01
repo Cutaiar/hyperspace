@@ -3,6 +3,7 @@
 import math
 
 from hyperspace import poi
+from support.presses import poi_step
 from support.totem import DT
 from support.totem import rig as totem_rig
 
@@ -17,7 +18,7 @@ def rig(**cfg):
 def run(reg, state, pad, n, **kw):
     for _ in range(n):
         pad.frame(**kw)
-        poi.step(state, pad, reg, kw.get("dt", DT))
+        poi_step(state, pad, reg, kw.get("dt", DT))
 
 
 def on(reg, state, pad, settle=60):
@@ -51,4 +52,4 @@ def circle(reg, state, pad, seconds, f=0.8, amp=150.0, dt=DT, t0=0.0, truth=None
         t = t0 + i * dt
         w = 2 * math.pi * f * t
         truth.frame(pad, (amp * math.cos(w), 0.0, amp * math.sin(w)), dt)
-        poi.step(state, pad, reg, dt)
+        poi_step(state, pad, reg, dt)

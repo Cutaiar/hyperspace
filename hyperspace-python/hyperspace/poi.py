@@ -269,6 +269,7 @@ class PoiState:
     # (`app._share_experiments`), one pad's, and what it holds of a look goes no
     # further than the deck it took it from
     on_reg: Any = None
+    on_deck: Any = None           # …and the deck that is, as a hand's commands name it
 
     def say(self, note: str) -> None:
         import sys
@@ -325,12 +326,16 @@ def register(reg, state: PoiState, cfg: dict | None = None) -> None:
         if isinstance(cfg.get(key), bool):
             setattr(state, key, cfg[key])
 
+    def release() -> None:
+        for p, by in _released(state, reg):
+            p.nudge(by)
+
     def set_on(v) -> None:
         v = bool(v)
         if v == state.on:
             return
         if not v:
-            _release(state, reg)
+            release()
         state.on = v
         state.driving = None
         state.say(f"on — {readout(state)}" if v else "off")
@@ -374,7 +379,7 @@ def register(reg, state: PoiState, cfg: dict | None = None) -> None:
     def set_target(v) -> None:
         v = str(v).strip()
         if v != state.target:
-            _release(state, reg)          # the old target back where the poi found it
+            release()                     # the old target back where the poi found it
             state.target = v
     reg.text(f"{GROUP}.target", "Poi target", lambda: state.target, set_target, group=GROUP,
              persist=False,
@@ -476,8 +481,9 @@ def _live(pad) -> bool:
 
 # ---------------------------------------------------------------- one frame
 
-def step(state: PoiState | None, pad, reg, dt: float, role: str = "") -> None:
-    """One frame of the pad of `role` (gamepad.Pad, duck-typed): the reset
+def step(state: PoiState | None, pad, reg, dt: float, role: str = "", *, hand: Any) -> None:
+    """One frame of the pad of `role` (gamepad.Pad, duck-typed), written by its `hand`
+    (`surface.controller.On`, on `reg`'s deck): the reset
     button, the handle from the sensors, the weight on its string, the
     shape where the weight is. Nothing while the poi is off or reads
     another pad."""
@@ -495,13 +501,13 @@ def step(state: PoiState | None, pad, reg, dt: float, role: str = "") -> None:
     if state.on_reg is not None and state.on_reg is not reg:
         # another deck than it last wrote, by whichever road (a move, a pad back
         # after its sensors dropped, another pad): that deck's shape back home
-        _release(state, state.on_reg)
-        state.on_reg, state.driving = None, None
+        hand.to(state.on_deck).nudge(*_released(state, state.on_reg))
+        state.on_reg, state.on_deck, state.driving = None, None, None
     if state.driving is None:
-        state.driving, state.on_reg = role, reg
+        state.driving, state.on_reg, state.on_deck = role, reg, hand.deck
         reset(state)
         state.say(f"reading {role or 'the pad'} — {readout(state)}")
-    _buttons(state, pad, reg)
+    _buttons(state, pad, reg, hand)
     dt = min(max(0.0, float(dt)), MAX_STEPS * STEP_S)
     motion = pad.motion
     gyro_dps = [float(v) for v in getattr(motion, "gyro", (0.0, 0.0, 0.0))]
@@ -523,7 +529,7 @@ def step(state: PoiState | None, pad, reg, dt: float, role: str = "") -> None:
     if not state.settled:
         g = list(getattr(motion, "gravity", None) or accel)
         if reading is None or not _has_gravity(g) or _norm(g) > VALID_G[1]:
-            _write(state, reg)                   # the sensor not yet on: wait for gravity
+            _write(state, reg, hand)             # the sensor not yet on: wait for gravity
             return
         state.att = from_gravity(g)
         state.g_mag = state.g_seed = _seed_of(_norm(g), _norm(reading))
@@ -540,7 +546,7 @@ def step(state: PoiState | None, pad, reg, dt: float, role: str = "") -> None:
     for k in range(n):                 # the tip moved over the frame: each step a part of the way
         f = (k + 1) / n
         _physics(state, [a + (b - a) * f for a, b in zip(tip0, tip1, strict=True)], STEP_S)
-    _write(state, reg)
+    _write(state, reg, hand)
 
 
 def _seed_of(low_passed: float, reading: float) -> float:
@@ -560,13 +566,13 @@ def _has_gravity(accel) -> bool:
     return math.isfinite(n) and n >= VALID_G[0]
 
 
-def _buttons(state: PoiState, pad, reg) -> None:
+def _buttons(state: PoiState, pad, reg, hand) -> None:
     named = getattr(pad, "buttons_named", {}) or {}
     code = named.get(RESET_BUTTON)
     if (code is not None and pad.pressed(code)) or pad.hat_pressed(HAT_DOWN):
         p = reg.get(f"{GROUP}.reset") if hasattr(reg, "get") else None
         if p is not None:
-            p.fire()
+            hand.move(p, "fire")
         else:
             reset(state)
 
@@ -717,7 +723,7 @@ def _param(reg, pid: str):
     return reg.get(pid) if hasattr(reg, "get") else None
 
 
-def _write(state: PoiState, reg) -> None:
+def _write(state: PoiState, reg, hand) -> None:
     """Home + the weight's offset onto the pan (x right, y down) and, with
     `poi.depth`, home × 2^(depth · DEPTH_OCTAVES) onto the zoom, the shape held
     to the box (the weight itself swings on past it). A base that is not what
@@ -737,8 +743,9 @@ def _write(state: PoiState, reg) -> None:
         else:                                         # each axis on its own
             state.pan_home = [n if abs(n - last) > 1e-6 else home for n, last, home
                               in zip(now, state.pan_last, state.pan_home, strict=True)]
-        px.set(_clamp_to(px, min(hx, max(-hx, state.pan_home[0] + off[0]))))
-        py.set(_clamp_to(py, min(hy, max(-hy, state.pan_home[1] - off[1]))))
+        x = _clamp_to(px, min(hx, max(-hx, state.pan_home[0] + off[0])))
+        y = _clamp_to(py, min(hy, max(-hy, state.pan_home[1] - off[1])))
+        hand.nudge((px, x - now[0]), (py, y - now[1]))
         state.pan_last = [float(px.base), float(py.base)]
     zoom = _param(reg, ids["scale"])
     if zoom is not None:
@@ -747,7 +754,7 @@ def _write(state: PoiState, reg) -> None:
                 abs(now - state.zoom_last) > 1e-9 * max(1.0, abs(now))):
             state.zoom_home = now
         factor = 2.0 ** (min(hz, max(-hz, off[2])) * DEPTH_OCTAVES) if state.depth else 1.0
-        zoom.set(_clamp_to(zoom, state.zoom_home * factor))
+        hand.nudge((zoom, _clamp_to(zoom, state.zoom_home * factor) - now))
         state.zoom_last = float(zoom.base)
 
 
@@ -756,25 +763,27 @@ def _clamp_to(p, v: float) -> float:
     return min(hi, max(lo, v))
 
 
-def _release(state: PoiState, reg) -> None:
-    """Switched off: the pan and the zoom back to the home the poi found
-    (each axis unless someone else has written it since), and forgotten. On the
+def _released(state: PoiState, reg) -> list[tuple[Any, float]]:
+    """Switched off: the moves that take the pan and the zoom back to the home the poi found
+    (each axis unless someone else has written it since), which it forgets. On the
     deck it wrote them on, whichever deck asks."""
+    moves: list[tuple[Any, float]] = []
     reg = state.on_reg if state.on_reg is not None else reg
     ids = pose_ids(state.target)
     if ids is None:
         state.pan_home = state.pan_last = None
         state.zoom_home = state.zoom_last = None
-        return
+        return moves
     px, py = _param(reg, ids["x"]), _param(reg, ids["y"])
     if state.pan_home is not None and state.pan_last is not None and px is not None \
             and py is not None:
         for p, home, last in zip((px, py), state.pan_home, state.pan_last, strict=True):
             if abs(float(p.base) - last) <= 1e-6:
-                p.set(home)
+                moves.append((p, home - float(p.base)))
     zoom = _param(reg, ids["scale"])
     if (state.zoom_home is not None and state.zoom_last is not None and zoom is not None
             and abs(float(zoom.base) - state.zoom_last) <= 1e-9 * max(1.0, abs(state.zoom_last))):
-        zoom.set(state.zoom_home)
+        moves.append((zoom, state.zoom_home - float(zoom.base)))
     state.pan_home = state.pan_last = None
     state.zoom_home = state.zoom_last = None
+    return moves

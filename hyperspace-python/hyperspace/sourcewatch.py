@@ -47,6 +47,7 @@ PROGRAMS = (
     Program("hyperspace.oscsource", "OSC"),
     Program("hyperspace.leapsource", "hands"),
     Program("hyperspace.padsource", "pads"),
+    Program("hyperspace.linksource", "Ableton Link"),
 )
 
 

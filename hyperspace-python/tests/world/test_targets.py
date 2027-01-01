@@ -8,6 +8,7 @@ from types import SimpleNamespace as NS
 
 import numpy as np
 import pytest
+from support.presses import Plain
 
 from hyperspace import app, gamepad, poi, totem
 from hyperspace import grip as R
@@ -66,14 +67,14 @@ def test_the_poi_moves_its_target_and_nothing_else():
     reg = _reg("shape.1", "cloud.1")
     st = poi.PoiState(on=True, target="cloud.1")
     st.ball = [0.5, -1.0, poi.HANDLE]
-    poi._write(st, reg)
+    poi._write(st, reg, Plain())
     assert reg["cloud.1.position.x"].base == pytest.approx(0.5)
     assert reg["cloud.1.position.y"].base == pytest.approx(1.0)          # y down
     assert reg["shape.1.position.x"].base == 0.0 and reg["shape.1.position.y"].base == 0.0
-    poi._release(st, reg)                                             # off: back where it was
+    Plain().nudge(*poi._released(st, reg))                                             # off: back where it was
     assert reg["cloud.1.position.x"].base == 0.0 and reg["cloud.1.position.y"].base == 0.0
     st.target = "camera.1"                                            # no pose params: nothing
-    poi._write(st, reg)
+    poi._write(st, reg, Plain())
     assert all(p.base in (0.0, 1.0) for p in reg.values())
 
 
@@ -81,12 +82,12 @@ def test_the_totems_tilt_moves_its_target():
     reg = _reg("shape.1", "cloud.2")
     st = totem.TotemState(target="cloud.2", pan=True)
     motion = NS(roll=0.0, pitch=0.0)
-    totem._pan(st, motion, reg, 1.0)                                  # the reference
+    totem._pan(st, motion, reg, 1.0, hand=Plain())                                  # the reference
     motion.roll = 20.0
     for _ in range(60):
-        totem._pan(st, motion, reg, 1 / 60)
+        totem._pan(st, motion, reg, 1 / 60, hand=Plain())
     assert reg["cloud.2.position.x"].base > 0.0 and reg["shape.1.position.x"].base == 0.0
-    totem._give_back_pan(st, reg)
+    Plain().nudge(*totem._given_back(st, reg))
     assert reg["cloud.2.position.x"].base == pytest.approx(0.0, abs=1e-12)
 
 
@@ -184,5 +185,5 @@ def test_a_camera_is_no_movers_target():
     reg = _reg("shape.1")
     p = poi.PoiState(on=True, target="camera.1")
     p.ball = [0.5, -1.0, poi.HANDLE]
-    poi._write(p, reg)
+    poi._write(p, reg, Plain())
     assert all(q.base in (0.0, 1.0) for q in reg.values())

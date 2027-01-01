@@ -35,18 +35,23 @@ RUN = ("import sys; from hyperspace import midiports, midisource; midiports._cre
 
 # ---- the engine's end ----
 
+def _took(link):
+    """What `link` says, as (port, what, value)."""
+    return [s[:3] for s in link.take()]
+
+
 def test_a_link_is_one_source_through_its_programs_ends_and_starts():
     hub = sources.Hub()
     link = hub.link("midi:desk")
-    assert not link.open and link.take() == [] and not link.say("settings", b"{}")
+    assert not link.open and _took(link) == [] and not link.say("settings", b"{}")
     ports = (Port("settings", 3, 1, True), Port("cc:0:7", 0))
     hub.take([(b"a", Standing("midi:desk", True, ports))], [(b"a", [Heard(1, MOVED, (3.0,), 0)])], None)
     assert link is hub.link("midi:desk") and link.open and link.met == 1
-    assert link.take() == [("cc:0:7", MOVED, (3.0,))] and link.take() == []
+    assert _took(link) == [("cc:0:7", MOVED, (3.0,))] and _took(link) == []
     # another run of it, whose first run's end is heard late: it is there throughout
     hub.take([(b"b", Standing("midi:desk", True, ports)), (b"a", Standing("midi:desk", False, ports))],
              [(b"a", [Heard(1, MOVED, (9.0,), 0)]), (b"b", [Heard(1, MOVED, (4.0,), 0)])], None)
-    assert link.open and link.met == 2 and link.take() == [("cc:0:7", MOVED, (4.0,))]
+    assert link.open and link.met == 2 and _took(link) == [("cc:0:7", MOVED, (4.0,))]
     hub.take([(b"b", Standing("midi:desk", False, ports))], [], None)
     assert not link.open
     hub.take([(b"b", Standing("midi:desk", True, ports))], [], None)
@@ -61,7 +66,7 @@ def _asked(profile: str = "apc40", **ports) -> NS:
     ports = ports or {"inp": FakeIn(), "out": FakeOut()}
     link = LocalLink("midi:d", "d", **ports)
     link.say("settings", f'{{"open": true, "profile": "{profile}"}}'.encode())
-    link.take()
+    _took(link)
     return NS(link=link, desk=link.desk, **ports)
 
 
@@ -69,11 +74,11 @@ def test_nothing_is_read_or_sent_before_the_engine_asks_and_the_port_is_let_go_w
     inp, out = FakeIn(), FakeOut()
     link = LocalLink("midi:d", "d", inp=inp, out=out)
     inp.queue.append(note(94))
-    assert link.take() == [] and inp.queue and out.sent == []
+    assert _took(link) == [] and inp.queue and out.sent == []
     link.say("settings", b'{"open": true, "profile": "apc40"}')
-    assert [s.port for s in link.take()] == ["state", HELD] and out.sent[0].type == "sysex"
+    assert [s[0] for s in _took(link)] == ["state", HELD] and out.sent[0].type == "sysex"
     link.say("settings", b'{"open": false}')
-    said = link.take()
+    said = _took(link)
     assert (HELD, UP, ()) in said, "a press is let go: no release will be read"
     assert out.sent[-1].type == "sysex" and not link.desk.ports.on
 
@@ -81,12 +86,12 @@ def test_nothing_is_read_or_sent_before_the_engine_asks_and_the_port_is_let_go_w
 def test_every_control_is_the_kind_of_port_it_is():
     d = _asked()
     d.inp.queue += [cc(apc40.CC_MASTER, 90), cc(apc40.CC_CUE, 127), note(94, 64), note(94, 0)]
-    assert d.link.take() == [(f"cc:0:{apc40.CC_MASTER}", MOVED, (90.0,)), (f"cc:0:{apc40.CC_CUE}", 2, (-1,)),
+    assert _took(d.link) == [(f"cc:0:{apc40.CC_MASTER}", MOVED, (90.0,)), (f"cc:0:{apc40.CC_CUE}", 2, (-1,)),
                              (HELD, DOWN, (64 / 127,)), (HELD, UP, ())]
     # a device nothing is known of: every message of a CC arrives, two alike in a row too
     d = _asked("generic")
     d.inp.queue += [cc(5, 65), cc(5, 65), mido.Message("pitchwheel", pitch=8191)]
-    assert d.link.take() == [("cc:0:5", SAID, b"A"), ("cc:0:5", SAID, b"A"), ("pitch:0", MOVED, (16383.0,))]
+    assert _took(d.link) == [("cc:0:5", SAID, b"A"), ("cc:0:5", SAID, b"A"), ("pitch:0", MOVED, (16383.0,))]
 
 
 def test_a_power_cycle_is_met_with_the_mode_and_every_light_again():
@@ -268,7 +273,6 @@ def test_the_program_is_started_for_each_server_and_never_given_up():
     assert procs[-1].returncode == 0
 
 
-def test_its_ports_are_offered_but_our_own_and_the_kinds_are_the_catalogs():
-    assert midisource.offered(["Akai APC40", "Hyperspace Hands"]) == ["Akai APC40"]
+def test_its_kinds_are_the_catalogs():
     assert set(midisource.WIRES) == set(devices.MIDI_PROFILES) == set(midisource.IDLE_SETS)
     assert isinstance(_asked().desk, DeskSource)

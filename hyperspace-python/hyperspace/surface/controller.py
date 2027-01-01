@@ -111,6 +111,10 @@ class On:
     def __init__(self, hand: Hand, deck: Any):
         self.hand, self.deck = hand, deck
 
+    def to(self, deck: Any) -> On:
+        """The same hand on another deck."""
+        return On(self.hand, deck)
+
     def do(self, verb: str, pid: str, **args: Any) -> dict[str, Any] | None:
         return self.hand.do(verb, pid, self.deck, **args)
 
@@ -153,7 +157,8 @@ class Door:
         """`Learn.learn_pad_button`."""
         self._complete(source, how="button")
 
-    def land_lane(self, source: str, when: str | None = None, *, centred: bool = False, depth: float | None = None) -> None:
+    def land_lane(self, source: str, when: str | None = None, *, centred: bool = False, depth: float | None = None,
+                  fader: bool = False) -> None:
         """`Learn.learn_source`."""
-        more = {k: v for k, v in (("when", when), ("depth", depth)) if v is not None}
+        more = {k: v for k, v in (("when", when), ("depth", depth), ("fader", fader or None)) if v is not None}
         self._complete(source, how="lane", centred=centred, **more)

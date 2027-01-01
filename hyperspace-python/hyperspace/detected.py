@@ -52,6 +52,7 @@ ADAPTOR_ALONE = ("devices: an Xbox One Kinect's adaptor is plugged in, but no se
 SERIAL_KINDS = ("kinect2",)       # told apart by their USB serial (`kinectsource` reads it)
 ADAPTOR = "NuiSensor Adaptor"     # the name a found Xbox One Kinect adaptor is given
 LOOK_S = 1.0             # the buses are looked at this often
+OURS = "hyperspace"      # a virtual MIDI port of our own is listed as an input too: never a desk
 SINK_KEYS = ("port", "out", "in")     # where a sink's entry names its MIDI ports
 
 Scan = Callable[[], list[cat.Found]]
@@ -60,12 +61,13 @@ Scan = Callable[[], list[cat.Found]]
 # ---------------------------------------------------------------- the buses
 
 def midi_scan(hub: Any, sinks: Callable[[], Iterable[str]] = tuple) -> Scan:
-    """The MIDI controllers whose sources are there (`sources.Hub`), less a sink's
+    """The MIDI controllers whose sources are there (`sources.Hub`), less our own and a sink's
     (`sinks`: the port names a sink's entry gives)."""
     def scan() -> list[cat.Found]:
         theirs = [s.lower() for s in sinks() if s]
         return [cat.Found(cat.MIDI, link.unit, at=link.machine) for link in hub.units(cat.MIDI)
-                if link.machine or not any(s in link.unit.lower() for s in theirs)]
+                if OURS not in link.unit.lower()
+                and (link.machine or not any(s in link.unit.lower() for s in theirs))]
     return scan
 
 

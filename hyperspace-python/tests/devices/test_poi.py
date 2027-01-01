@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 from support.poi import circle, on, rig, run
+from support.presses import poi_step
 from support.totem import DT, FakePad, ShimRouter, real_reports
 
 from hyperspace import geometry, poi, totem
@@ -43,7 +44,7 @@ def carry(reg, state, pad, metres, seconds=1.0, axis=0, dt=DT):
             push = [0.0, 0.0, 0.0]
             push[axis] = sign * a_mps2 / poi.G_MPS2
             pad.frame(accel=(push[0], 1.0 + push[1], push[2]), dt=dt)
-            poi.step(state, pad, reg, dt)
+            poi_step(state, pad, reg, dt)
 
 
 def shove(reg, state, pad, seconds=2.0, axis=0, g=0.5, dt=DT):
@@ -56,7 +57,7 @@ def shove(reg, state, pad, seconds=2.0, axis=0, g=0.5, dt=DT):
         push = [0.0, 0.0, 0.0]
         push[axis] = g * (1.0 - math.cos(2.0 * math.pi * (i + 0.5) / n)) / 2.0
         pad.frame(accel=(push[0], 1.0 + push[1], push[2]), dt=dt)
-        poi.step(state, pad, reg, dt)
+        poi_step(state, pad, reg, dt)
         p = pan(reg)
         far = [max(far[0], sign * state.wrist[axis]), max(far[1], sign * state.ball[axis]),
                max(far[2], sign * p[axis]) if axis < 2 else far[2]]
@@ -124,7 +125,7 @@ def test_a_still_pad_hangs_the_shape_under_the_handle_and_it_does_not_creep():
     truth = pad.truth
     for _ in range(300):                                  # held still where it ended
         truth.frame(pad, (0.0, 0.0, 0.0), DT)
-        poi.step(state, pad, reg, DT)
+        poi_step(state, pad, reg, DT)
     assert math.dist(state.wrist, after) < 0.05
 
     # the owner's Joy-Con (L) over Bluetooth, as the app reads it: lying still, the weight hangs
@@ -144,7 +145,7 @@ def test_a_still_pad_hangs_the_shape_under_the_handle_and_it_does_not_creep():
         last = t
         pad.motion.step(amap.pick(cal.gyro_dps(f.gyro), amap.gyro),
                         amap.pick(cal.accel_g(f.accel), amap.accel), dt)
-        poi.step(state, pad, reg, dt)
+        poi_step(state, pad, reg, dt)
         ys.append(pan(reg))
     assert len(ys) > 20
     tail = ys[len(ys) // 2:]
@@ -171,10 +172,10 @@ def test_bad_or_stale_readings_push_nothing():
     pad = FakePad()
     on(reg, state, pad)
     pad.frame(accel=(0.5, 1.0, 0.0))
-    poi.step(state, pad, reg, DT)
+    poi_step(state, pad, reg, DT)
     v = list(state.wrist_v)
     for _ in range(60):                      # the same reading, frame after frame
-        poi.step(state, pad, reg, DT)
+        poi_step(state, pad, reg, DT)
     assert math.hypot(*state.wrist_v) <= math.hypot(*v) + 0.5 * poi.STALL_S * poi.G_WORLD
 
     # sensor samples with no gravity in them push nothing and settle nothing
@@ -199,7 +200,7 @@ def test_bad_or_stale_readings_push_nothing():
     state.wrist_v = [1.0, 0.0, 0.0]
     for _ in range(8):
         pad.frame(accel=(4.0, 1.0, 0.0), dt=DT)
-        poi.step(state, pad, reg, DT)
+        poi_step(state, pad, reg, DT)
     assert state.wrist_v[0] > 1.0
 
 
@@ -266,7 +267,7 @@ def test_the_hand_moves_the_handle_and_reset_puts_it_home():
     carry(reg, state, pad, -0.4)                                   # back a way: it follows
     assert state.wrist[0] == pytest.approx(there - 0.4 * poi.UNITS_PER_M, rel=0.1)
     pad.frame(hold=("S",))
-    poi.step(state, pad, reg, DT)
+    poi_step(state, pad, reg, DT)
     assert math.hypot(*state.wrist) < 1e-2
 
     # A puts the weight to hang still and the wrist home
@@ -276,14 +277,14 @@ def test_the_hand_moves_the_handle_and_reset_puts_it_home():
     circle(reg, state, pad, 2.0)
     assert reach(state) > 0.3 and math.hypot(*state.ball_v) > 0.1
     pad.frame(hold=("S",))
-    poi.step(state, pad, reg, DT)
+    poi_step(state, pad, reg, DT)
     assert math.hypot(*state.wrist) < 0.01                  # home (this frame's push after)
     tip = state.tip()                                        # hanging under the tip
     assert math.hypot(state.ball[0] - tip[0], state.ball[2] - tip[2]) < 0.02
     assert math.hypot(*state.ball_v) < 0.2
     pad.frame(hat=lanes.HAT_DOWN)                    # the D-pad's down too
     state.ball_v = [1.0, 0.0, 0.0]
-    poi.step(state, pad, reg, DT)
+    poi_step(state, pad, reg, DT)
     assert math.hypot(*state.ball_v) < 0.2
 
 
@@ -305,7 +306,7 @@ def test_the_shape_is_held_to_what_the_frame_shows_and_its_depth_within_an_octav
     zooms = []
     for _ in range(int(2.0 / DT)):                                 # toward the eye
         pad.frame(accel=(0.0, 1.0, 0.5), dt=DT)
-        poi.step(state, pad, reg, DT)
+        poi_step(state, pad, reg, DT)
         zooms.append(reg["shape.1.scale"].value)
     assert max(zooms) <= 2.0 ** (hz * poi.DEPTH_OCTAVES) + 1e-6
 
@@ -399,7 +400,7 @@ def test_a_violent_pad_stays_finite():
     for i in range(600):
         g = 2000.0 if (i // 7) % 2 else -2000.0
         pad.frame(gyro=(g, -g, g), accel=(3.0 * (i % 3 - 1), 1.0, -2.0))
-        poi.step(state, pad, reg, DT)
+        poi_step(state, pad, reg, DT)
         assert all(math.isfinite(v) for v in state.ball + state.ball_v)
         assert math.dist(state.ball, state.tip()) <= poi.MAX_STRETCH * state.length + 1e-6
     assert all(math.isfinite(v) for v in pan(reg))
@@ -455,7 +456,7 @@ def test_a_joycon_gives_no_position_and_an_edge_does():
         reg["poi.on"].set(True)
         for _ in range(60):
             pad.frame()
-            poi.step(state, pad, reg, DT)
+            poi_step(state, pad, reg, DT)
         assert (state.driving is not None) is reads
         assert (reg["shape.1.position.y"].value != 0.0) is reads
 

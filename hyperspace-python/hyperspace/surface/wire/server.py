@@ -1034,7 +1034,7 @@ class ControlDevice(Base):
     def learn(self, learn) -> bool:
         """An armed Learn a lane its clients feed may complete (`Lanes.learn`)."""
         if self.io is not None:
-            self.io.lanes.learn(learn)
+            self.io.lanes.learn(self.door(learn))
         return False
 
     def feed(self, sources) -> None:

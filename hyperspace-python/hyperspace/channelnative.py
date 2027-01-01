@@ -31,7 +31,7 @@ from typing import Any, NamedTuple
 
 import numpy as np
 
-ABI = 4         # hs_channel's own (native/hs_channel/src/ffi.rs), moved with any change to what crosses
+ABI = 5         # hs_channel's own (native/hs_channel/src/ffi.rs), moved with any change to what crosses
 BUILD_HINT = "run tools/build_channel.sh"
 _NAME = {"darwin": "libhs_channel.dylib", "win32": "hs_channel.dll"}.get(sys.platform, "libhs_channel.so")
 PATH = Path(__file__).resolve().parent.parent / "native" / "hs_channel" / "out" / _NAME
@@ -194,7 +194,7 @@ def _load(path: Path) -> tuple[C.CDLL | None, C.PyDLL | None, str]:
                            ("hs_port", [at, how, C.c_uint16, how, C.POINTER(C.c_uint32), C.c_char_p, n]),
                            ("hs_wanted", [at, C.c_uint16]), ("hs_picture", [at, C.c_uint16, at, n, C.c_uint64]),
                            ("hs_sound", [at, C.c_uint16, at, n, C.c_uint64]), ("hs_given_up", [at]),
-                           ("hc_shelf", [at, out]), ("hc_keys", [at, n]),
+                           ("hc_shelf", [at, out]), ("hc_keys", [at, n]), ("hc_now", []),
                            ("hc_afar", [at, how, C.c_char_p, n, at, n]), ("hs_pair", [C.c_char_p, n, at, n]), ("hc_release", [at, how]),
                            ("hc_read", [at, C.c_char_p, n, C.c_uint16, how, C.c_uint32, C.POINTER(_Read)]),
                            ("hs_send", [at, how, C.c_uint16, C.c_char_p, n]), ("hs_received", [at, out]),
@@ -237,6 +237,13 @@ def _line(card: Card) -> str:
 
 def _said(lib: C.CDLL, call: Callable[[C.Array, int], int]) -> str:
     return _words(lambda to, n: _done(lib, call(to, n)))
+
+
+def now() -> int:
+    """The time now on the clock of `Heard.at`, in microseconds."""
+    if QUICK is None:
+        raise RuntimeError(WHY_NOT)
+    return QUICK.hc_now()
 
 
 def keys() -> Keys:

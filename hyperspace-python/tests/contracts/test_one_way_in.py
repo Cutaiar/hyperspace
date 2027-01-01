@@ -43,7 +43,7 @@ PKG = ROOT / "hyperspace"
 
 # not the engine's process: the panel, its own libraries, the browser bridge, and the programs that
 # read hardware with what only they import
-ELSEWHERE = re.compile(r"(ui(_\w+)?|panelmain|imgui_gl|pinch|multitouch|hands/panel|\w+source|sourceprogram|hands/leapwire|pads/hid|usbbus|\w+wire)\.py"
+ELSEWHERE = re.compile(r"(ui(_\w+)?|panelmain|imgui_gl|pinch|multitouch|hands/panel|\w+source|sourceprogram|hands/leapwire|pads/hid|usbbus|linkfollow|\w+wire)\.py"
                        r"|(dkit|browser|fonts)/.*")
 REGISTRY = "params.py"          # what the writes are made of
 
@@ -183,7 +183,6 @@ LIBRARIES: dict[str, tuple[set[str], str]] = {
     "app.py": ({"glfw"}, "the output windows"),
     "bridge.py": ({"mido"}, "a MIDI bridge"),
     "glfwreads.py": ({"ctypes.CDLL"}, "the output windows"),
-    "linkfollow.py": ({"socket"}, "Link's tempo"),
     "media/camera.py": ({"AVFoundation", "av", "objc"}, "cameras"),
     "media/live.py": ({"import_module"}, "cameras, NDI and Syphon"),
     "media/ndi.py": ({"cyndilib"}, "NDI"),

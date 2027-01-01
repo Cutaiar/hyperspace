@@ -946,12 +946,12 @@ class PadDevice(Base):
         # (gamepad.dialed); asked only while the pad is there, once a frame
         claimed = getattr(router, "claimed", None)     # duck-typed: a shim may have none
         reg = self.reg if self.reg is not None else getattr(router, "reg", None)
-        skip = self._totem(io, reg)
+        hand = self.hand.on(self._deck_of(router, reg))
+        skip = self._totem(io, reg, hand)
         model = getattr(io, "model", None)
         quiet = self.quiet_stick(model, reg, router)
         if quiet:
             skip = {**skip, "quiet": quiet}
-        hand = self.hand.on(self._deck_of(router, reg))
         skip = {**skip, "hand": hand}
         if q:
             router.pad(io, buttons=not self._taken, role=q, **skip)
@@ -959,7 +959,7 @@ class PadDevice(Base):
             router.pad(io, buttons=not self._taken, **skip)
         state = totem.state_of(reg)
         if totem.drives(state, self.role):
-            totem.keep_turn(state, reg)
+            totem.keep_turn(state, reg, hand)
         if io.on:
             axis = f"axis@{q}" if q else "axis"
             routed = (claimed(axis) or ()) if claimed is not None else ()
@@ -1009,7 +1009,7 @@ class PadDevice(Base):
         if io is not None:
             self._feed_extras(sources, io, self.qualifier)
 
-    def _totem(self, io, reg) -> dict:
+    def _totem(self, io, reg, hand) -> dict:
         """The totem and the poi experiments (totem.py, poi.py):
         while `totem.on` the first pad with motion sensors turns the shape,
         while `poi.on` it swings the shape as a poi's weight; the buttons
@@ -1025,11 +1025,11 @@ class PadDevice(Base):
         dt = self.__dict__.get("_dt", 0.0)
         skip: frozenset = frozenset()
         if swing is not None and swing.on:
-            poi.step(swing, io, reg, dt, self.role)
+            poi.step(swing, io, reg, dt, self.role, hand=hand)
             if poi.drives(swing, self.role):
                 skip |= poi.SKIP
         if state is not None and state.on:
-            totem.step(state, io, reg, dt, self.role)
+            totem.step(state, io, reg, dt, self.role, hand=hand)
             if totem.drives(state, self.role):
                 skip |= totem.skip_of(io)
         return {"skip": skip} if skip else {}
@@ -1242,7 +1242,7 @@ class BridgeDevice(Base):
 
     def open(self) -> None:
         from . import bridge
-        self.io = bridge.Bridge(self.reg, self.entry)
+        self.io = bridge.Bridge(self.reg, self.entry, hub=self.ctx.sources)
 
     @property
     def status(self) -> str:

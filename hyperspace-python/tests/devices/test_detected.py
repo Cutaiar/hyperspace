@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import pytest
 
-from hyperspace import detected, devices, devicesettings, kinectspec, midisource, sources
+from hyperspace import detected, devices, devicesettings, kinectspec, sources
 from hyperspace import devicecatalog as cat
 from hyperspace.channelnative import Standing
 from hyperspace.detected import Detector, DeviceSet
@@ -76,7 +76,7 @@ def test_a_bus_that_cannot_be_looked_at_is_said_once_and_the_rest_are_listed():
 
 def test_midi_lists_the_sources_that_are_there_and_no_port_of_our_own_nor_a_sinks():
     hub = sources.Hub()
-    names = midisource.offered(["Akai APC40", "Hyperspace Hands", "IAC Bridge Out", "Gone"])
+    names = ["Akai APC40", "Hyperspace Hands", "IAC Bridge Out", "Gone"]
     said = [(n.encode(), Standing(f"midi:{n}", n != "Gone", ())) for n in names]
     hub.take([*said, (b"p", Standing("pads:Edge", True, ()))], [], None)
     scan = detected.midi_scan(hub, lambda: ["iac bridge"])

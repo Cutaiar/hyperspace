@@ -56,6 +56,7 @@ from hyperspace import gamepad, poi
 from hyperspace.pads import gesture, hid, models, nintendo
 from hyperspace.pads import tape as padtape
 from hyperspace.params import build_patch
+from hyperspace.surface.controller import Bare, Hand
 from hyperspace.view import ViewState, shape_of
 
 FRAME_S = 1 / 60          # the longest a replay goes between frames
@@ -96,6 +97,7 @@ class Rig:
         poi.register(self.reg, self.state, dials)
         self.reg["poi.on"].set(True)
         self.pad = ProbePad()
+        self.hand = Hand("pad", bare=Bare(self.reg)).on(None)
 
     @property
     def motion(self) -> gesture.Motion:
@@ -105,7 +107,7 @@ class Rig:
         """One frame as the app makes it: `Pad.poll` on `reader`, `poi.step`."""
         self.pad.reader = reader
         self.pad.poll(dt)
-        poi.step(self.state, self.pad, self.reg, dt, "probe")
+        poi.step(self.state, self.pad, self.reg, dt, "probe", hand=self.hand)
 
     def numbers(self) -> dict:
         st, m = self.state, self.motion

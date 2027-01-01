@@ -270,13 +270,10 @@ def test_the_clock_is_read_once_a_frame(rig, monkeypatch):
     assert got is not None and got["taps"] == 1 and len(asked) == 2
 
 
-def test_a_panel_of_its_own_reads_the_clock_it_holds_and_links_it(rig, monkeypatch):
+def test_a_panel_of_its_own_reads_the_clock_it_holds_and_links_it(rig):
     from types import SimpleNamespace
 
-    from hyperspace import idle_lights, linkfollow
-    real = linkfollow.Follower
-    monkeypatch.setattr(linkfollow, "Follower", lambda *_a, **_k: real(sockets=(None, None)))
-    monkeypatch.setattr(idle_lights, "AppWatch", lambda names: None)
+    from hyperspace import linkheard
     assert local_client(SimpleNamespace(reg=rig.reg)).tempo() is None
     clock = rig.clock
     panel = SimpleNamespace(reg=rig.reg, clock=clock)
@@ -285,8 +282,8 @@ def test_a_panel_of_its_own_reads_the_clock_it_holds_and_links_it(rig, monkeypat
     assert got is not None and got["bpm"] == clock.bpm
     c.send(Command("link", args={"on": True}))
     ui_client.frame(panel)
-    assert isinstance(clock.link, real)
-    linkfollow.disconnect(clock)
+    assert isinstance(clock.link, linkheard.Session)
+    linkheard.disconnect(clock)
 
 
 def test_the_sequencer_is_read_once_a_frame(rig, monkeypatch):
