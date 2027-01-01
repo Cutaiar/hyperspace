@@ -19,10 +19,10 @@ gets there from whatever the hardware speaks, one piece per job:
                pinch, twist and tap; tilt, spin, shake and energy.
   lanes.py     the pad vocabulary's lanes (the axes, the dial's) and what
                a person calls each control a source names (`control_name`).
-  hid.py       the hidapi road: one reader thread per Sony pad (USB or
-               Bluetooth), the hub that lends them to pad entries by
-               `matches`, and the tape (a recorded session read back as
-               if it were the pad).
+  hid.py       the hidapi road: one reader thread per Sony pad or
+               Joy-Con (USB or Bluetooth), used by the pads' program alone
+  tape.py      a recorded session, read back as if it were the pad
+  frames.py    a pad as both ends of the channel write it
 
 `models`, `sony` and `gesture` are leaves: they import nothing from the
 package and nothing outside the standard library, so the codec and the

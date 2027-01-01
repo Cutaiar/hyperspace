@@ -63,8 +63,8 @@ def _names_osc(tree) -> list[str]:
 
 @pytest.mark.slow
 def test_only_osc_py_and_the_kind_table_name_the_osc_device():
-    """The OSC device is named by `osc.py`
-    and the registry's kind table (`devices.kinds`) — and by the hot
+    """The OSC device is named by `osc.py`, the program that reads it
+    and the engine's end of that, and the registry's kind table (`devices.kinds`) — and by the hot
     reloader's watch list, which lists every module — and, as the meta
     controller's own output, by the state that holds its entries (`metastore`'s
     keys, `MetaState`) and the store that lists them for the registry
@@ -73,8 +73,9 @@ def test_only_osc_py_and_the_kind_table_name_the_osc_device():
     naming = {str(p.relative_to(PKG)): _names_osc(ast.parse(p.read_text()))
               for p in PKG.rglob("*.py")}
     naming = {k: v for k, v in naming.items() if v}
-    assert sorted(naming) == ["detected.py", "devices.py", "hotreload.py", "library.py",
-                              "metastore.py", "osc.py"]
+    assert naming.keys() - {"oscsource.py", "oscin.py"} == {
+        "computers.py", "detected.py", "devices.py", "hotreload.py", "library.py", "metastore.py", "osc.py"}
+    assert set(naming["computers.py"]) == {"Computers"}          # no unit of another computer's
     assert set(naming["devices.py"]) == {"kinds"}
     assert set(naming["hotreload.py"]) == {""}                   # MODULES
     assert set(naming["detected.py"]) == {""}                    # META_KINDS
