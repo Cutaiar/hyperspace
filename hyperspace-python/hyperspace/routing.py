@@ -785,7 +785,7 @@ class Binding(writes.Observed):
         return who
 
 
-# a row is edited in place (the ROUTING page, Learn): an edit of what undo compares marks
+# a row is edited in place (the panel, Learn): an edit of what undo compares marks
 writes.watch(Binding, *undo_steps.ROW_FIELDS)
 
 
@@ -2392,10 +2392,10 @@ class Bindings:
         self.__dict__["_meta_table"] = meta_table
         meta_table.follow(self)
         # what the referee refused from the last loadable patch or file, (row, why),
-        # for the ROUTING page to show until the next edit
+        # for the status line to show until the next edit
         self.dropped: list[tuple[Binding, str]] = []
         # what the last load did to the table (`load`: a factory row added),
-        # shown on the ROUTING page next to `dropped` until the next edit
+        # shown on the status line next to `dropped` until the next edit
         self.notes: list[str] = []
         # the macros' subscribers, {"macro.N": Macro}
         self.macros: dict[str, Macro] = {}
@@ -2403,7 +2403,7 @@ class Bindings:
         # a desk replacement redraws every ring and LED and clears the
         # faders' catch: the MIDI adapter watches this
         self.desk_serial = 0
-        # an edit of a desk row in place (the ROUTING page): a redraw only,
+        # an edit of a desk row in place (the panel): a redraw only,
         # never the faders' catch cleared — no base moved
         self.redraw_serial = 0
         # any row edited in place (`enable`, `move_route`, `replace_owner`'s
@@ -3385,7 +3385,7 @@ class Bindings:
         """Input `k` of modifier `mid` reads `source` ("" / None: none):
         the modifier replaced whole (`set_modifiers`, every modifier's
         params at their bases in `reg`). The callers push the undo step
-        (ROUTING's input combo, the GRAPH page's cable). Returns its notes."""
+        (a modifier's input combo, a cable). Returns its notes."""
         docs = self.modifiers_doc(reg)
         for d in docs:
             if d["id"] == mid:
@@ -4261,7 +4261,7 @@ class Router:
         """The table's modulation patch as `modulate` runs it: `build_modgraph`,
         with every loop that passes through no delay modifier broken at its
         last cable in table order — that cable's edges disabled and a note
-        in `modgraph_notes` (ROUTING's head shows it), the row itself left in
+        in `modgraph_notes` (the status line shows it), the row itself left in
         the table and the file as it is. Cached: rebuilt when `_modgraph_key`
         moves (the table, the banks' ids, the registry's params), with the
         evaluation plan `modulate` walks."""

@@ -151,7 +151,7 @@ TABLE_GROUPS = ("mod",)
 PASSES = 3            # restore passes: a setter with side effects needs a second
 
 # the row fields the fingerprint reads — every one a file would hold; the
-# ROUTING page edits rows in place, so there is no serial to read instead
+# The panel edits rows in place, so there is no serial to read instead
 ROW_FIELDS = ("source", "target", "op", "value", "enabled", "scale", "when", "rest",
               "layer", "pickup", "feedback", "on", "off", "ring")
 LEFT = "the analyzer's bands have changed: their strips were left"

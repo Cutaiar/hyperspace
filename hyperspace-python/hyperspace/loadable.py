@@ -77,7 +77,7 @@ replaces rows, never an offset. In order:
    persisted) is set to the file's when it has one, else left spinning;
 3. replace every performer row with ``routes`` (`Bindings.set_routes`;
    the referee is first-wins, the rest in ``table.dropped`` for the
-   ROUTING page);
+   panel);
 4. replace the desk's patch layer with ``desk`` (`Bindings.set_desk`: a
    row on an invariant control or a meta param is dropped and its note joins step 1's;
    the desk drops to the patch layer, and the MIDI adapter redraws
@@ -102,7 +102,7 @@ A save (`document`) writes the performance snapshot, every performer row
 (disabled ones too), the table's patch-layer rows (`Bindings.desk`, a
 row's ``layer`` left out: every desk row is the loadable patch's), the table's
 macros (`Bindings.macros_doc`), the bus cuts and the node mode. The dirty dot (`signature`) covers all of it, so a Learn,
-an Unbind or a ROUTING-page edit, which change the table and write no
+an Unbind or an edit on the panel, which change the table and write no
 file, shows as the loaded patch edited; only a save (⇧F, a pad, the
 strip's save / as) writes it.
 

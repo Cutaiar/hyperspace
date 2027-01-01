@@ -124,7 +124,7 @@ def control_name(source: str) -> str | None:
 # ---------------------------------------------------------------- the layout
 # Every control the protocol names, where it
 # sits on the device, and a short glyph the panel prints wherever a
-# control is named (the ROUTING rows, Learn, the on-screen desk,
+# control is named (the route rows, Learn, the on-screen desk,
 # ui_desk.py). Akai's names ("track knob 3") stay for the tooltips.
 #
 #   K1–K8   track knobs (top right, two rows of four)

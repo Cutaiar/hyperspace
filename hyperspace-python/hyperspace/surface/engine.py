@@ -510,7 +510,7 @@ class Surface:
         return rows.rows(self, by, ids)
 
     def routing(self, by: Client) -> dict[str, Any]:
-        """`by`'s deck's routes, macros, modifiers and sinks as the ROUTING
+        """`by`'s deck's routes, macros, modifiers and sinks as the panel
         page draws them, read now (`rows.routing`)."""
         return rows.routing(self, by)
 
@@ -875,7 +875,7 @@ class Surface:
         return desks.offer(self, self.deck_of(by))
 
     def desk_lines(self, by: Client) -> dict[str, Any] | None | Refusal:
-        """`by`'s deck's MIDI rows as ROUTING lists them, a line each, with the
+        """`by`'s deck's MIDI rows as the panel lists them, a line each, with the
         picked control's marked (`desks.lines`); None: the deck has no table.
         The ``panel`` role's alone."""
         if by.role != PANEL:

@@ -150,8 +150,8 @@ def _macro(tmp_path, monkeypatch):
         monkeypatch.setattr(ui_fields, "readout",
                             lambda words, value: (shown_as.append(value), real(words, value))[1])
         # the macro's panel, where its knob is
-        monkeypatch.setattr(ui_routing, "page", lambda p, dt: ui_macro.draw(p, "macro.2"))
-        frame(panel, "routing")
+        monkeypatch.setattr(type(panel), "_page_system", lambda p, dt: ui_macro.draw(p, "macro.2"))
+        frame(panel, "system")
         assert panel.ghosts == 0 and "100 %" in shown_as and "→ 60 %" not in shown_as
         router.modulate()
         reg.apply()
@@ -188,16 +188,15 @@ def _live_route_row(tmp_path, monkeypatch):
         assert bright.modulated
         key = graphmodel.row_key(router.table.routes()[-1])
         route = heard(ui_client.of(panel), lambda: ui_routing._route_of(panel, key))
-        assert ui_routing._reading_of(route) == pytest.approx(0.5)
-        frame(panel, "routing")
-        assert panel.ghosts == 0                    # ROUTING draws no route row
+        assert route["reading"] == pytest.approx(0.5)
         # the row, as GRAPH's side pane draws it, its reads in
         settled(panel, lambda: (ui_client.frame(panel), rows(panel)))
         assert panel.ghosts == 1                    # the live bar's red hairline
         feed(router, None)                          # the analyzer's lanes let go
         reg.apply()
         ui_client.of(panel).frame()
-        assert ui_routing._reading_of(ui_routing._route_of(panel, graphmodel.row_key(router.table.routes()[-1]))) is None
+        key = graphmodel.row_key(router.table.routes()[-1])
+        assert ui_routing._route_of(panel, key)["reading"] is None
         rows(panel)
         assert panel.ghosts == 0
 

@@ -10,7 +10,7 @@ listed device, its ports its `Device.sources` in their port groups) and
 the render graph the renderer last built (`graph.Graph`: its nodes, their
 typed ports and the edges between them), and returns a `View`. The page
 rebuilds it whenever any of those changes (`key`), and `refresh` moves
-only the readings each frame. One table, two views: the ROUTING page and
+only the readings each frame. One table, two views: a side pane's rows and
 this one read the same rows, so an edit on either is on both next frame.
 
 **Nodes** (`VNode.kind`, the design's §3):
@@ -2112,7 +2112,7 @@ def refresh(view: View, reg: Registry, router: Router | None,
     and each cable's reading, each param port's effective value, and which
     cables are dormant (`off`, or a source not live), and each route's
     effective depth and words (a macro's depth subscriber turning, a
-    depth dragged on ROUTING: `key` leaves the values out, so neither
+    depth dragged on a route's row: `key` leaves the values out, so neither
     rebuilds the view). Cheap: no structure changes. A node `collapsed`
     says true for reads only what its lines show — its
     patched ports, its outputs and a macro's knob — not every port."""
@@ -3257,10 +3257,10 @@ def patch_words(doc: Mapping, names: Callable[[str], str | None] | None = None) 
 # `replace_owner`, `move_route`, `remove`, `bind`, the macros' subscribers,
 # `add_modifier` / `set_modifiers` / `remove_modifier`), so undo (which
 # watches the table), the loadable patch's dirt, the referee and the meta controller /
-# loadable patch split are what they are for ROUTING. Each request returns what the
+# loadable patch split are what they are for a row. Each request returns what the
 # table call returned, a `Refusal` (the words the page shows, nothing
 # changed) or an `Ask` (the target has a performer: the page puts up the
-# same Replace / Keep prompt ROUTING does, `ui_routing.ask`, and *Replace*
+# same Replace / Keep prompt a row does, `ui_routing.ask`, and *Replace*
 # runs `commit`) or a `learn.PairAsk` (a pair whose poles have rows:
 # `ui_routing.ask_pair`).
 #
@@ -3290,12 +3290,12 @@ ALREADY = "already patched"
 SELF_LOOP = "a modifier cannot read itself (a loop)"
 MACRO_NO_LANE = "a macro is no lane: it cannot feed a modifier"
 NO_LANE = "{what} is no lane: it cannot feed a modifier"
-KEY_ROWS = "keys are the meta controller's rows: map them on ROUTING"
+KEY_ROWS = "keys are the meta controller's rows: map them in machine.json, meta.desk"
 MOD_ONLY_ROUTE = "a modifier goes onto a route or a modifier's input"
 ROUTE_END = "a route's end moves to another param's mod"
-META_ROW = "{what} is the meta controller's: edit it on ROUTING"
+META_ROW = "{what} is the meta controller's: edit it in machine.json, meta.desk"
 SHIFT_NODE = ("{addr} on the SHIFT node is the meta controller's: "
-              "map it on ROUTING")
+              "map it in machine.json, meta.desk")
 NO_SUCH_MOD = "no modifier {kind}"
 # the banks' nodes and the sequencer's bindings
 LANE_ENV_KEPT = "{label} is a sequencer lane's envelope: it stays (an extra one can go)"
@@ -3926,7 +3926,7 @@ class Edit:
         row of the loaded patch → `remove`; a macro subscriber → out of
         its macro; a modifier's input → unset. The meta controller's rows (keys,
         the pad, an invariant or global-layer desk row) are `meta.desk`'s
-        and are refused: ROUTING edits them."""
+        and are refused: `meta.desk` is where they are edited."""
         table = self.table
         if cable.kind == "route":
             return table.remove(cable.ref)
@@ -7366,7 +7366,7 @@ def bank_reading(router: Router | None, reg: Registry, scheme: str,
 
 
 def macro_reading(table: Bindings | None, reg: Registry, pid: str | None = None) -> list[dict[str, Any]]:
-    """The meta controller's macros: each its ``id``, its ``label`` (ROUTING's
+    """The meta controller's macros: each its ``id``, its ``label`` (its panel's
     and the canvas's: its own, else "macro 3"), whether it does nothing yet
     (``empty``: no label, no subscriber) and whether it base-subscribes
     param `pid` (``on``)."""

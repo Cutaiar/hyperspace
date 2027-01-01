@@ -1,112 +1,37 @@
-"""The ROUTING page — one page over the loaded patch.
+"""The routes, the listening tags and the questions they raise, as the canvas
+and the side panes draw them.
 
-Top to bottom: the **head** (the loaded patch's name, its dirty dot,
-save / as over it by the library's ``save`` and ``save_as`` — a factory one
-gets a user shadow, `Library.overwrite` — and the desk's layer, PRESET or GLOBAL, SHIFT's latch; then what the
-last learn did, a refusal in the warning colour, and the notes of the
-last load: the desk rows it dropped for sitting on an invariant control,
-the routes the referee refused); then a pointer line, "routes and
-modifiers: the GRAPH page" (the routes and the MODIFIERS strip are drawn
-there: a route's row below is drawn by GRAPH's side pane, a modifier's
-block by `modifier_block`; their functions live here), the filter beside it; then,
-in one scrolling child, the **desk** (the patch layer: one line per row — the
-control in Akai's words, its target, its op, × — and one dimmed line per
-patch-layer control the loadable patch leaves dark) and the **meta controller**
-(the invariant and global-layer MIDI rows, read-only: meta.desk's,
-never learned or edited here).
+A **route's row** (`_route_row`: a cable selected on the canvas) is the op
+chip, the feel chip, the target, the depth, the rest (push only), the scale,
+the gate and a live bar: the source's reading, white, with a red hairline at
+the target's effective norm. Depth is signed, ±1 in norm units for `push` and
+a fraction of the throw for `position`; `rest` is the source reading that
+pushes nothing, the source's own until the row is given one. The scale is a
+shared meta param or none, and a macro scaling the route shows as a chip. The
+feel chip (motion.py) cycles auto → follow → spring → still, follow and spring
+adding their knobs and a live plot (`ui_feel`).
 
-Every edit here changes the live table — the routes, the desk, the
-macros — and so the loaded patch's dirty dot (`LoadedPatch.signature`);
-**no file is written**. Only a save (this head's, the PRESETS page's
-strip, ⇧F) writes the loadable patch. New desk rows come from Learn (right-click
-a control, then move a knob or button — midi.py's `_learned`).
+Under a node's panel: **listening** (`listens_block`) for the tags on its
+params, and on an audio device's node the **named inputs** (`inputs_block`).
+What the loaded patch dropped or keeps off stands on the status line
+(`load_notes`), as does a refused edit.
 
-The routes. Rows are the router's `push` / `position` routes from
-an analyzer's `lane@<id>:i` (and `ext:i` / `hand:<name>` when the bridge / hands feed
-them), two lines each:
+One performer per target: the table's referee (`routing.Owned`) refuses a row
+on a target another enabled row performs, and the refusal is a question, the
+Replace / Keep modal the panel draws before anything else (`modal`, first
+thing in `Panel.draw`), with the panel hidden too. Every edit here is a table
+verb the panel's client queues for the next scene-setter slot (`edit`,
+`drag`), one undo step each; one that lands on a taken target, or beside a
+pair's mapping, is a question the engine asks (`surface.questions`), drawn and
+answered here (`asked_question`, `answer_route`). A hand learn the MIDI had to
+hold is the same question, read off the Learn by the engine. No edit writes a
+file; a save does.
 
-  [on] source        target ▾        feel   op ▾        ×
-       depth ──────── rest  × scale ▾   ▮▮▮▯▯│ live
-       atk ───── rel ─────          (a feel of the row's own only)
-
-The feel chip (motion.py) cycles auto → follow → spring → still: auto is
-the source's own feel (the pad's, for a stick), still is none at all, and
-follow / spring are the row's own, with their knobs on a third line —
-attack and release about rest, or a spring's loadable patch, perceptual duration
-and bounce — and on a fourth, the row's width, its shape and the feel
-working live beside it: the reading and what the feel makes of it
-(ui_feel).
-
-The target is a searchable combo over every modulatable param, grouped
-by registry group; depth is signed — ±1 in norm units for `push` (1 puts
-a lane at the asymptote on the param's end stop), a fraction of the
-throw for `position`; `rest` (push rows only) is the source reading that
-pushes nothing — normally the source's own, what its adapter publishes
-in `Router.rests`, shown dimmed; dragging it makes the row's own number,
-"auto" gives it back; scale names the meta controller's attenuator — a **shared meta**
-param (an analyzer's drive, `band.<id>.gain`) — or none, never a performance
-param: a macro scales a route as its depth
-subscriber, shown read-only as a "× macro.N" chip. No
-route lands on a meta param (`route_target`: tuning
-happens before the show), so the combo does not offer one and the param's
-menu says why. The live bar is the
-source's normalized reading (white) with a red hairline at the target's
-effective norm, so a route can be read working; on a client's lane no
-client feeds now (the routing read's ``stale``: it stopped sending, or
-went) the fill is dim and "stale" follows it, the value held. Edits land on the table
-at once (the router reads it every frame) — nothing here is copied.
-
-One performer per target: the table's referee (`routing.Owned`) refuses
-a row on a target another enabled row performs, and the refusal is a
-question — the Replace / Keep prompt, an imgui modal the panel draws
-before anything else, on every page and with the panel hidden (`modal`,
-first thing in `Panel.draw`): "Brightness is already performed by R
-height positions — Replace / Keep". Every edit here is a table verb the
-panel's client queues for the next scene-setter slot (`edit`, `drag`:
-``route``, ``enable``, ``move``, ``tune``, ``gate``, ``unmap``), one undo
-step each, its reply heard at the panel's frame after it lands, and one that
-lands on a taken target, or beside a pair's mapping, is a question the
-engine asks (`surface.questions`), drawn and answered here
-(`asked_question`, `answer_route`); *Replace* lands through
-`Bindings.replace_owner`, which removes whoever owns the target *when the
-answer comes*. A cable on GRAPH asks the same way (its cable verbs), and a
-hand learn the MIDI (`learn.Learn`) had to hold is the same question, read
-off the Learn by the engine. `answer` settles the Replace / Keep up
-(`prompt`); *Replace* changes the loaded patch's routes and writes no file. The owner is named the way its
-adapter names it (`Router.describe`). Rows a loadable patch had to drop for the same
-reason (`table.dropped`) are listed under the header until the next edit.
-
-The filter: one text field flush right on the pointer line. While it
-holds text, only the lines that match are drawn — in every section (and
-a line a widget is in use on, until it is let go: `_shown`) — and the
-pointer to GRAPH gives way to "3 of 41 rows" in red, a × beside the
-field clearing it. Lower-case; every typed word must be somewhere in what
-the line says (`matches`): a desk, dark or meta controller line's glyph, Akai's name,
-source and (mapped) target and label; a macro's id, label and
-subscribers — a macro that matches is drawn whole. The text is UI state
-(`_state(panel)["find"]`): not a param, not saved, not in a loadable patch, not
-an undo step, gone at restart; a loadable patch load leaves it. A hidden line
-keeps its place in the unfiltered list as its imgui id, so a × removes
-the row it is on. Section titles are always drawn.
-
-The loadable patch holds the routes, and the ones that shipped are
-loadable patches on the PRESETS strip.
-
-The routes, macros, modifiers and sinks are drawn from the routing read
-(`table_read`: `PanelClient.routing`, `Surface.routing`), once a frame:
-each route's cells, its source's reading and its feel's, the sources and
-gates offered, the macros and modifiers as the table holds them, the
-head's notes. The desk and meta controller sections are drawn from the desk
-lines (`desk_lines`: `PanelClient.desk_lines`, `Surface.desk_lines`), the
-head from the library's reads and the Learn's, and every param combo from
-the params read by rule (`offered`: `PanelClient.params`, `Surface.params`).
-
-A deck with no router (the routing read's ``router``) draws "no router
-attached" and nothing else. Right-click
-on any widget elsewhere offers "Route a lane here…" (`ctx_item`): a
-`lane@<id>:<selected band>` of the analyzer the desk controls → that param `push`
-route at `learn.LANE_DEPTH`
-(the calm depth a band lane lands at everywhere), and the page opens on it.
+What is drawn comes from the routing read (`table_read`:
+`PanelClient.routing`), once a frame, and every param combo from the params
+read by rule (`offered`: `PanelClient.params`). A right-click on a param
+offers "Route a lane here…" (`ctx_item`): the selected band's lane into it as
+a `push` route at `learn.LANE_DEPTH`, its cable selected.
 """
 
 from __future__ import annotations
@@ -128,13 +53,11 @@ from .learnspec import (
 )
 from .libraryspec import LOADABLE
 from .motion import Motion
-from .routespec import MODIFIER_KINDS as MOD_KINDS
 from .routespec import TURN_OP
 from .surface import Command, picks
 from .surface.picks import undriven
 from .surface.questions import wire_sides
 
-NAMING = "routing.preset"  # the head's save as name field (ui_loadable._name_field)
 DEPTH_MOD = 1.0           # ±, the depth slider's throw
 # the op chip cycles push ↔ position, or position ↔ turn from a whole-circle
 # lane (`next_op`); what each one's depth means
@@ -151,13 +74,8 @@ STALE = "stale"          # after the live bar: the client feeding this lane stop
 STALE_TIP = "The client feeding this lane has stopped sending or gone: the lane holds its last value"
 AUTO = "auto"            # the chip that gives a push row its source's rest back
 GATE_W = 62.0            # the pinch-gate combo on line 2
-CONTROL_W = 56.0         # the desk and meta controller lines' control column: a glyph
 PROMPT = "replace##routing"   # the Replace / Keep modal's popup id
 PROMPT_W = 360.0
-FIND_W = 120.0           # the filter field on the pointer line
-POINTER = "routes and modifiers: on the canvas"
-POINTER_TIP = ("The routes and the modifiers are edited on the canvas now — drag a "
-               "cable, select it for its row in the selection section")
 # the feel chip (motion.py) cycles auto → follow → spring → still → auto:
 # auto is the source's own feel (Router.feel_of), still turns even that off
 FEEL_CYCLE = (None, "follow", "spring", "off")
@@ -166,7 +84,6 @@ FEEL_W = 112.0           # each of the feel line's two knobs, at most
 SPRING_W = 96.0          # a spring's loadable patch combo before them, at most
 FEEL_PLOT_H = 44.0       # the feel's live plot, the line under them, the row's width
 SMOOTH_PLOT_H = 56.0     # a smooth modifier's, under its params in GRAPH's side pane
-NO_MATCH = "no row matches"
 LABEL_LINGER = 1.0       # s without a keystroke that ends a macro label's typing, one step
 
 
@@ -188,7 +105,7 @@ NO_LINES = {"layer": "preset", "picked": None, "away": "", "desk": [], "dark": [
 
 
 def table_read(panel) -> dict:
-    """The deck's routes, macros, modifiers and sinks as this page draws
+    """The deck's routes, macros, modifiers and sinks as the panel draws
     them (`PanelClient.routing`, `Surface.routing`), read once a frame;
     empty with no client, or when the read was refused."""
     c = ui_client.of(panel)
@@ -237,50 +154,9 @@ def offered(panel, rule: str, **args) -> list[dict]:
 def _state(panel) -> dict:
     st = getattr(panel, "_routing_state", None)
     if st is None:
-        st = panel._routing_state = {"error": "", "filter": "", "prompt": None}
-    # the page's filter; "filter" is the param combo's find
-    # field. setdefault: a state dict from before a hot reload has no key
-    st.setdefault("find", "")
-    # a line in use is not filtered away under the hand (`_shown`): the
-    # lines drawn last frame, this frame's, and whether a widget is in use
-    st.setdefault("kept", set())
-    st.setdefault("drawn", set())
-    st.setdefault("hold", False)
+        st = panel._routing_state = {"filter": "", "prompt": None}    # "filter": the param combo's find
     return st
 
-
-# ---- the filter: which lines the page draws ----
-
-def matches(panel, text: str, *hay: str) -> bool:
-    """Does a line that says `hay` pass the filter `text`? Lower-case;
-    `text` is split on spaces and every word must be a substring of some
-    string in `hay`. An empty filter passes everything. Pure: nothing is
-    read from `panel` (what a line says is its caller's —
-    `control_hay`, `macro_hay`, `mod_hay`, `sink_hay`)."""
-    words = text.lower().split()
-    if not words:
-        return True
-    said = "\n".join(h for h in hay if h).lower()
-    return all(w in said for w in words)
-
-
-def _shown(panel, key, hay, *args) -> bool:
-    """Is this line drawn? Every line while the filter is empty (nothing is
-    asked of the line then: `hay(panel, *args)` is not called);
-    else a line that `matches` — and a line that was drawn last frame, for
-    as long as a widget is in use or a popup is open (`st["hold"]`, set
-    where the field is drawn), so a row being edited does not vanish under
-    the hand the moment the edit stops it matching (a macro's label
-    retyped, a target picked, a depth dragged). `key` names the line
-    across frames."""
-    st = _state(panel)
-    if not st["find"].strip():
-        return True
-    hit = (matches(panel, st["find"], *hay(panel, *args))
-           or (st["hold"] and key in st["kept"]))
-    if hit:
-        st["drawn"].add(key)
-    return hit
 
 
 def _label(panel, pid: str | None) -> str:
@@ -290,105 +166,11 @@ def _label(panel, pid: str | None) -> str:
     return str(got.get("label") or "") if got else ""
 
 
-# ---- the picked desk control: its line is framed, and scrolled to ----
-
-def goto(panel, source: str) -> None:
-    """Scroll the rows' child to the line of the control `source` names
-    and mark it. Clears the filter, so the line is never hidden.
-
-    It does not change the page: with ROUTING open the
-    rows scroll on this frame's draw; if not, when ROUTING is next opened
-    while that control is still picked (`Learn.control`). The line is the
-    control's row on the layer that is up — a patch row in the desk
-    section, its "unmapped — dark" line for a dark loadable patch control, an
-    invariant or global row in the meta controller section. A control dark on the
-    global layer has no line: nothing scrolls."""
-    st = _state(panel)
-    st["goto"] = source
-    st["find"] = ""
-    st["unfind"] = True         # …over the field's own edit buffer too (`_find_field`)
-
-
-def _pick_row(panel) -> str | None:
-    """The picked desk control (`Learn.control`, as the desk lines say it),
-    or None; a `goto` for a control no longer picked is dropped."""
-    st = _state(panel)
-    source = desk_lines(panel)["picked"]
-    if st.get("goto") is not None and st["goto"] != source:
-        st["goto"] = None
-    st["marked"] = 0            # lines framed this draw (the tests read it)
-    return source
-
-
-def _heading(title: str, note: str) -> None:
-    """A section's micro title and its note: beside it where the room holds both, else
-    under it, wrapped at the pane's edge (`graph.SIDE_MIN` is 240 px)."""
-    room = imgui.get_content_region_avail().x
-    ui._micro(title)
-    gap = imgui.get_style().item_spacing.x
-    if ui._micro_width(title) + gap + imgui.calc_text_size(note).x <= room:
-        imgui.same_line()
-    imgui.push_text_wrap_pos(0.0)
-    imgui.text_disabled(note)
-    imgui.pop_text_wrap_pos()
-
-
-def _mark_line(panel, line: dict, y0: float) -> None:
-    """After a desk or meta controller line is drawn (`y0`: where it began): the
-    picked control's line on the layer up (the line's ``marked``,
-    `surface.desks.lines`) gets the red frame for as long as it is picked,
-    and a pending `goto` scrolls the rows' child to it, once. The scroll
-    is the child's (`##routes`): the page itself never scrolls."""
-    st = _state(panel)
-    if not line["marked"]:
-        return
-    start = imgui.get_cursor_screen_pos()       # the next line's start: this line's left edge
-    y1 = start.y - imgui.get_style().item_spacing.y
-    x1 = start.x + imgui.get_content_region_avail().x - 1
-    # the frame stands a little left of the line's first letter: the
-    # child's clip is widened that much for it (and only across: a line
-    # scrolled half out of the child is still cut at the child's edge)
-    pos, dl = imgui.get_window_pos(), imgui.get_window_draw_list()
-    imgui.push_clip_rect(imgui.ImVec2(pos.x - 6, pos.y),
-                         imgui.ImVec2(pos.x + imgui.get_window_width(),
-                                      pos.y + imgui.get_window_height()), False)
-    dl.add_rect(imgui.ImVec2(start.x - 5, y0 - 1), imgui.ImVec2(x1, y1 + 1),
-                ui.u32(ui.RED), 4.0, 1.5)
-    imgui.pop_clip_rect()
-    st["marked"] = st.get("marked", 0) + 1
-    if st.get("goto") is not None:
-        imgui.set_scroll_here_y(0.3)
-        st["goto"] = None
-
-
-def control_hay(panel, line: dict, mapped: bool = True) -> tuple[str, ...]:
-    """What a desk, dark or meta controller line says: the glyph, Akai's name, the
-    source, and — a mapped line — the target and its label (a dark line's
-    target is the factory's: not this loadable patch's)."""
-    hay = (line["glyph"], line["name"], line["source"])
-    return (*hay, line["target"], _label(panel, line["target"])) if mapped else hay
-
-
-def found(panel) -> tuple[int, int]:
-    """(lines the filter leaves, lines there are) over the whole page: the
-    desk's rows and its dark controls, the meta controller's rows,
-    the sinks, the listening tags and the named inputs (the routes and the
-    modifiers are GRAPH's)."""
-    text, lines = _state(panel)["find"], desk_lines(panel)
-    read = table_read(panel)
-    hays = [control_hay(panel, ln) for ln in lines["desk"]]
-    hays += [control_hay(panel, ln, mapped=False) for ln in lines["dark"]]
-    hays += [control_hay(panel, ln) for ln in (*lines["invariant"], *lines["global"])]
-    hays += [sink_hay(panel, s) for s in read["sinks"]]
-    hays += [listen_hay(panel, r) for r in read["listens"]]
-    hays += [input_hay(panel, i) for i in read["inputs"]]
-    return sum(matches(panel, text, *h) for h in hays), len(hays)
-
 
 def edit(panel, *commands: Command, label: str = "") -> ui_client.Asked:
     """`commands`, the table's verbs, queued as one undo step
     (`PanelClient.ask`); what comes of it is the first command's result, or
-    None when refused (the refusal's words on the head) or with no client. A
+    None when refused (the refusal's words on the status line) or with no client. A
     verb that asks (Replace / Keep, a pair's overlap) comes to its result
     naming the question, and the modal draws it (`route_asked`)."""
     client = ui_client.of(panel)
@@ -400,10 +182,8 @@ def edit(panel, *commands: Command, label: str = "") -> ui_client.Asked:
         st["lines_at"] = None           # the desk lines are read again
         if not reply.ok:
             words = reply.refusal.words if reply.refusal else ""
-            st["error"] = f"routing: {words}"
             client.warn(words)          # the status line, whatever page is up
             return None
-        st["error"] = ""
         return reply.results[0] if reply.results else {}
     return client.ask(*commands, label=label, heard=heard)
 
@@ -420,6 +200,8 @@ def load_notes(panel) -> list[str]:
     said = table_read(panel)["notes"]
     got += [f"dropped {n}" for n in said["dropped"]]
     got += [*said["table"], *said["loops"]]
+    got += [f"listening: {r['param']} is no param of this patch"
+            for r in table_read(panel)["listens"] if not r["exists"]]
     c = ui_client.of(panel)
     lines = c.lines(dirty=False) if c is not None else None
     if lines is not None and lines["error"] and LOADABLE in lines["error"]:
@@ -1052,10 +834,6 @@ def _gate_combo(panel, r: dict, gates: list, width: float) -> None:
                           "the same movement can then mean two things")
 
 
-def _reading_of(row: dict | None) -> float | None:
-    return None if row is None else row["reading"]
-
-
 def _targets(panel) -> list[dict]:
     """What a route's target may be: a modulatable param, no alias (the
     ``route`` rule, `surface.picks`). One rule for the target combo, the
@@ -1388,225 +1166,12 @@ def _live_bar(panel, r: dict) -> None:
         ui.tooltip(f"source {src}  ·  target {tgt}")
 
 
-# ---- the head: the loaded patch, the layer, the last learn, the load's notes ----
-
-def _loaded_patch(panel) -> dict | None:
-    """The loadable patches' group as the library read says it
-    (`ui_loadable._loaded`), while the deck has a loaded patch to show; None
-    on a panel without one."""
-    said = ui_loadable._loaded(panel)
-    return said if said is not None and said["kind"] and said["new"] else None
-
-
-def _save_as(panel, name: str) -> None:
-    ui_loadable._save_as(panel, LOADABLE, name)
-
-
-def head(panel) -> None:
-    """The loaded patch · its dirty dot · the layer up · save · as; then
-    the last learn and the last load's notes. The preset strip's own
-    save / as (ui_loadable), over the same loadable patch, by the library's
-    verbs (``save``, ``save_as``)."""
-    st = _state(panel)
-    pr = _loaded_patch(panel)
-    imgui.push_id("head")
-    if pr is None or not ui_loadable._name_field(panel, NAMING, lambda n: _save_as(panel, n)):
-        _loadable_line(panel, pr)
-    imgui.pop_id()
-    _learn_line(panel)
-    if st["error"]:
-        imgui.text_colored(ui.WARN, st["error"])
-    c = ui_client.of(panel)
-    lines = c.lines(dirty=False) if c is not None else None
-    if lines is not None and lines["error"] and LOADABLE in lines["error"]:
-        imgui.text_colored(ui.WARN, lines["error"])     # a loadable patch that would not load
-    # the desk rows the last load dropped (an invariant control), on
-    # one line so a file full of them never pushes the page off the window
-    notes = pr["desk_notes"] if pr is not None else []
-    if notes:
-        more = f"  (+{len(notes) - 1} more)" if len(notes) > 1 else ""
-        imgui.text_colored(ui.WARN, f"desk: {notes[0]}{more}")
-        if len(notes) > 1 and imgui.is_item_hovered():
-            ui.tooltip("\n".join(notes))
-    # what the referee refused from the last loadable patch (one owner per target)
-    # and what a migration dropped or moved, until the next edit; a loop no
-    # delay breaks: the cable the patch keeps off, while it stands
-    said = table_read(panel)["notes"]
-    for words in said["dropped"]:
-        imgui.text_colored(ui.WARN, f"dropped {words}")
-    for note in said["table"]:
-        imgui.text_disabled(note)
-    for note in said["loops"]:
-        imgui.text_colored(ui.WARN, note)
-
-
-def _loadable_line(panel, pr: dict | None) -> None:
-    said = ui_loadable._loaded(panel)       # None: the deck has no library
-    cur = pr["current"] if pr is not None else None
-    ui._micro("patch")
-    imgui.same_line()
-    imgui.text(cur or ("—" if pr is not None else "no patch library"))
-    if imgui.is_item_hovered():
-        ui.tooltip("The loaded patch: its desk and its macros are this section, "
-                          "its routes are on the canvas. A learn or an edit here changes it — the dot — "
-                          "and writes nothing until save" if cur else "no patch loaded")
-    edited = pr is not None and cur is not None and ui_loadable.dirty(panel, LOADABLE)
-    rects = ui_loadable._state(panel)["rects"]
-    rects.pop("head.dot", None)
-    if edited:
-        imgui.same_line(0, 4)
-        rects["head.dot"] = ui.dirty_dot("edited since it loaded — save writes it")
-    glob = desk_lines(panel)["layer"] == "global"
-    layer = f"desk layer: {'global' if glob else 'patch'}"
-    word = ui_loadable.SAVE_WORD
-    sp = imgui.get_style().item_spacing.x
-    # flush right; in a narrow pane on a row of its own
-    right = ui.chip_w(word, "as") + ui._micro_width(layer) + sp
-    avail = imgui.get_content_region_avail().x
-    if imgui.get_item_rect_max().x + sp + right <= imgui.get_cursor_screen_pos().x + avail:
-        imgui.same_line(avail - right)
-    ui._micro(layer, ui.RED if glob else ui.DIM)
-    if imgui.is_item_hovered():
-        ui.tooltip("The desk's layer — SHIFT latches it (desk.shift). Global: "
-                          "the meta controller's controls, never learned (a learn is refused); "
-                          "patch: the loaded patch's desk. A patch load drops to it.")
-    ui.beside(ui.chip_w(word, "as"))
-    # the preset strip's own save chip,
-    # lit while there is something to save
-    if said is None:
-        imgui.begin_disabled()
-        ui.chip(word)
-        imgui.end_disabled()
-    elif ui_loadable.save_chip(panel, LOADABLE, word, edited, key="head"):
-        if said["unsaved"]:                 # never opened from a file: save names it
-            ui_loadable._begin_naming(panel, NAMING, "")
-        else:
-            ui_loadable._send(panel, Command("save", LOADABLE), f"save {LOADABLE}", (LOADABLE,))
-    imgui.same_line()
-    imgui.begin_disabled(pr is None)
-    if ui.chip("as"):
-        ui_loadable._begin_naming(panel, NAMING, cur or "")
-    imgui.end_disabled()
-    if imgui.is_item_hovered():
-        ui.tooltip("Save the live state as a new user patch")
-
-
-def _learn_line(panel) -> None:
-    """What the armed learn waits for, or what the last one did — a
-    refusal (the global layer, an invariant control) in the warning colour
-    — as the Learn's read says it (`PanelClient.learn_state`)."""
-    c = ui_client.of(panel)
-    said = c.learn_state() if c is not None else None
-    if said is None:
-        return
-    refused, learning, last = said["refused"], said["learning"], said["last"]
-    if learning and not (refused and last):
-        imgui.text_colored(ui.RED, f"learning {learning} — {panel._learn_hint()}")
-    elif last:
-        # a refusal leaves the learn armed: the reason, and that it still waits
-        still = f" — still learning {learning}" if learning and refused else ""
-        imgui.push_style_color(imgui.Col_.text, ui.WARN if refused else ui.FAINT)
-        imgui.text_wrapped(f"learn: {last}{still}")
-        imgui.pop_style_color()
-
-
 # ---- the desk: the loaded patch's layer ----
-
-def _control_cell(line: dict, color=None) -> None:
-    """The glyph, and Akai's name and the row's source on hover."""
-    if color is None:
-        imgui.text(line["glyph"])
-    else:
-        imgui.text_colored(color, line["glyph"])
-    if imgui.is_item_hovered():
-        ui.tooltip(f"{line['name']}  ·  {line['says']}")
-
-
-def _column(names: list[str]) -> float:
-    """The control column: CONTROL_W, or the widest name and a gap."""
-    sp = imgui.get_style().item_spacing.x
-    widest = max((imgui.calc_text_size(n).x for n in names), default=0.0)
-    return max(CONTROL_W, widest + 2 * sp)
 
 
 def _desk_targets(panel) -> list[dict]:
     """What a desk row's target may be (the ``desk`` rule, `desk_target`)."""
     return offered(panel, "desk")
-
-
-def desk(panel) -> None:
-    """The patch layer: control · target ▾ · op · ×, a line a row, then a
-    dimmed line per loadable patch control this loadable patch leaves dark
-    (the desk lines, `surface.desks.lines`)."""
-    lines = desk_lines(panel)
-    rows, dark = lines["desk"], lines["dark"]
-    if lines["away"]:
-        imgui.text_colored(ui.RED, ui.fit_text(lines["away"], imgui.get_content_region_avail().x))
-    ui._micro("desk  ·  patch layer")
-    if imgui.is_item_hovered():
-        ui.tooltip("The loaded patch's own controls on the APC40 (SHIFT off). "
-                          "A control the patch leaves unmapped is dark and does nothing.")
-    imgui.same_line()
-    # (the click is the on-screen desk's, once it has one:
-    # `ui_desk.click`.) The longest wording that fits beside the title; the
-    # whole of it on hover
-    full = ("new rows: right-click a param → Learn desk"
-            + (", or click a control" if hasattr(ui.ui_desk, "click") else ""))
-    room = imgui.get_content_region_avail().x
-    short = full.replace("right-click a param → ", "")
-    said = next((t for t in (full, short, short.replace("new rows:", "new:"))
-                 if imgui.calc_text_size(t).x <= room),
-                ui.fit_text(short.replace("new rows:", "new:"), room))
-    imgui.text_colored(ui.FAINT, said)
-    if said != full and imgui.is_item_hovered():
-        ui.tooltip(full)
-    sp = imgui.get_style().item_spacing.x
-    op_w = imgui.calc_text_size("step +10").x
-    col = _column([ln["glyph"] for ln in (*rows, *dark)])
-    dead = None
-    drawn = 0
-    for k, ln in enumerate(rows):                # k: its place unfiltered — the imgui id
-        if not _shown(panel, ("desk", k, ln["source"]), control_hay, ln):
-            continue
-        drawn += 1
-        y0 = imgui.get_cursor_screen_pos().y
-        imgui.push_id(f"desk{k}")
-        _control_cell(ln)
-        imgui.same_line(col)
-        picked = _param_combo(panel, "##target", ln["target"], -(op_w + ui.chip_w("×") + 2 * sp),
-                              lambda: _desk_targets(panel))
-        if picked:
-            edit(panel, Command("move", ln["target"], {"source": ln["source"], "to_target": picked}),
-                 label=f"remap {ln['glyph']}")
-        if not ln["exists"] and imgui.is_item_hovered():
-            ui.tooltip(f"{ln['target']}: no such param — the control does nothing")
-        imgui.same_line()
-        imgui.text_disabled(ln["op"])
-        ui.flush_right(ui.chip_w("×"))
-        imgui.push_style_color(imgui.Col_.text, ui.DIM)
-        if ui.chip("×"):
-            dead = ln
-        imgui.pop_style_color()
-        if imgui.is_item_hovered():
-            ui.tooltip("Take this control out of the patch — it goes dark")
-        imgui.pop_id()
-        _mark_line(panel, ln, y0)
-    if dead is not None:
-        edit(panel, Command("unmap", dead["target"], {"source": dead["source"]}),
-             label=f"unmap {dead['glyph']}")
-    for ln in dark:
-        if not _shown(panel, ("dark", ln["source"]), control_hay, ln, False):
-            continue
-        drawn += 1
-        y0 = imgui.get_cursor_screen_pos().y
-        _control_cell(ln, ui.FAINT)
-        imgui.same_line(col)
-        imgui.text_colored(ui.FAINT, "unmapped — dark")
-        _mark_line(panel, ln, y0)
-    if not drawn and (rows or dark):
-        imgui.text_disabled(NO_MATCH)
-    elif not rows:
-        imgui.text_disabled("an empty desk — every patch control is dark")
 
 
 # ---- the macros' pickers (`ui_macro`) ----
@@ -1633,15 +1198,9 @@ def base_targets(panel) -> list[dict]:
 # is the live output. Every edit is the loaded patch's (its dirty dot,
 # one undo step); nothing is written.
 
-MOD_KIND_W = 96.0        # the "+ modifier" kind combo
 MOD_IN_W = 150.0         # an input's source combo
 MOD_ID_W = 52.0          # "mod 2" beside the block
 MOD_STACK_W = 76.0       # a stacked block's label column (GRAPH's side pane)
-
-
-def mod_hay(panel, m: dict) -> tuple[str, ...]:
-    """What the filter searches on a modifier: its id, kind and inputs."""
-    return (m["id"], f"mod {m['n']}", m["kind"], *m["inputs"])
 
 
 def modifier_sources(panel, mid: str | None = None) -> list[tuple[str, str]]:
@@ -1719,50 +1278,6 @@ def _mod_bar(m: dict) -> None:
     if imgui.is_item_hovered():
         ui.tooltip(f"{m['address']}: what a route on this modifier reads"
                           + (" — a trigger, 1 while it fires" if m["out"] == "trigger" else ""))
-
-
-def modifiers(panel) -> None:
-    """The MODIFIERS strip: "+ modifier" with its kind, then each modifier
-    — its inputs, its params, its live output, ×. A route reads one by
-    picking ``mod <n>`` in its source combo."""
-    st = _state(panel)
-    st.setdefault("mod_kind", "smooth")
-    ui._micro("modifiers")
-    if imgui.is_item_hovered():
-        ui.tooltip("Nodes between a source and a route: curve, scale, smooth, "
-                          "combine two, a threshold that fires, a one-frame delay")
-    sp = imgui.get_style().item_spacing.x
-    ui.flush_right(MOD_KIND_W + ui.chip_w("+ modifier") + sp)
-    imgui.set_next_item_width(MOD_KIND_W)
-    if imgui.begin_combo("##modkind", st["mod_kind"]):
-        for kind in MOD_KINDS:
-            sel, _ = imgui.selectable(kind, kind == st["mod_kind"])
-            if sel:
-                st["mod_kind"] = kind
-        imgui.end_combo()
-    imgui.same_line()
-    if ui.chip("+ modifier"):
-        add_modifier(panel, st["mod_kind"])
-    if imgui.is_item_hovered():
-        ui.tooltip("A new modifier of this kind; pick its input, then route its "
-                          "output (mod <n>) like any source")
-    mods = table_read(panel)["modifiers"]
-    if not mods:
-        imgui.text_disabled("no modifiers — routes read their sources as they are")
-        return
-    dead = None
-    drawn = 0
-    for m in mods:
-        if not _shown(panel, ("mod", m["id"]), mod_hay, m):
-            continue
-        drawn += 1
-        if _modifier_block(panel, m):
-            dead = m["id"]
-        imgui.separator()
-    if dead is not None:
-        remove_modifier(panel, dead)
-    if not drawn:
-        imgui.text_disabled(NO_MATCH)
 
 
 def modifier_block(panel, mid: str, stacked: bool = False) -> bool:
@@ -1843,92 +1358,14 @@ def _modifier_block(panel, m: dict, stacked: bool = False) -> bool:
     return dead
 
 
-# ---- the meta controller's rows, read-only ----
-
-def meta_rows(panel) -> None:
-    """The invariant and global-layer MIDI rows: meta.desk's, shown so a
-    loadable patch mapping one of them (dropped at load, in the head's notes) can
-    be seen; never learned or edited here."""
-    lines = desk_lines(panel)
-    inv, glob = lines["invariant"], lines["global"]
-    _heading("meta controller", "its own rows — edit them in machine.json, meta.desk")
-    col = _column([ln["glyph"] for ln in (*inv, *glob)])
-    had = bool(inv or glob)
-    inv, glob = ([ln for ln in rows
-                  if _shown(panel, ("meta", ln["layer"], ln["source"], ln["target"]),
-                            control_hay, ln)]
-                 for rows in (inv, glob))
-    if had and not (inv or glob):
-        imgui.text_disabled(NO_MATCH)
-    for title, rows in (("invariant · both layers", inv), ("global layer · SHIFT on", glob)):
-        if not rows:
-            continue
-        imgui.text_colored(ui.DIM, title)
-        for ln in rows:
-            y0 = imgui.get_cursor_screen_pos().y
-            _control_cell(ln, ui.FAINT)
-            imgui.same_line(col)
-            op = ln["op"]
-            imgui.text_colored(ui.FAINT, ln["target"] + ("" if op in ("abs", "toggle") else f"  {op}"))
-            _mark_line(panel, ln, y0)
-
-
-# ---- the sinks ----
-
-def sink_hay(panel, s: dict) -> tuple[str, ...]:
-    """What the filter searches on a sink row: its source, the param's
-    label, its port and the row's words."""
-    pid = s["source"].partition(":")[2] if s["scheme"] == "param" else None
-    return (s["source"], s["target"], _label(panel, pid) if pid else "", s["words"])
-
-
-def _sinks_shown(panel, rows: list[dict]) -> list[int]:
-    """The places of the sink rows the filter leaves."""
-    return [k for k in range(len(rows))
-            if _shown(panel, ("sink", rows[k]["source"], rows[k]["target"]), sink_hay,
-                      rows[k])]
-
-
-def sinks(panel) -> None:
-    """The sink rows: what goes *out* — a param's effective value or a
-    lane to a sink port (``param:shape.1.bright → bridge:3``), the meta controller's
-    (meta.desk; sinks are meta controller). A row's checkbox (``enable``)
-    and its × (``unroute``) write the file now, a step on the meta
-    controller's stack; a new one comes from a param's right-click → Learn sink ▸."""
-    rows = table_read(panel)["sinks"]
-    _heading("sinks", "the meta controller's — out to a sink · right-click a param: Learn sink")
-    if not rows:
-        imgui.text_disabled("nothing goes out")
-        return
-    shown = _sinks_shown(panel, rows)
-    if not shown:
-        imgui.text_disabled(NO_MATCH)
-    for k in range(len(rows)):
-        if k not in shown:
-            continue
-        row = rows[k]
-        imgui.push_id(f"sink{k}")
-        changed, on = ui.checkbox("##on", row["enabled"])
-        if changed:
-            edit(panel, Command("enable", row["target"], {"source": row["source"], "on": on}),
-                 label=f"{'send' if on else 'hold'} {row['target']}")
-        imgui.same_line()
-        (imgui.text if row["enabled"] else imgui.text_disabled)(row["words"])
-        imgui.same_line()
-        if ui.chip("×"):
-            edit(panel, Command("unroute", row["target"], {"source": row["source"]}),
-                 label=f"stop {row['source']} → {row['target']}")
-        if imgui.is_item_hovered():
-            ui.tooltip("Stop sending this — saved now")
-        imgui.pop_id()
-
-
 # ---- the listening tags, and the inputs they match against ----
 
 LISTEN_TO = "Listen to"                 # the param menu's submenu
 PIN_WORDS, UNLISTEN_WORDS = "Pin as a route", "Stop listening"
 TO_W = 120.0                            # a tag's combo
 INPUT_W = 64.0                          # an input's name
+INPUTS_HEAD = "inputs · every patch on this Mac"
+LISTENS_HEAD = "listening"
 ITSELF = "auto"                         # an input that fills itself
 LISTEN_STATE = {"held": "a route has it", "waiting": "nothing yet"}
 
@@ -1973,33 +1410,6 @@ def listen_menu(panel, p, m) -> None:
             m.item(UNLISTEN_WORDS, lambda: unlisten(panel, p.id))
 
 
-def listen_hay(panel, r: dict) -> tuple[str, ...]:
-    return (r["param"], r["label"], r["words"], r["source"] or "", r["source_words"])
-
-
-def input_hay(panel, i: dict) -> tuple[str, ...]:
-    return (i["label"], i["kind"], i["source"] or "", i["source_words"])
-
-
-def listening(panel) -> None:
-    """The loaded patch's listening tags: each its param, what it listens to
-    (a pick changes it), the depth, and what it matched on this Mac — or that
-    a route has the param, or that nothing answers yet. Pin makes the match a
-    route; × takes the tag off."""
-    read = table_read(panel)
-    _heading("listening", "the patch's — right-click a param: Listen to")
-    rows = [r for r in read["listens"]
-            if _shown(panel, ("listen", r["param"]), listen_hay, r)]
-    if not read["listens"]:
-        imgui.text_disabled("nothing listens")
-    elif not rows:
-        imgui.text_disabled(NO_MATCH)
-    for r in rows:
-        imgui.push_id(f"listen.{r['param']}")
-        _listen_row(panel, r, read["listen_to"])
-        imgui.pop_id()
-
-
 def _listen_row(panel, r: dict, choices: list) -> None:
     pid, sp = r["param"], imgui.get_style().item_spacing.x
     chips = ui.chip_w("Pin", "×") + sp
@@ -2038,20 +1448,35 @@ def _listen_row(panel, r: dict, choices: list) -> None:
     imgui.text_disabled(ui.fit_text(f"→ {said}", imgui.get_content_region_avail().x))
 
 
-def inputs(panel) -> None:
+def listens_block(panel, pids) -> None:
+    """The listening tags on params `pids`, drawn under their node's panel."""
+    read = table_read(panel)
+    rows = [r for r in read["listens"] if r["param"] in pids]
+    if not rows:
+        return
+    imgui.spacing()
+    ui._micro(LISTENS_HEAD)
+    for r in rows:
+        imgui.push_id(f"listen.{r['param']}")
+        _listen_row(panel, r, read["listen_to"])
+        imgui.pop_id()
+
+
+def inputs_block(panel) -> None:
     """The named inputs the tags match against, the meta controller's: each
     with what it reads, which fills itself (`ITSELF`) until a person points it
-    at a source, for every patch on this Mac."""
+    at a source, for every patch on this Mac. Drawn on an audio device's
+    node panel."""
     read = table_read(panel)
-    _heading("inputs", "the meta controller's — what the tags find on this Mac")
-    if ui.chip("Rematch"):
+    imgui.spacing()
+    ui._micro(INPUTS_HEAD)
+    if ui.chip("Rematch##inputs"):
         edit(panel, Command("rematch"), label="rematch")
     if imgui.is_item_hovered():
         ui.tooltip("Fill the inputs again from the analyzer connected now")
-    rows = [i for i in read["inputs"] if _shown(panel, ("input", i["id"]), input_hay, i)]
-    if not rows:
-        imgui.text_disabled(NO_MATCH if read["inputs"] else "none")
-    for i in rows:
+    if not read["inputs"]:
+        imgui.text_disabled("none")
+    for i in read["inputs"]:
         imgui.push_id(f"input.{i['id']}")
         panel._label_cell(i["label"], width=INPUT_W)
         imgui.set_next_item_width(-1)
@@ -2070,91 +1495,3 @@ def inputs(panel) -> None:
 def _point(panel, ident: str, source: str | None) -> ui_client.Asked:
     args = {} if source is None else {"source": source}
     return edit(panel, Command("point_input", ident, args), label=f"input {ident}")
-
-
-# ---- the page ----
-
-def _find_w(on: bool) -> float:
-    """What the pointer line's right side takes: the field and its × while
-    it holds text (`+ route` is the GRAPH page's drag)."""
-    sp = imgui.get_style().item_spacing.x
-    return FIND_W + sp + (ui.chip_w("×") + sp if on else 0.0)
-
-
-def _find_field(panel) -> None:
-    """The filter, on the pointer line and flush right: the field and,
-    while it holds text, the × that empties it. Emptying it is one state write — `_state(panel)["find"] = ""`. Drawn
-    before the rows: it starts the frame's set of drawn lines."""
-    st = _state(panel)
-    on = bool(st["find"].strip())               # spaces alone filter nothing
-    ui.flush_right(_find_w(on))
-    imgui.set_next_item_width(FIND_W)
-    _, st["find"] = ui.input_text_with_hint("##rows", "filter", st["find"])
-    if st.get("unfind"):
-        # a desk click cleared the filter (`goto`); a field that had the
-        # keyboard at that moment writes its edit buffer back on the frame
-        # it lets go of it — the clear holds until it has
-        st["find"] = ""
-        st["unfind"] = imgui.is_item_active()
-    # a widget in use other than this field holds the lines it is on (`_shown`)
-    st["hold"] = not imgui.is_item_active() and (
-        imgui.is_any_item_active() or imgui.is_popup_open("", imgui.PopupFlags_.any_popup))
-    st["kept"], st["drawn"] = st["drawn"], set()
-    if imgui.is_item_hovered():
-        ui.tooltip("Show only the lines that say every word typed: a glyph (d3), "
-                          "a param (kaleido), a source (lfo 1)")
-    imgui.same_line()
-    if on:
-        imgui.push_style_color(imgui.Col_.text, ui.DIM)
-        if ui.chip("×##find"):
-            st["find"] = ""
-        imgui.pop_style_color()
-        if imgui.is_item_hovered():
-            ui.tooltip("Clear the filter — every row is shown")
-        imgui.same_line()
-
-
-def page(panel, dt: float) -> None:
-    ui._micro("routing")
-    if not table_read(panel)["router"]:
-        imgui.separator()
-        imgui.text_disabled("no router attached")
-        return
-    head(panel)
-    imgui.separator()
-    _pick_row(panel)            # the picked desk control: `_mark_line` frames and scrolls to it
-    st = _state(panel)
-    if st["find"].strip():                      # filtered: say so, in red
-        n, m = found(panel)
-        imgui.text_colored(ui.RED, f"{n} of {m} rows")
-        if imgui.is_item_hovered():
-            ui.tooltip("The filter hides the rest — × beside it shows every row")
-    else:
-        # the routes and the modifiers are the canvas's;
-        # their line here points there
-        room = (imgui.get_content_region_avail().x - _find_w(False)
-                - imgui.get_style().item_spacing.x)
-        imgui.text_disabled(ui.fit_text(POINTER, room))
-        if imgui.is_item_hovered():
-            ui.tooltip(POINTER_TIP)
-    _find_field(panel)
-    imgui.dummy(imgui.ImVec2(0, 0))             # ends the line the field leaves open
-    # the desk, the meta controller, the sinks and the listening
-    # tags scroll together if they must; the head and the pointer stay put
-    if imgui.begin_child("##routes", imgui.ImVec2(0, 0)):
-        # a child does not inherit its parent's wrap: a long target wraps at this one's edge
-        imgui.push_text_wrap_pos(0.0)
-        desk(panel)
-        imgui.separator()
-        meta_rows(panel)
-        imgui.separator()
-        sinks(panel)
-        imgui.separator()
-        listening(panel)
-        imgui.separator()
-        inputs(panel)
-        imgui.pop_text_wrap_pos()
-        # every line is drawn: a control with no line (dark on the global
-        # layer) has nothing to scroll to
-        st["goto"] = None
-    imgui.end_child()

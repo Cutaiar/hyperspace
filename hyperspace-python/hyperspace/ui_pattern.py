@@ -28,7 +28,7 @@ Top to bottom (`SECTIONS`):
   white bar at the effective value — and a "1" chip that puts the base
   back to neutral, the pattern as designed. What drives it is the route
   in its adapter's words with any macro scaling it, a desk or meta controller control, a
-  macro that sets its base (`drivers`) — a click opens ROUTING filtered
+  macro that sets its base (`drivers`) — a click shows it on the canvas
   to the input. An input nothing drives offers "+ <source>" there: a
   push route at the factory depth (patterns.PATTERN_DEPTH) from the source
   the convention puts on it
@@ -59,7 +59,8 @@ from __future__ import annotations
 
 from imgui_bundle import imgui
 
-from . import patterns, ui, ui_client, ui_clock, ui_nav, ui_routing
+from . import patterns, ui, ui_client, ui_clock, ui_routing
+from .graphmodel import RowRef
 from .modspec import CLOCK_FREE
 from .nodespec import SHAPE_KIND
 from .paramspec import Kind
@@ -99,7 +100,7 @@ FLAT_ROW = "flat reads no input"
 HINT = "right-click an input: learn a knob or a hand"
 ROUTE_DEPTH = patterns.PATTERN_DEPTH   # a "+ source" route's push depth: the factory's
 SUGGEST = {patterns.HUE: "lfo:0", patterns.SPREAD: "lfo:1"}   # the rest: lane k
-ROUTING_TIP = "Open routing on this input."
+DRIVER_TIP = "Show it on the canvas."
 LINK_MAX = 0.62        # of the row's width, at most, for what drives it
 ROW_GAP = 2.0           # px between an input's two lines
 ROWS_GAP = 5.0          # px between one input and the next
@@ -328,17 +329,17 @@ def _inputs(panel, name: str, mode: int) -> None:
 
 
 def _driver_link(panel, p, link: str, said: str, offer: tuple[str, str] | None) -> None:
-    """The link on input param `p`: what drives it (`said`), which opens
-    ROUTING, or the source on `offer`, which routes it."""
+    """The link on input param `p`: what drives it (`said`), which shows
+    it on the canvas, or the source on `offer`, which routes it."""
     c = ui_client.of(panel)
     if c is None:
         return
     pid = p.id
     if said:
         if _link(f"{link}##drv.{pid}", ui.TEXT):
-            open_routing(panel, pid)
+            show_driver(panel, pid)
         if imgui.is_item_hovered():
-            ui.tooltip(f"{said}\n{ROUTING_TIP}")
+            ui.tooltip(f"{said}\n{DRIVER_TIP}")
     elif offer is not None:
         src, named = offer
         if _link(f"+ {named}##route.{pid}", ui.DIM):
@@ -346,7 +347,7 @@ def _driver_link(panel, p, link: str, said: str, offer: tuple[str, str] | None) 
                    label=f"route {named} into {p.label}")
         elif imgui.is_item_hovered():
             ui.tooltip(f"Route {named} here: a push at depth {ROUTE_DEPTH}, into "
-                       "the loaded patch. ROUTING shows and edits it.")
+                       "the loaded patch. Its cable on the canvas edits it.")
 
 
 def _speed_link(panel, name: str, mode: int) -> None:
@@ -460,10 +461,21 @@ def neutral_all(panel, name: str) -> None:
         c.send(*(Command("set", pid, {"value": NEUTRAL}) for pid in moved), label=NEUTRAL_STEP)
 
 
-def open_routing(panel, pid: str) -> None:
-    """ROUTING, its rows filtered to `pid`'s."""
-    ui_routing._state(panel)["find"] = pid
-    ui_nav.go(panel, ui.PAGE_KEYS.index("routing"))
+def show_driver(panel, pid: str) -> None:
+    """The canvas on what drives `pid`: its first route's cable selected (its
+    row in the side pane), else the macro that sets its base."""
+    c = ui_client.of(panel)
+    if c is None:
+        return
+    got = c.rows(pid)
+    if got["routes"]:
+        r = got["routes"][0]
+        ui_routing._state(panel)["reveal"] = RowRef(r["source"], pid, r["op"])
+        return
+    for mid, m in ui_routing.table_read(panel)["macros"].items():
+        if (m["label"] or mid) in got["macros"]:
+            panel.select_graph_node(mid)
+            return
 
 
 # ---- small drawing helpers ----

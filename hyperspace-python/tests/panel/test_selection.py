@@ -301,7 +301,7 @@ def test_the_clock_is_on_the_head_whatever_the_pane_shows(pane):  # noqa: F811
     trigger sit at GRAPH's head's right, drawn on every view the pane shows, and a
     press on the pad reaches the one clock."""
     r, d = pane
-    for key in ("selection", "seq", "routing"):
+    for key in ("selection", "seq", "audio"):
         r.panel.go_page(PAGE_KEYS.index("graph" if key == "selection" else key))
         d.run(d.wait(2))
         assert ui_pane.showing(r.panel) == key

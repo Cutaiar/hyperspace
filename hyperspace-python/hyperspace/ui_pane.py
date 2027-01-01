@@ -24,8 +24,8 @@ node B to node A selects A again and centres it (`ui.go_view`).
 
 **Every view has a mouse route** (nothing
 stranded). Over the body, a row of chips (`_bar`) wrapping at the pane's
-edge: **selection** and the five sections no node's **open on …** leads
-to (`TABS`: patches, audio, routing, players, system), then a **sections**
+edge: **selection** and the four sections no node's **open on …** leads
+to (`TABS`: patches, audio, players, system), then a **sections**
 chip whose menu holds the rest (`MENU`; most also a node's
 **open on …**, or a page node's click). The lit chip is the view; the
 menu's chip names the view while it is one of those. A section opened from the selected node's
@@ -59,8 +59,7 @@ view's chip, and each menu row, is ``##pane.<key>``; the menu's chip is
 (`ui_graph.SIDE_MIN`, 240 px, at the narrowest) a chip or a tick that
 would pass the right edge starts a new row (`ui.beside`), and the MEDIA
 grid, the SEQ grid, the envelope strips and the OUTPUT blocks
-lay themselves out for the room they are given, as do
-ROUTING's head, HANDS and SYSTEM. **No view scrolls sideways**: a body's
+lay themselves out for the room they are given, as do HANDS and SYSTEM. **No view scrolls sideways**: a body's
 window scrolls as far as its widest item, so every body is drawn with
 its text wrapping at the pane's edge (`_body`; a child a body opens
 sets its own, imgui's wrap being each window's), and a control is no
@@ -80,7 +79,7 @@ from collections.abc import Callable
 
 from imgui_bundle import imgui
 
-from . import machinestore, ui, ui_kit, ui_loadable, ui_nav, ui_players, ui_ribbon
+from . import machinestore, ui, ui_kit, ui_loadable, ui_nav, ui_players
 
 
 # each body looked up as it is called, so a hot reload of its page lands; the
@@ -101,7 +100,6 @@ SECTIONS: tuple[tuple[str, str, tuple[str, ...], Callable | None], ...] = (
     ("loadable", "patches", ("loadable",), _paged("loadable")),
     ("seq", "seq", ("seq", "env"), _paged("seq")),
     ("hands", "hands", ("hands",), _paged("hands")),
-    ("routing", "routing", (), _paged("routing")),
     ("audio", "audio", (), _paged("audio")),
     ("output", "output", ("output",), _paged("output")),
     ("system", "system", (), _paged("system")),
@@ -111,10 +109,9 @@ KEYS = tuple(k for k, *_ in SECTIONS)
 SELECTION = "selection"
 # the views with a chip of their own: the selection, and the sections no canvas
 # node's "open on …" leads to (`ui_graph.home_page`), so the mouse reaches them
-TABS = (SELECTION, "loadable", "audio", "routing", "players", "system")
+TABS = (SELECTION, "loadable", "audio", "players", "system")
 MENU = tuple(k for k in KEYS if k not in TABS)  # the sections chip's menu: the rest, in order
 CHIP_DOT_R = 3.0         # px: the dirty dot in a chip's corner (`_corner_dot`)
-ROUTING = "routing"      # the section a picked desk control never dims (`_body`)
 CHIP_MAX = 220.0         # px: the most a chip's words take
 # The sections chip's own word, and the name of the kit's ellipsis
 # trigger (`ui_switcher`): what the menu holds, for a tooltip and for the
@@ -294,12 +291,10 @@ def _body(panel, st: dict, key: str, body, dt: float, selection, h: float,
     """Section `key`'s body, `h` tall (0: all the height left), under its
     own id: the page's draw, or the selection's details (or nothing, when
     none is selected). Its time is kept for the SYSTEM section
-    (`timing_line`). While a desk control is picked every body but
-    ROUTING's is drawn disabled, and a click on a param is
-    `Panel._ctx_pick`'s (ROUTING: the picked control's own line is what the
-    user came for)."""
+    (`timing_line`). While a desk control is picked every body is drawn
+    disabled, and a click on a param is `Panel._ctx_pick`'s."""
     picking = getattr(panel, "_picking", False)
-    dim = panel._picking = picking and (key != ROUTING or ui_ribbon.holding(panel))
+    dim = panel._picking = picking
     imgui.push_id(f"pane.{key}")
     if dim:
         imgui.begin_disabled()

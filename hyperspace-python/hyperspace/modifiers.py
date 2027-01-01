@@ -3,7 +3,7 @@
 A modifier reads one or two source lanes, has a few params of its own,
 and publishes one output lane under the scheme ``mod`` (``mod:<n>`` for
 ``mod.<n>``), so a route may say ``"source": "mod:2"`` and the Router,
-Learn, the referee and ROUTING's source combo need no new path. They
+Learn, the referee and the source combo need no new path. They
 live in the loadable patch beside its routes (`loadable.MODIFIERS_KEY`)
 and never in `meta.desk`.
 

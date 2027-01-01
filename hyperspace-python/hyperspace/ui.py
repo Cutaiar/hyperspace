@@ -1000,7 +1000,7 @@ CHEATSHEET = [
     ("LT / RT", "4D depth out / in"),
     # any control ↔ any MIDI message, through the registry (midi.py)
     ("right-click", "a control: learn desk / hand / pad · unbind"),
-    # the APC40's glyphs, as the desk above and the ROUTING rows print them
+    # the APC40's glyphs, as the desk above and the route rows print them
     ("APC40", "K D knobs · S faders · G row·col · B ⇧"),
     # the APC40 rows whose labels alone do not say it
     ("APC40 G7 G9 G10", "analyzer band (⇧ D knobs follow) · next transfer · reset"),
@@ -1033,7 +1033,7 @@ META_SECTIONS = ("output", "audio", "hands")
 VIDEO_SOUND_REACHES = "Off air reacts to on air's video sound."
 
 # (the slots of retired sections — `view`, `faces`, `media`, `camera`, `lookback`, `fx`,
-# `analyzer`, `playlist`, `fractal` — are kept: a binding's `set` on `ui.page` stores an
+# `analyzer`, `playlist`, `fractal`, `routing` — are kept: a binding's `set` on `ui.page` stores an
 # index, and a retired slot shows the selection, `ui_pane.section_of`)
 PAGE_KEYS = ["output", "view", "faces", "media", "camera", "lookback", "fx", "audio", "analyzer",
              "routing", "graph", "lfo", "seq", "hands", "loadable", "system", "players", "playlist",
@@ -1353,7 +1353,7 @@ class Panel:
     def _desk_target(a: ParamView) -> bool:
         """Can a desk control be put on this param? The rule "Learn desk"
         is offered by (Learn only where it can act) — the one
-        ROUTING's desk rows offer their targets by (`ui_routing.desk_target`)."""
+        The desk rows' targets are offered their targets by (`ui_routing.desk_target`)."""
         return ui_routing.desk_target(a)
 
     def _real_view(self, v: ParamView) -> ParamView | None:
@@ -1598,7 +1598,7 @@ class Panel:
 
     def _learn_hint(self) -> str:
         """What the armed learn waits for (its `want`), in the
-        words the menu, the status line, ROUTING and SYSTEM all print, from the
+        words the menu, the status line and SYSTEM all print, from the
         Learn's read (`PanelClient.learn_state`). A bare learn (`want` None)
         waits for whatever device there is."""
         said = self._learn_said() or {}
@@ -3202,11 +3202,6 @@ class Panel:
     def _page_graph(self, dt: float) -> None:
         """Both graphs on one canvas, edited through `graphview.Edit` (ui_graph.py)."""
         ui_graph.page(self, dt)
-
-    def _page_routing(self, dt: float) -> None:
-        """The routing matrix — lanes → params (ui_routing.py)."""
-        ui_routing.page(self, dt)
-
 
     def _page_seq(self, dt: float) -> None:
         """The step sequencer's grid and the envelopes (ui_seq.py)."""

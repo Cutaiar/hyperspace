@@ -731,7 +731,7 @@ def _modifier(deck: Any, table: Any, cmd: Command) -> Landing | Refusal:
     return wire
 
 
-# ---- the table as ROUTING reads it ----
+# ---- the table as the panel reads it ----
 
 DORMANT_OFF_AIR = "dormant off air: lands when this deck is on air"
 DORMANT_AWAY = "dormant: its controller is on the other deck"
@@ -875,7 +875,7 @@ def _route_cells(router: Any, table: Any, reg: Any, b: Binding, srcs: list[str],
 
 
 def routing(surface: Any, by: Any) -> dict[str, Any]:
-    """`by`'s deck's table as the ROUTING page draws it, read now: ``routes``,
+    """`by`'s deck's table as the panel draws it, read now: ``routes``,
     each its cells (`_route_cells`: source, target, op, depth, rest and its
     source's own, scale, gate, feel and its source's own, the router's
     words, the target's label and whether it exists, is modulatable and

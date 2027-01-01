@@ -1,4 +1,4 @@
-"""ROUTING's listening tags and inputs, the param menu's Listen to, and the
+"""The listening tags and named inputs, the param menu's Listen to, and the
 dashed cable of a match on GRAPH."""
 
 from __future__ import annotations
@@ -7,6 +7,7 @@ import itertools
 import math
 
 import pytest
+from imgui_bundle import imgui
 from support.ui_shell import answered, frame
 from support.ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
 from support.wire import heard
@@ -30,24 +31,33 @@ def _menu(panel, pid=BRIGHT):
     return m
 
 
-def test_the_page_draws_the_tags_and_the_inputs(rig):
+def test_a_nodes_panel_lists_the_tags_on_its_params(rig, monkeypatch):
     rig.router.table.set_tags([Tag(BRIGHT, "audio:bass"), Tag("gone.1.y", "tempo")])
-    frame(rig.panel, "routing")
+    frame(rig.panel, "graph")
     read = ui_routing.table_read(rig.panel)
     assert [r["param"] for r in read["listens"]] == [BRIGHT, "gone.1.y"]
     assert [i["id"] for i in read["inputs"]][:2] == ["sub", "bass"]
-    n, m = ui_routing.found(rig.panel)
-    ui_routing._state(rig.panel)["find"] = "audio: bass"
-    assert ui_routing.found(rig.panel) == (1, m) and n == m
+    drawn = []
+    real = ui_routing._listen_row
+    monkeypatch.setattr(ui_routing, "_listen_row",
+                        lambda p, r, c: drawn.append(r["param"]) or real(p, r, c))
+    imgui.new_frame()
+    imgui.begin("side")
+    ui_routing.listens_block(rig.panel, {BRIGHT})       # the shape node's params
+    ui_routing.inputs_block(rig.panel)
+    imgui.end()
+    imgui.end_frame()
+    assert drawn == [BRIGHT]
+    assert any("gone.1.y" in n for n in ui_routing.load_notes(rig.panel))
 
 
 def test_listen_to_offers_every_choice_and_a_pick_tags_the_param(rig):
-    frame(rig.panel, "routing")
+    frame(rig.panel, "graph")
     m = heard(ui_client.of(rig.panel), lambda: _menu(rig.panel))
     assert m.labels()
     m.choose(ui_routing.LISTEN_TO, "audio: bass")
     ui_client.frame(rig.panel)
-    frame(rig.panel, "routing")
+    frame(rig.panel, "graph")
     assert [(t.param, t.to) for t in rig.router.table.tags] == [(BRIGHT, "audio:bass")]
     m = heard(ui_client.of(rig.panel), lambda: _menu(rig.panel))
     assert m.row(ui_routing.LISTEN_TO, "audio: bass").checked
@@ -57,7 +67,7 @@ def test_listen_to_offers_every_choice_and_a_pick_tags_the_param(rig):
 
 
 def test_no_listen_to_on_a_param_no_route_may_drive(rig):
-    frame(rig.panel, "routing")
+    frame(rig.panel, "graph")
     assert _menu(rig.panel, "output.dim").labels() == []
 
 

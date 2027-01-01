@@ -15,7 +15,7 @@ offered.
   Learn.
 - `offer`: the params a picked control is offered (`learn.ranked`), kept
   while the pick, the table, the macros and the loaded patch stand.
-- `lines`: the table's MIDI rows as ROUTING lists them, a line each: the
+- `lines`: the table's MIDI rows as the panel lists them, a line each: the
   patch layer's rows, the patch-layer controls the loaded patch leaves dark
   (`unmapped`), and the meta controller's invariant and global rows; each
   with whether it is the picked control's line on the layer up.
@@ -370,7 +370,7 @@ def offer(surface: Any, deck: Any) -> dict[str, Any] | None:
     return out
 
 
-# ---------------------------------------------------------------- ROUTING's lines
+# ---------------------------------------------------------------- the desk lines
 
 def patch_controls(table: Any) -> list[Binding]:
     """One factory row per control the profile's map puts on a layer: the
@@ -402,7 +402,7 @@ def control_name(table: Any, b: Binding) -> str:
 
 
 def line(table: Any, b: Binding) -> dict[str, Any]:
-    """Row `b` as a line of ROUTING's: its ``source``, ``target``, ``op``
+    """Row `b` as a desk line: its ``source``, ``target``, ``op``
     (`rows.op_words`), ``glyph`` (`rows.glyph`), ``name`` (`control_name`),
     ``says`` (the row's own name) and ``layer`` (None: invariant)."""
     from .rows import glyph, op_words
@@ -439,7 +439,7 @@ def _structure(surface: Any, table: Any) -> dict[str, list[tuple[Binding, dict[s
 
 
 def lines(surface: Any, deck: Any, meta: Any, regs: Any) -> dict[str, Any] | None:
-    """`deck`'s MIDI rows as ROUTING lists them: ``desk`` (the patch layer's
+    """`deck`'s MIDI rows as the panel lists them: ``desk`` (the patch layer's
     rows), ``dark`` (the controls the loaded patch leaves dark: a factory row,
     its target not this patch's), ``invariant`` and ``global`` (the meta
     controller's), each a list of `line`, with ``exists`` (the registry has
