@@ -200,7 +200,7 @@ def test_with_no_interface_the_analyzers_wait_and_run_when_it_is_plugged_in(cata
     d.poll(1 / 60, 0.0)
     assert d.status == "connected" and FakeStream.opened[-1].channels == 18
     assert "test-18" in eng.buses
-    assert devices.find_role("test-18")["name"] == "Test 18in USB"
+    assert devices.find_role("test-18", eng.inputs.listed())["name"] == "Test 18in USB"
 
 
 def test_two_macs_on_one_library_land_the_same_analyzers(catalog, tmp_path):

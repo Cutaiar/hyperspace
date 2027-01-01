@@ -12,8 +12,9 @@ so the analyzers keep stepping and the bands decay on their own time
 constants; restart is return-to-zero
 preserving transport state; playback loops.
 
-Callback discipline: stream callbacks only
-copy samples into a ring buffer. The FFTs and the analyzers run on the frame loop.
+An input is captured by a program of its own and heard over the channel
+(`soundin`); this module opens an output alone, a file's. Its stream callback only
+copies samples into a ring buffer. The FFTs and the analyzers run on the frame loop.
 
 The third source, ``mix``: the media mixer's output — the
 channels' video sound, summed — pushed by the mixer's own callback into
@@ -41,6 +42,7 @@ from .analysis import FFT_SIZE, Analyser, to_db
 from .analyzer import Analyzer
 from .analyzer_pool import Pool
 from .bands import CEIL
+from .soundin import Capture, Inputs, is_loopback
 
 MIX_IDLE_FRAMES = 6    # frames with no push from the mixer before the mix reads silence
 _SILENCE = np.zeros(FFT_SIZE)    # the analyser's window of nothing (mix mode, no push)
@@ -53,36 +55,11 @@ SILENT_DB = -100.0
 SILENT_S = 1.0
 _SILENT_PEAK = 10.0 ** (SILENT_DB / 20)
 
-LOOPBACK_NAMES = ("blackhole", "loopback", "soundflower")
 # the source AUDIO picks, whichever of mic, file or mix runs, as one mono
 # channel: the mic's `channel`, the file's channels averaged, the mix
 AUDIO_SOURCE = "audio"
 # the sources the engine runs itself; a source device's role may not be one
 INTERNAL_SOURCES = ("mic", "file", "mix", AUDIO_SOURCE)
-
-
-def is_loopback(name: str) -> bool:
-    n = name.lower()
-    return any(key in n for key in LOOPBACK_NAMES)
-
-
-def input_devices() -> list[dict]:
-    """Input-capable devices: [{index, name, loopback, channels}], in device
-    order. `channels` is the device's `max_input_channels`: an interface
-    opens all of them on one stream (PortAudio has no channel subset)."""
-    out = []
-    for i, d in enumerate(sd.query_devices()):
-        if d["max_input_channels"] > 0:
-            out.append({"index": i, "name": d["name"], "loopback": is_loopback(d["name"]),
-                        "channels": int(d["max_input_channels"])})
-    return out
-
-
-def find_input(name: str) -> dict | None:
-    """The first input device whose name holds `name` (case folded), as
-    `input_devices` lists it; None when no such device is plugged in."""
-    key = name.lower()
-    return next((d for d in input_devices() if key in d["name"].lower()), None)
 
 
 def channel_names(source: str, channels: int) -> list[str]:
@@ -309,24 +286,26 @@ class AudioEngine:
 
     MIX_RATE = 48_000.0    # media.video.AUDIO_RATE — not imported: the audio stack stays below media
 
-    def __init__(self, sample_rate: float = 48_000.0):
+    def __init__(self, sample_rate: float = 48_000.0, inputs: Inputs | None = None):
         self.sr = sample_rate               # the capture rate; a file runs at its own (`rate`)
         self._rate = sample_rate            # the running source's rate
         self.on = False
         self.mode: str | None = None     # "mic" | "file" | "mix"
         self.label = ""
         self.error = ""
-        self._devices: list[dict] | None = None   # see `devices`
-        self._device_sel: int | None = None
-        self.buses: dict[str, Bus] = {}          # source name → its bus
+        self.inputs = inputs if inputs is not None else Inputs()
+        self._device: str | None = None     # the input chosen, by name; None, `preselect`'s
+        self._capture: Capture | None = None    # the mic's
+        self.buses: dict[str, Bus | Capture] = {}          # source name → its bus
         self.blocks: dict[str, np.ndarray] = {}   # this frame's samples, by source
         self.channel = 0                          # the mic's channel the audio source is
-        self._bus = Bus(1, sample_rate)           # the running internal source's bus
+        self._bus: Bus | Capture = Bus(1, sample_rate)   # the running internal source's bus
+        self._played_to = Bus(1, sample_rate)     # the file's bus, which its callback fills
         self.analyzers: dict[str, Listener] = {}  # the analyzer devices', by id
         self.channels: dict[tuple[str, int], Channel] = {}   # (source, channel) → its window
         self.pool = Pool()                        # every analyzer's bands, stepped as one
         self.on_analyzers = None                  # rebuilds their params; set by build_meta
-        self._stream: sd.InputStream | sd.OutputStream | None = None
+        self._stream: sd.OutputStream | None = None
         # transport (file mode)
         self.track: np.ndarray | None = None   # mono, at the file's own rate (_track_sr)
         self._track_sr = sample_rate
@@ -340,43 +319,25 @@ class AudioEngine:
 
     @property
     def devices(self) -> list[dict]:
-        """Read once, on first use (the panel's combo, a key row toggling the
-        mic) — not at construction, so a headless engine never scans the
-        hardware. `rescan()` reads it again for a device plugged in later."""
-        if self._devices is None:
-            try:
-                self._devices = input_devices()
-            except Exception as e:  # noqa: BLE001 — a failed scan is not fatal
-                self._devices, self.error = [], f"audio devices: {e}"
-        return self._devices
+        """The inputs there now (`soundin.Inputs.listed`)."""
+        return self.inputs.listed()
 
     def rescan(self) -> list[dict]:
-        """Read the audio devices again (the audio page's rescan button, and
-        app.main once at startup). One scan: a list never read is not read
-        first. The selection follows the device by name where it can, else
-        the heuristic picks afresh; a running capture is left alone; a
-        failed earlier scan's error clears when this one succeeds."""
-        old = self._devices or []
-        sel = self._device_sel
-        name = old[sel]["name"] if sel is not None and 0 <= sel < len(old) else None
-        self._devices = None
-        if self.error.startswith("audio devices:"):
-            self.error = ""
-        new = self.devices
-        self._device_sel = (next((k for k, d in enumerate(new) if d["name"] == name), None)
-                            if name is not None else None)
-        return new
+        """The inputs there now: their program looks for new ones by itself while none is heard."""
+        return self.devices
 
     @property
     def device_sel(self) -> int:
-        """Position in `devices`; `preselect` picks a loopback driver first."""
-        if self._device_sel is None:
-            self._device_sel = preselect(self.devices)
-        return self._device_sel
+        """Position in `devices` of the one chosen, which is known by its name; `preselect`'s while
+        none is, or the one chosen is not there."""
+        devices = self.devices
+        names = [d["name"] for d in devices]
+        return names.index(self._device) if self._device in names else preselect(devices)
 
     @device_sel.setter
     def device_sel(self, k: int) -> None:
-        self._device_sel = int(k)
+        devices = self.devices
+        self._device = devices[int(k)]["name"] if 0 <= int(k) < len(devices) else None
 
     @property
     def device_channels(self) -> int:
@@ -389,14 +350,14 @@ class AudioEngine:
 
     # ---- the source buses ----
 
-    def attach_bus(self, name: str, bus: Bus) -> None:
+    def attach_bus(self, name: str, bus: Bus | Capture) -> None:
         """A source device's bus (`devices.AudioInDevice`), under its role.
         The internal names (mic, file, mix) are the engine's own."""
         if name in INTERNAL_SOURCES:
             raise ValueError(f"{name!r} is an internal source's name")
         self.buses[name] = bus
 
-    def detach_bus(self, name: str, bus: Bus | None = None) -> None:
+    def detach_bus(self, name: str, bus: Bus | Capture | None = None) -> None:
         """Drop a source device's bus (closed, or gone); with `bus`, only
         while that bus is still the one listed."""
         if bus is None or self.buses.get(name) is bus:
@@ -456,7 +417,7 @@ class AudioEngine:
         lst = self.analyzer(ident) if head == "lane" and at else None
         return lst.chain.lanes / CEIL if lst is not None and lst.live else None
 
-    def _own_bus(self, name: str, bus: Bus) -> None:
+    def _own_bus(self, name: str, bus: Bus | Capture) -> None:
         """The running internal source's bus, listed under its name."""
         for k in INTERNAL_SOURCES:
             self.buses.pop(k, None)
@@ -474,6 +435,9 @@ class AudioEngine:
         for k in INTERNAL_SOURCES:
             self.buses.pop(k, None)
             self.blocks.pop(k, None)
+        if self._capture is not None:
+            self._capture.close()
+            self._capture = None
         if self._stream is not None:
             try:
                 self._stream.stop()
@@ -488,11 +452,11 @@ class AudioEngine:
         self._offset = 0
         self._played = 0
 
-    def _attach(self, mode: str, label: str, rate: float, channels: int = 1) -> None:
+    def _attach(self, mode: str, label: str, rate: float, bus: Bus | Capture) -> None:
         """Run `mode` at the source's own rate (the capture rate, or the
         track's); each analyzer on it follows the rate (`Listener._rate`)."""
         self._rate = float(rate)
-        self._own_bus(mode, Bus(channels, rate))
+        self._own_bus(mode, bus)
         self.mode = mode
         self.label = label
         self.error = ""
@@ -505,30 +469,26 @@ class AudioEngine:
 
     # ---- mic / loopback ----
 
-    def start_mic(self, device: int | None = None) -> bool:
-        """Capture from `device` (a PortAudio index; None, the default
-        input), every channel it has on one stream; the ``audio`` source is
-        `channel` of them."""
+    def start_mic(self, device: int) -> bool:
+        """Capture from `device` (its `index` in `devices`), every channel it has; the ``audio``
+        source is `channel` of them. One that turns out not to open stops it, with the `error`."""
         self.stop()
-        try:
-            info = sd.query_devices(device) if device is not None else None
-            name = info["name"] if info is not None else "default input"
-            channels = max(1, int(info["max_input_channels"])) if info is not None else 1
-            stream = sd.InputStream(
-                device=device, channels=channels, samplerate=self.sr,
-                callback=self._on_input,
-            )
-            stream.start()
-        except Exception as e:  # noqa: BLE001 — surface any device failure in the UI
-            self.error = f"could not open input: {e}"
+        info = next((d for d in self.devices if d["index"] == device), None)
+        if info is None:
+            self.error = "could not open input: it is not there"
             return False
-        self._stream = stream
-        self._attach("mic", ("System · " if is_loopback(name) else "") + name, self.sr,
-                     channels)
-        return True
+        name, channels = info["name"], max(1, int(info["channels"]))
+        capture = self._capture = self.inputs.open(name, channels, self.sr, "mic")
+        self._attach("mic", ("System · " if is_loopback(name) else "") + name, self.sr, capture)
+        return not self._failed()
 
-    def _on_input(self, indata, _frames, _t, _status) -> None:
-        self._bus.push(indata)
+    def _failed(self) -> bool:
+        """Has the mic's capture ended by itself? Then it is stopped, and said."""
+        why = self._capture.error if self._capture is not None else ""
+        if why:
+            self.stop()
+            self.error = f"could not open input: {why}"
+        return bool(why)
 
     # ---- the media mix ----
 
@@ -542,10 +502,11 @@ class AudioEngine:
         if mixer is None or not hasattr(mixer, "listen"):
             self.error = "no media mixer to listen to"
             return False
-        self._attach("mix", "video sound (media mix)", self.MIX_RATE)
+        bus = Bus(1, self.MIX_RATE)
+        self._attach("mix", "video sound (media mix)", self.MIX_RATE, bus)
         self._mixer = mixer
         self._mix_idle = 0
-        mixer.listen(self._bus)
+        mixer.listen(bus)
         return True
 
     # ---- file transport ----
@@ -560,6 +521,7 @@ class AudioEngine:
         self.track = data.mean(axis=1)
         self._track_ch = data                 # the file's own channels, for the ``file`` bus
         self._track_sr = float(sr)
+        bus = self._played_to = Bus(data.shape[1], self._track_sr)
         try:
             stream = sd.OutputStream(
                 channels=1, samplerate=self._track_sr, callback=self._on_output
@@ -570,7 +532,7 @@ class AudioEngine:
             self.track = None
             return False
         self._stream = stream
-        self._attach("file", Path(path).name[:20], self._track_sr, data.shape[1])
+        self._attach("file", Path(path).name[:20], self._track_sr, bus)
         self._offset = 0
         self._played = 0
         self.playing = True
@@ -580,13 +542,13 @@ class AudioEngine:
         if self.track is None or not self.playing:
             outdata.fill(0.0)
             # silence, so the analyzers' envelopes decay (coast-to-rest)
-            self._bus.push(np.zeros(frames))
+            self._played_to.push(np.zeros(frames))
             return
         n = len(self.track)
         idx = (self._offset + self._played + np.arange(frames)) % n  # loop fold
         outdata[:, 0] = self.track[idx]
         both = self._track_ch
-        self._bus.push(self.track[idx] if both is None else both[idx])
+        self._played_to.push(self.track[idx] if both is None else both[idx])
         self._played += frames
 
     # position measured against frames the stream actually played
@@ -623,6 +585,7 @@ class AudioEngine:
         `blocks` (and AUDIO's pick into ``audio``), then run every listed
         analyzer whose source is there this frame as one pooled step
         (`analyzer_pool.Pool`)."""
+        self._failed()
         self.blocks = {name: bus.drain() for name, bus in self.buses.items()}
         self.rates = {name: float(bus.rate) for name, bus in self.buses.items()}
         self._hear_audio()

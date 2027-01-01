@@ -5,7 +5,7 @@
 //! | `Value` | a newer value takes the older's place | knobs, sticks, joints |
 //! | `Total` | what was added since adds up | encoders, a wheel, a mouse |
 //! | `Event`, `Message` | kept, in order | buttons, notes, commands |
-//! | `Frame` | an unsent frame gives way to a newer one (`Newest`) | pictures, depth |
+//! | `Frame` | an unsent frame gives way to a newer one (`segment`) | pictures, depth |
 //! | `Audio` | in order; a block past its time is dropped (`Deadline`) | sound |
 
 use std::collections::{BTreeMap, HashMap, VecDeque};
@@ -28,6 +28,15 @@ pub enum Kind {
     Audio { rate: u32, channels: u16 },
 }
 
+impl Kind {
+    /// The bytes of one picture, where there is such a thing.
+    pub fn bytes(&self) -> Option<usize> {
+        let Kind::Frame { element, shape } = self else { return None };
+        let each = match element { Element::U8 => 1, Element::U16 => 2, Element::F32 => 4 };
+        shape.iter().try_fold(each, |n: usize, &d| n.checked_mul(d as usize)).filter(|&n| n > 0)
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Element {
     U8,
@@ -46,6 +55,15 @@ pub struct Port {
 impl Port {
     pub fn new(name: &str, kind: Kind) -> Port {
         Port { name: name.into(), kind, out: false }
+    }
+
+    /// What it carries among the signals, and whether from the engine. Of pictures and sound that
+    /// is how often the engine wants one: times a second, 0 for not at all.
+    pub fn signal(&self) -> (Kind, bool) {
+        match self.kind {
+            Kind::Frame { .. } | Kind::Audio { .. } => (Kind::Value(1), true),
+            ref kind => (kind.clone(), self.out),
+        }
     }
 
     pub fn out(mut self) -> Port {
@@ -196,32 +214,6 @@ impl Standing {
     }
 }
 
-/// One frame waiting: a newer one takes its place.
-#[derive(Debug)]
-pub struct Newest<T> {
-    waiting: Option<T>,
-    pub given_up: u64,
-}
-
-impl<T> Default for Newest<T> {
-    fn default() -> Self {
-        Newest { waiting: None, given_up: 0 }
-    }
-}
-
-impl<T> Newest<T> {
-    /// The frame given up for it, whose memory can be used again.
-    pub fn put(&mut self, frame: T) -> Option<T> {
-        let old = self.waiting.replace(frame);
-        self.given_up += old.is_some() as u64;
-        old
-    }
-
-    pub fn take(&mut self) -> Option<T> {
-        self.waiting.take()
-    }
-}
-
 /// Blocks waiting in order, each worth sending only until `late` after it was made.
 #[derive(Debug)]
 pub struct Deadline<T> {
@@ -237,6 +229,10 @@ impl<T> Deadline<T> {
 
     pub fn put(&mut self, at: Micros, block: T) {
         self.waiting.push_back((at, block));
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.waiting.is_empty()
     }
 
     /// The oldest block still in time.
@@ -313,11 +309,7 @@ mod tests {
     }
 
     #[test]
-    fn an_unsent_frame_gives_way_and_a_late_block_is_dropped() {
-        let mut f = Newest::default();
-        assert_eq!((f.put('a'), f.put('b'), f.take(), f.take()), (None, Some('a'), Some('b'), None));
-        assert_eq!(f.given_up, 1);
-
+    fn a_late_block_is_dropped() {
         let mut a = Deadline::new(10);
         for at in [0, 5, 20] {
             a.put(at, at);

@@ -68,6 +68,7 @@ import shutil
 import sys
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from fractions import Fraction
@@ -226,7 +227,7 @@ AUDIO_PICK = "audio"
 def audio_choices(engine, devices=None) -> list[tuple[str, str]]:
     """(key, label) of every sound a recording can take: none; AUDIO's pick
     and each bus the engine has now; each input device (`devices`,
-    `audio.input_devices`' list; scanned by the engine when None) that is
+    `soundin.Inputs.listed`' list; scanned by the engine when None) that is
     not already one of those buses."""
     out = [(NO_SOUND, "No sound")]
     if engine is None:
@@ -254,63 +255,28 @@ def choice_label(key: str) -> str:
 
 
 class _DeviceCapture:
-    """An input device captured for a recording: a PortAudio stream of up to
-    two channels at 48 kHz, opened on the pool (`open`), its callback
-    keeping a copy of each block; `drain` is what came since the last
-    drain, None while not open."""
+    """An input device heard for a recording, its first two channels at 48 kHz: `hear` opens it by
+    name (`soundin.Inputs.open_named`). `drain` is what came since the last drain, None before the
+    first has."""
 
-    def __init__(self, name: str):
-        self.name = name
-        self.stream = None
-        self.error = ""
-        self.closed = False
-        self._blocks: list[np.ndarray] = []
-        self._lock = threading.Lock()
+    def __init__(self, hear: Callable[..., Any] | None, name: str):
+        # DEBT: record-first-two-channels
+        self._sound = None if hear is None else hear(name, 2, AUDIO_RATE, "record")
+        self._none = "" if self._sound is not None else f"no input device named {name!r}"
 
-    def _push(self, data, _frames, _t, _status) -> None:
-        block = np.array(data, np.float32)
-        with self._lock:
-            self._blocks.append(block)
-
-    def open(self) -> None:
-        try:
-            sd = live.need("sounddevice")
-            dev = next((k, d) for k, d in enumerate(sd.query_devices())
-                       if d["max_input_channels"] > 0 and self.name.lower() in d["name"].lower())
-        except StopIteration:
-            self.error = f"no input device named {self.name!r}"
-            return
-        except Exception as e:  # noqa: BLE001 — the recording goes on silent, said
-            self.error = live._said(e)
-            return
-        try:
-            ch = max(1, min(2, int(dev[1]["max_input_channels"])))  # DEBT: record-first-two-channels
-            stream = sd.InputStream(device=dev[0], channels=ch, samplerate=AUDIO_RATE,
-                                    callback=self._push)
-            stream.start()
-        except Exception as e:  # noqa: BLE001
-            self.error = live._said(e)
-            return
-        if self.closed:                # stopped while it opened
-            live._quiet(stream.stop)
-            live._quiet(stream.close)
-            return
-        self.stream = stream
+    @property
+    def error(self) -> str:
+        return self._none if self._sound is None else self._sound.error
 
     def drain(self):
-        if self.stream is None:
+        if self._sound is None:
             return None
-        with self._lock:
-            blocks, self._blocks = self._blocks, []
-        x = np.concatenate(blocks) if blocks else np.empty((0, 1), np.float32)
-        return x, float(AUDIO_RATE)
+        x = self._sound.drain()
+        return (x, float(AUDIO_RATE)) if self._sound.begun else None
 
     def close(self) -> None:
-        self.closed = True
-        stream, self.stream = self.stream, None
-        if stream is not None:
-            live._quiet(stream.stop)
-            live._quiet(stream.close)
+        if self._sound is not None:
+            self._sound.close()
 
 
 # --------------------------------------------------------------------------
@@ -658,13 +624,15 @@ class Recorder:
     the store's ``record`` namespace (`choose`); a change applies to the next
     recording. A file is made in `work` (`folder` with none) and moved to
     `folder` once whole; with no `folder` it stays in `work`. `say` is told
-    each file saved or failed, once."""
+    each file saved or failed, once. `hear_input` opens a sound input by name
+    (`soundin.Inputs.open_named`); None: there is none to record."""
 
     kind = "record"
 
     def __init__(self, ctx=None, folder: str | Path | None = None, home=None,
                  make_tap=None, clock=time.perf_counter, codecs=VIDEO_CODECS, say=None,
-                 work: str | Path | None = None):
+                 work: str | Path | None = None, hear_input=None):
+        self.hear_input = hear_input
         self.ctx, self.home, self.clock, self.codecs, self.say = ctx, home, clock, codecs, say
         self.folder = Path(folder).expanduser() if folder is not None else None
         self.work = Path(work).expanduser() if work is not None else self.folder
@@ -807,8 +775,7 @@ class Recorder:
         self.dropped, self.src_size = 0, None
         self._started = self.clock()
         if self.audio.startswith(DEVICE):
-            cap = self._capture = _DeviceCapture(self.audio[len(DEVICE):])
-            pool.submit(cap.open)
+            self._capture = _DeviceCapture(self.hear_input, self.audio[len(DEVICE):])
         self.on, self.status = True, "recording"
 
     def _stop(self) -> None:

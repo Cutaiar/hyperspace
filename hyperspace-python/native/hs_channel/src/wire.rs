@@ -200,7 +200,7 @@ pub fn write_changes(to: &mut Vec<u8>, from: Micros, changes: &[Change]) {
 
 // ---- reading ----
 
-struct Read<'a>(&'a [u8]);
+pub(crate) struct Read<'a>(pub(crate) &'a [u8]);
 
 impl<'a> Read<'a> {
     fn bytes(&mut self, n: usize) -> Result<&'a [u8], Bad> {
@@ -216,19 +216,19 @@ impl<'a> Read<'a> {
         Ok(self.bytes(N)?.try_into().expect("as many as asked for"))
     }
 
-    fn u8(&mut self) -> Result<u8, Bad> {
+    pub(crate) fn u8(&mut self) -> Result<u8, Bad> {
         Ok(self.array::<1>()?[0])
     }
 
-    fn u16(&mut self) -> Result<u16, Bad> {
+    pub(crate) fn u16(&mut self) -> Result<u16, Bad> {
         Ok(u16::from_le_bytes(self.array()?))
     }
 
-    fn u32(&mut self) -> Result<u32, Bad> {
+    pub(crate) fn u32(&mut self) -> Result<u32, Bad> {
         Ok(u32::from_le_bytes(self.array()?))
     }
 
-    fn u64(&mut self) -> Result<u64, Bad> {
+    pub(crate) fn u64(&mut self) -> Result<u64, Bad> {
         Ok(u64::from_le_bytes(self.array()?))
     }
 
@@ -247,7 +247,7 @@ impl<'a> Read<'a> {
         Ok(some.then_some(taken))
     }
 
-    fn end<T>(self, got: T) -> Result<T, Bad> {
+    pub(crate) fn end<T>(self, got: T) -> Result<T, Bad> {
         if self.0.is_empty() { Ok(got) } else { Err(Bad) }
     }
 }
@@ -322,7 +322,7 @@ pub fn read_changes(body: &[u8], from: Micros, ports: &[Port]) -> Result<Vec<Cha
     while !r.0.is_empty() {
         let port = r.u16()?;
         let at = from + r.u16()? as Micros * TICK;
-        let what = match ports.get(port as usize).ok_or(Bad)?.kind {
+        let what = match ports.get(port as usize).ok_or(Bad)?.signal().0 {
             PortKind::Value(n) => {
                 What::Value((0..n).map(|_| r.f32()).collect::<Result<_, _>>()?)
             }

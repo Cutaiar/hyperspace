@@ -32,7 +32,6 @@ leaves."""
 
 from __future__ import annotations
 
-import argparse
 import json
 import sys
 import threading
@@ -46,6 +45,7 @@ import mido
 from . import apc40spec, apc40wire, generic, idle_lights
 from .channelnative import BUTTON, MESSAGE, SAID, TOTAL, VALUE, Source
 from .midiports import Ports, port_names
+from .sourceprogram import engine, run
 
 # a profile's own side of the cable; one with none is a device this program knows nothing of
 WIRES = {"apc40": apc40wire, "generic": None}
@@ -275,51 +275,34 @@ class DeskSource:
             self.link.set(port, float(value))
 
 
-def _engine(folder: Path) -> tuple[str, str]:
-    """Where the engine serving from `folder` is, and the token it lets this user's programs in by."""
-    doc = json.loads((folder / "control.json").read_text())
-    return doc["cmd"], doc["token"]
-
-
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(prog="hyperspace.midisource", description="this computer's MIDI controllers, as sources")
-    p.add_argument("--dir", type=Path, required=True, help="the engine's control folder")
-    p.add_argument("--supervised", action="store_true", help="go when stdin ends, as it does with the engine")
-    args = p.parse_args(argv)
-    address, token = _engine(args.dir)
-    over = threading.Event()
-    if args.supervised:
-        def ended() -> None:
-            sys.stdin.buffer.read()
-            over.set()
-        threading.Thread(target=ended, name="engine", daemon=True).start()
-    desks: dict[str, DeskSource] = {}
-    look, refused = float("-inf"), ""
-    try:
-        while not over.is_set():
-            now = time.monotonic()
-            if now >= look:
-                look = now + LOOK_S
-                seen = port_names()
-                if seen.in_why and seen.in_why != refused:
-                    print(f"midi: no ports: {seen.in_why}", file=sys.stderr, flush=True)
-                refused = seen.in_why
-                for name in offered(seen.inputs):
-                    if name not in desks:
-                        desks[name] = DeskSource(Source(address, f"midi:{name}", token), name)
+    def work(folder: Path, over: threading.Event) -> None:
+        address, token = engine(folder)
+        desks: dict[str, DeskSource] = {}
+        look, refused = float("-inf"), ""
+        try:
+            while not over.is_set():
+                now = time.monotonic()
+                if now >= look:
+                    look = now + LOOK_S
+                    seen = port_names()
+                    if seen.in_why and seen.in_why != refused:
+                        print(f"midi: no ports: {seen.in_why}", file=sys.stderr, flush=True)
+                    refused = seen.in_why
+                    for name in offered(seen.inputs):
+                        if name not in desks:
+                            desks[name] = DeskSource(Source(address, f"midi:{name}", token), name)
+                for d in desks.values():
+                    try:
+                        d.step()
+                    except Exception as e:  # noqa: BLE001 — one device never stops the others
+                        print(f"midi: {d.ports.name}: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
+                over.wait(TICK_S if any(d.asked for d in desks.values()) else REST_S)
+        finally:
             for d in desks.values():
-                try:
-                    d.step()
-                except Exception as e:  # noqa: BLE001 — one device never stops the others
-                    print(f"midi: {d.ports.name}: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
-            over.wait(TICK_S if any(d.asked for d in desks.values()) else REST_S)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        for d in desks.values():
-            d.close()
-            d.link.close()
-    return 0
+                d.close()
+                d.link.close()
+    return run("midisource", "this computer's MIDI controllers, as sources", work, argv)
 
 
 if __name__ == "__main__":

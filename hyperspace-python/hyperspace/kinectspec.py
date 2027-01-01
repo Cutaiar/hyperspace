@@ -18,6 +18,8 @@ USB_VENDOR, USB_CAMERA = 0x045E, 0x02AE      # the Xbox NUI Camera
 # Kinect for Windows v2, the two libfreenect2 opens; and the adaptor they sit behind, a hub
 USB_ONE, USB_ONE_WINDOWS, USB_ONE_ADAPTOR = 0x02C4, 0x02D8, 0x02D9
 W, H = 640, 480
+IR_H = 488           # the infrared picture's rows, 8 more than the depth's
+QUIET_S = 1.0        # no frame of a stream for this long: that stream is started again
 FOCAL = 575.0        # the depth camera's focal length, pixels, until the sensor says (Telemetry.focal)
 RADAR_RANGE = 5.0        # metres, the radar's far edge
 RADAR_COLS = 80          # columns the radar reads: every 8th of the picture's 640
@@ -31,6 +33,10 @@ LEDS = (("off", 0), ("green", 1), ("red", 2), ("yellow", 3), ("blink green", 4),
 FLAGS = {"auto_exposure": 1 << 14, "flicker": 1 << 7, "white_balance": 1 << 1}
 VIDEO = ("off", "color", "ir")
 PLACEMENT = ("near", "far", "centre", "step", "mirror")     # what `place` changes
+
+
+class Fault(Exception):
+    """A Kinect that will not open or has stopped, in the words of the status line."""
 
 
 @dataclass(frozen=True)

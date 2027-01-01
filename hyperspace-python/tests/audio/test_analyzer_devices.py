@@ -113,7 +113,7 @@ def test_an_analyzer_runs_at_its_sources_rate():
 def test_an_analyzer_may_listen_to_the_engines_own_sources(fake_sd):
     eng = AudioEngine()
     a = eng.add_analyzer("room", "mic", [2])
-    assert eng.start_mic(2)                       # BlackHole 2ch
+    assert eng.start_mic(1)                       # BlackHole 2ch
     from support.audio import FakeStream
     FakeStream.opened[-1].push(np.stack([np.zeros(4800), _tone(1000)], axis=1))
     eng.step(DT)
@@ -125,7 +125,7 @@ def test_the_audio_source_is_what_audio_picks_as_one_mono_channel(fake_sd):
     a = eng.add_analyzer("analyzer", "audio")
     eng.step(DT)
     assert not a.live, "nothing runs: nothing to hear"
-    assert eng.start_mic(2)                       # BlackHole 2ch
+    assert eng.start_mic(1)                       # BlackHole 2ch
     eng.channel = 1
     from support.audio import FakeStream
     FakeStream.opened[-1].push(np.stack([np.zeros(4800), _tone(1000)], axis=1))

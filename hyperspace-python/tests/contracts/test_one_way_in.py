@@ -41,9 +41,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 PKG = ROOT / "hyperspace"
 
-# not the engine's process: the panel, its own libraries, the browser bridge, and the program that
-# reads MIDI controllers
-ELSEWHERE = re.compile(r"(ui(_\w+)?|panelmain|imgui_gl|pinch|multitouch|hands/panel|midisource|apc40wire)\.py"
+# not the engine's process: the panel, its own libraries, the browser bridge, and the programs that
+# read hardware with what only they import
+ELSEWHERE = re.compile(r"(ui(_\w+)?|panelmain|imgui_gl|pinch|multitouch|hands/panel|\w+source|sourceprogram|\w+wire)\.py"
                        r"|(dkit|browser|fonts)/.*")
 REGISTRY = "params.py"          # what the writes are made of
 
@@ -75,6 +75,7 @@ OBJECTS = {
     ("rec", "put"), ("self.recorder", "put"), ("self.log", "put"), ("self._queue", "put"),   # the action log's
     ("self._latest", "put"), ("pic", "put"),                         # a picture handed over
     ("gs", "put"), ("marks", "put"), ("self.aside", "put"), ("players", "put"),   # what an undo keeps
+    ("w", "follow"),                                                 # a program's watch
     ("fronting", "restore"),                                         # the window in front
     ("self.an", "feed"), ("an", "feed"), ("self._mixer()", "feed"), ("self.decoder", "feed"),
 }
@@ -186,6 +187,7 @@ LOADS: dict[str, tuple[set[str], str]] = {
     "routing_sources.py": ({"glfw"}, "the keys' names"),
     "media/proxy.py": ({"av"}, "a file"), "media/thumbs.py": ({"av"}, "a file"),
     "media/video.py": ({"av"}, "a file"), "media/mixer.py": ({"sounddevice"}, "sound out"),
+    "audio.py": ({"sounddevice"}, "a file's sound out"),
     "media/record.py": ({"av"}, "a recording written"),
     "media/publish.py": ({"cyndilib", "objc", "socket", "syphon"}, "pictures sent out"),
     "channelnative.py": ({"ctypes.CDLL"}, "the channel"), "surface/wire/client.py": ({"zmq"}, "the channel"),
@@ -194,24 +196,21 @@ LOADS: dict[str, tuple[set[str], str]] = {
 # the engine's own readers of live input: file → libraries, whose input it is
 LIBRARIES: dict[str, tuple[set[str], str]] = {
     "app.py": ({"glfw"}, "the output windows"),
-    "audio.py": ({"sounddevice"}, "sound"),
     "bridge.py": ({"mido"}, "a MIDI bridge"),
-    "detected.py": ({"glfw", "libusb_package", "usb"}, "what is plugged in"),
+    "detected.py": ({"glfw"}, "a pad plugged in"),
     "gamepad.py": ({"glfw", "libusb_package", "usb"}, "a pad"),
     "glfwreads.py": ({"ctypes.CDLL"}, "the output windows"),
     "hands/core.py": ({"leap", "mido"}, "the hands"),
     "hands/signal.py": ({"mido"}, "the hands over MIDI"),
-    "kinect.py": ({"ctypes.CDLL"}, "a Kinect"),
-    "kinect2.py": ({"ctypes.CDLL"}, "a Kinect"),
     "linkfollow.py": ({"socket"}, "Link's tempo"),
     "media/camera.py": ({"AVFoundation", "av", "objc"}, "cameras"),
     "media/live.py": ({"import_module"}, "cameras, NDI and Syphon"),
     "media/ndi.py": ({"cyndilib"}, "NDI"),
-    "media/record.py": ({"sounddevice"}, "a sound input recorded"),
     "media/syphon.py": ({"CoreFoundation", "objc", "syphon"}, "Syphon"),
     "midiports.py": ({"ctypes.CDLL", "mido"}, "MIDI ports"),
     "osc.py": ({"pythonosc", "socket"}, "OSC"),
     "pads/hid.py": ({"ctypes.CDLL", "hid"}, "a pad"),
+    "usbbus.py": ({"libusb_package", "usb"}, "a wired pad plugged in"),
 }
 
 # the device classes in the engine, by kind

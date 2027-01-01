@@ -6,8 +6,11 @@ comes and never takes Python's interpreter lock. The frame asks once for all tha
 (`Intake.take`) and hands over what is to be sent; neither waits for a socket. The messages cross
 unread, as bytes.
 
-`Source` is a program's end: what reads hardware declares its ports, says what moved and hears
-what the engine sets, and no call of it waits. `Standing` is a source as the engine knows it, and
+Pictures and sound wait elsewhere: `Shelf` is where any thread of the engine takes them, as they
+come, and waits for the next.
+
+`Source` is a program's end: what reads hardware declares its ports, says what moved, sends its
+pictures and sound and hears what the engine sets, and no call of it waits. `Standing` is a source as the engine knows it, and
 `Heard` one thing said on a port, on either end.
 
 There is no Python beside it: where the library is not built, an engine serves no client, and
@@ -22,19 +25,27 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, NamedTuple
 
-ABI = 2         # hs_channel's own (native/hs_channel/src/ffi.rs), moved with any change to what crosses
+import numpy as np
+
+ABI = 3         # hs_channel's own (native/hs_channel/src/ffi.rs), moved with any change to what crosses
 BUILD_HINT = "run tools/build_channel.sh"
 _NAME = {"darwin": "libhs_channel.dylib", "win32": "hs_channel.dll"}.get(sys.platform, "libhs_channel.so")
 PATH = Path(__file__).resolve().parent.parent / "native" / "hs_channel" / "out" / _NAME
 WORDS = 4096                                    # the most bytes of words read back
 
-ANSWER, REACH, EVENT, FEED, FORGET, SET, SAY = range(7)   # `hc_send`'s `how`
+ANSWER, REACH, EVENT, FEED, FORGET, SET, SAY, APART = range(8)   # `hc_send`'s `how`
 # a port's kinds (`Port.kind`), and what `hs_send` is told of them
-VALUE, TOTAL, BUTTON, MESSAGE = range(4)
+VALUE, TOTAL, BUTTON, MESSAGE, PICTURE, SOUND = range(6)
+# what a picture is made of, by its number
+ELEMENTS = (np.dtype(np.uint8), np.dtype(np.uint16), np.dtype(np.float32))
 _SET, _ADD, _DOWN, _UP, _SAY = range(5)
 # what is heard on a port (`Heard.what`): a value moved, or where one stands, told at a meeting; how
 # far a total moved; a button pressed, let go, or held and not pressed now; a message
 MOVED, STANDS, TURNED, DOWN, UP, HELD, SAID = range(7)
+
+
+def _us(seconds: float) -> int:
+    return max(0, round(seconds * 1e6))
 
 
 class Limits(C.Structure):
@@ -50,13 +61,22 @@ class _Taken(C.Structure):
         (k, C.c_uint64) for k in ("requests", "fed", "gone", "sources", "heard", "not_sent")]
 
 
+class _Read(C.Structure):
+    _fields_ = [("held", C.c_void_p), ("bytes", C.c_void_p), ("len", C.c_uint64), ("age", C.c_uint64),
+                ("missed", C.c_uint64)]
+
+
 class Port(NamedTuple):
-    """A port as its source declared it; `width` is how many numbers, `out` from the engine."""
+    """A port as its source declared it; `width` is how many numbers, or a sound's channels, `out`
+    from the engine; a picture's `shape` and what it is made of (`dtype`); a sound's `rate`."""
 
     name: str
     kind: int
     width: int = 1
     out: bool = False
+    shape: tuple[int, ...] = ()
+    dtype: Any = None
+    rate: int = 0
 
 
 class Standing(NamedTuple):
@@ -77,6 +97,12 @@ class Heard(NamedTuple):
     at: int
 
 
+def _flat(shape: Any) -> tuple[int, ...]:
+    """A shape of three, less the ones at its end."""
+    a, b, c = shape
+    return (a, b, c) if c > 1 else (a, b) if b > 1 else (a,)
+
+
 def _standing(data: bytes) -> Standing:
     def name(at: int) -> tuple[str, int]:
         n = int.from_bytes(data[at:at + 2], sys.byteorder)
@@ -84,9 +110,10 @@ def _standing(data: bytes) -> Standing:
     said, at = name(1)
     ports = []
     while at < len(data):
-        kind, out, width = struct.unpack_from("=BBH", data, at)
-        port, at = name(at + 4)
-        ports.append(Port(port, kind, width, bool(out)))
+        kind, out, width, a, *shape = struct.unpack_from("=BBH4I", data, at)
+        port, at = name(at + 20)
+        ports.append(Port(port, kind, width, bool(out), _flat(shape), ELEMENTS[a]) if kind == PICTURE else
+                     Port(port, kind, width, bool(out), rate=a))
     return Standing(said, bool(data[0]), tuple(ports))
 
 
@@ -135,7 +162,11 @@ def _load(path: Path) -> tuple[C.CDLL | None, C.PyDLL | None, str]:
                            ("hc_at", [at, at, n]), ("hc_close", [at]), ("hc_take", [at, n, n, C.POINTER(_Taken)]),
                            ("hc_waiting", [at, how]), ("hc_send", [at, how, C.c_char_p, n, C.c_char_p, n]),
                            ("hc_admit", [at, C.c_char_p, n]), ("hs_connect", [C.c_char_p, n, out]),
-                           ("hs_port", [at, how, C.c_uint16, how, C.c_char_p, n]),
+                           ("hs_port", [at, how, C.c_uint16, how, C.POINTER(C.c_uint32), C.c_char_p, n]),
+                           ("hs_wanted", [at, C.c_uint16]), ("hs_picture", [at, C.c_uint16, at, n, C.c_uint64]),
+                           ("hs_sound", [at, C.c_uint16, at, n, C.c_uint64]), ("hs_given_up", [at]),
+                           ("hc_shelf", [at, out]), ("hc_release", [at, how]),
+                           ("hc_read", [at, C.c_char_p, n, C.c_uint16, how, C.c_uint32, C.POINTER(_Read)]),
                            ("hs_send", [at, how, C.c_uint16, C.c_char_p, n]), ("hs_received", [at, out]),
                            ("hs_answered", [at]), ("hs_close", [at])):
             fn = getattr(lib, name)
@@ -178,6 +209,7 @@ class Intake:
         _done(self._waits, self._waits.hc_open(text, len(text), limits, h))
         self._h = h
         self.at = _words(lambda to, n: self._quick.hc_at(h, to, n)).split("\n")
+        self.shelf = Shelf(h)
 
     def _open(self) -> C.c_void_p:
         if self._h is None:
@@ -233,16 +265,75 @@ class Intake:
         _done(self._quick, self._quick.hc_admit(self._open(), text, len(text)))
 
     def set(self, whose: bytes, port: int, *value: float) -> None:
-        """Source `whose` hears `value` on its port number `port`, one that goes out."""
+        """Source `whose` hears `value` on its port number `port`, one that goes out; of a port of
+        pictures or sound, how often one is wanted (times a second; 0, not at all)."""
         self._send(SET, whose, struct.pack(f"=H{len(value)}f", port, *value))
 
     def say(self, whose: bytes, port: int, message: bytes) -> None:
         self._send(SAY, whose, struct.pack("=H", port) + message)
 
+    def apart(self) -> None:
+        """Read pictures from now on as if every source were on another machine: in pieces."""
+        self._send(APART, b"", b"")
+
     def close(self) -> None:
         h, self._h = self._h, None
         if h is not None:
             _done(self._waits, self._waits.hc_close(h))
+
+
+class _Held:
+    """The bytes of something taken, where they lie; let go of when nothing reads them any more."""
+
+    def __init__(self, got: _Read):
+        self._held = got.held
+        self._bytes = (C.c_uint8 * got.len).from_address(got.bytes)
+
+    def __buffer__(self, flags: int) -> memoryview:
+        return memoryview(self._bytes).toreadonly()
+
+    def __del__(self) -> None:
+        if QUICK is not None:
+            QUICK.hc_release(self._held, 0)
+
+
+class Shelf:
+    """The pictures and the sound that have come and not been read. For any thread, and still there
+    when the intake has closed, with nothing more to come."""
+
+    def __init__(self, intake: Any):
+        if WAITS is None or QUICK is None:
+            raise RuntimeError(WHY_NOT)
+        self._waits, self._quick = WAITS, QUICK
+        self._h: C.c_void_p | None = None
+        h = C.c_void_p()
+        _done(self._quick, self._quick.hc_shelf(intake, h))
+        self._h = h
+
+    def _take(self, whose: bytes, port: int, sound: bool, wait: float) -> _Read | None:
+        got, ms = _Read(), max(0, round(wait * 1000))
+        lib = self._waits if ms else self._quick
+        return got if _done(lib, lib.hc_read(self._h, whose, len(whose), port, sound, ms, got)) else None
+
+    def picture(self, whose: bytes, number: int, port: Port, wait: float = 0.0) -> tuple[np.ndarray, float] | None:
+        """The newest picture of source `whose` on its port `number`, and how many seconds ago it was
+        made; waits at most `wait` s for one. The array is read only and lies in the memory the source
+        wrote it in, one of a few places: keep a copy of one kept long."""
+        got = self._take(whose, number, False, wait)
+        if got is None:
+            return None
+        return np.frombuffer(_Held(got), port.dtype).reshape(port.shape), got.age / 1e6
+
+    def sound(self, whose: bytes, number: int, port: Port, wait: float = 0.0) -> tuple[np.ndarray, int] | None:
+        """All the sound there is (samples × channels), and how many samples were lost before it."""
+        got = self._take(whose, number, True, wait)
+        return None if got is None else (
+            np.frombuffer(_Held(got), np.float32).reshape(-1, port.width), got.missed)
+
+    def __del__(self) -> None:
+        h, self._h = self.__dict__.get("_h"), None
+        if h is not None:
+            self._quick.hc_release(h, 1)
 
 
 class Source:
@@ -265,8 +356,40 @@ class Source:
 
     def port(self, name: str, kind: int, *, width: int = 1, out: bool = False) -> int:
         """Declare a port: its number."""
+        return self._port(name, kind, width, out, (0, 0, 0, 0))
+
+    def picture_port(self, name: str, shape: tuple[int, ...], dtype: Any) -> int:
+        """Declare a port of pictures, all of one `shape` (at most three long)."""
+        return self._port(name, PICTURE, 0, False,
+                          (ELEMENTS.index(np.dtype(dtype)), *shape, *(1,) * (3 - len(shape))))
+
+    def sound_port(self, name: str, rate: int, channels: int) -> int:
+        return self._port(name, SOUND, channels, False, (rate, 0, 0, 0))
+
+    def _port(self, name: str, kind: int, width: int, out: bool, more: tuple[int, ...]) -> int:
         said = name.encode()
-        return _done(self._quick, self._quick.hs_port(self._open(), kind, width, out, said, len(said)))
+        return _done(self._quick, self._quick.hs_port(self._open(), kind, width, out, (C.c_uint32 * 4)(*more),
+                                                      said, len(said)))
+
+    def wanted(self, port: int) -> float:
+        """How often the engine wants a picture of `port`, or its sound: times a second, 0 for not now."""
+        return _done(self._quick, self._quick.hs_wanted(self._open(), port)) / 1000
+
+    def picture(self, port: int, picture: np.ndarray, age: float = 0.0) -> bool:
+        """`picture`, made `age` s ago, sent if the engine wants one now: whether it was."""
+        a = np.ascontiguousarray(picture)
+        return bool(_done(self._waits, self._waits.hs_picture(self._open(), port, a.ctypes.data, a.nbytes, _us(age))))
+
+    def sound(self, port: int, samples: np.ndarray, age: float = 0.0) -> None:
+        """`samples` (samples × channels), which go on from the last, the first made `age` s ago."""
+        a = np.ascontiguousarray(samples, np.float32)
+        _done(self._quick, self._quick.hs_sound(self._open(), port, a.ctypes.data, a.size, _us(age)))
+
+    @property
+    def given_up(self) -> int:
+        """Pictures, and blocks of sound, that were wanted and not sent since it began: a newer one
+        came, or the engine was reading too many."""
+        return _done(self._quick, self._quick.hs_given_up(self._open()))
 
     def _send(self, how: int, port: int, data: bytes) -> bool:
         return not _done(self._quick, self._quick.hs_send(self._open(), how, port, data, len(data)))

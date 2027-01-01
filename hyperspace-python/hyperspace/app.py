@@ -168,6 +168,7 @@ from .players import Players
 from .pointer import Pointer, Through
 from .render import Renderer
 from .routing import SLEW_DEFAULT_S, Bindings, Router, bindings_path, register_desk
+from .soundin import Inputs
 from .surface import actions as action_log
 from .surface import keys as panel_keys
 from .surfacelist import Kept, SurfaceList
@@ -371,6 +372,9 @@ def close_all(audio, *adapters) -> None:
     what is left of it at most."""
     _quiet(media_pool.begin_exit)
     try:
+        for a in adapters:               # a process takes its time to go: they are told all at once
+            if isinstance(a, (panelwatch.Watch, sourcewatch.Watches)):
+                _quiet(a.going)
         for a in adapters:
             if a is not None:
                 _quiet(a.close)
@@ -2517,8 +2521,9 @@ def main(argv: list[str] | None = None) -> None:
     watchdog = Watchdog(home / LOG_NAME, loadable=lambda: loaded[0]()).listen()
     media_live.prewarm()                  # the cameras' and NDI's libraries, in a child: off this GIL
     # what is plugged in is listed (`detected.py`), beside the meta controller's own devices
+    hub = sources.Hub()                     # the programs that read hardware, once they are there
     scans = {"pads": detected.glfw_scan}
-    hub = sources.Hub()                   # the programs that read hardware, once they are there
+    scans["kinects"] = detected.kinect_scan(hub)
     scans["midi"] = detected.midi_scan(hub, lambda: detected.sink_ports(_meta_devices(library)))
     # the app's own: the engine's control server on, with an owner token, for this run
     # (the engine's owner token is also what its panel process says hello with)
@@ -2574,8 +2579,7 @@ def main(argv: list[str] | None = None) -> None:
         publish.apply_syphon(slots, publish.load_syphon(home))
     _open_publishers(slots, ctx, cfg.setdefault("notes", []))
 
-    audio = AudioEngine()
-    audio.rescan()                         # the one PortAudio scan, here at startup — never mid-set on a first read
+    audio = AudioEngine(inputs=Inputs(hub))
     control = Control(audio)
     # loadable patches and the patches: in the home, or in
     # the folder the library path names — the machine files
@@ -2607,7 +2611,8 @@ def main(argv: list[str] | None = None) -> None:
     # made in the home, moved into the folder (the library's with none named) once whole
     shared_lib = lib_root if lib_root != home and not unknown else None
     recorder = Recorder(ctx, record_folder(cfg, home, shared_lib), None if args.laptop else home,
-                        make_tap=Offscreen, say=library.say, work=home / MADE_IN)
+                        make_tap=Offscreen, say=library.say, work=home / MADE_IN,
+                        hear_input=audio.inputs.open_named)
     recorder.notes = cfg.setdefault("notes", [])
     rendering = [renderer]    # the renderers whose segment workers an exit closes
 
@@ -2798,9 +2803,9 @@ def main(argv: list[str] | None = None) -> None:
     panel_watch = panelwatch.Watch(panel_mode, panelwatch.command_for(served.folder, laptop=args.laptop)
                                   if served is not None else [])
     api.panels = panel_watch
-    # what reads this Mac's MIDI controllers, in a process of its own (`sourcewatch`); started
+    # what reads this Mac's controllers, Kinects and sound inputs, each in a process of its own (`sourcewatch`); started
     # here, so they are there as the frames begin
-    source_watch = sourcewatch.Watch()
+    source_watch = sourcewatch.Watches()
     source_watch.follow(served)
     api.source_watch = source_watch
     file_watch = filewatch.start()      # what stats the files hot reload watches, off the frame

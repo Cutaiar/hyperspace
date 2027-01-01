@@ -204,25 +204,38 @@ def test_an_xbox_one_kinect_is_opened_by_its_serial_and_keeps_its_seat_by_it(tmp
 
 
 def test_an_adaptor_with_no_sensor_behind_it_is_said_once_each_time(tmp_path):
-    seen = [ADAPTOR]
-    d = Detector(tmp_path, usb=lambda: list(seen), start=False)
+    hub = sources.Hub()
+
+    def there(name, is_there=True):
+        hub.take([(name.encode(), Standing(name, is_there, ()))], [], None)
+    t = [0.0]
+    d = Detector(tmp_path, scans={"kinects": detected.kinect_scan(hub)}, usb=None, clock=lambda: t[0])
     store = DeviceSet(d)
     reg = devices.DeviceRegistry(store.checked()[0], devices.Context(), store=store)
-    d.scan_usb()
-    reg.watch()
-    assert reg.notes.count(detected.ADAPTOR_ALONE) == 1
-    d.scan_usb()
-    reg.watch()
+
+    def look():
+        t[0] += detected.LOOK_S
+        reg.watch()
+    there("kinect2:adaptor")
+    look()
+    look()
     assert reg.notes.count(detected.ADAPTOR_ALONE) == 1, "said once, not every look"
-    seen.append(ONE)                     # the sensor's power back: nothing to say
-    d.scan_usb()
-    reg.watch()
-    seen.remove(ONE)                     # and gone again: said again (the SYSTEM list holds a line once)
-    d.scan_usb()
-    reg.watch()
+    there("kinect2:adaptor", False)      # a sensor behind it, or unplugged: nothing to say
+    look()
+    there("kinect2:adaptor")             # and alone again: said again (the SYSTEM list holds a line once)
+    look()
     assert d.notes.count(detected.ADAPTOR_ALONE) == 2
     assert d.take(d.found()) is False, "the adaptor is no unit"
     reg.close()
+
+
+def test_the_kinects_that_are_listed_are_their_programs_and_which_is_which(tmp_path):
+    hub = sources.Hub()
+    hub.take([(n.encode(), Standing(n, True, ())) for n in ("kinect:0", "kinect:1", "kinect2:0123", "midi:x")], [], None)
+    d = Detector(tmp_path, scans={"kinects": detected.kinect_scan(hub)}, usb=None, clock=lambda: 0.0)
+    assert d.look()
+    assert [(e["kind"], e.get("index"), e.get("serial")) for e in d.entries] == [
+        ("kinect", 0, None), ("kinect", 1, None), ("kinect2", None, "0123")]
 
 
 def test_a_kinect_one_plugged_back_with_no_serial_yet_waits_for_its_seat(tmp_path):

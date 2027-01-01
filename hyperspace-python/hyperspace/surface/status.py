@@ -25,8 +25,8 @@
 - ``panel``: where the panel is drawn and, for a panel process the engine
   supervises, how it is (`panelwatch.Watch.read`: its ``mode``, ``state``,
   ``pid``, ``line`` and whether the line is a warning, ``bad``); None when
-  the app handed over no watch. ``source``: the same of the program that reads
-  this computer's MIDI controllers (`sourcewatch.Watch`).
+  the app handed over no watch. ``sources``: the same of each program that reads
+  this computer's hardware, ``of`` what (`sourcewatch.Watches.read`).
 
 `wants(surface, deck)` is what the loaded patch wants that this Mac
 lacks, as the status line, the PRESET strip and OUTPUT say it: ``chip``, "2
@@ -268,8 +268,12 @@ def read(surface: Any, deck: Any) -> dict[str, Any]:  # DEBT: system-status-line
         "desk_rows": desk_log_rows(midi),
         "vision": None if registry is None else vision(registry),
         "panel": _panel(handle(surface, deck, "panels")),
-        "source": _panel(handle(surface, deck, "source_watch")),
+        "sources": _sources(handle(surface, deck, "source_watch")),
     }
+
+
+def _sources(watches: Any) -> list[dict[str, Any]]:
+    return [] if watches is None else [{"of": w.words, **(_panel(w) or {})} for w in watches.all]
 
 
 def _panel(watch: Any) -> dict[str, Any] | None:

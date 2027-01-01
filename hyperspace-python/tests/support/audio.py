@@ -7,6 +7,8 @@ import numpy as np
 import pytest
 
 from hyperspace import audio as A
+from hyperspace import audiosource, soundin, sources
+from tools.local_source import LocalLink
 
 DEVICES = [
     {"name": "MacBook Pro Microphone", "max_input_channels": 1},
@@ -70,4 +72,19 @@ def fake_sd(monkeypatch):
         devices=devices,
     )
     monkeypatch.setattr(A, "sd", sd)
+    monkeypatch.setattr(audiosource, "sd", sd)
+    monkeypatch.setattr(A, "Inputs", lambda hub=None: soundin.Inputs(SoundHub()))
     return sd
+
+
+class SoundHub(sources.Hub):
+    """The fake `sounddevice`'s inputs, each its real source (`audiosource.InputSource`) with no
+    channel between."""
+
+    def units(self, bus: str) -> list[sources.Link]:
+        here = audiosource.inputs()
+        for name, channels in here.items():
+            if f"audio:{name}" not in self.links:
+                self.links[f"audio:{name}"] = LocalLink(
+                    f"audio:{name}", lambda wire, name=name, n=channels: audiosource.InputSource(wire, name, n))
+        return [link for name in here if (link := self.links[f"audio:{name}"]).open]

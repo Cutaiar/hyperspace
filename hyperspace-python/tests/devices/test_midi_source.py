@@ -52,7 +52,7 @@ def test_a_link_is_one_source_through_its_programs_ends_and_starts():
     hub.take([(b"b", Standing("midi:desk", True, ports))], [], None)
     assert link.open and link.met == 3
     hub.shut()
-    assert not link.open and hub.found("midi") == []
+    assert not link.open and hub.units("midi") == []
 
 
 # ---- the controller's end ----
@@ -169,7 +169,7 @@ def test_a_controller_works_through_its_program_and_outlives_it(real):
     assert r.desk.status == "lost"
     first = r.run()
     r.until(lambda: r.desk.status == "connected", "the desk was never there")
-    assert [f.name for f in r.hub.found("midi")] == [DESK]
+    assert [x.name for x in r.hub.units("midi")] == [f"midi:{DESK}"]
     dim = r.reg["output.dim"]
     r.play(cc(apc40.CC_MASTER, 127))
     # (only where a fader is is sent, not each place it was: a move from here is one that is heard)
@@ -208,7 +208,7 @@ def test_the_engine_reads_no_midi_itself(real):
     r = real
     r.play(cc(apc40.CC_MASTER, 0))
     r.e.frames(5)
-    assert r.desk.status == "lost" and r.hub.found("midi") == []
+    assert r.desk.status == "lost" and r.hub.units("midi") == []
 
 
 # ---- the program kept running ----
@@ -235,7 +235,7 @@ def test_the_program_is_started_for_each_server_and_never_given_up():
         cmds.append(cmd)
         procs.append(_Proc(len(procs) + 1))
         return procs[-1]
-    w = sourcewatch.Watch(spawn=spawn, clock=lambda: t[0])
+    w = sourcewatch.Watch(sourcewatch.PROGRAMS[0], spawn=spawn, clock=lambda: t[0])
     w.thread = NS(join=lambda timeout: None)         # (the test makes each look itself)
     w.follow(None)
     w.step()
@@ -261,7 +261,8 @@ def test_the_program_is_started_for_each_server_and_never_given_up():
     assert len(procs) == n + 1 and "/b" in cmds[-1]
     heard, log = [], []
     w.tick(NS(watched=NS(say=heard.append)), log=log.append)
-    assert {e["kind"] for e in heard} == {"source"} and log[0].startswith("source: started")
+    assert {(e["kind"], e["of"]) for e in heard} == {("source", "MIDI controllers")}
+    assert log[0].startswith("MIDI controllers: started")
     w.close()
     w.step()
     assert procs[-1].returncode == 0

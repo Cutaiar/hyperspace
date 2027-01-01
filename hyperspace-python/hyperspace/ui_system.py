@@ -273,13 +273,13 @@ def _status(panel) -> dict:
 
 def _programs(st: dict) -> list[tuple[str, dict]]:
     """The programs the engine supervises, each in words and as its watch reads."""
-    return [(words, st[k]) for k, words in (("panel", "panel"), ("source", "MIDI controllers"))
-            if st.get(k) is not None]
+    pan = st.get("panel")
+    return [*([("panel", pan)] if pan is not None else []), *((w["of"], w) for w in st.get("sources") or ())]
 
 
 def loud_lines(panel, st: dict) -> list[str]:
     """What must not hide in a fold, in this order: the hot reload's error and
-    its restart, the panel's or the controllers' process crashed, a shared library missing, the
+    its restart, the panel's or a source's process crashed, a shared library missing, the
     config's error, why the dream worker is off."""
     out: list[str] = []
     rel = st.get("reload")

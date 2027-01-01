@@ -253,8 +253,8 @@ class Surface:
     # panel line (`status`) and the wire's ``panel`` op; the app hands it over,
     # None: no panel this engine supervises or places
     panels: Any = None
-    # the program that reads this computer's controllers, supervised (`sourcewatch.Watch`): its
-    # line on the SYSTEM page
+    # the programs that read this computer's hardware, supervised (`sourcewatch.Watches`): their
+    # lines on the SYSTEM page
     source_watch: Any = None
     # what this engine's launch found that a panel shows (`launch`): the config's
     # ``config_error`` and ``config_notes``, ``dream_error`` and ``start_screen``

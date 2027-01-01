@@ -44,7 +44,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from hyperspace import kinect2, kinect2spec
+from hyperspace import kinect2, kinect2spec, kinect2wire, kinectwire
 
 W, H = kinect2spec.W, kinect2spec.H
 USB_VENDOR = 0x045E
@@ -158,17 +158,17 @@ def depth_grey(depth: np.ndarray, near: float = 0.5, far: float = 4.5) -> np.nda
 
 class Stream:
     """One sensor through hs_freenect2, its pictures as libfreenect2 gives them
-    (undistorted, a mirror image) and as the app makes them (`kinect2.resample`)."""
+    (undistorted, a mirror image) and as the app makes them (`kinect2wire.resample`)."""
 
     def __init__(self, pipeline: str = "auto", colour: bool = False, filters: bool = True,
                  serial: str = "", index: int = 0):
-        self.lib = kinect2._load()
+        self.lib = kinect2wire._load()
         t = time.monotonic()
         dev = self.lib.hs_f2_open(serial.encode(), index, pipeline.encode(), 1 if colour else 0,
                                   0.5, 4.5, 1 if filters else 0, 1 if filters else 0)
         self.open_s = round(time.monotonic() - t, 3)
         if not dev:
-            raise RuntimeError(kinect2._text(self.lib.hs_f2_said) or "would not open")
+            raise RuntimeError(kinect2wire._text(self.lib.hs_f2_said) or "would not open")
         self.dev = C.c_void_p(dev)
         self.colour = colour
         sn, fw, pl = (C.create_string_buffer(64) for _ in range(3))
@@ -181,7 +181,7 @@ class Stream:
         self.lib.hs_f2_color_params(self.dev, col)
         self.color_params = [round(float(x), 5) for x in col]
         fx, fy, cx, cy = self.ir_params[:4]
-        self.idx = kinect2.pinhole_map(fx, fy, cx, cy) if fx > 0 else None
+        self.idx = kinect2wire.pinhole_map(fx, fy, cx, cy) if fx > 0 else None
         self.depth = np.zeros((H, W), np.float32)
         self.ir = np.zeros((H, W), np.float32)
         self.bgrx = np.zeros((H, W, 4), np.uint8)
@@ -203,7 +203,7 @@ class Stream:
 
     def app_depth(self) -> np.ndarray:
         assert self.idx is not None
-        return kinect2.depth_mm(kinect2.resample(self.depth, self.idx))
+        return kinect2wire.depth_mm(kinect2wire.resample(self.depth, self.idx))
 
     def close(self) -> float:
         t = time.monotonic()
@@ -244,14 +244,14 @@ def _has(cmd: str) -> bool:
 
 
 def step_info(a) -> dict:
-    out: dict = {"shim": kinect2.shim_paths()}
-    lib = kinect2._load()
-    out["pipelines"] = kinect2._text(lib.hs_f2_pipelines).split(",")
+    out: dict = {"shim": kinect2wire.shim_paths()}
+    lib = kinect2wire._load()
+    out["pipelines"] = kinect2wire._text(lib.hs_f2_pipelines).split(",")
     n = lib.hs_f2_count()
     out["count"] = n
-    out["serials"] = [kinect2._text(lib.hs_f2_serial, i) for i in range(max(n, 0))]
+    out["serials"] = [kinect2wire._text(lib.hs_f2_serial, i) for i in range(max(n, 0))]
     if n <= 0:
-        out["said"] = kinect2._text(lib.hs_f2_said)
+        out["said"] = kinect2wire._text(lib.hs_f2_said)
         return out
     s = Stream("cpu")
     try:
@@ -320,8 +320,8 @@ def step_case(a) -> dict:
 
 
 def step_pipelines(a) -> dict:
-    lib = kinect2._load()
-    have = kinect2._text(lib.hs_f2_pipelines).split(",")
+    lib = kinect2wire._load()
+    have = kinect2wire._text(lib.hs_f2_pipelines).split(",")
     cases = []
     for pipeline in have:
         for thread in ("main", "background"):
@@ -388,13 +388,13 @@ def step_snap(a) -> dict:
     finally:
         s.close()
     assert s.idx is not None
-    app = kinect2.depth_mm(kinect2.resample(raw, s.idx))
+    app = kinect2wire.depth_mm(kinect2wire.resample(raw, s.idx))
     out = a.out
     to_png(out / f"{label}-libfreenect2-depth.png", depth_grey(raw))
     to_png(out / f"{label}-app-depth.png", depth_grey(app))
-    to_png(out / f"{label}-app-ir.png", kinect2.ir_grey(kinect2.resample(ir, s.idx)))
+    to_png(out / f"{label}-app-ir.png", kinect2wire.ir_grey(kinect2wire.resample(ir, s.idx)))
     to_png(out / f"{label}-app-colour.png",
-           np.ascontiguousarray(kinect2.resample(bgrx, s.idx)[..., 2::-1]))
+           np.ascontiguousarray(kinect2wire.resample(bgrx, s.idx)[..., 2::-1]))
     patch = centre_patch(app)
     read = patch[patch > 0]
     irv = ir[ir > 0]
@@ -487,7 +487,7 @@ def step_unplug(a) -> dict:
                 timeouts = 0
                 continue
             log.append({"t": round(time.monotonic() - t0, 2), "wait": r,
-                        "said": kinect2._text(s.lib.hs_f2_said)})
+                        "said": kinect2wire._text(s.lib.hs_f2_said)})
             if r < 0:
                 break
             timeouts += 1
@@ -521,7 +521,7 @@ def step_with360(a) -> dict:
         res["v2"] = {"opened": True, "fps": rate(st), "gaps_ms": gaps_ms(st), "close_s": s.close()}
 
     def k360() -> None:
-        s = kinect.Sensor(kinect.Options(motor=False))
+        s = kinectwire.Sensor(kinect.Options(motor=False))
         try:
             s.open()
         except Exception as e:  # noqa: BLE001

@@ -279,7 +279,7 @@ impl Receiver {
         }
         if h.kind != Kind::Declare {
             let changes = wire::read_changes(body, h.at, ports)?;
-            if changes.iter().any(|c| ports[c.port as usize].out != out) {
+            if changes.iter().any(|c| ports[c.port as usize].signal().1 != out) {
                 return Err(Lost::Unread);
             }
             for change in changes {
@@ -370,6 +370,23 @@ impl SourceEnd {
         self.link == Link::Open
     }
 
+    pub fn ports(&self) -> &[Port] {
+        &self.ports
+    }
+
+    /// How often the engine wants a picture of this port, or its sound: times a second, 0 for not
+    /// at all, nor while it does not answer.
+    pub fn wanted(&self, port: PortId) -> f32 {
+        let bulk = |p: &Port| matches!(p.kind, PortKind::Frame { .. } | PortKind::Audio { .. });
+        let said = || self.from.standing.values.get(&port).map_or(0.0, |v| v[0]);
+        if self.open() && self.ports.get(port as usize).is_some_and(bulk) { said() } else { 0.0 }
+    }
+
+    /// Moves whenever the two ends begin anew.
+    pub fn epoch(&self) -> u32 {
+        self.epoch
+    }
+
     pub fn set(&mut self, port: PortId, value: &[f32], at: Micros) -> Result<(), Refused> {
         carries(&self.ports, port, PortKind::Value(value.len() as u16), false)?;
         self.to.push(Change { port, at, what: What::Value(value.into()) })
@@ -399,12 +416,17 @@ impl SourceEnd {
         self.to.push(Change { port, at, what: What::Message(message) })
     }
 
-    /// The next message to send, None when there is none to send now. Ask while the link takes
-    /// them, and again after something was set or heard, or `PING` has passed.
-    pub fn next(&mut self, now: Micros) -> Option<Vec<u8>> {
+    /// An engine that has said nothing for `GONE` is not there. Ask whatever the link takes.
+    pub fn watch(&mut self, now: Micros) {
         if self.link == Link::Open && now.saturating_sub(self.heard) > GONE {
             self.link = Link::Shut;
         }
+    }
+
+    /// The next message to send, None when there is none to send now. Ask while the link takes
+    /// them, and again after something was set or heard, or `PING` has passed.
+    pub fn next(&mut self, now: Micros) -> Option<Vec<u8>> {
+        self.watch(now);
         match self.link {
             Link::Shut if self.began.is_none_or(|b| now.saturating_sub(b) >= APART) => {
                 self.epoch = self.epoch.wrapping_add(1);
@@ -481,6 +503,9 @@ impl SourceEnd {
         self.clock.answered(welcome.asked, welcome.reached, h.at, now);
         self.to.took(welcome.taken);
         self.to.begin(self.epoch);
+        // what this engine wants it says anew: it may be another than the one before
+        let ports = &self.ports;
+        self.from.standing.values.retain(|&p, _| ports[p as usize].out);
         (self.heard, self.pinged, self.link) = (now, now, Link::Open);
     }
 }
@@ -637,7 +662,7 @@ impl EngineEnd {
 
 fn carries(ports: &[Port], port: PortId, kind: PortKind, out: bool) -> Result<(), Refused> {
     match ports.get(port as usize) {
-        Some(p) if p.kind == kind && p.out == out => Ok(()),
+        Some(p) if p.signal() == (kind, out) => Ok(()),
         _ => Err(Refused::Port),
     }
 }

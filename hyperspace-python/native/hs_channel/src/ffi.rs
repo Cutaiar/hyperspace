@@ -9,15 +9,19 @@
 use std::cell::RefCell;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::slice::from_raw_parts;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
+use crate::bulk::{Held, Shelf};
 use crate::intake::{self, Intake};
 use crate::link::Limits;
-use crate::port::{Kind, Port};
+use crate::port::{Element, Kind, Port};
 use crate::signals::{Got, Heard, Refused};
 use crate::source::Source;
+use crate::{now, Micros};
 
 /// Moved with any change to a signature or a struct here (`channelnative.ABI`).
-pub const ABI: i32 = 2;
+pub const ABI: i32 = 3;
 pub const FAILED: i64 = -1;
 pub const REFUSED: i64 = -2;
 
@@ -176,7 +180,7 @@ pub unsafe extern "C" fn hc_waiting(h: *const Handle, fed: i32) -> i64 {
     })
 }
 
-/// `Intake::answer`, `reach`, `event`, `feed`, `forget`, `set` and `say`, by `how` from 0. The
+/// `Intake::answer`, `reach`, `event`, `feed`, `forget`, `set`, `say` and `apart`, by `how` from 0. The
 /// client, topic or source is `to`'s, where there is one. `reach` returns 1 when the client is
 /// there. The bytes of `set` and `say` start with the port, 2 bytes; a value's numbers are `f32`s.
 ///
@@ -198,6 +202,7 @@ pub unsafe extern "C" fn hc_send(h: *const Handle, how: i32, to: *const u8, n: u
                 let port = u16::from_ne_bytes(*port);
                 if how == 5 { intake.set(to, port, &numbers(rest)?) } else { intake.say(to, port, rest) }
             }
+            7 => intake.apart(),
             _ => return None,
         }
         Some(Ok(0))
@@ -225,19 +230,23 @@ fn numbers(bytes: &[u8]) -> Option<Vec<f32>> {
     rest.is_empty().then(|| all.iter().map(|b| f32::from_ne_bytes(*b)).collect())
 }
 
-fn kind(k: &Kind) -> (u8, u16) {
-    match k {
-        Kind::Value(n) => (0, *n),
-        Kind::Total(n) => (1, *n),
-        Kind::Event => (2, 0),
-        Kind::Message => (3, 0),
-        Kind::Frame { .. } => (4, 0),
-        Kind::Audio { channels, .. } => (5, *channels),
+/// A kind's number and how many numbers it has; then, of pictures, what each element is (by
+/// `ELEMENTS`) and the shape, and of sound the rate.
+fn kind(k: &Kind) -> (u8, u16, [u32; 4]) {
+    match *k {
+        Kind::Value(n) => (0, n, [0; 4]),
+        Kind::Total(n) => (1, n, [0; 4]),
+        Kind::Event => (2, 0, [0; 4]),
+        Kind::Message => (3, 0, [0; 4]),
+        Kind::Frame { element, shape: [x, y, z] } => (4, 0, [element as u32, x, y, z]),
+        Kind::Audio { rate, channels } => (5, channels, [rate, 0, 0, 0]),
     }
 }
 
+const ELEMENTS: [Element; 3] = [Element::U8, Element::U16, Element::F32];
+
 /// A source: whether it is open (1 byte), its name, then each port: its kind and whether it goes
-/// out (a byte each), how many numbers (2 bytes), its name. A name has its length before it, 2 bytes.
+/// out (a byte each), how many numbers (2 bytes), the rest of its kind (4 times 4), its name. A name has its length before it, 2 bytes.
 fn standing(s: &intake::Source) -> Vec<u8> {
     let name = |to: &mut Vec<u8>, name: &str| {
         to.extend((name.len() as u16).to_ne_bytes());
@@ -246,9 +255,10 @@ fn standing(s: &intake::Source) -> Vec<u8> {
     let mut to = vec![s.open as u8];
     name(&mut to, &s.name);
     for port in &s.ports {
-        let (k, n) = kind(&port.kind);
+        let (k, n, more) = kind(&port.kind);
         to.extend([k, port.out as u8]);
         to.extend(n.to_ne_bytes());
+        more.iter().for_each(|x| to.extend(x.to_ne_bytes()));
         name(&mut to, &port.name);
     }
     to
@@ -277,11 +287,72 @@ fn said(got: &[Got]) -> Vec<u8> {
     to
 }
 
+// ---- pictures and sound, as the engine reads them ----
+
+/// One that was taken: its bytes stay where they are until `hc_release` is given `held`.
+#[repr(C)]
+pub struct Read {
+    held: *mut Held,
+    bytes: *const u8,
+    len: u64,
+    /// How long ago it was made, µs.
+    age: u64,
+    missed: u64,
+}
+
+/// The intake's shelf, into `*to`. It may be used from any thread, and after the intake is closed.
+///
+/// # Safety
+/// `h` is open and `to` is a pointer's place.
+#[no_mangle]
+pub unsafe extern "C" fn hc_shelf(h: *const Handle, to: *mut *mut Arc<Shelf>) -> i64 {
+    guard(|| {
+        let (h, to) = (h.as_ref()?, to.as_mut()?);
+        *to = Box::into_raw(Box::new(h.intake.shelf.clone()));
+        Some(Ok(0))
+    })
+}
+
+/// Take the newest picture of port `port` of the source `whose`, or with `sound` all its sound,
+/// into `*to`, waiting at most `ms` for one: 1, or 0 when there is none.
+///
+/// # Safety
+/// `shelf` is one `hc_shelf` made, `whose` holds `n` bytes and `to` is a `Read`.
+#[no_mangle]
+pub unsafe extern "C" fn hc_read(shelf: *const Arc<Shelf>, whose: *const u8, n: usize, port: u16, sound: i32, ms: u32,
+                                 to: *mut Read) -> i64 {
+    guard(|| {
+        let (shelf, whose, to) = (shelf.as_ref()?, slice(whose, n)?, to.as_mut()?);
+        let wait = Duration::from_millis(ms as u64);
+        let got = if sound != 0 { shelf.sound(whose, port, wait) } else { shelf.picture(whose, port, wait) };
+        let Some(held) = got else { return Some(Ok(0)) };
+        let (bytes, len) = (held.as_ptr(), held.len() as u64);
+        let (age, missed) = (now().saturating_sub(held.at), held.missed);
+        *to = Read { held: Box::into_raw(Box::new(held)), bytes, len, age, missed };
+        Some(Ok(1))
+    })
+}
+
+/// Let go of what `hc_read` took, or with `shelf` of what `hc_shelf` made.
+///
+/// # Safety
+/// `it` is one of those, not let go of yet, and nothing uses it.
+#[no_mangle]
+pub unsafe extern "C" fn hc_release(it: *mut u8, shelf: i32) -> i64 {
+    guard(|| {
+        if it.is_null() {
+            return None;
+        }
+        if shelf != 0 { drop(Box::from_raw(it.cast::<Arc<Shelf>>())) } else { drop(Box::from_raw(it.cast::<Held>())) }
+        Some(Ok(0))
+    })
+}
+
 // ---- a source ----
 
 pub struct SourceHandle {
     source: Source,
-    said: Vec<u8>,
+    said: Mutex<Vec<u8>>,
 }
 
 /// `Source::connect`, into `*to`: the address, the name and the token, one a line.
@@ -295,7 +366,7 @@ pub unsafe extern "C" fn hs_connect(words: *const u8, n: usize, to: *mut *mut So
         let [address, name, token]: [&str; 3] = text.split('\n').collect::<Vec<_>>().try_into().ok()?;
         let to = to.as_mut()?;
         Some(Source::connect(address, name, token).map(|source| {
-            *to = Box::into_raw(Box::new(SourceHandle { source, said: vec![] }));
+            *to = Box::into_raw(Box::new(SourceHandle { source, said: Mutex::default() }));
             0
         }))
     })
@@ -304,16 +375,20 @@ pub unsafe extern "C" fn hs_connect(words: *const u8, n: usize, to: *mut *mut So
 /// Declare a port, by `kind`'s numbers: its own number, returned.
 ///
 /// # Safety
-/// `h` is open and `name` holds `n` bytes.
+/// `h` is open, `more` holds 4 numbers and `name` `n` bytes.
 #[no_mangle]
-pub unsafe extern "C" fn hs_port(h: *const SourceHandle, kind: i32, width: u16, out: i32, name: *const u8, n: usize) -> i64 {
+pub unsafe extern "C" fn hs_port(h: *const SourceHandle, kind: i32, width: u16, out: i32, more: *const [u32; 4],
+                                 name: *const u8, n: usize) -> i64 {
     guard(|| {
         let name = std::str::from_utf8(slice(name, n)?).ok()?;
+        let &[a, x, y, z] = more.as_ref()?;
         let kind = match kind {
             0 => Kind::Value(width),
             1 => Kind::Total(width),
             2 => Kind::Event,
             3 => Kind::Message,
+            4 if out == 0 => Kind::Frame { element: *ELEMENTS.get(a as usize)?, shape: [x, y, z] },
+            5 if out == 0 && width > 0 && a > 0 => Kind::Audio { rate: a, channels: width },
             _ => return None,
         };
         let port = Port::new(name, kind);
@@ -354,12 +429,13 @@ pub unsafe extern "C" fn hs_send(h: *const SourceHandle, how: i32, port: u16, by
 /// # Safety
 /// `h` is open, and no other call of this one is running; `at` is a pointer's place.
 #[no_mangle]
-pub unsafe extern "C" fn hs_received(h: *mut SourceHandle, at: *mut *const u8) -> i64 {
+pub unsafe extern "C" fn hs_received(h: *const SourceHandle, at: *mut *const u8) -> i64 {
     guard(|| {
-        let (h, at) = (h.as_mut()?, at.as_mut()?);
-        h.said = said(&h.source.received());
-        *at = h.said.as_ptr();
-        Some(Ok(h.said.len() as i64))
+        let (h, at) = (h.as_ref()?, at.as_mut()?);
+        let mut kept = h.said.lock().unwrap_or_else(|e| e.into_inner());
+        *kept = said(&h.source.received());
+        *at = kept.as_ptr();
+        Some(Ok(kept.len() as i64))
     })
 }
 
@@ -370,6 +446,65 @@ pub unsafe extern "C" fn hs_received(h: *mut SourceHandle, at: *mut *const u8) -
 #[no_mangle]
 pub unsafe extern "C" fn hs_answered(h: *const SourceHandle) -> i64 {
     guard(|| Some(Ok(h.as_ref()?.source.open() as i64)))
+}
+
+/// How often the engine wants port `port` of pictures or sound, in a thousand seconds; 0, not now.
+///
+/// # Safety
+/// `h` is open.
+#[no_mangle]
+pub unsafe extern "C" fn hs_wanted(h: *const SourceHandle, port: u16) -> i64 {
+    guard(|| Some(Ok((h.as_ref()?.source.wanted(port) as f64 * 1000.0).ceil() as i64)))
+}
+
+/// Send the picture of `n` bytes at `bytes`, made `age` µs ago: 1 when it goes, 0 when it is not
+/// wanted now.
+///
+/// # Safety
+/// `h` is open and `bytes` holds `n` bytes.
+#[no_mangle]
+pub unsafe extern "C" fn hs_picture(h: *const SourceHandle, port: u16, bytes: *const u8, n: usize, age: u64) -> i64 {
+    guard(|| {
+        let (source, bytes) = (&h.as_ref()?.source, slice(bytes, n)?);
+        let mut slot = match source.picture(port) {
+            Ok(Some(slot)) => slot,
+            Ok(None) => return Some(Ok(0)),
+            Err(why) => return Some(Err(why)),
+        };
+        if slot.len() != n {
+            return None;
+        }
+        slot.copy_from_slice(bytes);
+        slot.send(ago(age));
+        Some(Ok(1))
+    })
+}
+
+/// Sound that goes on from the last, `n` numbers, its first sample made `age` µs ago.
+///
+/// # Safety
+/// `h` is open and `samples` holds `n` `f32`s, aligned.
+#[no_mangle]
+pub unsafe extern "C" fn hs_sound(h: *const SourceHandle, port: u16, samples: *const f32, n: usize, age: u64) -> i64 {
+    guard(|| {
+        if samples.is_null() || !samples.is_aligned() {
+            return None;
+        }
+        h.as_ref()?.source.sound(port, from_raw_parts(samples, n), ago(age)).ok().map(|_| Ok(0))
+    })
+}
+
+fn ago(age: u64) -> Micros {
+    now().saturating_sub(age)
+}
+
+/// Pictures and blocks of sound given up since the source began.
+///
+/// # Safety
+/// `h` is open.
+#[no_mangle]
+pub unsafe extern "C" fn hs_given_up(h: *const SourceHandle) -> i64 {
+    guard(|| Some(Ok(h.as_ref()?.source.given_up() as i64)))
 }
 
 /// Close the connection and free the source: `h` is not to be used again.

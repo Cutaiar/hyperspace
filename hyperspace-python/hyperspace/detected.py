@@ -1,10 +1,10 @@
 """What is plugged in now, as the device registry's entries: plugged in is on.
 
-**Detection per bus** (`Detector`): MIDI controllers (their sources, `sources.Hub.found`, its
-own gate) and GLFW's pads are looked at on the main thread, each a cheap
-look; the USB bus (the Kinects by USB id, a wired Xbox 360 pad by its XInput
-interface) on a worker, through libusb's descriptors alone: nothing is
-opened, and a Mac without a device's SDK never imports it. Each unit is a
+**Detection per bus** (`Detector`): MIDI controllers (their sources, `sources.Hub.units`, its
+own gate), the Kinects (likewise: their program looks at the USB bus) and GLFW's
+pads are looked at on the main thread, each a cheap look; a wired Xbox 360 pad, by
+its XInput interface on the USB bus, on a worker, through libusb's descriptors
+alone: nothing is opened. Each unit is a
 `devicecatalog.Found`; the catalog says what it is (`recognise`) and its
 role (`role_of`), the same on every Mac.
 
@@ -36,12 +36,11 @@ import copy
 import threading
 import time
 from collections.abc import Callable, Iterable
-from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 from . import devicecatalog as cat
-from . import devicesettings, kinectspec
+from . import devicesettings, kinectspec, usbbus
 
 # the device kinds this module lists
 DETECTED = ("midi", "gamepad", "kinect", "kinect2")
@@ -52,7 +51,7 @@ OWN = (("ndi", "ndi"), ("syphon", "syphon"), ("camera", "camera"), ("control", "
 # an Xbox One Kinect's adaptor (a hub) with no sensor behind it, said on SYSTEM
 ADAPTOR_ALONE = ("devices: an Xbox One Kinect's adaptor is plugged in, but no sensor is behind "
                  "it — the sensor's cable to the adaptor, or the adaptor's power")
-SERIAL_KINDS = ("kinect2",)       # told apart by their USB serial (`usb_scan` reads it)
+SERIAL_KINDS = ("kinect2",)       # told apart by their USB serial (`kinectsource` reads it)
 ADAPTOR = "NuiSensor Adaptor"     # the name a found Xbox One Kinect adaptor is given
 LOOK_S = 1.0             # the main thread's buses are looked at this often
 USB_S = 2.0              # the USB bus is scanned this often, on its worker
@@ -67,7 +66,11 @@ Scan = Callable[[], list[cat.Found]]
 def midi_scan(hub: Any, sinks: Callable[[], Iterable[str]] = tuple) -> Scan:
     """The MIDI controllers whose sources are there (`sources.Hub`), less a sink's
     (`sinks`: the port names a sink's entry gives)."""
-    return lambda: hub.found(cat.MIDI, sinks)
+    def scan() -> list[cat.Found]:
+        names = [link.name.partition(":")[2] for link in hub.units(cat.MIDI)]
+        theirs = [s.lower() for s in sinks() if s]
+        return [cat.Found(cat.MIDI, n) for n in names if not any(s in n.lower() for s in theirs)]
+    return scan
 
 
 def glfw_scan() -> list[cat.Found]:
@@ -94,48 +97,24 @@ def _xinput(dev) -> bool:
         return False
 
 
-def _serial(dev: Any) -> str:
-    """A USB device's serial-number string: a descriptor read, which opens the
-    device for a moment and claims no interface, so a sensor another thread
-    holds goes on streaming; "" where it gives none."""
-    try:
-        import usb.util
-        index = int(dev.iSerialNumber)
-        return str(usb.util.get_string(dev, index) or "").strip() if index else ""
-    except Exception:  # noqa: BLE001 — no serial read: the unit is told by its place
-        return ""
-
-
 def usb_scan() -> list[cat.Found]:
-    """Every USB device a model knows by its id, and a wired 360 pad by its
-    interface: descriptors only. [] where libusb cannot be had."""
-    try:
-        import usb.core
-    except ImportError:
-        return []
-    try:
-        import libusb_package
-        backend = libusb_package.get_libusb1_backend()
-    except Exception:  # noqa: BLE001 — optional wheel: pyusb's own search then
-        backend = None
-    out = []
-    try:
-        devs: list[Any] = list(usb.core.find(find_all=True, backend=backend) or ())
-    except Exception:  # noqa: BLE001 — no backend: no USB bus to look at
-        return []
-    for dev in devs:
-        found = cat.Found(cat.USB, "", int(dev.idVendor), int(dev.idProduct))
-        models = cat.candidates(found)
-        if models and any(m.kind in SERIAL_KINDS for m in models):
-            found = replace(found, serial=_serial(dev))
-        if models:
-            out.append(found)
-        elif (found.vid, found.pid) == (kinectspec.USB_VENDOR, kinectspec.USB_ONE_ADAPTOR):
-            out.append(replace(found, name=ADAPTOR))      # no model: `Detector` says it, alone
-        if _xinput(dev):
-            out.append(cat.Found(cat.PAD, "", int(dev.idVendor), int(dev.idProduct),
-                                 traits=frozenset({cat.XINPUT})))
-    return out
+    """Every wired 360 pad on the USB bus, by its interface: descriptors only."""
+    return [cat.Found(cat.PAD, "", int(dev.idVendor), int(dev.idProduct), traits=frozenset({cat.XINPUT}))
+            for dev in usbbus.units() if _xinput(dev)]
+
+
+def kinect_scan(hub: Any) -> Scan:
+    """The Kinects whose sources are there (`sources.Hub`, `kinectsource`), and an Xbox One
+    Kinect's adaptor with no sensor behind it."""
+    def found(name: str) -> cat.Found:
+        kind, _, unit = name.partition(":")
+        if kind == "kinect":
+            return cat.Found(cat.USB, "", kinectspec.USB_VENDOR, kinectspec.USB_CAMERA)
+        if unit == "adaptor":
+            return cat.Found(cat.USB, ADAPTOR, kinectspec.USB_VENDOR, kinectspec.USB_ONE_ADAPTOR)
+        return cat.Found(cat.USB, "", kinectspec.USB_VENDOR, kinectspec.USB_ONE,
+                         serial="" if unit.startswith("#") else unit)
+    return lambda: [found(link.name) for kind in ("kinect", "kinect2") for link in hub.units(kind)]
 
 
 # ---------------------------------------------------------------- what a unit is listed as
@@ -204,11 +183,6 @@ class Detector:
             return
         with self._usb_lock:
             self._usb_found = list(got)
-        alone = (any(f.name == ADAPTOR for f in got)
-                 and not any(m.kind in SERIAL_KINDS for f in got for m in cat.candidates(f)))
-        if alone and not self._adaptor_alone:
-            self.notes.append(ADAPTOR_ALONE)
-        self._adaptor_alone = alone
 
     def close(self) -> None:
         self._stop.set()
@@ -243,6 +217,10 @@ class Detector:
 
     def take(self, found: list[cat.Found]) -> bool:
         """Units seen now, as entries: True when one is new this run."""
+        alone = any(f.name == ADAPTOR for f in found)
+        if alone and not self._adaptor_alone:
+            self.notes.append(ADAPTOR_ALONE)
+        self._adaptor_alone = alone
         new = False
         counts: dict[str, int] = {}
         for f in found:

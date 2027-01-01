@@ -1772,13 +1772,11 @@ class CloudDevice(Base):
         super().close()
 
 
-def find_role(role: str) -> dict | None:
-    """The first input device whose device catalog role is `role`
-    (`devicecatalog.recognise`, `role_of`), as `audio.input_devices` lists it;
-    None when none is plugged in."""
-    from . import audio
+def find_role(role: str, inputs: list[dict]) -> dict | None:
+    """The first of `inputs` (`soundin.Inputs.listed`) whose device catalog role is
+    `role` (`devicecatalog.recognise`, `role_of`); None when none is plugged in."""
     from . import devicecatalog as cat
-    for d in audio.input_devices():
+    for d in inputs:
         found = cat.Found(cat.AUDIO, str(d["name"]), inputs=int(d.get("channels") or 0))
         model = cat.recognise(found)
         if model is not None and cat.role_of(model, found) == role:
@@ -1789,16 +1787,16 @@ def find_role(role: str) -> dict | None:
 class AudioInDevice(Base):
     """An audio interface as a source (`kind = "audio-in"`): the input
     device whose name holds `device` (``"Scarlett 18i20"``, ``"BlackHole
-    16ch"``), every channel it has (or the first `channels` of them) on one
-    stream at `rate` (0: the engine's capture rate), pushed whole into a
-    bus (`audio.Bus`) the engine lists under the role (`AudioEngine.attach_bus`).
+    16ch"``), every channel it has (or the first `channels` of them) at `rate`
+    (0: the engine's capture rate), captured by its program and heard over the
+    channel (`soundin.Capture`, which is the bus) the engine lists under the role (`AudioEngine.attach_bus`).
     With ``catalog`` true, `device` is the interface's device catalog role
     (``scarlett-18i20``), and the input whose role it is is opened
     (`find_role`): what a meta controller's analyzer names as its source.
     Its channels are ``<role>:1`` … ``<role>:<C>`` (`channel_names`).
 
     It feeds the Router nothing: it is what analyzers listen to. An
-    interface that is not plugged in, or that stops under us (its stream no
+    interface that is not plugged in, or that stops under us (its capture no
     longer `active`), is `lost`, and the device looks for it again itself,
     on the registry's retry schedule (`retry_after`); its bus leaves the
     engine while it is gone. A role that is an internal source's name (mic,
@@ -1813,7 +1811,7 @@ class AudioInDevice(Base):
     def __init__(self, role: str, entry: dict | None = None, ctx: Context | None = None, *,
                  io=None):
         super().__init__(role, entry, ctx, io=io)
-        self.bus = None          # audio.Bus while the stream runs
+        self.bus = None          # soundin.Capture while it is heard
         self.info: dict | None = None
         self._misses = 0
         self._retry_at = 0.0
@@ -1840,24 +1838,24 @@ class AudioInDevice(Base):
         self._connect()
 
     def _connect(self) -> bool:
-        """Open the stream if the device is there; False (and `lost`) if not."""
-        from . import audio
-        info = (find_role(self.device) if self.entry.get("catalog")
-                else audio.find_input(self.device))
-        if info is None:
+        """Have it captured if the device is there; False (and `lost`) if not."""
+        engine = self.ctx.audio
+        inputs = getattr(engine, "inputs", None)
+        info = None if inputs is None else (
+            find_role(self.device, inputs.listed()) if self.entry.get("catalog") else inputs.find(self.device))
+        if inputs is None or info is None:
             self._why = f"waiting for {self.device}"
             return False
         channels = int(info["channels"])
         cap = int(self.entry.get("channels") or 0)
         if cap > 0:
             channels = min(channels, cap)
-        engine = self.ctx.audio
         rate = float(self.entry.get("rate") or 0) or float(getattr(engine, "sr", 48_000.0))
-        bus = audio.Bus(channels, rate)
-        stream = audio.sd.InputStream(device=info["index"], channels=channels, samplerate=rate,
-                                      callback=lambda indata, *_: bus.push(indata))
-        stream.start()
-        self.io, self.bus, self.info, self._why = stream, bus, info, ""
+        bus = inputs.open(info["name"], channels, rate, self.role)
+        if bus.error:
+            raise RuntimeError(bus.error)
+        self.io = self.bus = bus
+        self.info, self._why = info, ""
         self._misses = 0
         attach = getattr(engine, "attach_bus", None)
         if attach is not None:
@@ -1865,24 +1863,21 @@ class AudioInDevice(Base):
         return True
 
     def _drop(self) -> None:
-        io, bus = self.io, self.bus
+        bus = self.bus
         self.io = self.bus = None
         detach = getattr(self.ctx.audio, "detach_bus", None)
         if detach is not None:
             detach(self.role, bus)
-        if io is not None:
-            try:
-                io.stop()
-                io.close()
-            except Exception as e:  # noqa: BLE001 — a stream gone with its device
-                self._why = f"{self.device}: {e}"
+        if bus is not None:
+            bus.close()
 
     def poll(self, dt: float, now: float) -> None:
         if self.io is not None:
-            if getattr(self.io, "active", True):
+            if self.io.active:
                 return
-            self._drop()                       # unplugged, or stopped under us
-            self._why = f"{self.device} went away"
+            said = self.io.error
+            self._drop()                       # unplugged, or it would not open
+            self._why = said or f"{self.device} went away"
             self._retry_at = now + retry_after(self._misses)
             return
         if now < self._retry_at:

@@ -158,9 +158,43 @@ impl Door {
     }
 }
 
-/// A source's connection to a door's `requests`.
+/// The connections of a source, each of its own: what is behind a picture on one waits for it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Lane {
+    Signals,
+    Pictures,
+    Sound,
+}
+
+pub const LANES: [Lane; 3] = [Lane::Signals, Lane::Pictures, Lane::Sound];
+
+impl Lane {
+    /// What its name at the door ends in, after the source's.
+    fn suffix(self) -> &'static [u8] {
+        match self {
+            Lane::Signals => b"",
+            Lane::Pictures => b"/p",
+            Lane::Sound => b"/s",
+        }
+    }
+
+    /// The name of the source `whose` on this lane.
+    pub fn of(self, whose: &[u8]) -> Vec<u8> {
+        [whose, self.suffix()].concat()
+    }
+
+    /// The source a name of another lane than its signals' is of.
+    pub fn source(name: &[u8]) -> Option<&[u8]> {
+        name.strip_suffix(Lane::Pictures.suffix()).or_else(|| name.strip_suffix(Lane::Sound.suffix()))
+    }
+}
+
+/// A source's connections to a door's `requests`.
 pub struct Line {
-    line: Socket,
+    ctx: Context,
+    address: String,
+    whose: Vec<u8>,
+    lanes: [Option<Socket>; 3],
     bell: Socket,
 }
 
@@ -168,47 +202,59 @@ impl Line {
     /// `whose` names this end at the door whatever its link does; it does not start with a 0.
     pub fn open(address: &str, whose: &[u8]) -> Result<(Line, Bell), zmq::Error> {
         let ctx = Context::new();
-        let (line, bell, rings) = (ctx.socket(SocketType::DEALER)?, ctx.socket(SocketType::PAIR)?, ctx.socket(SocketType::PAIR)?);
-        for s in [&line, &bell, &rings] {
+        let (bell, rings) = (ctx.socket(SocketType::PAIR)?, ctx.socket(SocketType::PAIR)?);
+        for s in [&bell, &rings] {
             s.set_linger(0)?;
         }
-        line.set_identity(whose)?;
-        line.set_sndhwm(1)?;            // what can't go yet waits where it can still be merged
-        line.set_immediate(true)?;      // and nothing waits for a link that isn't there
-        line.connect(address)?;
         bell.bind(BELL)?;
         rings.connect(BELL)?;
-        Ok((Line { line, bell }, Bell(rings)))
+        let mut line = Line { ctx, address: address.into(), whose: whose.into(), lanes: [None, None, None], bell };
+        line.lane(Lane::Signals)?;
+        Ok((line, Bell(rings)))
     }
 
-    /// Wait until something comes, the bell rings, `ms` have passed or, when that is `wanted`, a
-    /// message can go: whether one has come.
-    pub fn wait(&self, wanted: bool, ms: i64) -> Result<bool, zmq::Error> {
-        let mut items = [
-            self.bell.as_poll_item(POLLIN),
-            self.line.as_poll_item(if wanted { POLLIN | zmq::POLLOUT } else { POLLIN }),
-        ];
+    /// Connect `lane`, if it is not.
+    pub fn lane(&mut self, lane: Lane) -> Result<(), zmq::Error> {
+        if self.lanes[lane as usize].is_some() {
+            return Ok(());
+        }
+        let s = self.ctx.socket(SocketType::DEALER)?;
+        s.set_linger(0)?;
+        s.set_identity(&lane.of(&self.whose))?;
+        s.set_sndhwm(1)?;               // what can't go yet waits where it can still be merged
+        s.set_immediate(true)?;         // and nothing waits for a link that isn't there
+        s.connect(&self.address)?;
+        self.lanes[lane as usize] = Some(s);
+        Ok(())
+    }
+
+    /// Wait until something comes, the bell rings, `ms` have passed or a message can go on a lane
+    /// that is `wanted`.
+    pub fn wait(&self, wanted: [bool; 3], ms: i64) -> Result<(), zmq::Error> {
+        let mut items = vec![self.bell.as_poll_item(POLLIN)];
+        for (lane, out) in self.lanes.iter().zip(wanted) {
+            items.extend(lane.as_ref().map(|s| s.as_poll_item(if out { POLLIN | zmq::POLLOUT } else { POLLIN })));
+        }
         match zmq::poll(&mut items, ms) {
-            Err(zmq::Error::EINTR) => return Ok(false),
+            Err(zmq::Error::EINTR) => return Ok(()),
             got => got?,
         };
-        let [bell, line] = items.map(|i| i.is_readable());
-        if bell {
+        if items[0].is_readable() {
             while self.bell.recv_bytes(DONTWAIT).is_ok() {}
         }
-        Ok(line)
+        Ok(())
     }
 
-    pub fn room(&self) -> bool {
-        self.line.poll(zmq::POLLOUT, 0).is_ok_and(|n| n > 0)
+    pub fn room(&self, lane: Lane) -> bool {
+        self.lanes[lane as usize].as_ref().is_some_and(|s| s.poll(zmq::POLLOUT, 0).is_ok_and(|n| n > 0))
     }
 
-    pub fn send(&self, bytes: &[u8]) -> bool {
-        self.line.send(bytes, DONTWAIT).is_ok()
+    pub fn send(&self, lane: Lane, bytes: &[u8]) -> bool {
+        self.lanes[lane as usize].as_ref().is_some_and(|s| s.send(bytes, DONTWAIT).is_ok())
     }
 
-    pub fn heard(&self) -> Option<Vec<u8>> {
-        self.line.recv_bytes(DONTWAIT).ok()
+    pub fn heard(&self, lane: Lane) -> Option<Vec<u8>> {
+        self.lanes[lane as usize].as_ref()?.recv_bytes(DONTWAIT).ok()
     }
 }
 

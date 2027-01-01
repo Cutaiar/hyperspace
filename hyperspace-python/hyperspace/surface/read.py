@@ -39,8 +39,8 @@ feed, and the fast feeds it subscribed to.
   on its panel process rather than by `Watch.observe` (`panelwatch.Watch.tick`),
   the panel process started, crashed, started again, was left down, was
   closed or stopped (``panel``: its ``state``, ``pid``, an exit's ``code`` or
-  ``signal``, and its ``line``), and the program that reads this computer's
-  controllers likewise (``source``: `sourcewatch.Watch`). `Watch.observe` compares a few
+  ``signal``, and its ``line``), and the programs that read this computer's
+  hardware likewise (``source``, ``of`` what: `sourcewatch.Watch`). `Watch.observe` compares a few
   numbers once a frame, in the scene-setter slot: an idle engine costs that
   and nothing more. ``edited`` alone compares a whole patch
   (`LoadedPatch.signature`), and only while a client other than a panel is

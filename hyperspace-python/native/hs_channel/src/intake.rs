@@ -16,6 +16,9 @@
 //! no clock. What it brought waits for the frame merged (`signals::Inbox`). A source is let in by
 //! a token (`admit`), and is told nothing without one. The frame is told what each declared and
 //! when one comes or goes (`Source`), and sets what goes back to it (`set`, `say`).
+//!
+//! **Pictures and sound** (`bulk`) do not wait for the frame: whoever reads them waits at the
+//! `shelf`, on any thread, and is woken as one comes.
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::mpsc;
@@ -23,10 +26,11 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use crate::link::{Bell, Door, Limits, Reached, Ready};
+use crate::bulk::{self, Bulk, Shelf};
+use crate::link::{Bell, Door, Lane, Limits, Reached, Ready};
 use crate::port::{Port, PortId};
 use crate::signals::{EngineEnd, Got, Inbox};
-use crate::{now, wire};
+use crate::{now, wire, Whose};
 
 /// Requests of one client that wait for the frame, and their bytes, before no more are read.
 const MOST: usize = 256;
@@ -48,8 +52,6 @@ const MOST_HEARD: usize = 1 << 16;
 /// that may land twice.
 const MOST_SOURCES: usize = 1024;
 
-type Whose = Vec<u8>;
-
 enum Send {
     Answer(Whose, Vec<u8>),
     Reach(Whose, Vec<u8>, mpsc::Sender<bool>),
@@ -60,6 +62,7 @@ enum Send {
     /// A value, or a message, on a port that goes out to a source.
     Set(Whose, PortId, Box<[f32]>),
     Say(Whose, PortId, Vec<u8>),
+    Apart,
     Stop,
 }
 
@@ -148,15 +151,17 @@ pub struct Intake {
     thread: Option<JoinHandle<()>>,
     /// Where each socket is, in `Door::open`'s order.
     pub at: [String; 4],
+    pub shelf: Arc<Shelf>,
 }
 
 impl Intake {
     pub fn open(addresses: [&str; 4], limits: &Limits) -> Result<Intake, String> {
         let (door, bell, at) = Door::open(addresses, limits).map_err(|e| e.to_string())?;
         let between = Arc::new(Mutex::new(Between::default()));
-        let shared = between.clone();
+        let (shared, bulk) = (between.clone(), Bulk::default());
+        let shelf = bulk.shelf.clone();
         let keep = move || {
-            let said = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| Keeper::new(door, &shared).keep()));
+            let said = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| Keeper::new(door, &shared, bulk).keep()));
             let fault = match said {
                 Ok(Ok(())) => return,
                 Ok(Err(e)) => e.to_string(),
@@ -165,7 +170,7 @@ impl Intake {
             shared.lock().unwrap_or_else(|e| e.into_inner()).fault = Some(fault);
         };
         let thread = std::thread::Builder::new().name("hs-channel".into()).spawn(keep).map_err(|e| e.to_string())?;
-        Ok(Intake { between, bell: Mutex::new(bell), thread: Some(thread), at })
+        Ok(Intake { between, bell: Mutex::new(bell), thread: Some(thread), at, shelf })
     }
 
     fn between(&self) -> MutexGuard<'_, Between> {
@@ -215,7 +220,8 @@ impl Intake {
         self.between().tokens = tokens;
     }
 
-    /// Set a value the source `whose` hears; one it did not declare so is passed over.
+    /// Set a value the source `whose` hears; one it did not declare so is passed over. Of a port of
+    /// pictures or sound, how often one is wanted: times a second, 0 for not at all.
     pub fn set(&self, whose: &[u8], port: PortId, value: &[f32]) {
         self.send(Send::Set(whose.into(), port, value.into()));
     }
@@ -223,6 +229,11 @@ impl Intake {
     /// Say a message to the source `whose` on a port it declared to go out.
     pub fn say(&self, whose: &[u8], port: PortId, message: &[u8]) {
         self.send(Send::Say(whose.into(), port, message.into()));
+    }
+
+    /// From now on read pictures as if every source were on another machine: in pieces.
+    pub fn apart(&self) {
+        self.send(Send::Apart);
     }
 
     /// How many requests and messages fed wait.
@@ -282,11 +293,12 @@ struct Keeper<'a> {
     between: &'a Mutex<Between>,
     topics: HashMap<Vec<u8>, Topic>,
     sources: HashMap<Whose, EngineEnd>,
+    bulk: Bulk,
 }
 
 impl Keeper<'_> {
-    fn new(door: Door, between: &Mutex<Between>) -> Keeper<'_> {
-        Keeper { door, between, topics: HashMap::new(), sources: HashMap::new() }
+    fn new(door: Door, between: &Mutex<Between>, bulk: Bulk) -> Keeper<'_> {
+        Keeper { door, between, topics: HashMap::new(), sources: HashMap::new(), bulk }
     }
 
     fn between(&self) -> MutexGuard<'_, Between> {
@@ -302,7 +314,7 @@ impl Keeper<'_> {
                 wanted
             };
             let untold = self.topics.values().any(|t| t.joined && !t.told && t.newest.is_some());
-            let due = self.sources.values().filter_map(EngineEnd::due).min();
+            let due = self.sources.values().filter_map(EngineEnd::due).chain(self.bulk.due()).min();
             let due = due.map_or(-1, |at| at.saturating_sub(now()).div_ceil(1000) as i64);
             let ready = self.door.wait(wanted, match (untold, due) {
                 (true, -1) => RETRY_MS,
@@ -314,6 +326,10 @@ impl Keeper<'_> {
                     let Some((whose, bytes)) = self.door.request() else { break };
                     if wire::ours(&bytes) {
                         self.signal(whose, &bytes);
+                        continue;
+                    }
+                    if bulk::ours(&bytes) {
+                        self.bulk(&whose, &bytes);
                         continue;
                     }
                     let mut b = self.between();
@@ -383,6 +399,20 @@ impl Keeper<'_> {
         self.keep_heard(whose, got);
     }
 
+    /// A picture or sound, or part of one, on a lane of a source that is there.
+    fn bulk(&mut self, name: &[u8], bytes: &[u8]) {
+        let Some(whose) = Lane::source(name) else { return };
+        let Some(source) = self.sources.get(whose).filter(|s| s.open()) else { return };
+        let back = self.bulk.hear(whose, source.ports(), bytes, now());
+        self.send_back(back);
+    }
+
+    fn send_back(&self, back: Vec<(Whose, Vec<u8>)>) {
+        for (whose, m) in back {
+            self.door.answer(&Lane::Pictures.of(&whose), &m);      // (one that is lost is asked for again)
+        }
+    }
+
     /// What the source `whose` is to be sent, sent.
     fn answer(&mut self, whose: &[u8]) {
         let Some(source) = self.sources.get_mut(whose) else { return };
@@ -421,15 +451,19 @@ impl Keeper<'_> {
         for (whose, got, went) in let_go {
             if went {
                 self.tell(&whose);
+                self.bulk.gone(&whose);
             }
             self.keep_heard(whose, got);
         }
+        let back = self.bulk.watch(now());
+        self.send_back(back);
     }
 
     fn forget_one(&mut self) {
         let oldest = self.sources.iter().min_by_key(|(_, s)| (s.open(), s.heard())).map(|(w, _)| w.clone());
         if let Some(whose) = oldest {
             self.sources.remove(&whose);
+            self.bulk.forget(&whose);
             let mut b = self.between();
             b.news.remove(&whose);
             b.heard.remove(&whose);
@@ -470,7 +504,11 @@ impl Keeper<'_> {
                 self.topics.retain(|_, t| t.joined || t.newest.is_some());
             }
             Send::Set(whose, port, value) => {
-                if self.sources.get_mut(&whose).is_some_and(|s| s.set(port, &value, now()).is_ok()) {
+                let Some(source) = self.sources.get_mut(&whose) else { return true };
+                if source.set(port, &value, now()).is_ok() {
+                    if !source.ports()[port as usize].out {
+                        self.bulk.want(&whose, port, value[0] > 0.0);
+                    }
                     self.answer(&whose);
                 }
             }
@@ -479,6 +517,7 @@ impl Keeper<'_> {
                     self.answer(&whose);
                 }
             }
+            Send::Apart => self.bulk.apart = true,
             Send::Stop => return false,
         }
         true

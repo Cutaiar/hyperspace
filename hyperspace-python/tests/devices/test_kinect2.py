@@ -12,7 +12,8 @@ import time
 import numpy as np
 import pytest
 
-from hyperspace import devices, graph, kinect, kinect2, kinect2spec
+from devices._12 import program
+from hyperspace import devices, graph, kinect, kinect2, kinect2spec, kinect2wire, sourcewatch
 from hyperspace.kinect import Fault
 from hyperspace.media import ids
 from hyperspace.surface import Command
@@ -107,13 +108,13 @@ class Shim:
 @pytest.fixture()
 def shim(monkeypatch):
     s = Shim()
-    monkeypatch.setattr(kinect2, "_load", lambda: s)
+    monkeypatch.setattr(kinect2wire, "_load", lambda: s)
     return s
 
 
 def lf2_pixel(u: int, v: int) -> tuple[int, int]:
     """The libfreenect2 column and row the centred pixel (u, v) is read from."""
-    i = int(kinect2.pinhole_map(FX, FY, CX, CY).index[v, u])
+    i = int(kinect2wire.pinhole_map(FX, FY, CX, CY).index[v, u])
     return i % W, i // W
 
 
@@ -156,25 +157,25 @@ def test_the_centred_picture_looks_along_the_same_rays_as_libfreenect2s():
 
 
 def test_a_pixel_off_libfreenect2s_picture_reads_nothing():
-    m = kinect2.pinhole_map(FX, FY, 300.0, 250.0)       # well off centre: an edge falls outside
+    m = kinect2wire.pinhole_map(FX, FY, 300.0, 250.0)       # well off centre: an edge falls outside
     src = np.full((H, W), 7, np.uint16)
-    out = kinect2.resample(src, m)
+    out = kinect2wire.resample(src, m)
     assert (out == 0).any() and (out[m.index >= 0] == 7).all()
     assert not m.index.flags.writeable
 
 
 def test_a_four_byte_pixel_moves_whole():
-    m = kinect2.pinhole_map(FX, FY, CX, CY)
+    m = kinect2wire.pinhole_map(FX, FY, CX, CY)
     src = np.zeros((H, W, 4), np.uint8)
     c, r = lf2_pixel(100, 50)
     src[r, c] = (1, 2, 3, 4)
-    out = kinect2.resample(src, m)
+    out = kinect2wire.resample(src, m)
     assert out.shape == (H, W, 4) and out[50, 100].tolist() == [1, 2, 3, 4]
 
 
 def test_depth_and_infrared_become_the_apps_millimetres_and_grey():
-    assert kinect2.depth_mm(np.array([0.0, 1999.6, 70000.0])).tolist() == [0, 2000, 65535]
-    g = kinect2.ir_grey(np.array([0.0, kinect2spec.IR_WHITE / 4, 65535.0]))
+    assert kinect2wire.depth_mm(np.array([0.0, 1999.6, 70000.0])).tolist() == [0, 2000, 65535]
+    g = kinect2wire.ir_grey(np.array([0.0, kinect2spec.IR_WHITE / 4, 65535.0]))
     assert g.tolist() == [0, 128, 255]
 
 
@@ -183,7 +184,7 @@ def test_depth_and_infrared_become_the_apps_millimetres_and_grey():
 def test_the_sensor_opens_as_its_entry_says_and_reads_its_calibration(shim):
     o = kinect2spec.Options.of({"serial": "0123", "colors": True, "pipeline": "cpu", "filters": False,
                                 "near": 0.8, "far": 3.0})
-    s = kinect2.Sensor(o)
+    s = kinect2wire.Sensor(o)
     s.open()
     assert shim.named("open") == [("open", b"0123", 0, b"cpu", 1, 0.8, 3.0, 0, 0)]
     assert s.focal == pytest.approx(FX)
@@ -196,39 +197,39 @@ def test_an_open_and_a_close_take_turns_on_libfreenect2s_one_context(shim):
     while the other enumerates and opens is what crashed in ~hs_f2."""
     held = []
     real_open = shim.hs_f2_open
-    shim.hs_f2_open = lambda *a: (held.append(("open", kinect2.CONTEXT.locked())), real_open(*a))[1]
-    shim.hs_f2_close = lambda dev: held.append(("close", kinect2.CONTEXT.locked()))
-    s = kinect2.Sensor(kinect2spec.Options())
+    shim.hs_f2_open = lambda *a: (held.append(("open", kinect2wire.CONTEXT.locked())), real_open(*a))[1]
+    shim.hs_f2_close = lambda dev: held.append(("close", kinect2wire.CONTEXT.locked()))
+    s = kinect2wire.Sensor(kinect2spec.Options())
     s.open()
     s.close()
-    assert held == [("open", True), ("close", True)] and not kinect2.CONTEXT.locked()
+    assert held == [("open", True), ("close", True)] and not kinect2wire.CONTEXT.locked()
 
 
 def test_a_sensor_that_will_not_open_says_why(monkeypatch):
     for said, words in (("", "no Kinect v2 found"), ("LIBUSB_ERROR_ACCESS", "another app")):
         s = Shim(opens=False, said=said)
-        monkeypatch.setattr(kinect2, "_load", lambda s=s: s)
+        monkeypatch.setattr(kinect2wire, "_load", lambda s=s: s)
         with pytest.raises(Fault, match=words):
-            kinect2.Sensor(kinect2spec.Options()).open()
+            kinect2wire.Sensor(kinect2spec.Options()).open()
 
 
 def test_a_shim_of_another_abi_is_refused(monkeypatch, tmp_path):
     lib = tmp_path / "libhs_freenect2.so"
     lib.write_bytes(b"")
-    monkeypatch.setenv(kinect2.SHIM_ENV, str(lib))
+    monkeypatch.setenv(kinect2wire.SHIM_ENV, str(lib))
     class Other:
         def __getattr__(self, name):
             return lambda *a: 2         # every call answers 2: an hs_f2_abi of 2
 
-    monkeypatch.setattr(kinect2.C, "CDLL", lambda n: Other())
+    monkeypatch.setattr(kinect2wire.C, "CDLL", lambda n: Other())
     with pytest.raises(Fault, match="ABI 2"):
-        kinect2._load()
+        kinect2wire._load()
 
 
 def test_no_shim_anywhere_says_how_to_build_it(monkeypatch):
-    monkeypatch.setattr(kinect2, "shim_paths", list)
+    monkeypatch.setattr(kinect2wire, "shim_paths", list)
     with pytest.raises(Fault, match="build_freenect2"):
-        kinect2._load()
+        kinect2wire._load()
 
 
 def test_a_frame_is_resampled_and_its_video_follows_the_choice(shim):
@@ -236,7 +237,7 @@ def test_a_frame_is_resampled_and_its_video_follows_the_choice(shim):
     shim.depth[r, c] = 2000.4
     shim.ir[r, c] = kinect2spec.IR_WHITE
     shim.bgrx[r, c] = (10, 20, 30, 0)
-    s = kinect2.Sensor(kinect2spec.Options(infrared=True))
+    s = kinect2wire.Sensor(kinect2spec.Options(infrared=True))
     s.open()
     depth, grey = s.read()
     assert depth.dtype == np.uint16 and depth.shape == (H, W) and depth[200, 300] == 2000
@@ -250,7 +251,7 @@ def test_a_frame_is_resampled_and_its_video_follows_the_choice(shim):
 
 
 def test_the_colour_exposure_waits_for_colour_and_auto_off(shim):
-    s = kinect2.Sensor(kinect2spec.Options())
+    s = kinect2wire.Sensor(kinect2spec.Options())
     s.open()
     assert "needs the colour stream" in s.apply("exposure", 10.0)
     s.apply("video", "color")
@@ -266,16 +267,16 @@ def test_the_colour_exposure_waits_for_colour_and_auto_off(shim):
 
 
 def test_the_led_is_sent_only_when_asked(shim):
-    s = kinect2.Sensor(kinect2spec.Options())
+    s = kinect2wire.Sensor(kinect2spec.Options())
     s.open()
     assert shim.named("led") == []
     assert s.apply("led", 2) == ""
-    assert shim.named("led") == [("led", 0, 1, kinect2spec.LED_MAX, 0, kinect2.BLINK_MS)]
+    assert shim.named("led") == [("led", 0, 1, kinect2spec.LED_MAX, 0, kinect2wire.BLINK_MS)]
     assert s.info()["led"] == "blink"
 
 
 def test_a_sensor_that_goes_away_is_a_fault(shim):
-    s = kinect2.Sensor(kinect2spec.Options())
+    s = kinect2wire.Sensor(kinect2spec.Options())
     s.open()
     shim.gone = True
     with pytest.raises(Fault, match="went away"):
@@ -287,7 +288,7 @@ def test_a_sensor_that_goes_away_is_a_fault(shim):
 def test_the_device_publishes_its_cloud_and_its_pictures_under_its_own_kind(shim):
     c, r = lf2_pixel(256, 212)
     shim.depth[r, c] = 2000.0
-    d = kinect2.Kinect2Device("room", {"colors": True})
+    d = kinect2.Kinect2Device("room", {"colors": True}, program("kinect2:#0"))
     d.open()
     try:
         assert until(lambda: (d.poll(0, time.monotonic()), d.cloud)[1] is not None)
@@ -304,7 +305,7 @@ def test_the_device_publishes_its_cloud_and_its_pictures_under_its_own_kind(shim
 
 
 def test_the_device_refuses_a_360s_request_and_queues_its_own(shim):
-    d = kinect2.Kinect2Device("room", {})
+    d = kinect2.Kinect2Device("room", {}, program("kinect2:#0"))
     d.open()
     try:
         assert until(lambda: d.telemetry.live)
@@ -318,7 +319,7 @@ def test_the_device_refuses_a_360s_request_and_queues_its_own(shim):
 
 
 def test_the_control_api_checks_a_request_against_the_devices_own_model(shim):
-    d = kinect2.Kinect2Device("room", {})
+    d = kinect2.Kinect2Device("room", {}, program("kinect2:#0"))
     regs = devices.DeviceRegistry(devices=[d])
     d.open()
     try:
@@ -340,23 +341,24 @@ def test_a_kinect2_is_its_own_kind_and_a_cloud_device():
 
 # ---------------------------------------------------------------- the real library
 
-@pytest.mark.skipif(not kinect2.shim_paths(), reason="hs_freenect2 is not built here (tools/build_freenect2.sh)")
+@pytest.mark.skipif(not kinect2wire.shim_paths(), reason="hs_freenect2 is not built here (tools/build_freenect2.sh)")
 def test_the_built_shim_loads_and_says_no_sensor_is_there():
-    lib = kinect2._load()
-    assert "cpu" in kinect2._text(lib.hs_f2_pipelines).split(",")
+    lib = kinect2wire._load()
+    assert "cpu" in kinect2wire._text(lib.hs_f2_pipelines).split(",")
     if lib.hs_f2_count() == 0:
         with pytest.raises(Fault, match="no Kinect v2"):
-            kinect2.Sensor(kinect2spec.Options()).open()
+            kinect2wire.Sensor(kinect2spec.Options()).open()
 
 
 def test_a_close_waits_longer_than_libfreenect2_takes_to_close_on_a_mac():
     # libfreenect2's close reboots the sensor on macOS: 4.1-4.3 s measured
-    assert kinect2.Kinect2Device.join_s > 4.5 > kinect.KinectDevice.join_s
+    held = next(p for p in sourcewatch.PROGRAMS if p.entry.endswith("kinectsource"))
+    assert held.stop_s[0] > 4.3
 
 
 def test_a_manual_exposure_never_sends_a_gain_past_its_range(shim):
     shim.gain = 6.4                # automatic exposure's gain, read back in a dim room
-    s = kinect2.Sensor(kinect2spec.Options(colors=True))
+    s = kinect2wire.Sensor(kinect2spec.Options(colors=True))
     s.open()
     assert s.apply("auto_exposure", False) == ""
     assert shim.named("color_manual")[-1][2] == pytest.approx(kinect2spec.GAIN_MAX)
@@ -368,7 +370,7 @@ def test_the_infrared_is_read_with_the_depth_only_while_the_people_want_it(shim)
     c, r = lf2_pixel(300, 200)
     shim.depth[r, c] = 2000.0
     shim.ir[r, c] = kinect2spec.IR_WHITE
-    s = kinect2.Sensor(kinect2spec.Options())
+    s = kinect2wire.Sensor(kinect2spec.Options())
     s.open()
     waits = []
     real = shim.hs_f2_wait
@@ -386,7 +388,7 @@ def test_the_infrared_is_read_with_the_depth_only_while_the_people_want_it(shim)
 
 def test_the_device_finds_people_on_the_infrared_whatever_video_is_shown():
     d = kinect2.Kinect2Device("room", {})
-    s = kinect2.Sensor(kinect2spec.Options(colors=True))
+    s = kinect2wire.Sensor(kinect2spec.Options(colors=True))
     assert d.people_picture(s, None, False) == (None, "") and s.ir_wanted is False
     assert d.people_picture(s, None, True) == (None, kinect2.PEOPLE_IR_STARTING)
     assert s.ir_wanted is True

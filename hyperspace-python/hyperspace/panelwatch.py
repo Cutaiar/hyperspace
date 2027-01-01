@@ -136,7 +136,8 @@ class Watch:
     (`subprocess.Popen`'s signature), `kill` signals it (`os.kill`'s) and
     `clock` is the monotonic clock: seams for the tests."""
 
-    WHAT = "panel"              # what the process is, in its events and words
+    WHAT = "panel"              # what the process is, in its events
+    words = "panel"             # …and in words
     CLOSES = True               # exit 0 is a person closing it, and no crash
     MODULE = "panelwatch"       # where the class is, for the hot reloader
 
@@ -227,7 +228,7 @@ class Watch:
             e = events.popleft()
             if say is not None:
                 say(e)
-            out(f"{self.WHAT}: {e['line']}")
+            out(f"{self.words}: {e['line']}")
 
     def read(self) -> dict[str, Any]:
         """Where the panel is and how it is: ``mode``; ``state`` (``off``,
@@ -245,7 +246,7 @@ class Watch:
 
     def _line(self) -> str:
         if self.error:
-            return f"the watch on the {self.WHAT} failed: {self.error}; it looks again every {LOOK_S} s"
+            return f"the watch on the {self.words} failed: {self.error}; it looks again every {LOOK_S} s"
         if self.mode == NONE:
             return NONE_WORDS
         again = f", started again {self.restarts} time{'s' if self.restarts != 1 else ''}" \
@@ -266,12 +267,16 @@ class Watch:
             return "stopped with the engine"
         return f"not started{f': {self.why}' if self.why else ''}"
 
-    def close(self) -> None:
-        """At the engine's quit: the panel stopped (its pipe closed, then a
-        signal only if it does not go) and the thread ended; waits for both."""
+    def going(self) -> None:
+        """The process told to go, not waited for: `close` is to follow."""
         with self.lock:
             self.closing = True
         self.wake.set()
+
+    def close(self) -> None:
+        """At the engine's quit: the panel stopped (its pipe closed, then a
+        signal only if it does not go) and the thread ended; waits for both."""
+        self.going()
         thread = self.thread
         if thread is not None and thread is not threading.current_thread():
             thread.join(timeout=sum(self.stop_s) + 1.0)
