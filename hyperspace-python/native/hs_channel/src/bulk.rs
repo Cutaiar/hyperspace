@@ -5,12 +5,13 @@
 //!
 //! **A picture** is offered: which slot of the source's segment it is in (`segment`), and when it
 //! was made. An engine that can open the segment is on the same machine and reads it where it
-//! lies; it is tried, never configured. One that can't asks for it in pieces (`Pull`), each
-//! answered by one (`Piece`).
+//! lies; it is tried, never configured. One that can't says so (`Looked`), and the source packs
+//! its pictures from then on (`pack`); the engine asks for each in pieces (`Pull`), each answered
+//! by one (`Piece`), and it is made whole by who reads it.
 //!
-//! **The window is the engine's, one for every source.** At most `WINDOW` pieces are asked for and
-//! not there yet, all sources together, so at most that much is ever ahead of a knob on the link
-//! they share. Sources take turns by the piece.
+//! **The window is the engine's, one for each machine.** So many pieces (`window`) are asked for
+//! and not there yet, all that machine's sources together, so at most that much is ever ahead of a
+//! knob on the link they share. Sources take turns by the piece.
 //!
 //! **Who may send.** These messages say nobody's name: the connection they come by is named after
 //! the source's own, a number only it and the engine know, and is heard while that is open.
@@ -20,13 +21,15 @@ use std::ops::Deref;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
+use crate::link::machine;
+use crate::pack::unpack;
 use crate::port::{Kind as PortKind, Port, PortId};
 use crate::segment::Segment;
+use crate::window::Window;
 use crate::wire::{Bad, Read};
 use crate::{Micros, Whose};
 
 pub const PIECE: usize = 32 * 1024;
-pub const WINDOW: usize = 2;
 /// A piece asked for that has not come after this long is not coming.
 const LOST: Micros = 1_000_000;
 /// Sound that waits to be read, at most.
@@ -42,6 +45,8 @@ pub struct Offer {
     pub key: u64,
     pub slots: u8,
     pub slot: u8,
+    /// How many bytes it is, packed; 0, it is whole.
+    pub packed: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -51,8 +56,9 @@ pub enum Message<'a> {
     Piece { port: PortId, no: u64, index: u32, bytes: &'a [u8] },
     /// Sound: its first sample's place since the source began, and `f32`s, every channel's in turn.
     Block { port: PortId, first: u64, at: Micros, bytes: &'a [u8] },
-    /// The engine has looked for the segment: its name is not needed any more.
-    Looked { key: u64 },
+    /// The engine has looked for the segment: its name is not needed any more. It is `here`, or
+    /// pictures are to go in pieces.
+    Looked { key: u64, here: bool },
     Pull { port: PortId, no: u64, index: u32 },
 }
 
@@ -77,6 +83,7 @@ impl Message<'_> {
                 for n in [o.no, o.at, o.key] {
                     to.extend(n.to_le_bytes());
                 }
+                to.extend(o.packed.to_le_bytes());
             }
             Message::Piece { port, no, index, bytes } => {
                 to.push(PIECES);
@@ -92,8 +99,8 @@ impl Message<'_> {
                 to.extend(at.to_le_bytes());
                 to.extend(bytes);
             }
-            Message::Looked { key } => {
-                to.push(LOOKED);
+            Message::Looked { key, here } => {
+                to.extend([LOOKED, here as u8]);
                 to.extend(key.to_le_bytes());
             }
             Message::Pull { port, no, index } => {
@@ -111,7 +118,7 @@ impl Message<'_> {
         let got = match r.u8()? {
             OFFER => {
                 let (slots, slot) = (r.u8()?, r.u8()?);
-                Message::Offer(Offer { port: r.u16()?, no: r.u64()?, at: r.u64()?, key: r.u64()?, slots, slot })
+                Message::Offer(Offer { port: r.u16()?, no: r.u64()?, at: r.u64()?, key: r.u64()?, slots, slot, packed: r.u32()? })
             }
             PIECES => {
                 return Ok(Message::Piece { port: r.u16()?, no: r.u64()?, index: r.u32()?, bytes: r.0 });
@@ -119,7 +126,10 @@ impl Message<'_> {
             BLOCK => {
                 return Ok(Message::Block { port: r.u16()?, first: r.u64()?, at: r.u64()?, bytes: r.0 });
             }
-            LOOKED => Message::Looked { key: r.u64()? },
+            LOOKED => {
+                let here = r.u8()? != 0;
+                Message::Looked { key: r.u64()?, here }
+            }
             PULL => Message::Pull { port: r.u16()?, no: r.u64()?, index: r.u32()? },
             _ => return Err(Bad),
         };
@@ -141,6 +151,8 @@ pub struct Held {
 enum Data {
     Shared(Arc<Segment>, usize),
     Own(Vec<u8>),
+    /// Packed, and what of: made whole as it is taken.
+    Packed(PortKind, Vec<u8>),
 }
 
 impl Deref for Held {
@@ -150,7 +162,7 @@ impl Deref for Held {
         match &self.data {
             // SAFETY: held since it was taken, until this is dropped
             Data::Shared(segment, slot) => unsafe { segment.bytes(*slot) },
-            Data::Own(bytes) => bytes,
+            Data::Own(bytes) | Data::Packed(_, bytes) => bytes,
         }
     }
 }
@@ -208,7 +220,11 @@ impl Shelf {
     /// The newest picture not yet taken, waited for at most so long.
     pub fn picture(&self, whose: &[u8], port: PortId, wait: Duration) -> Option<Held> {
         let at = (whose.to_vec(), port);
-        self.take(wait, |w| w.pictures.remove(&at))
+        let mut got = self.take(wait, |w| w.pictures.remove(&at))?;
+        if let Data::Packed(kind, bytes) = &got.data {
+            got.data = Data::Own(unpack(kind, bytes)?);
+        }
+        Some(got)
     }
 
     /// All the sound there is, one stretch.
@@ -262,6 +278,7 @@ struct Pulling {
     at: Micros,
     to: Vec<u8>,
     size: usize,
+    packed: bool,
     /// Pieces asked for, and had.
     asked: usize,
     had: usize,
@@ -274,6 +291,7 @@ impl Pulling {
 }
 
 struct Feed {
+    kind: PortKind,
     size: usize,
     key: u64,
     /// The source's segment, where it is on this machine.
@@ -287,7 +305,9 @@ struct Asked {
     at: At,
     no: u64,
     index: u32,
-    by: Micros,
+    when: Micros,
+    /// It took the last place of the window.
+    full: bool,
 }
 
 /// The engine's end of every source's pictures and sound.
@@ -299,6 +319,7 @@ pub struct Bulk {
     wanted: HashMap<At, ()>,
     feeds: HashMap<At, Feed>,
     asked: Vec<Asked>,
+    windows: HashMap<Whose, Window>,
     /// Whose turn it is to have a piece asked for.
     turns: VecDeque<At>,
 }
@@ -319,6 +340,7 @@ impl Bulk {
         self.feeds.retain(|(w, _), _| w != whose);
         self.asked.retain(|a| a.at.0 != whose);
         self.turns.retain(|(w, _)| w != whose);
+        self.windows.retain(|m, _| self.feeds.keys().any(|(w, _)| machine(w) == m));
         self.shelf.clear(|(w, _)| w == whose);
     }
 
@@ -343,10 +365,10 @@ impl Bulk {
             Message::Offer(offer) => {
                 let (at, Some(kind @ PortKind::Frame { .. })) = of(offer.port) else { return back };
                 if let (Some(size), true) = (kind.bytes(), self.wanted.contains_key(&at)) {
-                    back.extend(self.offered(at, offer, size, now));
+                    back.extend(self.offered(at, offer, kind, size, now));
                 }
             }
-            Message::Piece { port, no, index, bytes } => self.piece(of(port).0, no, index, bytes),
+            Message::Piece { port, no, index, bytes } => self.piece(of(port).0, no, index, bytes, now),
             Message::Block { port, first, at: when, bytes } => {
                 let (at, Some(&PortKind::Audio { rate, channels })) = of(port) else { return back };
                 if self.wanted.contains_key(&at) && channels > 0 && bytes.len().is_multiple_of(4 * channels as usize) {
@@ -359,22 +381,23 @@ impl Bulk {
         back
     }
 
-    fn offered(&mut self, at: At, offer: Offer, size: usize, now: Micros) -> Option<(Whose, Vec<u8>)> {
+    fn offered(&mut self, at: At, offer: Offer, kind: &PortKind, size: usize, now: Micros) -> Option<(Whose, Vec<u8>)> {
         let mut looked = None;
-        let feed = self.feeds.entry(at.clone()).or_insert_with(|| Feed { size, key: !offer.key, segment: None, offer: None, pulling: None });
-        if feed.key != offer.key {
-            let here = if self.apart { None } else { Segment::open(offer.key, offer.slots as usize, size) };
-            let segment = here.map(Arc::new);
-            *feed = Feed { size, key: offer.key, segment, offer: None, pulling: None };
+        if self.feeds.get(&at).is_none_or(|f| f.key != offer.key) {
+            let apart = self.apart || !machine(&at.0).is_empty();
+            let segment = if apart { None } else { Segment::open(offer.key, offer.slots as usize, size) };
+            looked = Some((at.0.clone(), Message::Looked { key: offer.key, here: segment.is_some() }.write()));
+            let segment = segment.map(Arc::new);
+            self.feeds.insert(at.clone(), Feed { kind: kind.clone(), size, key: offer.key, segment, offer: None, pulling: None });
             self.asked.retain(|a| a.at != at);
-            looked = Some((at.0.clone(), Message::Looked { key: offer.key }.write()));
         }
+        let feed = self.feeds.get_mut(&at)?;
         if let Some(segment) = &feed.segment {
             if segment.hold(offer.slot as usize, offer.no) {
                 let data = Data::Shared(segment.clone(), offer.slot as usize);
                 self.shelf.put(at, Held { at: offer.at.min(now), missed: 0, data });
             }
-        } else {
+        } else if offer.packed as usize <= size {
             feed.offer = Some(offer);
             if !self.turns.contains(&at) {
                 self.turns.push_back(at);
@@ -383,9 +406,12 @@ impl Bulk {
         looked
     }
 
-    fn piece(&mut self, at: At, no: u64, index: u32, bytes: &[u8]) {
+    fn piece(&mut self, at: At, no: u64, index: u32, bytes: &[u8], now: Micros) {
         let Some(i) = self.asked.iter().position(|a| a.at == at && a.no == no && a.index == index) else { return };
-        self.asked.swap_remove(i);
+        let asked = self.asked.swap_remove(i);
+        if let Some(window) = self.windows.get_mut(machine(&at.0)) {
+            window.came(now.saturating_sub(asked.when), asked.full, now);
+        }
         let Some(feed) = self.feeds.get_mut(&at) else { return };
         let Some(p) = feed.pulling.as_mut().filter(|p| p.no == no) else { return };
         let from = index as usize * PIECE;
@@ -397,24 +423,37 @@ impl Bulk {
         p.had += 1;
         if p.had == p.pieces() {
             let Some(p) = feed.pulling.take() else { return };
-            self.shelf.put(at, Held { at: p.at, missed: 0, data: Data::Own(p.to) });
+            let data = if p.packed { Data::Packed(feed.kind.clone(), p.to) } else { Data::Own(p.to) };
+            self.shelf.put(at, Held { at: p.at, missed: 0, data });
         }
     }
 
-    /// Ask for as many pieces as the window has room for, each feed's in turn.
+    /// Ask for as many pieces as each machine's window has room for, each feed's in turn.
     fn ask(&mut self, now: Micros, back: &mut Vec<(Whose, Vec<u8>)>) {
-        while self.asked.len() < WINDOW {
-            let Some(i) = self.turns.iter().position(|at| self.more(at)) else { return };
+        let mut full: Vec<Whose> = vec![];
+        loop {
+            let next = self.turns.iter().position(|at| self.more(at) && !full.iter().any(|m| m == machine(&at.0)));
+            let Some(i) = next else { return };
+            let of = machine(&self.turns[i].0);
+            let window = self.windows.entry(of.to_vec()).or_default();
+            let going = self.asked.iter().filter(|a| machine(&a.at.0) == of).count();
+            let last = going + 1 >= window.size();
+            if going >= window.size() {
+                window.held_back();
+                full.push(of.to_vec());
+                continue;
+            }
             let at = self.turns.remove(i).expect("it is there");
             let feed = self.feeds.get_mut(&at).expect("it has more");
             let p = feed.pulling.get_or_insert_with(|| {
                 let o = feed.offer.take().expect("it has more");
-                Pulling { no: o.no, at: o.at.min(now), to: vec![0; feed.size], size: feed.size, asked: 0, had: 0 }
+                let size = if o.packed > 0 { o.packed as usize } else { feed.size };
+                Pulling { no: o.no, at: o.at.min(now), to: vec![0; size], size, packed: o.packed > 0, asked: 0, had: 0 }
             });
             let index = p.asked as u32;
             p.asked += 1;
             back.push((at.0.clone(), Message::Pull { port: at.1, no: p.no, index }.write()));
-            self.asked.push(Asked { at: at.clone(), no: p.no, index, by: now + LOST });
+            self.asked.push(Asked { at: at.clone(), no: p.no, index, when: now, full: last });
             self.turns.push_back(at);
         }
     }
@@ -425,7 +464,7 @@ impl Bulk {
     }
 
     pub fn due(&self) -> Option<Micros> {
-        self.asked.iter().map(|a| a.by).min()
+        self.asked.iter().map(|a| a.when + LOST).min()
     }
 
     /// Pieces that are not coming are given up, and their pictures: what to ask for instead. Ask
@@ -434,9 +473,14 @@ impl Bulk {
         let mut back = vec![];
         if self.due().is_some_and(|by| by <= now) {
             for a in std::mem::take(&mut self.asked) {
-                if a.by > now {
+                if a.when + LOST > now {
                     self.asked.push(a);
-                } else if let Some(feed) = self.feeds.get_mut(&a.at) {
+                    continue;
+                }
+                if let Some(window) = self.windows.get_mut(machine(&a.at.0)) {
+                    window.lost();
+                }
+                if let Some(feed) = self.feeds.get_mut(&a.at) {
                     feed.pulling = None;
                 }
             }
@@ -451,12 +495,12 @@ mod tests {
     use super::*;
 
     fn messages() -> Vec<Vec<u8>> {
-        let offer = Offer { port: 3, no: 1 << 40, at: 77, key: u64::MAX, slots: 8, slot: 7 };
+        let offer = Offer { port: 3, no: 1 << 40, at: 77, key: u64::MAX, slots: 8, slot: 7, packed: 9 };
         [
             Message::Offer(offer), Message::Piece { port: 1, no: 2, index: 3, bytes: b"abc" },
             Message::Piece { port: 1, no: 2, index: 3, bytes: b"" },
             Message::Block { port: 1, first: 9, at: 5, bytes: &[0; 8] },
-            Message::Looked { key: 5 }, Message::Pull { port: 9, no: 8, index: 7 },
+            Message::Looked { key: 5, here: true }, Message::Pull { port: 9, no: 8, index: 7 },
         ].iter().map(|m| {
             let bytes = m.write();
             assert_eq!(Message::read(&bytes).as_ref(), Ok(m));
@@ -486,12 +530,12 @@ mod tests {
                 m[i.max(1)] = (random >> 56) as u8 % 9;
             }
             let _ = (b.hear(b"s", &ports, &m, now), b.watch(now));
-            assert!(b.asked.len() <= WINDOW);
+            assert!(b.asked.len() <= crate::window::MOST);
         }
     }
 
     #[test]
-    fn the_window_is_shared_by_all_and_a_piece_that_is_lost_stops_nobody() {
+    fn a_window_is_shared_by_all_of_a_machine_and_a_piece_that_is_lost_stops_nobody() {
         let ports = [Port::new("a", PortKind::Frame { element: crate::port::Element::U8, shape: [3 * PIECE as u32, 1, 1] })];
         let mut b = Bulk { apart: true, ..Bulk::default() };
         let pulls = |back: Vec<(Whose, Vec<u8>)>| -> Vec<(Whose, u64, u32)> {
@@ -500,25 +544,29 @@ mod tests {
                 _ => None,
             }).collect()
         };
-        let offer = |no| Message::Offer(Offer { port: 0, no, at: 0, key: 1, slots: 8, slot: 0 }).write();
+        let offer = |no| Message::Offer(Offer { port: 0, no, at: 0, key: 1, slots: 8, slot: 0, packed: 0 }).write();
         for who in [b"x", b"y"] {
             b.want(who, 0, true);
         }
         assert_eq!(pulls(b.hear(b"x", &ports, &offer(1), 0)), [(b"x".to_vec(), 1, 0), (b"x".to_vec(), 1, 1)]);
         assert_eq!(pulls(b.hear(b"y", &ports, &offer(5), 0)), []);
         let piece = |no, index| Message::Piece { port: 0, no, index, bytes: &[3; PIECE] }.write();
-        // by turns, from who was there first
+        // by turns, from who was there first; each takes the link as long as the one before
         assert_eq!(pulls(b.hear(b"x", &ports, &piece(1, 0), 10)), [(b"x".to_vec(), 1, 2)]);
-        assert_eq!(pulls(b.hear(b"x", &ports, &piece(1, 1), 10)), [(b"y".to_vec(), 5, 0)]);
-        b.hear(b"x", &ports, &piece(1, 2), 10);
+        assert_eq!(pulls(b.hear(b"x", &ports, &piece(1, 1), 20)), [(b"y".to_vec(), 5, 0)]);
+        b.hear(b"x", &ports, &piece(1, 2), 30);
         assert!(b.shelf.picture(b"x", 0, Duration::ZERO).is_some_and(|p| p.len() == 3 * PIECE));
         // nothing of y's comes: its picture is given up, and the next one offered is asked for
-        b.hear(b"y", &ports, &offer(6), 20);
+        b.hear(b"y", &ports, &offer(6), 40);
         assert_eq!(b.watch(LOST / 2), vec![]);
         assert_eq!(pulls(b.watch(2 * LOST)), [(b"y".to_vec(), 6, 0), (b"y".to_vec(), 6, 1)]);
         // it gave way in the meantime
         let gone = Message::Piece { port: 0, no: 6, index: 0, bytes: &[] }.write();
         b.hear(b"y", &ports, &gone, 2 * LOST);
         assert_eq!(pulls(b.hear(b"y", &ports, &offer(9), 2 * LOST))[0], (b"y".to_vec(), 9, 0));
+        // what another machine sends waits for none of it
+        let afar = [&b"@"[..], &[b'k'; 40], b"z"].concat();
+        b.want(&afar, 0, true);
+        assert_eq!(pulls(b.hear(&afar, &ports, &offer(1), 2 * LOST)), [(afar.clone(), 1, 0), (afar.clone(), 1, 1)]);
     }
 }

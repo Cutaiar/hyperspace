@@ -3,7 +3,7 @@
 //! The functions of the engine's end start with `hc_` and take the intake `hc_open` made; those of
 //! a source's start with `hs_` and take the source `hs_connect` made. A count or 0 is returned, `FAILED` for a fault
 //! in here, which never crosses as a panic and whose words `hc_why` says, and `REFUSED` for
-//! arguments that can't be worked on. None of them ever waits for a socket but `hc_reach` and
+//! arguments that can't be worked on. None of them ever waits for a socket but `reach`, `hc_afar`, `hs_pair` and
 //! `hc_close`, and none takes the interpreter's lock.
 
 use std::cell::RefCell;
@@ -14,14 +14,15 @@ use std::time::Duration;
 
 use crate::bulk::{Held, Shelf};
 use crate::intake::{self, Intake};
-use crate::link::Limits;
+use crate::link::{Keys, Limits};
+use crate::pair::{self, Card};
 use crate::port::{Element, Kind, Port};
 use crate::signals::{Got, Heard, Refused};
 use crate::source::Source;
 use crate::{now, Micros};
 
 /// Moved with any change to a signature or a struct here (`channelnative.ABI`).
-pub const ABI: i32 = 3;
+pub const ABI: i32 = 4;
 pub const FAILED: i64 = -1;
 pub const REFUSED: i64 = -2;
 
@@ -222,6 +223,78 @@ pub unsafe extern "C" fn hc_admit(h: *const Handle, tokens: *const u8, n: usize)
     })
 }
 
+/// At most `n` bytes of `words` into `to`, and how many there are.
+///
+/// # Safety
+/// `to` holds `n` bytes.
+unsafe fn write(words: &str, to: *mut u8, n: usize) -> i64 {
+    std::ptr::copy_nonoverlapping(words.as_ptr(), to, n.min(words.len()));
+    words.len() as i64
+}
+
+/// A machine, as a line: its key, a space, its name.
+fn card(line: &str) -> Option<Card> {
+    let (key, name) = line.split_once(' ')?;
+    Some(Card { key: key.into(), name: name.into() })
+}
+
+/// A new pair of keys, public and secret, a line each: at most `n` bytes into `to`, and how many
+/// there are.
+///
+/// # Safety
+/// `to` holds `n` bytes.
+#[no_mangle]
+pub unsafe extern "C" fn hc_keys(to: *mut u8, n: usize) -> i64 {
+    guard(|| Some(Keys::new().map(|k| write(&format!("{}\n{}", k.public, k.secret), to, n)).map_err(|e| e.to_string())))
+}
+
+/// What concerns other machines, by `how` from 0: `Intake::listen` (the address and the secret key,
+/// a line each, or nothing), `admit_machines` (a `card` a line), `pair` (the address, the code and
+/// this machine's `card`, a line each, or nothing) and `pairing`. What it says goes into `to`, at most
+/// `most` bytes, and how many there are is returned: where a door came to be; of `pairing` whether
+/// the code is good (1 or 0), how many wrong ones were tried, and the guest's `card`, a line each.
+///
+/// # Safety
+/// `h` is open, `words` holds `n` bytes and `to` holds `most`.
+#[no_mangle]
+pub unsafe extern "C" fn hc_afar(h: *const Handle, how: i32, words: *const u8, n: usize, to: *mut u8, most: usize) -> i64 {
+    guard(|| {
+        let (intake, text) = (&h.as_ref()?.intake, std::str::from_utf8(slice(words, n)?).ok()?);
+        let mut lines = text.lines();
+        let said = match how {
+            0 if text.is_empty() => intake.listen(None),
+            0 => intake.listen(Some((lines.next()?, lines.next()?))),
+            1 => {
+                intake.admit_machines(lines.map(card).collect::<Option<_>>()?);
+                Ok(String::new())
+            }
+            2 if text.is_empty() => intake.pair(None),
+            2 => intake.pair(Some((lines.next()?, lines.next()?, card(lines.next()?)?))),
+            3 => {
+                let p = intake.pairing();
+                let guest = p.guest.map_or_else(String::new, |c| format!("{} {}", c.key, c.name));
+                Ok(format!("{}\n{}\n{guest}", p.open as u8, p.wrong))
+            }
+            _ => return None,
+        };
+        Some(said.map(|s| write(&s, to, most)))
+    })
+}
+
+/// Pair with the engine at an address that shows a code: the address, the code and this machine's
+/// `card`, a line each. Its `card` goes into `to`, at most `most` bytes. Waits for it.
+///
+/// # Safety
+/// `words` holds `n` bytes and `to` holds `most`.
+#[no_mangle]
+pub unsafe extern "C" fn hs_pair(words: *const u8, n: usize, to: *mut u8, most: usize) -> i64 {
+    guard(|| {
+        let text = std::str::from_utf8(slice(words, n)?).ok()?;
+        let [address, code, me]: [&str; 3] = text.split('\n').collect::<Vec<_>>().try_into().ok()?;
+        Some(pair::with(address, code, card(me)?).map(|c| write(&format!("{} {}", c.key, c.name), to, most)))
+    })
+}
+
 // ---- what crosses for a source: this machine's own byte order ----
 
 /// `f32`s that lie anywhere.
@@ -245,7 +318,7 @@ fn kind(k: &Kind) -> (u8, u16, [u32; 4]) {
 
 const ELEMENTS: [Element; 3] = [Element::U8, Element::U16, Element::F32];
 
-/// A source: whether it is open (1 byte), its name, then each port: its kind and whether it goes
+/// A source: whether it is open (1 byte), its name, its machine's, then each port: its kind and whether it goes
 /// out (a byte each), how many numbers (2 bytes), the rest of its kind (4 times 4), its name. A name has its length before it, 2 bytes.
 fn standing(s: &intake::Source) -> Vec<u8> {
     let name = |to: &mut Vec<u8>, name: &str| {
@@ -254,6 +327,7 @@ fn standing(s: &intake::Source) -> Vec<u8> {
     };
     let mut to = vec![s.open as u8];
     name(&mut to, &s.name);
+    name(&mut to, &s.machine);
     for port in &s.ports {
         let (k, n, more) = kind(&port.kind);
         to.extend([k, port.out as u8]);
@@ -355,7 +429,8 @@ pub struct SourceHandle {
     said: Mutex<Vec<u8>>,
 }
 
-/// `Source::connect`, into `*to`: the address, the name and the token, one a line.
+/// `Source::connect`, into `*to`: the address, the name and the token, one a line. Or `Source::afar`:
+/// the address, the name, the engine's public key and this machine's public and secret ones.
 ///
 /// # Safety
 /// `words` holds `n` bytes and `to` is a pointer's place.
@@ -363,9 +438,15 @@ pub struct SourceHandle {
 pub unsafe extern "C" fn hs_connect(words: *const u8, n: usize, to: *mut *mut SourceHandle) -> i64 {
     guard(|| {
         let text = std::str::from_utf8(slice(words, n)?).ok()?;
-        let [address, name, token]: [&str; 3] = text.split('\n').collect::<Vec<_>>().try_into().ok()?;
+        let source = match text.split('\n').collect::<Vec<_>>()[..] {
+            [address, name, token] => Source::connect(address, name, token),
+            [address, name, engine, public, secret] => {
+                Source::afar(address, name, engine, Keys { public: public.into(), secret: secret.into() })
+            }
+            _ => return None,
+        };
         let to = to.as_mut()?;
-        Some(Source::connect(address, name, token).map(|source| {
+        Some(source.map(|source| {
             *to = Box::into_raw(Box::new(SourceHandle { source, said: Mutex::default() }));
             0
         }))
@@ -445,7 +526,7 @@ pub unsafe extern "C" fn hs_received(h: *const SourceHandle, at: *mut *const u8)
 /// `h` is open.
 #[no_mangle]
 pub unsafe extern "C" fn hs_answered(h: *const SourceHandle) -> i64 {
-    guard(|| Some(Ok(h.as_ref()?.source.open() as i64)))
+    guard(|| Some(Ok(h.as_ref()?.source.answered() as i64)))
 }
 
 /// How often the engine wants port `port` of pictures or sound, in a thousand seconds; 0, not now.

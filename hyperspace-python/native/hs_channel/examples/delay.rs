@@ -108,7 +108,7 @@ fn send_pictures(address: String, whole: bool) {
 fn source(host: &str, long: Duration, how: &str) {
     let source = Source::connect(&format!("tcp://{host}:{}", PORTS[0]), "knob", TOKEN).unwrap();
     let knob = source.port(Port::new("knob", Kind::Value(2)));
-    while !source.open() {
+    while !source.answered() {
         std::thread::sleep(Duration::from_millis(1));
     }
     if how != "none" {

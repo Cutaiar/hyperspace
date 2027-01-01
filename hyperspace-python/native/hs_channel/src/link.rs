@@ -9,11 +9,20 @@
 //!   full queue would otherwise drop unsaid.
 //! - `fed` (PULL): what clients feed as fast as it moves.
 //!
+//! Two more are open only when asked for, and are for other machines:
+//!
+//! - the **network** (`Door::listen`): a ROUTER like `requests`, encrypted and authenticated by
+//!   ZeroMQ's own CURVE. Only a machine whose public key is listed gets a connection, and each
+//!   message says whose key it came under, so its name here starts with that (`machine`). One whose
+//!   key has been taken off the list is not heard from then on, connection or no.
+//! - **pairing** (`Door::pairing`): a plain ROUTER for what `pair` says.
+//!
 //! Every socket is used by one thread. Another wakes it through a `Bell`.
 
 use std::ffi::c_int;
+use std::time::Duration;
 
-use zmq::{Context, PollEvents, Socket, SocketType, DONTWAIT, POLLIN};
+use zmq::{Context, CurveKeyPair, Message, PollEvents, Socket, SocketType, DONTWAIT, POLLIN};
 
 /// How much each socket holds and how long a silent client is waited for: the caller's numbers.
 #[repr(C)]
@@ -35,12 +44,54 @@ pub enum Reached {
     Gone,
 }
 
+/// How long a key is, as the text it is kept as.
+pub const KEY: usize = 40;
+/// What the name of one on another machine starts with, before its key. None on this one does.
+const AFAR: u8 = b'@';
+/// A network's own heartbeats: how often, and how long with none before it is connected again.
+const BEAT_MS: i32 = 1000;
+const QUIET_MS: i32 = 3000;
+/// The longest message taken from another machine.
+const MOST_AFAR: i64 = 1 << 20;
+
+/// The machine `whose` is on, by its key; empty for this one.
+pub fn machine(whose: &[u8]) -> &[u8] {
+    match whose.split_at_checked(1 + KEY) {
+        Some((at, _)) if at[0] == AFAR => &at[1..],
+        _ => b"",
+    }
+}
+
+/// A machine's own pair of keys, as text. The secret one is told to nobody.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Keys {
+    pub public: String,
+    pub secret: String,
+}
+
+impl Keys {
+    pub fn new() -> Result<Keys, zmq::Error> {
+        let pair = CurveKeyPair::new()?;
+        let text = |key: &[u8]| zmq::z85_encode(key).map_err(|_| zmq::Error::EINVAL);
+        Ok(Keys { public: text(&pair.public_key)?, secret: text(&pair.secret_key)? })
+    }
+}
+
+fn key(text: &str) -> Result<Vec<u8>, zmq::Error> {
+    zmq::z85_decode(text).ok().filter(|k| k.len() == 32).ok_or(zmq::Error::EINVAL)
+}
+
 pub struct Door {
+    ctx: Context,
     requests: Socket,
     events: Socket,
     feeds: Socket,
     fed: Socket,
     bell: Socket,
+    /// Who ZeroMQ asks whether a key is let in.
+    porter: Socket,
+    network: Option<Socket>,
+    pairing: Option<Socket>,
 }
 
 /// Wakes the thread that waits at a door. For one thread at a time.
@@ -57,9 +108,15 @@ pub struct Ready {
     pub requests: bool,
     pub joins: bool,
     pub fed: bool,
+    /// Something at the network's door, or someone at the pairing's, or a key to let in or not.
+    pub network: bool,
+    pub pairing: bool,
+    pub porter: bool,
 }
 
 const BELL: &str = "inproc://bell";
+/// Where ZeroMQ looks for who it is to ask (its RFC 27, ZAP).
+const PORTER: &str = "inproc://zeromq.zap.01";
 
 impl Door {
     /// A door on `addresses` (requests, events, feeds, fed), where each came to be, and its bell.
@@ -94,34 +151,119 @@ impl Door {
         let (bell, rings) = (socket(SocketType::PAIR)?, socket(SocketType::PAIR)?);
         bell.bind(BELL)?;
         rings.connect(BELL)?;
-        Ok((Door { requests, events, feeds, fed, bell }, Bell(rings), at))
+        let porter = socket(SocketType::REP)?;
+        porter.bind(PORTER)?;
+        Ok((Door { ctx, requests, events, feeds, fed, bell, porter, network: None, pairing: None }, Bell(rings), at))
+    }
+
+    /// Hear sources on other machines at `address`, as the one whose secret key is `secret`: where
+    /// that came to be. None: no more.
+    pub fn listen(&mut self, to: Option<(&str, &str)>) -> Result<String, zmq::Error> {
+        shut(self.network.take());
+        let Some((address, secret)) = to else { return Ok(String::new()) };
+        let s = self.ctx.socket(SocketType::ROUTER)?;
+        s.set_linger(0)?;
+        s.set_router_mandatory(true)?;
+        s.set_router_handover(true)?;
+        s.set_maxmsgsize(MOST_AFAR)?;
+        s.set_heartbeat_ivl(BEAT_MS)?;
+        s.set_heartbeat_timeout(QUIET_MS)?;
+        s.set_zap_domain("hyperspace")?;
+        s.set_curve_server(true)?;
+        s.set_curve_secretkey(&key(secret)?)?;
+        s.bind(address)?;
+        let at = s.get_last_endpoint()?.unwrap_or_default();
+        self.network = Some(s);
+        Ok(at)
+    }
+
+    /// Hear guests (`pair`) at `address`: where that came to be. None: no more.
+    pub fn pairing(&mut self, address: Option<&str>) -> Result<String, zmq::Error> {
+        shut(self.pairing.take());
+        let Some(address) = address else { return Ok(String::new()) };
+        let s = self.ctx.socket(SocketType::ROUTER)?;
+        s.set_linger(1000)?;                // the last answer goes as it closes
+        s.set_maxmsgsize(1024)?;
+        s.bind(address)?;
+        let at = s.get_last_endpoint()?.unwrap_or_default();
+        self.pairing = Some(s);
+        Ok(at)
+    }
+
+    /// Let in the machines whose keys `known` says are, and no other.
+    pub fn let_in(&self, known: impl Fn(&str) -> bool) {
+        while let Ok(asked) = self.porter.recv_multipart(DONTWAIT) {
+            // (version, request, domain, address, identity, mechanism, key)
+            let text = asked.get(6).filter(|k| k.len() == 32 && asked[5] == b"CURVE").and_then(|k| zmq::z85_encode(k).ok());
+            let text = text.filter(|k| known(k)).unwrap_or_default();
+            let (code, why) = if text.is_empty() { ("400", "not paired") } else { ("200", "") };
+            let id = asked.get(1).map_or(&b""[..], |id| id);
+            let _ = self.porter.send_multipart([&b"1.0"[..], id, code.as_bytes(), why.as_bytes(), text.as_bytes(), b""], 0);
+        }
+    }
+
+    /// The next message from another machine: whose, and its bytes.
+    pub fn afar(&self) -> Option<(Vec<u8>, Vec<u8>)> {
+        let s = self.network.as_ref()?;
+        loop {
+            let who = s.recv_msg(DONTWAIT).ok()?;
+            let (mut last, mut parts) = (Message::new(), 0);
+            while s.get_rcvmore().ok()? {
+                last = s.recv_msg(DONTWAIT).ok()?;
+                parts += 1;
+            }
+            let key = last.gets("User-Id").unwrap_or_default();
+            if parts == 1 && key.len() == KEY {
+                let whose = [&[AFAR], key.as_bytes(), &who[..]].concat();
+                return Some((whose, last.to_vec()));
+            }
+        }
+    }
+
+    /// The next thing a guest says.
+    pub fn guest(&self) -> Option<(Vec<u8>, Vec<u8>)> {
+        next(self.pairing.as_ref()?)
+    }
+
+    pub fn answer_guest(&self, whose: &[u8], bytes: &[u8]) {
+        if let Some(s) = &self.pairing {
+            let _ = s.send_multipart([whose, bytes], DONTWAIT);
+        }
     }
 
     /// Wait until something comes, the bell rings or `ms` have passed (-1: however long). What is
     /// not `wanted` is left where it is, and its senders wait once their queues are full.
     pub fn wait(&self, wanted: Ready, ms: i64) -> Result<Ready, zmq::Error> {
         let of = |wanted: bool| if wanted { POLLIN } else { PollEvents::empty() };
-        let mut items = [
+        let mut items = vec![
             self.bell.as_poll_item(POLLIN), self.requests.as_poll_item(of(wanted.requests)),
             self.feeds.as_poll_item(of(wanted.joins)), self.fed.as_poll_item(of(wanted.fed)),
+            self.porter.as_poll_item(POLLIN),
         ];
+        items.extend(self.network.as_ref().map(|s| s.as_poll_item(of(wanted.requests))));
+        items.extend(self.pairing.as_ref().map(|s| s.as_poll_item(POLLIN)));
         match zmq::poll(&mut items, ms) {
             Err(zmq::Error::EINTR) => return Ok(Ready::default()),
             got => got?,
         };
-        let [bell, requests, joins, fed] = items.map(|i| i.is_readable());
+        let mut came = items.iter().map(|i| i.is_readable());
+        let mut next = || came.next().unwrap_or(false);
+        let (bell, requests, joins, fed, porter) = (next(), next(), next(), next(), next());
+        let network = self.network.is_some() && next();
+        let pairing = self.pairing.is_some() && next();
         if bell {
             while self.bell.recv_bytes(DONTWAIT).is_ok() {}
         }
-        Ok(Ready { requests, joins, fed })
+        Ok(Ready { requests, joins, fed, network, pairing, porter })
     }
 
-    /// The next request that has come: whose, and its bytes. One that is not of one part is passed over.
+    /// The next request that has come: whose, and its bytes. One that is not of one part is passed
+    /// over, and one whose name is another machine's.
     pub fn request(&self) -> Option<(Vec<u8>, Vec<u8>)> {
         loop {
-            let mut parts = self.requests.recv_multipart(DONTWAIT).ok()?.into_iter();
-            if let (Some(whose), Some(bytes), None) = (parts.next(), parts.next(), parts.next()) {
-                return Some((whose, bytes));
+            let got = next(&self.requests)?;
+            if got.0.first() != Some(&AFAR) {
+                return Some(got);
             }
         }
     }
@@ -141,7 +283,12 @@ impl Door {
     }
 
     pub fn answer(&self, whose: &[u8], bytes: &[u8]) -> Reached {
-        match self.requests.send_multipart([whose, bytes], DONTWAIT) {
+        let (to, whose) = match (machine(whose).is_empty(), &self.network) {
+            (true, _) => (&self.requests, whose),
+            (false, Some(network)) => (network, &whose[1 + KEY..]),
+            (false, None) => return Reached::Gone,
+        };
+        match to.send_multipart([whose, bytes], DONTWAIT) {
             Ok(()) => Reached::Sent,
             Err(zmq::Error::EAGAIN) => Reached::Full,
             Err(_) => Reached::Gone,
@@ -155,6 +302,44 @@ impl Door {
     /// `bytes`, the topic first; false when a queue is full, and then it was sent to no one.
     pub fn feed(&self, bytes: &[u8]) -> bool {
         self.feeds.send(bytes, DONTWAIT).is_ok()
+    }
+}
+
+/// The next message of a ROUTER's: whose, and its bytes. One that is not of one part is passed over.
+fn next(from: &Socket) -> Option<(Vec<u8>, Vec<u8>)> {
+    loop {
+        let mut parts = from.recv_multipart(DONTWAIT).ok()?.into_iter();
+        if let (Some(whose), Some(bytes), None) = (parts.next(), parts.next(), parts.next()) {
+            return Some((whose, bytes));
+        }
+    }
+}
+
+/// Close a socket so that its address is free at once.
+fn shut(s: Option<Socket>) {
+    if let Some(s) = s {
+        if let Ok(Ok(at)) = s.get_last_endpoint() {
+            let _ = s.unbind(&at);
+        }
+    }
+}
+
+/// A guest's connection to an engine's `pairing`.
+pub struct Call(Socket);
+
+impl Call {
+    pub fn open(address: &str) -> Result<Call, zmq::Error> {
+        let s = Context::new().socket(SocketType::DEALER)?;
+        s.set_linger(0)?;
+        s.connect(address)?;
+        Ok(Call(s))
+    }
+
+    /// `bytes` sent, and what came back in so long.
+    pub fn ask(&self, bytes: &[u8], wait: Duration) -> Option<Vec<u8>> {
+        self.0.send(bytes, DONTWAIT).ok()?;
+        self.0.poll(POLLIN, wait.as_millis() as i64).ok().filter(|&n| n > 0)?;
+        self.0.recv_bytes(DONTWAIT).ok()
     }
 }
 
@@ -193,6 +378,8 @@ impl Lane {
 pub struct Line {
     ctx: Context,
     address: String,
+    /// Of an engine on another machine: its public key, and this machine's own.
+    keys: Option<(String, Keys)>,
     whose: Vec<u8>,
     lanes: [Option<Socket>; 3],
     bell: Socket,
@@ -200,7 +387,8 @@ pub struct Line {
 
 impl Line {
     /// `whose` names this end at the door whatever its link does; it does not start with a 0.
-    pub fn open(address: &str, whose: &[u8]) -> Result<(Line, Bell), zmq::Error> {
+    /// With `keys`, the engine is on another machine and that is its public key, and ours.
+    pub fn open(address: &str, whose: &[u8], keys: Option<(String, Keys)>) -> Result<(Line, Bell), zmq::Error> {
         let ctx = Context::new();
         let (bell, rings) = (ctx.socket(SocketType::PAIR)?, ctx.socket(SocketType::PAIR)?);
         for s in [&bell, &rings] {
@@ -208,7 +396,7 @@ impl Line {
         }
         bell.bind(BELL)?;
         rings.connect(BELL)?;
-        let mut line = Line { ctx, address: address.into(), whose: whose.into(), lanes: [None, None, None], bell };
+        let mut line = Line { ctx, address: address.into(), keys, whose: whose.into(), lanes: [None, None, None], bell };
         line.lane(Lane::Signals)?;
         Ok((line, Bell(rings)))
     }
@@ -223,9 +411,30 @@ impl Line {
         s.set_identity(&lane.of(&self.whose))?;
         s.set_sndhwm(1)?;               // what can't go yet waits where it can still be merged
         s.set_immediate(true)?;         // and nothing waits for a link that isn't there
+        if let Some((engine, own)) = &self.keys {
+            s.set_curve_serverkey(&key(engine)?)?;
+            s.set_curve_publickey(&key(&own.public)?)?;
+            s.set_curve_secretkey(&key(&own.secret)?)?;
+            s.set_heartbeat_ivl(BEAT_MS)?;
+            s.set_heartbeat_timeout(QUIET_MS)?;
+            s.set_connect_timeout(QUIET_MS)?;
+            s.set_reconnect_ivl(100)?;
+            s.set_reconnect_ivl_max(1000)?;
+        }
         s.connect(&self.address)?;
         self.lanes[lane as usize] = Some(s);
         Ok(())
+    }
+
+    pub fn afar(&self) -> bool {
+        self.keys.is_some()
+    }
+
+    /// Connect anew. ZeroMQ tries a link that broke again by itself, but not one whose key was
+    /// refused, which an engine may take later.
+    pub fn again(&mut self) -> Result<(), zmq::Error> {
+        self.lanes = [None, None, None];
+        self.lane(Lane::Signals)
     }
 
     /// Wait until something comes, the bell rings, `ms` have passed or a message can go on a lane

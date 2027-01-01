@@ -9,7 +9,8 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread::JoinHandle;
 
 use crate::bulk::{Message, Offer, PIECE};
-use crate::link::{Bell, Lane, Line, LANES};
+use crate::link::{Bell, Keys, Lane, Line, LANES};
+use crate::pack::pack;
 use crate::port::{Deadline, Kind, Port, PortId};
 use crate::segment::Segment;
 use crate::signals::{Got, Inbox, Refused, SourceEnd};
@@ -20,6 +21,8 @@ use crate::{now, Micros};
 const SLOTS: usize = 8;
 /// Sound that has waited this long to go is not sent.
 const LATE: Micros = 250_000;
+/// An engine on another machine that has not answered for this long is connected to anew.
+const AGAIN: Micros = 3_000_000;
 
 /// A port of pictures, as it goes out.
 struct Pictures {
@@ -29,10 +32,18 @@ struct Pictures {
     epoch: u32,
     no: u64,
     offer: Option<Offer>,
-    /// The picture that goes in pieces, and its slot.
-    going: Option<(u64, usize)>,
+    /// The engine can't read the segment: pictures are packed, and the newest of them.
+    apart: bool,
+    packed: Option<(u64, Arc<Vec<u8>>)>,
+    /// The picture that goes in pieces.
+    going: Option<(u64, Going)>,
     /// When the last was asked for.
     last: Micros,
+}
+
+enum Going {
+    Slot(usize),
+    Packed(Arc<Vec<u8>>),
 }
 
 struct Shared {
@@ -66,8 +77,15 @@ pub struct Slot {
 }
 
 impl Slot {
-    /// It is whole, and was made at `at`.
+    /// It is whole, and was made at `at`. Packs it first for an engine on another machine, which
+    /// takes about a millisecond.
     pub fn send(mut self, at: Micros) {
+        let kind = {
+            let s = &*lock(&self.shared);
+            let apart = s.pictures.get(&self.port).is_some_and(|p| p.apart);
+            s.end.ports().get(self.port as usize).filter(|_| apart).map(|p| p.kind.clone())
+        };
+        let packed = kind.and_then(|k| pack(&k, &self)).map(Arc::new);
         {
             let s = &mut *lock(&self.shared);
             let engines = s.end.clock.engine(at);
@@ -75,10 +93,14 @@ impl Slot {
                 return;                                     // the engine it was for has gone
             };
             p.no += 1;
-            self.segment.ready(self.slot, p.no);
-            self.sent = true;
+            let size = packed.as_ref().map_or(0, |b| b.len() as u32);
+            if packed.is_none() {
+                self.segment.ready(self.slot, p.no);
+                self.sent = true;
+            }
+            p.packed = packed.map(|b| (p.no, b));
             p.offer = Some(Offer {
-                port: self.port, no: p.no, at: engines, key: p.key, slots: SLOTS as u8, slot: self.slot as u8,
+                port: self.port, no: p.no, at: engines, key: p.key, slots: SLOTS as u8, slot: self.slot as u8, packed: size,
             });
         }
         ring(&self.bell);
@@ -121,8 +143,18 @@ impl Source {
     /// A source of the engine at `address` (its `requests`), let in by `token`. The engine need
     /// not be there yet.
     pub fn connect(address: &str, name: &str, token: &str) -> Result<Source, String> {
+        Source::open(address, name, token, None)
+    }
+
+    /// A source of an engine on another machine, at `address` (where it listens), which is paired
+    /// with this one: `engine` is its public key and `own` this machine's.
+    pub fn afar(address: &str, name: &str, engine: &str, own: Keys) -> Result<Source, String> {
+        Source::open(address, name, "", Some((engine.into(), own)))
+    }
+
+    fn open(address: &str, name: &str, token: &str, keys: Option<(String, Keys)>) -> Result<Source, String> {
         let whose = format!("hs-{:016x}", random());
-        let (line, bell) = Line::open(address, whose.as_bytes()).map_err(|e| e.to_string())?;
+        let (line, bell) = Line::open(address, whose.as_bytes(), keys).map_err(|e| e.to_string())?;
         let end = SourceEnd::new(name, token, random() as u32);
         let shared = Arc::new(Mutex::new(Shared {
             end, heard: Inbox::default(), pictures: HashMap::new(), given_up: 0, places: HashMap::new(),
@@ -181,7 +213,7 @@ impl Source {
         if s.pictures.get(&port).is_none_or(|p| p.epoch != epoch) {
             let key = random();
             let segment = Arc::new(Segment::create(key, SLOTS, size).map_err(|e| format!("shared memory: {e}"))?);
-            s.pictures.insert(port, Pictures { segment, key, epoch, no: 0, offer: None, going: None, last: 0 });
+            s.pictures.insert(port, Pictures { segment, key, epoch, no: 0, offer: None, apart: false, packed: None, going: None, last: 0 });
         }
         let p = s.pictures.get_mut(&port).expect("there is one now");
         let apart = (1e6 / often as f64) as Micros;
@@ -230,7 +262,7 @@ impl Source {
     }
 
     /// The engine answers.
-    pub fn open(&self) -> bool {
+    pub fn answered(&self) -> bool {
         lock(&self.shared).end.open()
     }
 
@@ -261,7 +293,18 @@ fn lock(shared: &Mutex<Shared>) -> MutexGuard<'_, Shared> {
 
 fn keep(mut line: Line, shared: &Mutex<Shared>) {
     let mut stuck = [false; 3];             // there may be something to send on it, and no room
+    let mut heard = now();
     loop {
+        if line.afar() {
+            if lock(shared).end.open() {
+                heard = now();
+            } else if now().saturating_sub(heard) > AGAIN {
+                heard = now();
+                if line.again().is_err() {
+                    return;
+                }
+            }
+        }
         let due = lock(shared).end.due();
         // (a link that is not there takes nothing: look again a few times a second)
         let ms = if stuck[0] { 100 } else { due.saturating_sub(now()).div_ceil(1000) as i64 };
@@ -326,32 +369,43 @@ impl Shared {
 
     fn answered(&mut self, message: &[u8]) {
         match Message::read(message) {
-            Ok(Message::Looked { key }) => self.pictures.values().filter(|p| p.key == key).for_each(|p| p.segment.unname()),
+            Ok(Message::Looked { key, here }) => {
+                for p in self.pictures.values_mut().filter(|p| p.key == key) {
+                    p.segment.unname();
+                    p.apart = !here;
+                }
+            }
             Ok(Message::Pull { port, no, index }) => self.pieces.push_back((port, no, index)),
             _ => {}
         }
     }
 
-    /// Part `index` of picture `no`, whose slot is held from its first part to its last; empty
-    /// when the picture has given way.
+    /// Part `index` of picture `no`, which is held from its first part to its last; empty when the
+    /// picture has given way.
     fn piece(&mut self, port: PortId, no: u64, index: u32) -> Vec<u8> {
         let empty = Message::Piece { port, no, index, bytes: &[] };
         let Some(p) = self.pictures.get_mut(&port) else { return empty.write() };
-        if p.going.is_none_or(|(going, _)| going != no) {
-            if let Some((_, slot)) = p.going.take() {
+        if p.going.as_ref().is_none_or(|(going, _)| *going != no) {
+            if let Some((_, Going::Slot(slot))) = p.going.take() {
                 p.segment.release(slot);
             }
-            p.going = p.segment.find(no).filter(|&slot| p.segment.hold(slot, no)).map(|slot| (no, slot));
+            let packed = p.packed.as_ref().filter(|(n, _)| *n == no).map(|(_, all)| Going::Packed(all.clone()));
+            let slot = || p.segment.find(no).filter(|&slot| p.segment.hold(slot, no)).map(Going::Slot);
+            p.going = packed.or_else(slot).map(|g| (no, g));
         }
-        let Some((_, slot)) = p.going else { return empty.write() };
-        // SAFETY: held since its first part was asked for
-        let all = unsafe { p.segment.bytes(slot) };
+        let all: &[u8] = match &p.going {
+            None => return empty.write(),
+            // SAFETY: held since its first part was asked for
+            Some((_, Going::Slot(slot))) => unsafe { p.segment.bytes(*slot) },
+            Some((_, Going::Packed(all))) => all,
+        };
         let from = (index as usize * PIECE).min(all.len());
         let to = all.len().min(from + PIECE);
         let message = Message::Piece { port, no, index, bytes: &all[from..to] }.write();
         if to == all.len() {
-            p.segment.release(slot);
-            p.going = None;
+            if let Some((_, Going::Slot(slot))) = p.going.take() {
+                p.segment.release(slot);
+            }
         }
         message
     }

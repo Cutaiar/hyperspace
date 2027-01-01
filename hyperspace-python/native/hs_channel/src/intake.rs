@@ -17,6 +17,11 @@
 //! a token (`admit`), and is told nothing without one. The frame is told what each declared and
 //! when one comes or goes (`Source`), and sets what goes back to it (`set`, `say`).
 //!
+//! **Other machines** have a door of their own (`listen`), by which only sources come: what is no
+//! message of a source's is passed over, so a paired machine feeds what it reads and commands
+//! nothing. Its key lets it in, so its sources need no token. A machine is paired while a code is
+//! shown (`pair`), and the frame looks how that went (`pairing`) and keeps the card.
+//!
 //! **Pictures and sound** (`bulk`) do not wait for the frame: whoever reads them waits at the
 //! `shelf`, on any thread, and is woken as one comes.
 
@@ -27,7 +32,8 @@ use std::thread::JoinHandle;
 use std::time::Duration;
 
 use crate::bulk::{self, Bulk, Shelf};
-use crate::link::{Bell, Door, Lane, Limits, Reached, Ready};
+use crate::link::{machine, Bell, Door, Lane, Limits, Reached, Ready};
+use crate::pair::{Card, Host};
 use crate::port::{Port, PortId};
 use crate::signals::{EngineEnd, Got, Inbox};
 use crate::{now, wire, Whose};
@@ -41,7 +47,7 @@ const MOST_FED: usize = 256;
 const AT_ONCE: usize = 64;
 /// A feed a full queue refused is tried again after this long.
 const RETRY_MS: i64 = 5;
-/// How long `reach` waits for the thread to say.
+/// How long `reach`, `listen` and `pair` wait for the thread to say.
 const REACH: Duration = Duration::from_secs(1);
 /// Topics joined that nothing was given for, at most.
 const MOST_TOPICS: usize = 4096;
@@ -63,7 +69,18 @@ enum Send {
     Set(Whose, PortId, Box<[f32]>),
     Say(Whose, PortId, Vec<u8>),
     Apart,
+    Listen(Option<(String, String)>, mpsc::Sender<Result<String, String>>),
+    Pair(Option<(String, Host)>, mpsc::Sender<Result<String, String>>),
     Stop,
+}
+
+/// How a pairing goes: whether the code is still good, how many wrong ones were tried, and who
+/// gave the right one.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Pairing {
+    pub open: bool,
+    pub wrong: u32,
+    pub guest: Option<Card>,
 }
 
 #[derive(Default)]
@@ -86,6 +103,9 @@ struct Between {
     full: bool,
     fault: Option<String>,
     tokens: Vec<String>,
+    /// The machines let in by the network's door.
+    paired: Vec<Card>,
+    pairing: Pairing,
     /// What each source said that the frame has not taken.
     heard: HashMap<Whose, Inbox>,
     /// Each source that came, went or declared ports since the frame last took.
@@ -125,6 +145,8 @@ impl Between {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Source {
     pub name: String,
+    /// The machine it is on, by the name that was paired under; empty for this one.
+    pub machine: String,
     /// It is there. One that is not has let go of what it held.
     pub open: bool,
     pub ports: Vec<Port>,
@@ -236,6 +258,34 @@ impl Intake {
         self.send(Send::Apart);
     }
 
+    /// Hear the sources of `paired` machines at `address`, as the one whose secret key is `secret`:
+    /// where that came to be. None: of none. To change only who is paired, `admit_machines`.
+    pub fn listen(&self, to: Option<(&str, &str)>) -> Result<String, String> {
+        self.ask(|say| Send::Listen(to.map(|(a, s)| (a.into(), s.into())), say))
+    }
+
+    /// Let in these machines by the network's door, and no other. One that is taken off is gone.
+    pub fn admit_machines(&self, paired: Vec<Card>) {
+        self.between().paired = paired;
+        self.ring();
+    }
+
+    /// Take a guest that knows `code`, at `address`, as the machine `me`: where that came to be.
+    /// None: none any more.
+    pub fn pair(&self, to: Option<(&str, &str, Card)>) -> Result<String, String> {
+        self.ask(|say| Send::Pair(to.map(|(a, code, me)| (a.into(), Host::new(code, me))), say))
+    }
+
+    pub fn pairing(&self) -> Pairing {
+        self.between().pairing.clone()
+    }
+
+    fn ask(&self, what: impl FnOnce(mpsc::Sender<Result<String, String>>) -> Send) -> Result<String, String> {
+        let (say, said) = mpsc::channel();
+        self.send(what(say));
+        said.recv_timeout(REACH).unwrap_or_else(|_| Err("its thread did not answer".into()))
+    }
+
     /// How many requests and messages fed wait.
     pub fn waiting(&self) -> (usize, usize) {
         let b = self.between();
@@ -294,11 +344,12 @@ struct Keeper<'a> {
     topics: HashMap<Vec<u8>, Topic>,
     sources: HashMap<Whose, EngineEnd>,
     bulk: Bulk,
+    host: Option<Host>,
 }
 
 impl Keeper<'_> {
     fn new(door: Door, between: &Mutex<Between>, bulk: Bulk) -> Keeper<'_> {
-        Keeper { door, between, topics: HashMap::new(), sources: HashMap::new(), bulk }
+        Keeper { door, between, topics: HashMap::new(), sources: HashMap::new(), bulk, host: None }
     }
 
     fn between(&self) -> MutexGuard<'_, Between> {
@@ -309,7 +360,7 @@ impl Keeper<'_> {
         loop {
             let wanted = {
                 let mut b = self.between();
-                let wanted = Ready { requests: b.room(), joins: true, fed: b.fed.len() < MOST_FED };
+                let wanted = Ready { requests: b.room(), joins: true, fed: b.fed.len() < MOST_FED, ..Ready::default() };
                 b.full = !(wanted.requests && wanted.fed);
                 wanted
             };
@@ -339,6 +390,33 @@ impl Keeper<'_> {
                     }
                 }
             }
+            if ready.porter {
+                let b = self.between();
+                self.door.let_in(|key| b.paired.iter().any(|c| c.key == key));
+            }
+            if ready.network {
+                for _ in 0..AT_ONCE {
+                    let Some((whose, bytes)) = self.door.afar() else { break };
+                    if self.paired(&whose).is_none() {
+                        continue;
+                    }
+                    if wire::ours(&bytes) {
+                        self.signal(whose, &bytes);
+                    } else if bulk::ours(&bytes) {
+                        self.bulk(&whose, &bytes);
+                    }
+                }
+            }
+            if ready.pairing {
+                while let Some((whose, bytes)) = self.door.guest() {
+                    let Some(host) = &mut self.host else { break };
+                    if let Some(answer) = host.hear(&whose, &bytes) {
+                        self.door.answer_guest(&whose, &answer);
+                    }
+                    let now = Pairing { open: host.open(), wrong: host.wrong, guest: host.guest.clone() };
+                    self.between().pairing = now;
+                }
+            }
             if ready.fed {
                 while self.between().fed.len() < MOST_FED {
                     let Some(bytes) = self.door.fed() else { break };
@@ -365,6 +443,12 @@ impl Keeper<'_> {
         }
     }
 
+    /// The name of the machine `whose` is on, if it is paired.
+    fn paired(&self, whose: &[u8]) -> Option<String> {
+        let key = machine(whose);
+        self.between().paired.iter().find(|c| c.key.as_bytes() == key).map(|c| c.name.clone())
+    }
+
     /// A source's message heard, and answered.
     fn signal(&mut self, whose: Whose, bytes: &[u8]) {
         if !self.sources.contains_key(&whose) {
@@ -374,7 +458,7 @@ impl Keeper<'_> {
             };
             // (one this run has not met is asked for its hello; one without the token hears nothing)
             if let Some(hello) = hello {
-                if !self.between().tokens.iter().any(|t| same(t, &hello.token)) {
+                if machine(&whose).is_empty() && !self.between().tokens.iter().any(|t| same(t, &hello.token)) {
                     return;
                 }
                 if self.sources.len() >= MOST_SOURCES {
@@ -426,7 +510,8 @@ impl Keeper<'_> {
     /// The frame is told how the source `whose` stands now.
     fn tell(&self, whose: &[u8]) {
         if let Some(s) = self.sources.get(whose) {
-            let now = Source { name: s.name.clone(), open: s.open(), ports: s.ports().to_vec() };
+            let machine = self.paired(whose).unwrap_or_default();
+            let now = Source { name: s.name.clone(), machine, open: s.open(), ports: s.ports().to_vec() };
             self.between().news.insert(whose.into(), now);
         }
     }
@@ -518,6 +603,17 @@ impl Keeper<'_> {
                 }
             }
             Send::Apart => self.bulk.apart = true,
+            Send::Listen(to, say) => {
+                let to = to.as_ref().map(|(address, secret)| (&address[..], &secret[..]));
+                let _ = say.send(self.door.listen(to).map_err(|e| e.to_string()));
+            }
+            Send::Pair(to, say) => {
+                let (address, host) = to.unzip();
+                let said = self.door.pairing(address.as_deref());
+                self.host = host.filter(|_| said.is_ok());
+                self.between().pairing = Pairing { open: self.host.is_some(), ..Pairing::default() };
+                let _ = say.send(said.map_err(|e| e.to_string()));
+            }
             Send::Stop => return false,
         }
         true

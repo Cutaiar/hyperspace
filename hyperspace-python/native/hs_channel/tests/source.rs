@@ -166,12 +166,12 @@ fn a_source_without_the_token_is_not_let_in_and_a_request_beside_one_is_left_as_
     client.send("{\"op\": \"hello\"}", 0).unwrap();
     std::thread::sleep(Duration::from_millis(700));
     let taken = intake.take(9, 9).unwrap();
-    assert_eq!((taken.requests.len(), taken.heard.len(), stranger.open()), (1, 0, false));
+    assert_eq!((taken.requests.len(), taken.heard.len(), stranger.answered()), (1, 0, false));
     assert_eq!(taken.requests[0].1, b"{\"op\": \"hello\"}");
 
     let source = Source::connect(&intake.at[0], "desk", "secret").unwrap();
     source.port(Port::new("knob", Kind::Value(1)));
-    until(|| source.open());
+    until(|| source.answered());
 }
 
 #[test]
@@ -179,7 +179,7 @@ fn a_frame_that_is_late_finds_the_knob_once_and_each_press() {
     let intake = open("tcp://127.0.0.1:*");
     let source = Source::connect(&intake.at[0], "desk", "secret").unwrap();
     let (knob, pad) = (source.port(Port::new("knob", Kind::Value(1))), source.port(Port::new("pad", Kind::Event)));
-    until(|| source.open());
+    until(|| source.answered());
     for i in 0..500 {
         source.set(knob, &[i as f32]).unwrap();
         if i == 250 {
