@@ -300,12 +300,19 @@ fix deletes the entry and its pointers.
 - **The proper fix:** hear of a new device from the system (CoreAudio's device-list listener), and capture each input in a process or a PortAudio of its own, or through CoreAudio directly.
 - **Cost while it stays:** in a show that listens to one interface, a second one plugged in is not seen until the first is unplugged or its analyzers are taken out.
 
-### pictures-sent-whole
+### no-build-check-between-computers
 
-- **Where:** `native/hs_channel/src/source.rs` (`wanted`), `hyperspace/kinectlink.py`
-- **What it does now:** the engine says how often it wants a picture and not which part, and a picture goes uncompressed whether it is read in shared memory or sent in pieces.
-- **The proper fix:** a crop and a compression in what the engine wants of a port, lossless for depth, chosen when the link is slower than the pictures.
-- **Cost while it stays:** nothing on one machine; two Kinect pictures at 30 Hz are 369 Mbit/s between two.
+- **Where:** `native/hs_channel/src/wire.rs` (the hello), `hyperspace/computers.py`
+- **What it does now:** a computer that plays another's engine has to run the same build of Hyperspace; nothing checks it. Messages of another build are passed over where they do not read.
+- **The proper fix:** the channel's version in a source's hello, an engine that refuses another and says so on the computer's card on SYSTEM.
+- **Cost while it stays:** after a pull on one of the two, a controller over there may be silent, or its pictures not come, with nothing that says why.
+
+### a-moved-unit-takes-a-new-seat
+
+- **Where:** `hyperspace/detected.py:Detector.take`
+- **What it does now:** a seat is a unit's at its computer, for the run. A controller unplugged here and plugged into a paired computer while the engine runs is a second one (`apc40-2`), since its own seat is kept for it here.
+- **The proper fix:** a seat whose unit is gone is given to one of the same model that arrives at another computer.
+- **Cost while it stays:** the rows of `apc40` wait until it is plugged in where it was, or the engine starts again.
 
 ### ingest-lanes-by-session-id
 

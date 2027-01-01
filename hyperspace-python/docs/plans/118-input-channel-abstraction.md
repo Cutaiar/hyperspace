@@ -1,6 +1,6 @@
 # Plan 118: the input channel's abstraction, in Rust over ZeroMQ
 
-**Status: stages 0 to 4 built (stage 4 without a crop or compression), the rest not.** 2026-12-31. It fills in plan 117's channel: what a source
+**Status: all stages built, but that nothing crops; pictures between machines are always packed.** 2026-12-31. It fills in plan 117's channel: what a source
 and the engine call, what goes on the wire, and what keeps it fast between two
 machines.
 

@@ -22,6 +22,7 @@ CODE_PX = 34.0
 IDLE = "Controllers, Kinects and sound inputs plugged into another computer can play here."
 TIP = ("The two find each other by a code, once. After that what the other sends is encrypted, and it "
        "can play this engine but not command it. Use a cable where a delay matters.")
+AWAY = "hyperspace sources run is not running there, or nothing is plugged in"
 FORGET = "What is plugged into it stops playing here, until it is paired again."
 
 
@@ -40,10 +41,6 @@ def clock(seconds: int) -> str:
     return f"{seconds // 60}:{seconds % 60:02d}"
 
 
-def brings(sources: list[str]) -> str:
-    return " · ".join(sources) if sources else "nothing plugged in there that plays here"
-
-
 def _code(c: dict[str, Any]) -> None:
     """The code's card."""
     from . import ui
@@ -51,7 +48,7 @@ def _code(c: dict[str, Any]) -> None:
     dl, x, y, w = s._block()
     inner = w - 2 * s.PAD
     code, left = spaced(c["code"]), f"good for {clock(c['left'])}"
-    what = f"On the other computer: hyperspace sources pair {c['host']} {c['code']}"
+    what = f"On the other computer, type\nhyperspace sources pair {c['host']} {c['code']}"
     ch = s.measure(code, "num", CODE_PX).y
     h = s.PAD + ch + s.TIGHT + s.measure(what, "ui", s.TEXT_PX, inner).y + s.PAD
     s.card(dl, x, y, x + w, y + h, ui.CARD_EDGE)
@@ -73,7 +70,7 @@ def _one(panel, one: dict[str, Any]) -> None:
     bh = imgui.get_frame_height()
     inner = w - 2 * s.PAD - bw - s.GAP
     word, ink, ground = ("here", ui.GOOD, ui.GOOD_BG) if here else ("away", ui.SOFT, ui.CARD_TRACK)
-    what = brings(one["sources"]) if here else "not running, or not on this network"
+    what = " · ".join(one["sources"]) if here else AWAY
     cs = s.chip_size(word)
     top = max(s.measure(name, "bold", s.ROLE_PX).y, cs.y)
     h = max(s.PAD + top + s.TIGHT + s.measure(what, "ui", s.TEXT_PX, inner).y + s.PAD, bh + 2 * s.PAD)

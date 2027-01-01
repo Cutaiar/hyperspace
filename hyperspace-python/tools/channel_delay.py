@@ -1,13 +1,14 @@
-"""How long a knob takes to reach the engine over a network link, alone and beside two pictures
-at 30 Hz (369 Mbit/s): the channel's real source and intake (`native/hs_channel/examples/delay.rs`)
+"""How long a knob takes to reach the engine from another computer, alone and beside two pictures
+at 30 Hz (369 Mbit/s as they are): the channel's real source and intake (`native/hs_channel/examples/delay.rs`)
 in two network namespaces of this machine, joined by a link `tc` slows down.
 
     sudo python3 tools/channel_delay.py                    # Linux, about a minute
     python3 tools/channel_delay.py --loopback              # anywhere: no link, no slowing
 
-Each line is one run: the link, how the pictures went (none, each whole, or in pieces with a
-window), the knob's delay in ms (from the source setting it to the intake having it), how far off
-the channel's clock put the moment it was set, and what the pictures got. `--rtt` adds a round trip.
+Each line is one run: the link; the pictures (none; `whole`, each sent at once beside the channel;
+or by the channel, of a `room`, which packs, or of `noise`, which does not); the knob's delay in ms
+(from the source setting it to the intake having it); how far off the channel's clock put the moment it
+was set; and how many of each picture came a second. `--rtt` adds a round trip.
 """
 
 from __future__ import annotations
@@ -43,6 +44,7 @@ def up(mbit: int, rtt_ms: float) -> None:
         on = ("ip", "netns", "exec", ns)
         sh(*on, "ip", "addr", "add", f"{ip}/24", "dev", "hs0")
         sh(*on, "ip", "link", "set", "hs0", "up")
+        sh(*on, "ip", "link", "set", "lo", "up")
         # (segments as a wire has them, so that the rate is shared in packets)
         subprocess.run([*on, "ethtool", "-K", "hs0", "tso", "off", "gso", "off", "gro", "off"],
                        check=False, capture_output=True)
@@ -53,13 +55,14 @@ def up(mbit: int, rtt_ms: float) -> None:
                "limit", "10000")
 
 
-def run(binary: Path, how: str, seconds: float, inside: bool) -> dict:
+def run(binary: Path, how: str, seconds: float, inside: bool, keys: list[list[str]]) -> dict:
     def on(ns: str) -> list[str]:
         return ["ip", "netns", "exec", ns] if inside else []
 
-    engine = subprocess.Popen([*on(A), str(binary), "engine", str(seconds)], stdout=subprocess.PIPE, text=True)
+    engine = subprocess.Popen([*on(A), str(binary), "engine", str(seconds), keys[0][1], keys[1][0]], stdout=subprocess.PIPE, text=True)
     time.sleep(0.2)
-    source = subprocess.Popen([*on(B), str(binary), "source", HOST if inside else "127.0.0.1", str(seconds), how])
+    source = subprocess.Popen([*on(B), str(binary), "source", HOST if inside else "127.0.0.1", str(seconds), how,
+                               keys[0][0], *keys[1]])
     try:
         out, _ = engine.communicate(timeout=seconds + 20)
     finally:
@@ -82,17 +85,19 @@ def main() -> int:
     subprocess.run(["cargo", "build", "--release", "--locked", "--example", "delay", "--manifest-path",
                     str(CRATE / "Cargo.toml")], check=True, capture_output=True)
     binary = CRATE / "target" / "release" / "examples" / "delay"
-    print(f"{'link':<12}{'pictures':<10}{'p50':>7}{'p99':>8}{'max':>8}{'clock':>8}{'Mbit/s':>8}{'n':>7}")
+    keys = [k.split() for k in subprocess.run([str(binary), "keys"], check=True, capture_output=True,
+                                              text=True).stdout.splitlines()]
+    print(f"{'link':<12}{'pictures':<10}{'p50':>7}{'p99':>8}{'max':>8}{'clock':>8}{'fps':>8}{'n':>7}")
     try:
         for mbit in [0] if a.loopback else a.mbit:
             if mbit:
                 up(mbit, a.rtt)
-            for how in ("none", "whole", "pieces"):
+            for how in ("none", "whole", "room", "noise"):
                 for _ in range(a.runs):
-                    r = run(binary, how, a.seconds, bool(mbit))
+                    r = run(binary, how, a.seconds, bool(mbit), keys)
                     link = f"{mbit} Mbit" if mbit else "loopback"
                     print(f"{link:<12}{how:<10}{r['p50']:>7.2f}{r['p99']:>8.2f}{r['max']:>8.2f}"
-                          f"{r['clock_p99']:>8.2f}{r['mbit']:>8.0f}{r['n']:>7}", flush=True)
+                          f"{r['clock_p99']:>8.2f}{r['fps']:>8.1f}{r['n']:>7}", flush=True)
     finally:
         if not a.loopback:
             down()

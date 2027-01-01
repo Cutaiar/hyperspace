@@ -39,6 +39,7 @@ KEY_FILE = "computer.key"
 PORT, PAIR_PORT = 47800, 47801
 CODE_S = 300.0                  # how long a code is good
 PAIRED, ENGINE = "paired", "engine"
+WORDS = {"kinect": "Kinect", "kinect2": "Kinect v2"}       # a bus whose units have no name of their own
 
 
 def name() -> str:
@@ -206,7 +207,7 @@ class Computers:
         here: dict[str, list[str]] = {}
         for link in list(links):
             if link.open and link.machine:
-                here.setdefault(link.machine, []).append(link.unit)
+                here.setdefault(link.machine, []).append(WORDS.get(link.name.partition(":")[0], link.unit))
         return {"name": name(), "host": host(), "code": self.code, "left": max(0, round(self.until - self.clock())) if self.code else 0,
                 "error": self.error,
                 "paired": [{"key": c.key, "name": c.name, "sources": here.get(c.name, [])} for c in self.cards]}

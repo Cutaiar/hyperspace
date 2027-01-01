@@ -14,4 +14,3 @@ def _read(**more):
 def test_the_words():
     assert ui_computers.spaced("048213") == "048 213"
     assert (ui_computers.clock(300), ui_computers.clock(9)) == ("5:00", "0:09")
-    assert ui_computers.brings(["Akai APC40", "0"]) == "Akai APC40 · 0"

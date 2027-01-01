@@ -1272,6 +1272,18 @@ Environment variables:
 | `PYGLFW_LIBRARY` | Which GLFW dylib to load; `app.py` sets it to the bundled one when unset. |
 | `LEAPSDK_INSTALL_LOCATION` | Read by Ultraleap's `leap` package when the hand-tracking software is not at its default path (see SETUP). |
 
+**Controllers on another computer.** What is plugged into a second computer
+plays the engine on the first. Both need this repository at the same build,
+with `tools/build_channel.sh` run, and the same network; use a cable where a
+delay matters. Once: on the engine's SYSTEM page press *Pair a computer*, and at
+the other type the line it shows (`hyperspace sources pair <computer> <code>`).
+Then, whenever it should play, run `hyperspace sources run` there, and leave it
+running: it finds the engine again by itself after either restarts. Its desks,
+Kinects and sound inputs are listed beside this computer's own; a sound input's
+name ends in where it is (`Microphone@studio`). It does not run beside an engine on
+the same computer, which reads that hardware itself. The engine is heard at TCP
+ports 47800, and 47801 while a code is shown: a firewall has to let those in.
+
 `uv run hyperspace --laptop` (or `--single`) opens output 1 as a plain
 window on this screen and no later output, and leaves the display rows and
 the window memory alone (`config.laptop`; SETUP).
@@ -1410,6 +1422,7 @@ made meanwhile.
 | `windows` | `placement.py` | where the control window and each render output were at the last quit (§14) |
 | `meta` | `metastore.py`, `routing.py`, `players.py` | the meta controller (below) |
 | `devices` | `devicesettings.py`, `displays.py`, `surfacelist.py` | this Mac's device settings, by role (below) |
+| `computers` | `computers.py` | `paired`: public key → name, the computers whose controllers, Kinects and sound inputs play here; `engine`: `host`, `key` and `name` of the one this computer's play (§3). The secret key is not here but in `<home>/computer.key`, mode 0600: whoever has that file is this computer, so never copy it |
 | `publish` | `media/publish.py` | `ndi`: output number → the NDI sender name this Mac last chose on OUTPUT, "" off (`load_here`, `save_here`; §5, "Media") |
 | `output`, `record`, `dream`, `style`, `trackpad`, `totem`, `segment`, `poi` | `config.py` | the config (below) |
 
