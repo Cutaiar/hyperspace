@@ -31,6 +31,7 @@ from hyperspace import (
     ui_client,
     ui_graph,
     ui_kinect,
+    ui_kit,
     ui_loadable,
     ui_pane,
     ui_players,
@@ -55,6 +56,7 @@ FRACTAL_CONTROLS = ("shape.1.frac_detail", "shape.1.frac_far", "shape.1.frac_nea
 SECTION_CASES = [pytest.param(k, None, id=k) for k in ui_pane.KEYS if k != "selection"] + [
     pytest.param("hands", "grip open", id="hands with the grip open whole"),
     pytest.param("routing", "listening", id="routing with params that listen"),
+    pytest.param("routing", "listening, no kit", id="routing with params that listen, in stock widgets"),
 ]
 # the shape's panel on a polytope with many copies on a lattice (every copies row), and on each
 # fractal (its section)
@@ -73,7 +75,7 @@ def _with_seq(r):
 def _tabs() -> tuple[str, ...]:
     """The sections the switcher drew as tabs last frame; at the kit's width
     the rest are behind the ellipsis (`ui_switcher.split`)."""
-    from hyperspace import ui_kit, ui_switcher
+    from hyperspace import ui_switcher
     return tuple(ui_switcher.SHOWN) if ui_kit.ready() else ui_pane.TABS
 
 
@@ -94,7 +96,9 @@ def test_every_section_stays_inside_the_pane_at_every_layout(tmp_path, monkeypat
         if variant == "grip open":
             r.reg["grip.on"].set(True)
             r.reg["grip.inertia"].set(True)
-        if variant == "listening":
+        if variant == "listening, no kit":
+            monkeypatch.setattr(ui_kit, "ready", lambda: False)
+        if variant in ("listening", "listening, no kit"):
             r.router.table.set_tags([Tag("shape.1.bright", "audio:bass"), Tag("shape.1.position.x", "tempo"),
                                      Tag("a.param.this.build.lacks", "audio")])
         d = _focus_rig(r, monkeypatch, layout)
