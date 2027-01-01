@@ -40,6 +40,7 @@ from hyperspace import (
 from hyperspace.analyzer import N_MAX
 from hyperspace.app import CONTROL_SIZE
 from hyperspace.library import LOADABLE, NO_PRESETS
+from hyperspace.listening import Tag
 from hyperspace.players import Duty
 from hyperspace.playlist import Entry, Playing, Playlist
 from hyperspace.ui import PAGE_KEYS
@@ -53,6 +54,7 @@ FRACTAL_CONTROLS = ("shape.1.frac_detail", "shape.1.frac_far", "shape.1.frac_nea
                     "shape.1.frac_top")
 SECTION_CASES = [pytest.param(k, None, id=k) for k in ui_pane.KEYS if k != "selection"] + [
     pytest.param("hands", "grip open", id="hands with the grip open whole"),
+    pytest.param("routing", "listening", id="routing with params that listen"),
 ]
 # the shape's panel on a polytope with many copies on a lattice (every copies row), and on each
 # fractal (its section)
@@ -92,6 +94,9 @@ def test_every_section_stays_inside_the_pane_at_every_layout(tmp_path, monkeypat
         if variant == "grip open":
             r.reg["grip.on"].set(True)
             r.reg["grip.inertia"].set(True)
+        if variant == "listening":
+            r.router.table.set_tags([Tag("shape.1.bright", "audio:bass"), Tag("shape.1.position.x", "tempo"),
+                                     Tag("a.param.this.build.lacks", "audio")])
         d = _focus_rig(r, monkeypatch, layout)
         r.panel.go_page(PAGE_KEYS.index(key))
         d.run(d.wait(4))
@@ -889,3 +894,31 @@ def test_a_folded_hands_over_groups_pane_holds_the_hands_controls_inside_it(tmp_
             d.rect(pid)                                  # drawn (raises if not)
         spills = _spills(d, st)
         assert not spills, sorted(spills)
+
+
+def test_a_body_that_only_just_fits_does_not_flicker_its_scrollbar(tmp_path, monkeypatch):
+    """A channel's picture is as wide as the pane, so a scrollbar beside it makes the body
+    shorter: at every window height round the one it just fits, it settles on one or the other."""
+    with build_rig(tmp_path) as r:
+        d = _focus_rig(r, monkeypatch, "min")
+        io, bars = imgui.get_io(), []
+        real = imgui.end_child
+
+        def end_child():
+            w = imgui.internal.get_current_window()
+            if "##body" in w.name:
+                bars.append((w.scrollbar_y, w.scroll_max.x))
+            real()
+        monkeypatch.setattr(imgui, "end_child", end_child)
+        r.panel.select_graph_node("render:channel.a")
+        _only(r, ui_pane.SELECTION)
+        wide, tall = io.display_size.x, io.display_size.y
+        seen = set()
+        for dh in range(-24, 41, 4):
+            io.display_size = imgui.ImVec2(wide, tall + dh)
+            d.run(d.wait(6))
+            bars.clear()
+            d.run(d.wait(4))
+            assert len(set(bars)) == 1 and bars[0][1] == 0, (dh, bars)
+            seen.add(bars[0][0])
+        assert seen == {True, False}

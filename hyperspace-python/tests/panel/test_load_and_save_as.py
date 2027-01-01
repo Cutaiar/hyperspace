@@ -492,13 +492,13 @@ def test_the_load_chord_opens_the_file_picker(tmp_path, monkeypatch, case):
     KEY_CASES[case](tmp_path, monkeypatch)
 
 
-def test_a_pick_that_is_no_patch_is_said_on_the_footer_and_a_patch_loads_next_frame(tmp_path):
+def test_a_pick_that_is_no_patch_is_said_on_the_status_line_and_a_patch_loads_next_frame(tmp_path):
     from hyperspace import ui_browse
     with build_rig(tmp_path) as r:
         lib = r.panel.library
         lib.loaded_patch.save_as("trip")
         lib.loaded_patch.save_as("wake")
-        r.panel._message(now=0.0)                   # the footer's first look only remembers
+        r.panel._message(now=0.0)                   # the status line's first look only remembers
         stray = tmp_path / "Desktop" / "x.json"
         assert ui_browse.take(r.panel, stray) is None
         words = f"x.json: not a patch in this library — its patches are under {lib.home / LOADABLE}"

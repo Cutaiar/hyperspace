@@ -150,9 +150,9 @@ def test_a_surface_slides_fast_first_never_past_its_end_and_bends_round_a_change
 
 @pytest.mark.slow
 @pytest.mark.parametrize("width", [1600, 1100, 820, 540, 480])
-def test_the_head_and_the_footers_notes_stay_inside_the_page_and_move_no_node(
+def test_the_head_and_the_status_lines_notes_stay_inside_the_page_and_move_no_node(
         tmp_path, monkeypatch, width):
-    long_note = ("a refusal long enough that no footer of a narrow page could ever hold it "
+    long_note = ("a refusal long enough that no status line of a narrow page could ever hold it "
                  "whole, to its last word, on a page of 1600 px or one of 540 px, however many "
                  "devices are missing from the patch: it is cut, and whole on its hover")
     with build_rig(tmp_path) as r:
@@ -167,7 +167,7 @@ def test_the_head_and_the_footers_notes_stay_inside_the_page_and_move_no_node(
             frame(r.panel, "graph")
             assert r.panel.canvas_px[0][1] == y, key
             st[key] = ""
-        # a warning, short or long, is on the footer inside the page: cut where it must be
+        # a warning, short or long, is on the status line inside the page: cut where it must be
         imgui.get_io().display_size = imgui.ImVec2(width, 820)
         for note in ("no", long_note):
             seen: list[tuple[str, float, float]] = []
@@ -213,7 +213,7 @@ def test_the_head_and_the_footers_notes_stay_inside_the_page_and_move_no_node(
             assert said in ([full], [f"canvas: {len(ui_graph.CANVAS_TOGGLES)} on"])
             for k, (x0, x1, right) in head.items():
                 assert 0 <= x0 and x1 <= right, (k, x0, x1, right)
-        # the device missing is the footer's to say
+        # the device missing is the status line's to say
         assert any("2 devices missing" in text for text, _tip, _click in r.panel._standing())
 
 

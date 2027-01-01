@@ -253,7 +253,7 @@ fix deletes the entry and its pointers.
 
 ### learn-steps-unlabelled
 
-- **Where:** `hyperspace/surface/learns.py` (`unbind`, `map`)
+- **Where:** `hyperspace/surface/learns.py` (`unbind`, `map`, `bind`)
 - **What it does now:** the undo step `unbind` or `map` lands in is the one `Learn.unbind` or `Learn.learn_control` pushes, labelled as the Learn labels it ("unbind shape.1.bright"), not with the client that sent it.
 - **The proper fix:** Learn's pushes take a label from their caller, and the control API passes `<client>: <label>`, as `questions.Asked.settle` does for a Replace.
 - **Cost while it stays:** with two panels on one deck the undo list does not say which panel unbound or mapped; a non-panel role could not undo such a step as its own, but none may send these verbs.
@@ -490,7 +490,7 @@ fix deletes the entry and its pointers.
 
 ### both-layers-modules
 
-- **Where:** `tests/contracts/test_walls.py:BOTH_LAYERS` and `META_NAMES`; the modules listed in `BOTH_LAYERS`: `hyperspace/params.py`, `routing.py`, `routing_sources.py`, `library.py`, `undo.py`, `learn.py`, `outputs.py`, `groupwords.py`, `hot_slots.py`, `writes.py`
+- **Where:** `tests/contracts/test_walls.py:BOTH_LAYERS` and `META_NAMES`; the modules listed in `BOTH_LAYERS`: `hyperspace/params.py`, `routing.py`, `routing_sources.py`, `library.py`, `undo.py`, `learn.py`, `outputs.py`, `groupwords.py`, `hot_slots.py`, `writes.py`, `listening.py` (the patch's `Tag` and the meta controller's `Inputs`)
 - **What it does now:** each of these modules holds classes of both the patch layer and the meta layer (for example `params.MetaRegistry`, `routing.MetaTable`, `library.MetaMarks`), which an import cannot tell apart. The boundary test cannot classify them as one side, so `META_NAMES` lists the meta layer's names and `test_a_patch_module_reaches_the_meta_controller_only_through_the_surface` checks what a patch module takes from them.
 - **The proper fix:** split each module by layer, so the boundary test can check imports directly and `BOTH_LAYERS` and `META_NAMES` go away.
 - **Cost while it stays:** the guard is by name prefix, so a meta-layer name that does not start with a `META_NAMES` prefix crosses unseen; the attribute-handle test covers only the listed handles.

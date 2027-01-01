@@ -35,6 +35,17 @@ def script(d, panel, h):
     yield from h.shot("end")
 """
 
+REAL_MOUSE = """
+import glfw
+
+def script(d, panel, h):
+    window = glfw.get_current_context()
+    yield
+    # setting a callback hands back the one it replaces: what heard the real mouse
+    for heard in (glfw.set_cursor_pos_callback, glfw.set_mouse_button_callback, glfw.set_scroll_callback):
+        assert heard(window, None) is None, heard.__name__
+"""
+
 
 def _frames(values: list[int]) -> list[np.ndarray]:
     """A frame a value: a still picture whose top left square shows it."""
@@ -101,6 +112,13 @@ def test_a_script_opens_sections_and_presses_a_chord_in_a_real_panel(engine, tmp
     chord = next(n for n in report["notes"] if "back_from" in n)
     assert chord["back_to"] != chord["back_from"]            # ⌘[ reached the panel
     assert (tmp_path / "out" / "end.png").stat().st_size > 1000
+
+
+@pytest.mark.slow
+@pytest.mark.timeout(240)
+def test_the_real_mouse_is_unheard_while_a_script_runs(engine, tmp_path, gl_window_ok):
+    done, report = _drive(engine, tmp_path, REAL_MOUSE)
+    assert done.returncode == 0 and report["error"] is None, done.stderr[-3000:]
 
 
 @pytest.mark.slow

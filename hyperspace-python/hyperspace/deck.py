@@ -354,6 +354,10 @@ class Deck:
         # attach for the same reason: the desk's shared meta param, `desk.slew`,
         # is the table's
         bindings = table(reg)
+        if not beside:                         # the named inputs the listening tags match
+            inputs = bindings.meta_table.inputs = library.meta_state.inputs
+            inputs.controls = getattr(audio, "controls", None)
+            inputs.listed = getattr(audio, "listed", None)
         if attach:
             library.attach(reg)
             # a voice added later is fresh at its kind's defaults, not at the
@@ -524,11 +528,14 @@ MOUSE = "window:mouse"
 
 
 class MetaRows:
-    """The meta controller's table as `undo.Undo` reads a table: its rows, and none
-    of what a deck's table has of its own (routes, desk layer, macros)."""
+    """The meta controller's table as `undo.Undo` reads a table: its rows and
+    the inputs a person pointed for the listening tags, and none of what a
+    deck's table has of its own (routes, desk layer, macros)."""
 
     bindings: tuple = ()
     macros: dict = {}  # noqa: RUF012 — never mutated: there are none
+
+    LISTENS = "inputs"      # what an undo step's label calls the part below
 
     def __init__(self, table):
         self.table = table
@@ -536,6 +543,14 @@ class MetaRows:
     @property
     def rows(self) -> list:
         return self.table.rows
+
+    def listens_doc(self) -> dict:
+        """The named inputs a person pointed (`listening.Inputs.pointed`)."""
+        inputs = getattr(self.table, "inputs", None)     # (a stand-in may hold rows alone)
+        return inputs.pointed if inputs is not None else {}
+
+    def set_listens(self, doc) -> None:
+        self.table.inputs.put(doc)
 
     def set_rows(self, rows) -> None:
         self.table.set_rows(rows)
@@ -689,12 +704,13 @@ class DeviceStacks:
 
 def _carry(src: Deck, dst: Deck) -> None:
     """What `LoadedPatch.document` does not hold and a copy must: the turn as it stands (`pose` folds
-    it, which is not the same bits), each instancing node's and the media path's phases, each
+    it, which is not the same bits), what its listening tags are settled on, each instancing node's and the media path's phases, each
     param's running state with its chase ledger (`Registry.take_running`: the pose's
     ledger too, which no snapshot holds), each row's and bank's, and the renderer's
     clocks. One clock steps both
     banks, so nothing here is a lock: each deck runs on from where the copy left it.
     A clip's place and the trails are not carried: a load's start empty."""
+    dst.table.match_as(src.table)      # before the graph: its rows are the matches
     dst.router.modgraph                  # noqa: B018 — its lost rows forgotten first
     sv, dv = src.view, dst.view
     for name, c in dv.nodes.items():

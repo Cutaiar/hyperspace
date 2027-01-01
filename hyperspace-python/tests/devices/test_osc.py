@@ -23,7 +23,7 @@ import pytest
 from conftest import boot_home
 from pythonosc.udp_client import SimpleUDPClient
 
-from hyperspace import deviceentry, devices, learn, osc, routing
+from hyperspace import deviceentry, devices, learn, osc, routing, tempo
 from hyperspace.routing import Binding, press_momentary
 from hyperspace.surface import status
 
@@ -129,6 +129,19 @@ def test_an_osc_entry_alone_adds_the_device_and_a_fader_moves_a_routed_param(tmp
     for d in (router.feeds, router.labels, router.rests, router.names):
         assert "phone" not in d
     assert "phone" not in router.schemes()
+
+
+def test_a_device_whose_role_is_clock_opens_and_its_fader_moves_a_param_beside_the_tempo(tmp_path):
+    s = _show(tmp_path, {**PHONE, "role": "clock", "axes": ["/beat"]}, loadable=False)
+    table, router = s.app.router.table, s.app.router
+    table.set_routes([Binding("clock:beat", "shape.1.bright", "push", 0.5)])
+    (d,) = s.rig.devices
+    assert not d.status.startswith("error")
+    _client(s, "clock").send_message("/beat", 1.0)
+    _until(s, lambda: router.feeds.get("clock") is not None, "the fader")
+    tempo.Clock().publish(router.sources)
+    assert float(router.feeds["clock"][0]) == 1.0 and len(router.feeds["clock"]) == 1
+    _until(s, lambda: s.app.reg["shape.1.bright"].modulated, "the route")
 
 
 def test_an_axis_is_the_first_number_mapped_from_range_and_clamped():

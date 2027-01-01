@@ -26,6 +26,8 @@ control API"). The protocol is `PROTOCOL`, ``hyperspace.control/1``.
   surface_editor), a step on the meta controller's stack.
 - `rows`: the binding table's routes, read and edited (route, unroute,
   enable) through the table's own doors.
+- `listens`: the listening tags and the named inputs they match against, read
+  and edited (listen, unlisten, pin, rematch, point_input).
 - `graphread`: GRAPH's read, a client's deck's graph as values, built when
   what it is made of moves and its readings refreshed in place.
 - `patching`: GRAPH's picker items and the library's patches as values,
