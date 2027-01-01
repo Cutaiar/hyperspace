@@ -63,6 +63,10 @@ BUILTIN_LANES = ("lfo", "env", "seq")
 LANE_SCHEME = "lane"
 # the scheme of the note an analyzer hears, less its ``@<id>``
 TONE_SCHEME = "tone"
+# the schemes whose lanes are the same on every device: each lane's name, in
+# order, and where it rests (`Sources.feed` publishes them). The note's are
+# `tones.LANES` and `tones.REST`, held equal by a test
+FIXED_LANES = {TONE_SCHEME: {"pitch": 0.0, "note": 0.0, "gate": 0.0, "level": 0.0, "bend": 0.5}}
 # the schemes a deck makes for itself and no device feeds: its banks' lanes
 # and its modifiers'. Each router keeps its own
 # (`LaneLayer`), so two decks' `lfo:0` are two lanes; held equal to the
@@ -536,7 +540,12 @@ class Sources:
 
     def feed(self, scheme: str, values) -> None:
         """An adapter hands in this frame's vector for `ext` / `lfo` sources
-        (None: not live, its rows let go)."""
+        (None: not live, its rows let go). A scheme with `FIXED_LANES` gets
+        their names and rests with its first."""
+        fixed = FIXED_LANES.get(base_scheme(scheme))
+        if fixed is not None and scheme not in self.names:
+            self.names[scheme] = {name: i for i, name in enumerate(fixed)}
+            self.rests[scheme] = list(fixed.values())
         self.feeds[scheme] = None if values is None else np.asarray(values, dtype=float)
 
     # ---- motion (motion.py): a source's own feel ----

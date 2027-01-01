@@ -42,10 +42,10 @@ from .analyzer import Analyzer
 from .analyzer_pool import Pool
 from .bands import CEIL
 from .tones import LANES as TONE_LANES
-from .tones import REST as TONE_REST
 from .tones import NoteTracker, window
 
 MIX_IDLE_FRAMES = 6    # frames with no push from the mixer before the mix reads silence
+TONE_NAMES: list[str] = list(TONE_LANES)    # the note lanes' labels
 _SILENCE = np.zeros(FFT_SIZE)    # the analyser's window of nothing (mix mode, no push)
 _QUIET = np.zeros(FFT_SIZE // 2)  # the spectrum (magnitude or power) of nothing
 
@@ -56,7 +56,6 @@ SILENT_DB = -100.0
 SILENT_S = 1.0
 _SILENT_PEAK = 10.0 ** (SILENT_DB / 20)
 
-TONE_NAMES = {name: i for i, name in enumerate(TONE_LANES)}    # a note lane by its name
 
 LOOPBACK_NAMES = ("blackhole", "loopback", "soundflower")
 # the source AUDIO picks, whichever of mic, file or mix runs, as one mono
@@ -779,22 +778,18 @@ class AudioEngine:
         Each analyzer device's lanes are fed here as ``lane@<id>`` (out /
         CEIL, None while its source is not there), and one no longer listed
         is fed None once, so its routes let go. One that hears notes feeds
-        ``tone@<id>`` too, its lanes by name (`tones.LANES`), and what each
-        reads with no note (`tones.REST`): a push from ``bend`` is centred on
-        in tune."""
+        ``tone@<id>`` too, whose lanes' names and rests the sources know
+        (`routing_sources.FIXED_LANES`)."""
         fed = set()
         for lst in self.listed():
-            scheme = f"lane@{lst.id}"
-            fed.add(scheme)
-            sources.labels[scheme] = lst.chain.band_names
-            sources.feed(scheme, self.lanes_of(scheme))
+            lanes = f"lane@{lst.id}"
+            heard = [(lanes, lst.chain.band_names, self.lanes_of(lanes))]
             if lst.notes:
-                scheme = f"tone@{lst.id}"
+                heard.append((f"tone@{lst.id}", TONE_NAMES, lst.tone.lanes if lst.live else None))
+            for scheme, names, values in heard:
                 fed.add(scheme)
-                sources.names[scheme] = TONE_NAMES
-                sources.labels[scheme] = list(TONE_LANES)
-                sources.rests[scheme] = list(TONE_REST)
-                sources.feed(scheme, lst.tone.lanes if lst.live else None)
+                sources.labels[scheme] = names
+                sources.feed(scheme, values)
         for scheme in self.__dict__.get("_fed", set()) - fed:
             sources.feed(scheme, None)
             sources.labels.pop(scheme, None)

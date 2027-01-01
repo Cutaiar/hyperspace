@@ -15,7 +15,7 @@ from hyperspace.graphview import device_node, device_removal
 from hyperspace.modifiers import Modifier
 from hyperspace.params import build_meta, build_registry
 from hyperspace.routing import Binding, Bindings, Router
-from hyperspace.routing_sources import Sources
+from hyperspace.routing_sources import FIXED_LANES, TONE_SCHEME, Sources
 from hyperspace.view import ViewState
 
 RATE = 48_000.0
@@ -344,6 +344,11 @@ def test_following_loudness_scales_the_keys_value_and_silence_is_nothing():
 def test_an_input_that_says_no_loudness_plays_at_full():
     m = Modifier("mod.1", "keys", ["ext:0"], {"loudness": 1.0})
     assert modifiers.loudness(m) is None
+
+
+def test_the_sources_know_the_note_lanes_as_the_tracker_has_them():
+    lanes = FIXED_LANES[TONE_SCHEME]
+    assert tuple(lanes) == tones.LANES and tuple(lanes.values()) == tones.REST
 
 
 def test_the_pitch_lane_and_the_keys_modifier_count_notes_alike():

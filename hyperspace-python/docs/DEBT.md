@@ -286,6 +286,13 @@ fix deletes the entry and its pointers.
 - **The proper fix:** send a spectrum as the columns written since the client's last (a ring delta) or pooled, in a binary frame, encoded off the frame thread, and publish only the ids that changed.
 - **Cost while it stays:** a remote client watching a spectrum costs the engine's frame several milliseconds, so none should until a remote panel needs one.
 
+### roads-round-the-channel
+
+- **Where:** `tests/contracts/test_one_way_in.py` (`ROADS`, `LIBRARIES`, `KINDS`: every site, by function)
+- **What it does now:** the pads, the desks, the hands, the Kinects, OSC, the MIDI bridge, the totem, the poi, the cameras, sound, Link and the output windows' mouse and keys are read in the engine's process and write params, fire triggers, feed lanes and complete a Learn there directly, each by its own code. The panel's keys and the plugin's lanes come over the control API but by messages of their own (``keys``, the ingest).
+- **The proper fix:** each becomes a source, a client of the one channel that declares ports, and its entries go from the lists; the output windows' own input stays in the engine's process and goes into the same intake (DECISIONS, "The control API").
+- **Cost while it stays:** a controller works only on the engine's own computer, and every new kind of input needs engine code.
+
 ### ingest-lanes-by-session-id
 
 - **Where:** `hyperspace/surface/wire/server.py:Server._hello` (`Session.prefix`), `hyperspace/ingest.py:Lanes.put`
