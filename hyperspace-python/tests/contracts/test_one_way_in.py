@@ -77,6 +77,7 @@ OBJECTS = {
     ("gs", "put"), ("marks", "put"), ("self.aside", "put"), ("players", "put"),   # what an undo keeps
     ("w", "follow"),                                                 # a program's watch
     ("fronting", "restore"),                                         # the window in front
+    ("F", "pad"),                                                    # torch, a picture's edges
     ("self.an", "feed"), ("an", "feed"), ("self._mixer()", "feed"), ("self.decoder", "feed"),
 }
 
