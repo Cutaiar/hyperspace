@@ -289,9 +289,23 @@ fix deletes the entry and its pointers.
 ### roads-round-the-channel
 
 - **Where:** `tests/contracts/test_one_way_in.py` (`ROADS`, `LIBRARIES`, `KINDS`: every site, by function)
-- **What it does now:** the pads, the hands, the Kinects, OSC, the MIDI bridge, the totem, the poi, the cameras, sound, Link and the output windows' mouse and keys are read in the engine's process and write params, fire triggers, feed lanes and complete a Learn there directly, each by its own code. The panel's keys and the plugin's lanes come over the control API but by messages of their own (``keys``, the ingest).
-- **The proper fix:** each becomes a source, a client of the one channel that declares ports, and its entries go from the lists, as a MIDI desk is one (`midisource`); its engine-side device class (`devices.MidiDevice`, so `midi` in `KINDS`) and its rows' own schemes stay until rows name any source's ports alike; the output windows' own input stays in the engine's process and goes into the same intake (DECISIONS, "The control API").
+- **What it does now:** the pads, the hands, OSC, the MIDI bridge, the totem, the poi, the cameras, NDI, Syphon, Link and the output windows' mouse and keys are read in the engine's process and write params, fire triggers, feed lanes and complete a Learn there directly, each by its own code. The panel's keys and the plugin's lanes come over the control API but by messages of their own (``keys``, the ingest).
+- **The proper fix:** each becomes a source, a client of the one channel that declares ports, and its entries go from the lists, as a MIDI desk, a Kinect and a sound input are (`midisource`, `kinectsource`, `audiosource`); its engine-side device class (`devices.MidiDevice`, so `midi` in `KINDS`) and its rows' own schemes stay until rows name any source's ports alike; the output windows' own input stays in the engine's process and goes into the same intake (DECISIONS, "The control API").
 - **Cost while it stays:** a controller works only on the engine's own computer, and every new kind of input needs engine code.
+
+### new-input-while-another-is-heard
+
+- **Where:** `hyperspace/audiosource.py:main`
+- **What it does now:** PortAudio reads the list of inputs once, as it starts, and starting it again ends every stream, so the program looks again only while it captures nothing. An interface plugged in while another is heard is not listed until that one is let go.
+- **The proper fix:** hear of a new device from the system (CoreAudio's device-list listener), and capture each input in a process or a PortAudio of its own, or through CoreAudio directly.
+- **Cost while it stays:** in a show that listens to one interface, a second one plugged in is not seen until the first is unplugged or its analyzers are taken out.
+
+### pictures-sent-whole
+
+- **Where:** `native/hs_channel/src/source.rs` (`wanted`), `hyperspace/kinectlink.py`
+- **What it does now:** the engine says how often it wants a picture and not which part, and a picture goes uncompressed whether it is read in shared memory or sent in pieces.
+- **The proper fix:** a crop and a compression in what the engine wants of a port, lossless for depth, chosen when the link is slower than the pictures.
+- **Cost while it stays:** nothing on one machine; two Kinect pictures at 30 Hz are 369 Mbit/s between two.
 
 ### ingest-lanes-by-session-id
 
@@ -693,7 +707,7 @@ fix deletes the entry and its pointers.
 
 ### record-first-two-channels
 
-- **Where:** `hyperspace/media/record.py:_Writer._sound`, `hyperspace/media/record.py:_DeviceCapture.open`
+- **Where:** `hyperspace/media/record.py:_Writer._sound`, `hyperspace/media/record.py:_DeviceCapture`
 - **What it does now:** a recording's sound source with more than two channels (an audio interface, an `audio-in` bus) gives the file its first two; a device captured for the recording opens at most two channels.
 - **The proper fix:** a channel pair (or a mixdown) chosen beside the sound on the OUTPUT page, kept in `machine.json`'s `record` namespace, and the device's stream opened at the channels the pair needs.
 - **Cost while it stays:** an interface whose show mix is not on inputs 1–2 records the wrong channels; the workaround is a loopback device (BlackHole) carrying the mix.
