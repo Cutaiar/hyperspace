@@ -417,7 +417,7 @@ class Undo:
         self.banks = banks
         self.stack: list[Step] = []       # the undo stack, newest last
         self.redos: list[Step] = []       # the redo stack, newest last
-        self.status = ""                  # what the last undo / redo did, for the footer
+        self.status = ""                  # what the last undo / redo did, for the status line
         self.said_at = 0.0                # the frame clock when `status` was set
         self.said_over = -1               # `moves()` when it was set
         self._now = 0.0                   # the last tick's clock

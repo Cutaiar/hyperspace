@@ -231,6 +231,14 @@ class Harness:
             self._shot = None
 
 
+def only_scripted(window: Any) -> None:
+    """The real mouse unheard over `window`: imgui's backend posts its moves,
+    clicks and scrolls to the same queue the script's go to, where one would
+    end a scripted drag or drop it elsewhere."""
+    for unhear in (glfw.set_cursor_pos_callback, glfw.set_mouse_button_callback, glfw.set_scroll_callback):
+        unhear(window, None)
+
+
 def run(script: Any, out: Path, folder: Path, *, laptop: bool = True, settle: int = 30,
         harness: Any = Harness) -> int:
     """`script` against the engine in `folder`, its output in `out`; 0 once it
@@ -246,6 +254,7 @@ def run(script: Any, out: Path, folder: Path, *, laptop: bool = True, settle: in
     def keys(window: Any, panel: Any) -> None:
         h.tick()
         if st["reader"] is None:
+            only_scripted(window)
             def get_key(w: Any, k: int) -> int:
                 return glfw.PRESS if k in h.held else glfw.get_key(w, k)
             st["reader"] = ui_keys.Reader(window, get_key=get_key)

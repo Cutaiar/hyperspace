@@ -275,7 +275,7 @@ def wall_age(when: str, now: str) -> float | None:
 def state(eng: Any) -> dict[str, Any]:
     """``probe state``: what the owner reads by eye. ``decks`` (name, on air, the patch
     each last loaded or saved), ``devices``, ``desk`` (the last presses, newest
-    first, each with ``age_s``), ``undo`` (steps each stack holds), ``footer`` (what
+    first, each with ``age_s``), ``undo`` (steps each stack holds), ``status_line`` (what
     the undo line says), ``lines`` (the library's warnings, errors and status),
     ``alerts``, ``people`` and ``analyzers`` (levels 0 to 1). ``missing`` names what
     an engine without the ``probe`` read cannot say."""
@@ -301,7 +301,7 @@ def state(eng: Any) -> dict[str, Any]:
     wall = st["desk"]["wall"]
     desk = [{**r, "age_s": wall_age(r.get("when", ""), wall)} for r in st["desk"]["rows"]]
     out = {"decks": st["decks"], "devices": st["devices"], "desk": desk, "undo": st["undo"],
-           "footer": (said or {}).get("status", ""), "lines": lines, "alerts": alerts,
+           "status_line": (said or {}).get("status", ""), "lines": lines, "alerts": alerts,
            "people": st["people"], "analyzers": st["analyzers"]}
     if missing:
         out["missing"] = missing

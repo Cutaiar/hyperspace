@@ -104,7 +104,7 @@ class Hotplug:
     `displays.Running`, whose slots and `opened` this keeps. `main_output`: output 1's `Output`,
     which has the params and so stays output 1's, whichever window it has. `wired`: called when
     the windows change, for what holds one (`Keys`, `Mouse`, the frame's list). `say` and `warn`
-    go to the footer. `seen`: `placement.load`'s, windows' spots; kept up here."""
+    go to the status line. `seen`: `placement.load`'s, windows' spots; kept up here."""
 
     changed = False     # the monitor callback's flag
 
@@ -498,7 +498,7 @@ class Hotplug:
             self.notes.append(f"displays: {g.display} dropped and came back: the same window")
 
     def _tell(self, words: str, ms: float, warning: bool = False) -> None:
-        """A change, in the footer and on the SYSTEM page, with what it cost the frame."""
+        """A change, on the status line and on the SYSTEM page, with what it cost the frame."""
         self.times.append((words, ms))
         del self.times[:-32]
         self.notes.append(f"displays: {words} ({ms:.0f} ms)"[:200])

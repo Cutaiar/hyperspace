@@ -1,5 +1,5 @@
 """GRAPH's cards down the rail at the page's left (along its top on a narrow page), the bars
-they give way to, and what the page says, on the footer."""
+they give way to, and what the page says, on the status line."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import itertools
 import pytest
 from imgui_bundle import imgui
 
-from hyperspace import ui, ui_graph, ui_nav, ui_tempo
+from hyperspace import ui, ui_graph, ui_kit, ui_loadable, ui_nav, ui_tempo
 
 from ._3 import SLID, _st, pane  # noqa: F401
 
@@ -115,7 +115,7 @@ def test_a_narrow_page_has_the_cards_as_a_head_along_its_top(pane):  # noqa: F81
     assert bar[3] <= cy                                          # the canvas under it
 
 
-def _footer_texts(d, monkeypatch) -> list[tuple[str, tuple[float, float, float, float]]]:
+def _status_texts(d, monkeypatch) -> list[tuple[str, tuple[float, float, float, float]]]:
     seen: list[tuple[str, tuple[float, float, float, float]]] = []
     real = imgui.text_colored
     monkeypatch.setattr(imgui, "text_colored",
@@ -129,23 +129,64 @@ def _rgba(c) -> tuple[float, float, float, float]:
     return (c.x, c.y, c.z, c.w)
 
 
-def test_what_graph_says_is_on_the_footer_and_a_refusal_stands_in_the_warning_colour(
+def test_what_graph_says_is_on_the_status_line_and_a_refusal_stands_in_the_warning_colour(
         pane, monkeypatch):  # noqa: F811
     r, d = pane
     st = _st(r)
     y = r.panel.canvas_px[0][1]
     st["said"] = "cables: 2 cut"
-    seen = _footer_texts(d, monkeypatch)
+    seen = _status_texts(d, monkeypatch)
     assert ("·  cables: 2 cut", _rgba(ui.FAINT)) in seen
     st["note"] = "a cable cannot end where it starts"
-    seen = _footer_texts(d, monkeypatch)
+    seen = _status_texts(d, monkeypatch)
     assert ("·  a cable cannot end where it starts", _rgba(ui.WARN)) in seen
     assert not any("cables: 2 cut" in text for text, _c in seen[-6:])
     assert r.panel.canvas_px[0][1] == y                         # a message moves no node
     # it stands past the slot's seconds, until the next edit clears it
     r.panel._msg["at"] = -ui.MESSAGE_S
-    seen = _footer_texts(d, monkeypatch)
+    seen = _status_texts(d, monkeypatch)
     assert ("·  a cable cannot end where it starts", _rgba(ui.WARN)) in seen
+
+
+NAME = "a patch with a long name"
+
+
+@pytest.mark.parametrize("width", [1600, 900, 540, 420])
+def test_the_top_bar_keeps_its_order_and_overlaps_nothing_at_any_width(pane, monkeypatch, width):  # noqa: F811
+    r, d = pane
+    imgui.get_io().display_size = imgui.ImVec2(width, 900)
+    monkeypatch.setattr(ui_loadable, "_loaded", lambda *_a, **_k: {"current": NAME})
+    monkeypatch.setattr(ui_loadable, "deck_edited", lambda _p: True)
+    monkeypatch.setattr(ui.Panel, "_standing", lambda self: [("·  1 device missing", "apc40", None)])
+    st = _st(r)
+    for note in ("", "no", "a refusal far too long for the room a top bar has at any width " * 4):
+        st["note"] = note
+        d.run(d.wait(2))
+        seen = []
+        real = imgui.text_colored
+
+        def spy(col, text, _seen=seen, _real=real):
+            _real(col, text)
+            lo, hi = imgui.get_item_rect_min(), imgui.get_item_rect_max()
+            if hi.y <= ui_graph.TOP_H:
+                _seen.append((lo.x, hi.x, text))
+        draw = ui_kit.mod("draw")
+
+        def label(dl, x, y, text, *a, _seen=seen, _real=draw.label, **k):
+            w = _real(dl, x, y, text, *a, **k)
+            if y < 1.0 and text == NAME:
+                _seen.append((x, x + w, text))
+            return w
+        with monkeypatch.context() as m:
+            m.setattr(imgui, "text_colored", spy)
+            m.setattr(draw, "label", label)
+            d.run(d.wait(1))
+        bar = sorted(set(seen))
+        assert bar[0][2] == NAME and bar[-1][2].endswith("FPS")
+        assert any("device" in t or t.startswith("·  1") for _a, _b, t in bar)
+        assert not note or any(t.startswith(("·  no", "·  a ref", "·  a", "·  …")) for _a, _b, t in bar)
+        assert all(a[1] <= b[0] for a, b in itertools.pairwise(bar)), bar
+        assert bar[-1][1] <= d.rect(ui_graph.TOGGLE_ID)[0]
 
 
 def test_too_many_standing_warnings_fold_into_a_count(pane, monkeypatch):  # noqa: F811
@@ -154,10 +195,25 @@ def test_too_many_standing_warnings_fold_into_a_count(pane, monkeypatch):  # noq
              for n in range(1, 9)]
     monkeypatch.setattr(ui.Panel, "_standing", lambda self: lines[:1])
     assert ("·  output 1 is not open on this Mac, whatever is wired to it"
-            in [t for t, _c in _footer_texts(d, monkeypatch)])
+            in [t for t, _c in _status_texts(d, monkeypatch)])
     monkeypatch.setattr(ui.Panel, "_standing", lambda self: lines)
-    assert "·  8 warnings" in [t for t, _c in _footer_texts(d, monkeypatch)]
+    assert "·  8 warnings" in [t for t, _c in _status_texts(d, monkeypatch)]
     assert r.panel._standing_shown(1.0e6) == lines              # all the room: every one in words
+
+
+def test_the_count_on_a_narrow_page_still_takes_the_click_of_a_warning_it_folded(pane, monkeypatch):  # noqa: F811
+    r, d = pane
+    went = []
+    monkeypatch.setattr(ui.Panel, "_standing", lambda self: [
+        ("·  1 device missing", "leap", None),
+        ("·  1 channel missing media", "C: clip", ("media.missing", lambda: went.append("c")))])
+    imgui.get_io().display_size = imgui.ImVec2(480, 900)
+    assert "·  2 warnings" in [t for t, _c in _status_texts(d, monkeypatch)]
+    d.run(d.click("media.missing"), d.wait(1))
+    assert went == ["c"]
+    ((_words, hover, _click),) = r.panel._standing_shown(300.0)
+    assert hover.splitlines() == ["1 device missing", "1 channel missing media", "",
+                                  "click: 1 channel missing media"]
 
 
 def test_a_hot_reloads_error_is_a_line_of_the_banner_while_it_stands(pane):  # noqa: F811

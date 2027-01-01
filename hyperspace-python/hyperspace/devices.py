@@ -2206,7 +2206,7 @@ class DeviceRegistry:
     The arrival: `poll` compares each device's `status` with
     last frame's; on a change it calls the listeners once for the frame
     and `said(role, before, after)` once per device that changed — a hook
-    the app sets to the footer line (`arrival`: "apc40 connected — 6
+    the app sets to the status line (`arrival`: "apc40 connected — 6
     controls live"), a no-op here. `apply` says an added device the same
     way. The status is only read: the hardware is polled once, by its
     device, as before."""
@@ -2800,7 +2800,7 @@ class DeviceRegistry:
         ``lost``, ``off`` as the device says them; an error on a device that
         is open (a poll that raised, an adapter's own error) None — its
         error line says it, and a step that raises every other frame must
-        not flap the listeners or the footer; an error on one that would
+        not flap the listeners or the status line; an error on one that would
         not open ``lost`` — the hardware is not there for the rows, and the
         open that finally succeeds is then said as a connection."""
         try:
@@ -3169,7 +3169,7 @@ def wanted_lines(ws) -> list[str]:
 
 
 def said_words(role: str, before: str | None, after: str, ws=()) -> str:
-    """The footer's line when `role`'s status moved from `before` to
+    """The status line when `role`'s status moved from `before` to
     `after` (`before` None: a device just added to
     the list), counted from the wants `ws`:
 
@@ -3194,5 +3194,5 @@ def said_words(role: str, before: str | None, after: str, ws=()) -> str:
 
 def arrival(table, registry, role: str, before: str | None, after: str) -> str:
     """`said_words` with the wants of the moment: what the
-    app's `DeviceRegistry.said` hook hands the footer (app.py)."""
+    app's `DeviceRegistry.said` hook hands the status line (app.py)."""
     return said_words(role, before, after, wants(table, registry))
