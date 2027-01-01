@@ -72,7 +72,7 @@ PATCH_MODULES = _mods(
     "patches", "loadable", "nodemode", "graph", "schema", "framewords", "modgraph", "modifiers", "modbank",
     "lfo", "envelope", "adsr", "sequencer", "patterns", "fx", "mandel", "mandelnative", "ghost", "handmesh", "masks", "stack", "view",
     "field", "flight", "sandbox", "geometry", "catalog", "glyphs", "pickpics", "fractal", "fractal_gl", "copystamps", "ladder", "morph", "shapeframe", "shapestore", "glsl", "motion", "tapers", "render", "media_tex",
-    "segment", "dream", "dreamhook", "flowhook", "accumhook", "media", "previews", "crops", "cropquads", "paramspec", "nodespec",
+    "segment", "dream", "dreamhook", "flowhook", "accumhook", "stylehook", "stylework", "stylenet", "styleweights", "media", "previews", "crops", "cropquads", "paramspec", "nodespec",
     "filewatch", "gpu", "gpu.fence", "gpu.late", "gpu.upload", "gpu.budget", "gpu.defer", "glguard",
     "modspec", "routespec")
 # what is set for a performance or an install
@@ -103,6 +103,7 @@ SURFACE = {
                               "the shape of a hand: constants, read while drawing one"),
     ("loadable", "apc40"): ({"*"}, "an old file's desk rows, spelled as the factory's (`_cc`)"),
     ("dream", "config"): ({"DEFAULTS"}, "the dream's model paths; lazily, on its worker"),
+    ("stylework", "config"): ({"DEFAULTS"}, "the style's model paths; lazily, as its worker is made"),
     ("media.live", "devices"): ({"*"}, "a live source is a device kind (`Port`)"),
     ("media.record", "machinestore"): ({"*"}, "this Mac's preset and sound: the store's `record`"),
     ("media.publish", "machinestore"): ({"*"}, ("this Mac's NDI and Syphon choices per output: "

@@ -243,7 +243,7 @@ def step(chain, st: State, values, src: moderngl.Texture) -> None:
 
 
 def run(chain, name: str, prog: moderngl.Program, vao: moderngl.VertexArray,
-        src: moderngl.Texture, dst: moderngl.Framebuffer) -> None:
+        src: moderngl.Texture, dst: moderngl.Framebuffer, aux: moderngl.Texture | None = None) -> None:
     """The Accumulate's pass: step once a chain frame, then draw the file with
     what it holds on unit 2."""
     ctx = chain.ctx

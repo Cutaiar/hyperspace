@@ -125,7 +125,7 @@ from typing import Any, cast
 import moderngl
 import numpy as np
 
-from . import accumhook, dreamhook, filewatch, flowhook, gpu, mandel, tapers, writes
+from . import accumhook, dreamhook, filewatch, flowhook, gpu, mandel, stylehook, tapers, writes
 from .glsl import COMMON_GLSL, QUAD_VS, common, common_mtime, gl_error
 from .ladder import carried_step
 from .lfo import declare_clock, synced_cycles
@@ -171,7 +171,7 @@ FIELD_UNIT = 3                  # its texture unit (0 the input, 1 the aux, 2 a 
 # pre-passes a fragment shader alone cannot hold; the dream (`dreamhook`),
 # whose worker runs on its own thread; the Flow (`flowhook`), which keeps
 # the last frame and runs its estimate's passes.
-HOOKS = {"mandel": mandel, "dream": dreamhook, "flow": flowhook, "accumulate": accumhook}
+HOOKS = {"mandel": mandel, "dream": dreamhook, "flow": flowhook, "accumulate": accumhook, "style": stylehook}
 
 _NAME = re.compile(r"^[a-z][a-z0-9_]*$")
 _DIRECTIVE = re.compile(
@@ -1627,6 +1627,8 @@ class FxChain:
         self.dream_source = None
         self.flow = None        # `flowhook.Gl`: the Flow's pyramids and programs
         self.accum = None       # `accumhook.Gl`: what each Accumulate holds
+        self.style = None       # `stylehook.Gl`, and the worker it hands pictures to (app.py; lent by a fade)
+        self.style_source = None
         self.said: dict[str, str] = {}
         self._build_copy()
 
@@ -1646,6 +1648,7 @@ class FxChain:
         dreamhook.release(self)
         flowhook.release(self)
         accumhook.release(self)
+        stylehook.release(self)
         self._copy_vao.release()
         self._copy.release()
         self._build_copy()
@@ -1661,6 +1664,7 @@ class FxChain:
         dreamhook.tick(self)    # a holder that stopped lets the worker go
         flowhook.tick(self)     # the Flow's objects for gone instances, or a reload
         accumhook.tick(self)    # the Accumulates' held fields, likewise
+        stylehook.tick(self)    # a holder that stopped lets the style worker go
 
     def pool(self, size: tuple[int, int], n: int = 2
              ) -> list[tuple[moderngl.Texture, moderngl.Framebuffer]]:
@@ -1707,6 +1711,7 @@ class FxChain:
         dreamhook.release(self)                 # the dream's
         flowhook.release(self)                  # the Flow's
         accumhook.release(self)                 # the Accumulates'
+        stylehook.release(self)                 # the Style's
         shown = getattr(self, "_show_field", None)
         if shown is not None:
             shown[2].release()
@@ -1858,7 +1863,7 @@ class FxChain:
                 self._set(prog, "u_field_show", int(not _is_field_target(dst)))
             hook = HOOKS.get(getattr(self.state.specs[name], "hook", "") or "")
             if hook is not None:        # the Python half runs the pass
-                hook.run(self, name, prog, vao, src, dst)
+                hook.run(self, name, prog, vao, src, dst, aux)
                 return
             vao.render(moderngl.TRIANGLES, vertices=3)
         finally:
