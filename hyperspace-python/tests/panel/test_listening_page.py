@@ -64,12 +64,12 @@ def test_a_tags_depth_turns_as_a_knob_does(turned):
     assert depth() == -1.0
 
 
-def test_a_tags_depth_lands_on_zero_and_a_double_click_gives_the_full_throw(turned):
+def test_a_tags_depth_lands_on_zero_and_a_double_click_goes_there(turned):
     d, depth = turned
-    d.run(d.turn("depth", -52, frames=26), d.park(), d.wait(2))
+    d.run(d.turn("depth", -52, frames=26), d.park(), d.wait(40))
     assert depth() == 0.0
-    d.run(d.double_click("depth"), d.park(), d.wait(2))
-    assert depth() == 1.0
+    d.run(d.enter("depth", 0.8), d.park(), d.wait(40), d.double_click("depth"), d.park(), d.wait(2))
+    assert depth() == 0.0
 
 
 def test_a_tags_depth_can_be_typed(turned):
@@ -110,7 +110,7 @@ def test_a_tags_row_keeps_pin_and_its_cross_inside_the_page(turned, rig, monkeyp
     d.run(d.wait(2))
     (x0, y0, x1, y1), (bx0, by0, _bx1, _by1) = edges[-2:]
     assert x0 < chips["Pin"] < chips["×"] <= x1
-    h = ui_fields.raw_knob_size()[1]
+    h = 2 * (ui.KNOB_R + ui.KNOB_MARGIN) + 2 * ui_fields.head_h()
     assert y0 + h <= y1 <= by0 and bx0 == x0           # the next row starts under the knob
 
 
