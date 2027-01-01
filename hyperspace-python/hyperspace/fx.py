@@ -1618,6 +1618,7 @@ class FxChain:
         self.dt = FRAME_S       # this chain frame's interval (`u_dt`, `_clock`)
         self._clocked: tuple[int, float] | None = None  # (frame, t) of the last frame clocked
         self.fed_by = None      # the node that fed this pass's input (`run_one`'s `source`)
+        self.slot = ""          # the slot this pass is (`run_one`'s `slot`)
         self.opaque = False     # the ground is opaque: every pass writes alpha 1 (Renderer.draw)
         self.mandel = None      # `mandel.Gl`, the hook's GL objects, made on first use
         # the dream's — its GL objects (`dreamhook.Gl`), the worker
@@ -1784,7 +1785,7 @@ class FxChain:
                 res: tuple[int, int] | None = None,
                 field: moderngl.Texture | None = None,
                 knobs: dict[str, tuple[moderngl.Texture, float]] | None = None,
-                stack: dict | None = None, source: Hashable | None = None) -> None:
+                stack: dict | None = None, source: Hashable | None = None, slot: str = "") -> None:
         """One effect's pass (a `graph.Effect` node's): its
         program over `src` into `dst`'s viewport, every uniform set, the
         clocks moved first (once per frame time,
@@ -1815,9 +1816,11 @@ class FxChain:
         graph's node that fed it, `graph.FieldEffect.image`), so a hook may
         share work between two passes over one picture (`flowhook`); None:
         nothing does, and the texture alone is no such name (the pool hands
-        one texture to several pictures in a frame)."""
+        one texture to several pictures in a frame). `slot`: which of the node's
+        slots this is, for a hook that keeps something of one picture (`stylehook`)."""
         self._clock(t)
         self.fed_by = source
+        self.slot = slot or name
         self.state.advance_to(t, self._frame)
         spec = self.state.specs.get(name)
         given = knobs or {}

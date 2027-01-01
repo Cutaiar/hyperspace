@@ -1266,21 +1266,36 @@ def _spec_of(deck):
 
 
 def dreams(deck) -> bool:
-    """Does this deck's look use the dream worker now (`uses`)?"""
-    return uses(deck, "dream")
+    """Does this deck's look use the dream worker now: a dream (the
+    effect file `dream`, any instance) in its graph, turned on?"""
+    return bool(_on(deck, "dream"))
 
 
-def uses(deck, file: str) -> bool:
-    """Is effect file `file`, any instance, in this deck's graph and turned on?"""
+def styles(deck) -> bool:
+    """Does this deck's look use the style worker now: a Style in its graph, turned
+    on, above Mix 0 and with a patch wired into its aux?"""
+    spec = deck.graph.spec
+    wired = [w.dst for w in (spec.wires if spec is not None else None) or () if w.dst.endswith(".aux")]
+    values = deck.renderer.fx.state.values
+    return any(float(values[n].get("mix", 1.0)) > 0.0 and any(d.startswith(f"{n}.") for d in wired)
+               for n in _on(deck, "style"))
+
+
+def _on(deck, file: str) -> set[str]:
+    """The instances of effect file `file` in this deck's graph that are turned on."""
     spec = deck.graph.spec
     if spec is None:
-        return False
+        return set()
     names = {e.name for e in spec.effects if e.file == file}
     for w in spec.wires or ():
         names |= {effect_of(x) for x in (w.src, w.node) if x.partition(".")[0] == file
                   and wire_node_kind(x) in ("effect", "slot")}
     values = deck.renderer.fx.state.values
-    return any(bool(values.get(n, {}).get("on")) for n in names)
+    return {n for n in names if values.get(n, {}).get("on")}
+
+
+# effect file → whether a deck has use of its one worker now (`Fade.lend`)
+WANTS: dict[str, Callable[[Any], bool]] = {"dream": dreams, "style": styles}
 
 
 class Fade:
@@ -1356,8 +1371,8 @@ class Fade:
 
     def lend(self) -> None:
         """One dream worker and one style worker, each lent alone: at rest the
-        on-air deck's, and in a fade the deck coming in's while its look has that
-        effect on (`uses`) — from
+        on-air deck's, and in a fade the deck coming in's while its look has use
+        of it (`WANTS`) — from
         `LEND_AT` on and until the fader reaches an end, so a fader nudged or
         jittering at the bottom of its throw never wipes the on-air deck's,
         and on air moving at the middle, where neither deck stops being drawn,
@@ -1370,7 +1385,7 @@ class Fade:
         coming = self.decks[1] if rest is self.decks[0] else self.decks[0]
         share = k if coming is self.off_air else 1.0 - k
         for file, worker in self.workers.items():
-            take = k > 0.0 and (self.lent[file] is coming or share >= LEND_AT) and uses(coming, file)
+            take = k > 0.0 and (self.lent[file] is coming or share >= LEND_AT) and WANTS[file](coming)
             to = coming if take else rest
             if to is self.lent[file]:
                 continue

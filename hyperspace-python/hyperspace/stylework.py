@@ -18,7 +18,8 @@ its own, a `stylehook.Source`.
       "device": "auto"      "auto" (an AMD or NVIDIA GPU, Apple's, the CPU), "cuda"
                             (AMD's too: ROCm's torch calls it that), "mps", "cpu"
       "precision": "fp32"   or "fp16"
-      "weights_dir": ""     where the network's weights go; "" = <library home>/weights
+      "weights_dir": ""     where the network's weights go; "" = <library home>/weights,
+                            a relative path is in the library home
     }
 """
 
@@ -120,7 +121,7 @@ class StyleWorker:
 
         c = {**DEFAULTS["style"], **(cfg or {})}
         folder = str(c["weights_dir"] or "")
-        self.cfg = {**c, "weights_dir": str(Path(folder).expanduser() if folder else library.home() / "weights")}
+        self.cfg = {**c, "weights_dir": str(library.home() / Path(folder or "weights").expanduser())}
         self.make = make
         self.lent = 0
         self.drops = 0

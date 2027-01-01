@@ -15,7 +15,7 @@ from support.style_effect import Fake, missing, swap
 
 from hyperspace import app, fx, gpu, stylehook
 from hyperspace import graph as G
-from hyperspace.deck import Fade, uses
+from hyperspace.deck import Fade, styles
 from hyperspace.fx import FxState
 from hyperspace.stylework import StyleWorker
 
@@ -162,7 +162,89 @@ def test_one_live_style_a_second_passes_through_said(ctx):
     assert r.fx.said["style.2"] == stylehook.ONE_STYLE.format(holder="style.1")
     r.fx.state.values["style.1"]["on"] = False
     _until(ctx, r, lambda p: "fake" in r.fx.said["style.2"])
-    assert r.fx.style.holder == "style.2"
+    assert r.fx.style.node == "style.2"
+
+
+@pytest.mark.slow
+def test_one_with_no_patch_leaves_the_worker_to_the_next(ctx):
+    fake = Fake()
+    r = _rig(ctx, fake, styles=2)
+    _until(ctx, r, is_green)
+    spec = G.read_graph({**(s := _section(styles=2)), "wires": [w for w in s["wires"] if w["to"] != "style.1.slot.1.aux"]},
+                        effects=set(FxState().specs))
+    r.wiring = spec.wiring()
+    _until(ctx, r, lambda p: "fake" in r.fx.said["style.2"])
+    assert r.fx.said["style.1"] == stylehook.NO_PATCH and r.fx.style.node == "style.2"
+
+
+# ---- one pass, as a graph's node asks for it
+
+@pytest.fixture
+def passes(ctx):
+    """`draw(slot, colour)`: the pass over a flat picture, and the middle of what it drew."""
+    chain = fx.FxChain(ctx, FxState())
+    chain.style_source = Fake()
+    chain.state.nodes["style.1"].update({"on": True, "reach": 1.0})
+    pictures = {c: ctx.texture(SIZE, 4, bytes((*c, 255)) * (SIZE[0] * SIZE[1])) for c in ((255, 0, 0), (0, 0, 255))}
+    dst = ctx.framebuffer([ctx.texture(SIZE, 4)])
+    at = [0.0]
+
+    def draw(colour=(255, 0, 0), slot="style.1.slot.1", tick=True):
+        at[0] += 1 / 60
+        if tick:
+            chain.tick()
+        chain.run_one("style.1", pictures[colour], dst, at[0], opaque=1, aux=pictures[(0, 0, 255)], slot=slot)
+        ctx.finish()
+        gpu.tick_frame()
+        return np.frombuffer(dst.read(components=3), np.uint8).reshape(SIZE[1], SIZE[0], 3)[20, 30].astype(int)
+
+    draw.chain = chain
+    return draw
+
+
+def _passes_until(draw, done, **kw):
+    for _ in range(12):
+        if done(got := draw(**kw)):
+            return got
+    raise AssertionError(f"never: {got}")
+
+
+@pytest.mark.slow
+def test_part_way_down_its_mix_lays_over_the_picture_it_was_drawn_from(passes):
+    passes.chain.state.nodes["style.1"]["mix"] = 0.5
+    _passes_until(passes, lambda p: p[1] > 100)
+    passes.chain.style_source.free = False
+    for _ in range(3):
+        passes()
+    assert abs(passes(colour=(0, 0, 255)) - [128, 128, 0]).max() <= 2       # red's, though the picture is blue now
+
+
+@pytest.mark.slow
+def test_a_nodes_other_slot_shows_its_own_picture(passes):
+    _passes_until(passes, lambda p: p[1] > 250)
+    assert is_green(passes()) and list(passes((0, 0, 255), "style.1.slot.2", tick=False)) == [0, 0, 255]
+    assert "fake" in passes.chain.said["style.1"]
+
+
+@pytest.mark.slow
+def test_a_hot_reload_takes_no_answer_from_before_it(passes):
+    _passes_until(passes, lambda p: p[1] > 250)
+    passes.chain.on_reload()
+    passes.chain.style_source.free = False
+    for _ in range(3):
+        assert list(passes()) == [255, 0, 0]
+    passes.chain.style_source.free = True
+    _passes_until(passes, lambda p: p[1] > 250)
+
+
+@pytest.mark.slow
+def test_a_patch_load_starts_it_afresh(passes):
+    _passes_until(passes, lambda p: p[1] > 250)
+    was = passes.chain.style_source.jobs[-1][2]["since"]
+    stylehook.forget(passes.chain)
+    assert list(passes()) == [255, 0, 0]
+    _passes_until(passes, lambda p: p[1] > 250)
+    assert passes.chain.style_source.jobs[-1][2]["since"] > was       # the worker's: a new run of pictures
 
 
 @pytest.mark.slow
@@ -292,6 +374,12 @@ def test_the_newest_picture_wins_and_a_closed_worker_takes_none(worker):
     assert w._pending is None and not w.ready()
 
 
+def test_a_relative_weights_folder_is_in_the_library_home(monkeypatch, tmp_path):
+    monkeypatch.setattr("hyperspace.library.home", lambda: tmp_path)
+    for said, got in (("", "weights"), ("models", "models"), ("/elsewhere", "/elsewhere")):
+        assert StyleWorker({"weights_dir": said}).cfg["weights_dir"] == str(tmp_path / got)
+
+
 # ---- the app and the decks
 
 def test_the_worker_is_made_with_the_app_unless_it_is_off(monkeypatch, tmp_path):
@@ -304,9 +392,10 @@ def test_the_worker_is_made_with_the_app_unless_it_is_off(monkeypatch, tmp_path)
 def test_a_fade_lends_the_style_worker_and_leaves_the_dreams_alone():
     def deck(name, files):
         effects = [NS(name=f"{f}.1", file=f) for f in files]
-        return NS(reg=f"reg {name}", graph=NS(spec=NS(effects=effects, wires=[])),
+        wires = [G.Wire("scene", f"{f}.1.slot.1.aux") for f in files]
+        return NS(reg=f"reg {name}", graph=NS(spec=NS(effects=effects, wires=wires)),
                   renderer=NS(fx=NS(dream_source=None, style_source=None,
-                                    state=NS(values={f"{f}.1": {"on": True} for f in files}))))
+                                    state=NS(values={f"{f}.1": {"on": True, "mix": 1.0} for f in files}))))
 
     class Worker:
         def __init__(self):
@@ -319,9 +408,16 @@ def test_a_fade_lends_the_style_worker_and_leaves_the_dreams_alone():
     dream, style, mix = Worker(), Worker(), NS(xfade=0.0)
     a.renderer.fx.dream_source, a.renderer.fx.style_source = dream, style
     fade = Fade(a, b, mix, None, dream=dream, style=style)
-    assert uses(b, "style") and not uses(a, "style")
+    assert styles(b) and not styles(a)
     fade.lend()
     mix.xfade = 0.5
+    b.renderer.fx.state.values["style.1"]["mix"] = 0.0      # it would sit idle there
+    fade.lend()
+    b.renderer.fx.state.values["style.1"]["mix"] = 1.0
+    wires, b.graph.spec.wires = b.graph.spec.wires, []      # nor has it a patch
+    fade.lend()
+    assert style.lent == []
+    b.graph.spec.wires = wires
     fade.lend()
     assert style.lent == ["reg b"] and dream.lent == []
     assert b.renderer.fx.style_source is style and a.renderer.fx.style_source is None

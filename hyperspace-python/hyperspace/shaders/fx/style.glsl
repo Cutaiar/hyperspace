@@ -27,21 +27,21 @@ uniform float u_steady;  // @param 0 0.9 0.5 knob "Steady" How much of the last 
 uniform int   u_freeze;  // @param choice [off|on] 0 "Freeze" On keeps the look the patch has now while the picture plays on.
 uniform int   u_quality; // @param choice [low|normal|high] 1 "Quality" The size it draws at, so its rate. It changes the marks too: choose it before a show.
 
-// set by stylehook.py each pass, never params
+// set by stylehook.py each pass, never params. While there is an answer the picture it
+// was drawn from stands in for the input, so the mix and the blend are over that one too
 uniform sampler2D u_styled;     // the worker's answer: the colour, and in alpha how much detail is there (unit 2)
-uniform sampler2D u_base;       // the picture that answer was drawn from, at its own size (unit 4)
 uniform int u_styled_on;        // 1 while there is one
 uniform float u_detail_full;    // the detail alpha 1 stands for
 
 vec4 effect(vec2 uv) {
     if (u_styled_on == 0) return src(uv);
-    vec4 b = texture(u_base, uv);
+    vec4 b = src(uv);
     vec4 s = texture(u_styled, uv);
     // the detail the worker's smaller size could not hold, half of it put back
     vec2 px = 0.5 / vec2(textureSize(u_styled, 0));
-    vec3 soft = 0.25 * (texture(u_base, uv + px).rgb + texture(u_base, uv - px).rgb
-                        + texture(u_base, uv + vec2(px.x, -px.y)).rgb
-                        + texture(u_base, uv + vec2(-px.x, px.y)).rgb);
+    vec3 soft = 0.25 * (src(uv + px).rgb + src(uv - px).rgb
+                        + src(uv + vec2(px.x, -px.y)).rgb
+                        + src(uv + vec2(-px.x, px.y)).rgb);
     vec3 drawn = s.rgb + 0.5 * (b.rgb - soft);
     float lb = luma(b.rgb), ls = luma(drawn);
     vec3 c = vec3(mix(lb, ls, u_light)) + mix(b.rgb - lb, drawn - ls, u_colour);
