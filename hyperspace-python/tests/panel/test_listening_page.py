@@ -7,11 +7,13 @@ import itertools
 import math
 
 import pytest
+from imgui_bundle import imgui
 from support.ui_shell import answered, frame
 from support.ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
 from support.wire import heard
+from ui_driver import Driver
 
-from hyperspace import ui_client, ui_graph, ui_menu, ui_routing
+from hyperspace import ui, ui_client, ui_fields, ui_graph, ui_kit, ui_menu, ui_routing
 from hyperspace.listening import Tag
 
 BRIGHT = "shape.1.bright"
@@ -39,6 +41,120 @@ def test_the_page_draws_the_tags_and_the_inputs(rig):
     n, m = ui_routing.found(rig.panel)
     ui_routing._state(rig.panel)["find"] = "audio: bass"
     assert ui_routing.found(rig.panel) == (1, m) and n == m
+
+
+@pytest.fixture()
+def turned(rig, monkeypatch):
+    """ROUTING with one tag at depth 0.5: a driver over it, and the tag's depth."""
+    rig.router.table.set_tags([Tag(BRIGHT, "audio:bass", depth=0.5)])
+    d = Driver(step=lambda: frame(rig.panel, "routing"))
+    d.record(monkeypatch.setattr)
+    d.run(d.wait(2))
+    return d, lambda: rig.router.table.tags[0].depth
+
+
+def test_a_tags_depth_turns_as_a_knob_does(turned):
+    d, depth = turned
+    d.run(d.turn("depth", 25, frames=10), d.park(), d.wait(2))
+    plain = depth() - 0.5
+    assert plain == pytest.approx(2 * 25 / ui.KNOB_THROW, abs=0.02)
+    d.run(d.turn("depth", -25, frames=10, fine=True), d.park(), d.wait(2))
+    assert depth() == pytest.approx(0.5 + plain * (1 - ui.FINE), abs=0.005)
+    d.run(d.turn("depth", -400, frames=20), d.park(), d.wait(2))
+    assert depth() == -1.0
+
+
+def test_a_tags_depth_lands_on_zero_and_a_double_click_goes_there(turned):
+    d, depth = turned
+    d.run(d.turn("depth", -52, frames=26), d.park(), d.wait(40))
+    assert depth() == 0.0
+    d.run(d.enter("depth", 0.8), d.park(), d.wait(40), d.double_click("depth"), d.park(), d.wait(2))
+    assert depth() == 0.0
+
+
+def test_a_tags_depth_can_be_typed(turned):
+    d, depth = turned
+    d.run(d.enter("depth", -0.37), d.park(), d.wait(2))
+    assert depth() == pytest.approx(-0.37)
+
+
+@pytest.mark.parametrize("fine", [False, True])
+def test_a_depth_typed_past_the_throw_turns_from_where_it_is(turned, fine):
+    d, depth = turned
+    rate = 2 / ui.KNOB_THROW * (ui.FINE if fine else 1.0)
+    d.run(d.enter("depth", 1.5), d.park(), d.wait(2))
+    d.run(d.turn("depth", 10, frames=5, fine=fine), d.park(), d.wait(40))   # (no double-click)
+    assert depth() == pytest.approx(1.5)               # no further out
+    d.run(d.turn("depth", -10, frames=5, fine=fine), d.park(), d.wait(2))
+    assert depth() == pytest.approx(1.5 - 10 * rate, abs=0.2 * 10 * rate)
+
+
+def test_a_tags_row_keeps_pin_and_its_cross_inside_the_page(turned, rig, monkeypatch):
+    d, _depth = turned
+    edges, real = [], ui_routing._listen_row
+
+    def row(*a):
+        left = imgui.get_cursor_screen_pos()
+        right = left.x + imgui.get_content_region_avail().x
+        real(*a)
+        edges.append((left.x, left.y, right, imgui.get_cursor_screen_pos().y))
+    monkeypatch.setattr(ui_routing, "_listen_row", row)
+    chips, chip = {}, ui.chip
+
+    def noted(label, *a, **k):
+        got = chip(label, *a, **k)
+        chips[label] = imgui.get_item_rect_max().x
+        return got
+    monkeypatch.setattr(ui, "chip", noted)
+    rig.router.table.set_tags([Tag(BRIGHT, "audio:bass"), Tag("shape.1.scale", "audio:mid")])
+    d.run(d.wait(2))
+    (x0, y0, x1, y1), (bx0, by0, _bx1, _by1) = edges[-2:]
+    assert x0 < chips["Pin"] < chips["×"] <= x1
+    h = 2 * (ui.KNOB_R + ui.KNOB_MARGIN) + 2 * ui_fields.head_h()
+    assert y0 + h <= y1 <= by0 and bx0 == x0           # the next row starts under the knob
+
+
+def test_an_amount_being_typed_is_drawn_over_the_source_picker(turned, monkeypatch):
+    d, _depth = turned
+    drawn, combo, entry = [], imgui.begin_combo, imgui.internal.temp_input_text
+    monkeypatch.setattr(imgui, "begin_combo", lambda *a: (drawn.append(a[0]), combo(*a))[1])
+    monkeypatch.setattr(imgui.internal, "temp_input_text",
+                        lambda *a: (drawn.append("typing"), entry(*a))[1])
+    d.run(d.move("depth"))
+    imgui.get_io().add_key_event(d.ctrl, True)
+    d.run(d.wait(1), d.press(True), d.press(False))
+    imgui.get_io().add_key_event(d.ctrl, False)
+    drawn.clear()
+    d.run(d.wait(1))
+    assert drawn.index("##to") < drawn.index("typing")
+
+
+@pytest.mark.parametrize("kit", [True, False])
+def test_a_tags_name_can_be_read_in_the_narrowest_pane(rig, monkeypatch, kit):
+    """With the kit's knob beside it, and with the stock slider under it."""
+    if not kit:
+        monkeypatch.setattr(ui_kit, "ready", lambda: False)
+    rig.router.table.set_tags([Tag(BRIGHT, "audio:bass")])
+    said, text = [], imgui.text_disabled
+    monkeypatch.setattr(imgui, "text_disabled", lambda s: (said.append(s), text(s))[1])
+    d = Driver(step=lambda: _narrow(rig.panel))
+    d.record(monkeypatch.setattr)
+    d.run(d.wait(3))
+    assert any(s.startswith("Bright") for s in said)        # cut to fit, not to an ellipsis
+    assert d.rect("depth")[2] <= 10 + ui_graph.SIDE_MIN
+
+
+def _narrow(panel):
+    """One frame of the listening section in a pane `ui_graph.SIDE_MIN` wide."""
+    imgui.new_frame()
+    ui_client.frame(panel)
+    panel._fine_frame()
+    imgui.set_next_window_pos(imgui.ImVec2(10, 10))
+    imgui.set_next_window_size(imgui.ImVec2(ui_graph.SIDE_MIN, 700))
+    imgui.begin("pane")
+    ui_routing.listening(panel)
+    imgui.end()
+    imgui.end_frame()
 
 
 def test_listen_to_offers_every_choice_and_a_pick_tags_the_param(rig):
