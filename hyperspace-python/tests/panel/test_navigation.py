@@ -10,6 +10,7 @@ from types import SimpleNamespace
 
 import glfw
 from support.midi import leds, note, push, rig  # noqa: F401 — the MIDI adapter's rig
+from support.presses import press_keys
 
 from hyperspace import apc40, navtable, routing, ui, ui_nav
 from hyperspace.params import Registry
@@ -186,9 +187,9 @@ def test_a_key_chord_is_settled_over_both_tables():
     reg = Registry()
     reg.trigger("tempo.tap", "Tap", lambda: hit.append("tap"))
     router = Router(reg, Bindings([Binding("key:B", "tempo.tap", "fire")]))
-    router.keys(Keys("B", "SHIFT"), beside=[("B", frozenset({"SHIFT"}))])
+    press_keys(router, Keys("B", "SHIFT"), beside=[("B", frozenset({"SHIFT"}))])
     assert hit == []
-    router.keys(Keys("B"), beside=[("B", frozenset({"SHIFT"}))])
+    press_keys(router, Keys("B"), beside=[("B", frozenset({"SHIFT"}))])
     assert hit == ["tap"]
 
 
@@ -200,7 +201,7 @@ def test_the_brackets_shut_and_open_the_rail_and_the_side_pane_and_no_engine_row
     for key, rail, side in (("RIGHT_BRACKET", True, False), ("LEFT_BRACKET", False, False),
                             ("RIGHT_BRACKET", False, True), ("LEFT_BRACKET", True, True)):
         keys = Keys(key)
-        router.keys(keys, beside=ui_nav.key_chords(p))
+        press_keys(router, keys, beside=ui_nav.key_chords(p))
         ui_nav.keys(p, keys, [(b.key_name.upper(), b.modifiers) for b in router.table.of("key")])
         assert (ui_nav.value(p, "ui.rail"), ui_nav.value(p, "ui.side")) == (rail, side)
 

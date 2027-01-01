@@ -121,40 +121,18 @@ INTERNAL: dict[str, str] = {
     "osc.py:OscDevice.feed": "a source's lanes", "routing.py:Router.pad": "a source's lanes",
     "routing.py:Router.pad_lost": "a source's lanes",
     "surface/learns.py:_lane": "a client's command",
+    "bridge.py:Bridge.publish": "a source's lanes", "bridge.py:Bridge.receive": "a source's lanes",
+    "ingest.py:Lanes.publish": "a client's lanes", "surface/wire/server.py:Server._put": "a client's lanes",
+    "surface/wire/server.py:Server._handle": "a client's message",
+    "devices.py:PadDevice.act": "a source's lanes, and its rows by its hand",
+    "app.py:frame": "the lanes' feed, and the windows' keys by their hand",
+    "totem.py:register": "a param that writes others", "totem.py:reset": "a param that writes others",
+    "poi.py:register": "a param that writes others",
     "world.py:turn_params": "how a turn is put on three params: its callers count",
 }
 
 # the roads round the channel: function → how many sites, whose input it is
-ROADS: dict[str, tuple[int, str]] = {
-    "app.py:Mouse.poll": (4, "the output windows"),
-    "app.py:_ride_depth": (1, "the output windows"),
-    "app.py:_zoom_about": (3, "the output windows"),
-    "app.py:frame": (3, "the output windows"),
-    "bridge.py:Bridge.publish": (2, "a MIDI bridge"),
-    "bridge.py:Bridge.receive": (2, "a MIDI bridge"),
-    "devices.py:PadDevice._totem": (2, "the totem and the poi"),
-    "devices.py:PadDevice.act": (3, "the totem, beside a pad's lanes"),
-    "ingest.py:Lanes.learn": (1, "the DAW plugin"),
-    "ingest.py:Lanes.publish": (4, "the DAW plugin"),
-    "poi.py:_buttons": (1, "the poi"),
-    "poi.py:_release": (2, "the poi"),
-    "poi.py:_write": (3, "the poi"),
-    "poi.py:register": (2, "the poi"),
-    "poi.py:step": (4, "the poi"),
-    "routing.py:Router.keys": (1, "keys"),
-    "routing.py:act": (5, "keys"),
-    "routing.py:land": (4, "keys"),
-    "surface/wire/server.py:Server._handle": (1, "a panel's keys, a plugin's lanes"),
-    "surface/wire/server.py:Server._put": (1, "a panel's keys, a plugin's lanes"),
-    "totem.py:_buttons": (2, "the totem"),
-    "totem.py:_give_back_pan": (1, "the totem"),
-    "totem.py:_pan": (1, "the totem"),
-    "totem.py:_set": (1, "the totem"),
-    "totem.py:keep_turn": (1, "the totem"),
-    "totem.py:register": (3, "the totem"),
-    "totem.py:reset": (3, "the totem"),
-    "totem.py:step": (6, "the totem"),
-}
+ROADS: dict[str, tuple[int, str]] = {}
 
 # libraries that read no live input
 QUIET = {"numpy", "moderngl", "OpenGL", "PIL", "pillow_heif", "fontTools", "soundfile", "orjson",
@@ -172,6 +150,8 @@ LOADS: dict[str, tuple[set[str], str]] = {
     "media/proxy.py": ({"av"}, "a file"), "media/thumbs.py": ({"av"}, "a file"),
     "media/video.py": ({"av"}, "a file"), "media/mixer.py": ({"sounddevice"}, "sound out"),
     "audio.py": ({"sounddevice"}, "a file's sound out"),
+    "app.py": ({"glfw"}, "the engine's own windows"), "glfwreads.py": ({"ctypes.CDLL"}, "the engine's own windows"),
+    "bridge.py": ({"mido"}, "MIDI sent out"), "midiports.py": ({"ctypes.CDLL", "mido"}, "MIDI sent out"),
     "hands/core.py": ({"mido"}, "messages for a DAW, sent out"), "hands/signal.py": ({"mido"}, "messages for a DAW, made"),
     "media/record.py": ({"av"}, "a recording written"),
     "media/publish.py": ({"cyndilib", "objc", "socket", "syphon"}, "pictures sent out"),
@@ -180,14 +160,8 @@ LOADS: dict[str, tuple[set[str], str]] = {
 }
 # the engine's own readers of live input: file → libraries, whose input it is
 LIBRARIES: dict[str, tuple[set[str], str]] = {
-    "app.py": ({"glfw"}, "the output windows"),
-    "bridge.py": ({"mido"}, "a MIDI bridge"),
-    "glfwreads.py": ({"ctypes.CDLL"}, "the output windows"),
-    "media/camera.py": ({"AVFoundation", "av", "objc"}, "cameras"),
-    "media/live.py": ({"import_module"}, "cameras, NDI and Syphon"),
-    "media/ndi.py": ({"cyndilib"}, "NDI"),
+    "media/live.py": ({"import_module"}, "Syphon"),
     "media/syphon.py": ({"CoreFoundation", "objc", "syphon"}, "Syphon"),
-    "midiports.py": ({"ctypes.CDLL", "mido"}, "MIDI ports"),
 }
 
 # the device classes in the engine, by kind

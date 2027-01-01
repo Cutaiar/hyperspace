@@ -11,10 +11,11 @@ import pytest
 from support.analyzer import engine
 from support.app_boundary import _host, fake  # noqa: F401
 from support.meta_controller import _pointed
+from support.presses import hand_on, press_keys
 from support.undo import boot
 
-from hyperspace import app, tapers, undo
-from hyperspace.app import D4_RATE0, _ride_depth, _zoom_about
+from hyperspace import app, gamepad, tapers, undo
+from hyperspace.app import D4_RATE0, _zoom_about
 from hyperspace.control import Control
 from hyperspace.deck import MOUSE
 from hyperspace.params import Registry, build_registry
@@ -22,6 +23,10 @@ from hyperspace.render import ViewState
 from hyperspace.routing import Binding
 
 OCT = tapers.OCT                                   # T_DEPTH: detents per octave of (depth − 1)
+
+
+def _ride_depth(p, octaves):
+    p.nudge(gamepad.depth_ride(p, octaves))
 
 
 @pytest.fixture()
@@ -177,7 +182,7 @@ def test_a_panels_chord_in_a_render_window_is_never_the_bare_keys_row_with_no_pa
     for sup, fires in ((True, False), (False, True)):
         h = _host([], pressed={g.KEY_K}, super_=sup)
         h.stage.nav_chords = [("K", frozenset({"SUPER"}))]
-        h.router.keys = rig.one.router.keys
+        h.router.keys = lambda keys, beside, hand: press_keys(rig.one.router, keys, beside)
         app.frame(h, now=1.0, dt=1 / 60)
         assert (rig.one.reg["shape.1.points"].value != was) is fires, sup
 
@@ -192,7 +197,7 @@ def test_the_rows_a_panel_says_stand_in_place_of_the_ones_read_at_launch(rig):
     h.keys.shift = lambda: True
     h.stage.nav_chords = [("P", frozenset({"SHIFT"}))]
     h.keys.panel_chords = [("P", frozenset({"SUPER"}))]
-    h.router.keys = rig.one.router.keys
+    h.router.keys = lambda keys, beside, hand: press_keys(rig.one.router, keys, beside)
     app.frame(h, now=1.0, dt=1 / 60)
     assert rig.one.reg["shape.1.points"].value != was
 
@@ -277,7 +282,7 @@ def test_a_wheel_zoom_keeps_the_point_under_the_cursor_even_with_the_zoom_pinned
         # no performer: the picture zooms by the wheel's factor about the
         # projection centre, and the pan moves so the cursor's point stays put
         _zoom_about(zoom, px, py, obj, 1.0, 100.0, 500.0, 800.0,
-                    600.0)
+                    600.0, hand=hand_on(reg))
         assert obj.zoom == pytest.approx(f)
         # the pan in world units, 0.3 × 600 = 180 px a unit here
         assert obj.pan[0] == pytest.approx((400 - 100) / 180 * (f - 1))
@@ -290,7 +295,7 @@ def test_a_wheel_zoom_keeps_the_point_under_the_cursor_even_with_the_zoom_pinned
     zoom.modulate(0.5)
     reg.apply()
     assert obj.zoom == pytest.approx(40.0) and zoom.base == pytest.approx(30.0)
-    _zoom_about(zoom, px, py, obj, 1.0, 100.0, 500.0, 800.0, 600.0)
+    _zoom_about(zoom, px, py, obj, 1.0, 100.0, 500.0, 800.0, 600.0, hand=hand_on(reg))
     assert zoom.base == pytest.approx(30.0 * f)
     assert obj.pan == pytest.approx([0.0, 0.0], abs=1e-9)
     assert (px.base, py.base) == pytest.approx((0.0, 0.0), abs=1e-9)
@@ -302,7 +307,7 @@ def test_a_wheel_zoom_keeps_the_point_under_the_cursor_even_with_the_zoom_pinned
     reg.apply()
     eff = obj.zoom
     assert 36.0 < eff < 40.0 and eff * 2.0 ** 0.15 > 40.0
-    _zoom_about(zoom, px, py, obj, 1.0, 100.0, 500.0, 800.0, 600.0)
+    _zoom_about(zoom, px, py, obj, 1.0, 100.0, 500.0, 800.0, 600.0, hand=hand_on(reg))
     factor = min(eff * 2.0 ** 0.15, 40.0) / eff
     assert 1.0 < factor < 2.0 ** 0.15
     assert obj.pan[0] == pytest.approx((400 - 100) / 180 * (factor - 1))
@@ -333,7 +338,7 @@ def test_the_wheel_zooms_about_the_picture_point_under_the_cursor_on_a_surface(f
     left = Surface(slices=(Slice(dst=((0.0, 0.0), (0.5, 0.0), (0.5, 1.0), (0.0, 1.0))),))
     mouse.surface = lambda: left
     about = []
-    monkeypatch.setattr(app, "_zoom_about", lambda *a: about.append(a[5:7]))
+    monkeypatch.setattr(app, "_zoom_about", lambda *a, hand: about.append(a[5:7]))
     w, _ = app.glfw.get_window_size("render")
     fake.cursor, fake.buttons = (w / 4, 100.0), set()
     mouse._wheel = 1.0

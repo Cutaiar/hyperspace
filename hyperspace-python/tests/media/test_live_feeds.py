@@ -19,14 +19,17 @@ import numpy as np
 import pytest
 from support.media_channels import EIGHT
 from support.media_live import _gl_context
+from support.programs import source_program
 
-from hyperspace import app, deviceentry, devices
-from hyperspace.media import live, ndi
-from hyperspace.media.camera import PERMISSION, CameraKind
+from hyperspace import app, camerasource, deviceentry, devices, feedsource, ndisource
+from hyperspace.camerasource import PERMISSION
+from hyperspace.media import live
+from hyperspace.media.camera import CameraKind
 from hyperspace.media.channels import MediaState
 from hyperspace.media.ndi import NdiKind
 from hyperspace.media.source import LOST, READY
 from hyperspace.media.syphon import SyphonKind
+from tools.local_source import LocalHub
 
 
 class Clock:
@@ -72,6 +75,12 @@ def quiet_reads(reader: FakeReader) -> None:
 
 # ---- the source ----
 
+
+
+def hub_of(kind: str, looker) -> LocalHub:
+    """The engine's hub with that kind's program in it, in this process, each feed stepped with it."""
+    return LocalHub(f"feeds:{kind}", lambda wire, more: feedsource.Feeds(
+        kind, looker, lambda name: wire if name == f"feeds:{kind}" else more(name), threads=False))
 
 
 class FakeKind(live.LiveKind):
@@ -307,13 +316,14 @@ def test_a_channel_follows_its_device_remade_by_a_config_edit(monkeypatch):
 def test_a_missing_library_is_an_error_status_and_lists_nothing(monkeypatch):
     with contextlib.suppress(ImportError):      # whole before it is hidden, whoever is importing it
         import syphon  # noqa: F401
-    for name, cls in (("cyndilib", NdiKind), ("syphon", SyphonKind),
-                      ("AVFoundation", CameraKind)):
+    for name, cls, looker in (("cyndilib", NdiKind, ndisource.Senders), ("syphon", SyphonKind, None),
+                              ("AVFoundation", CameraKind, camerasource.Cameras)):
         monkeypatch.setitem(sys.modules, name, None)       # import raises ImportError
-        k = cls(cls.kind, {})
+        k = cls(cls.kind, {}, devices.Context(sources=hub_of(cls.kind, looker()) if looker else None))
         k.open()
         try:
             k._scan()
+            k._scan()                          # (asked, then answered)
             assert k.status == f"error: {name} not installed", name
             assert k.media_sources() == {}
         finally:
@@ -346,11 +356,10 @@ def test_the_live_kinds_are_registry_kinds_that_feed_nothing():
 
 
 def test_ndi_senders_become_stream_ids_and_two_hosts_keep_full_names():
-    assert ndi.ids_for(["STUDIO (RIG)", "LAPTOP (Arena)"]) == {
-        "ndi:RIG": "STUDIO (RIG)", "ndi:Arena": "LAPTOP (Arena)"}
+    assert ndisource.ids_for(["STUDIO (RIG)", "LAPTOP (Arena)"]) == {
+        "RIG": "STUDIO (RIG)", "Arena": "LAPTOP (Arena)"}
     # one stream name on two hosts: each by its full name
-    assert ndi.ids_for(["A (Out)", "B (Out)"]) == {"ndi:A (Out)": "A (Out)",
-                                                   "ndi:B (Out)": "B (Out)"}
+    assert ndisource.ids_for(["A (Out)", "B (Out)"]) == {"A (Out)": "A (Out)", "B (Out)": "B (Out)"}
 
 
 def test_ndi_extra_ips_are_written_to_the_apps_config_before_cyndilib(monkeypatch, tmp_path):
@@ -375,13 +384,14 @@ def test_ndi_extra_ips_are_written_to_the_apps_config_before_cyndilib(monkeypatc
     monkeypatch.setitem(sys.modules, "cyndilib", SimpleNamespace(Finder=Finder))
     monkeypatch.delenv("NDI_CONFIG_DIR", raising=False)
     k = NdiKind("ndi", {"extra_ips": ["192.168.1.50", "10.0.0.7"]},
-                devices.Context(home=tmp_path))
+                devices.Context(home=tmp_path, sources=hub_of("ndi", ndisource.Senders())))
     k.open()
     try:
         k._scan()
+        k._scan()
         folder = tmp_path / "ndi"
         assert seen["dir"] == str(folder)
-        doc = json.loads((folder / ndi.CONFIG_NAME).read_text())
+        doc = json.loads((folder / ndisource.CONFIG_NAME).read_text())
         assert doc == {"ndi": {"networks": {"ips": "192.168.1.50,10.0.0.7"}}}
         assert k.status == "connected — 1 feed; extra_ips via NDI config (unverified)"
         assert list(k.media_sources()) == ["ndi:Resolume"]
@@ -390,15 +400,17 @@ def test_ndi_extra_ips_are_written_to_the_apps_config_before_cyndilib(monkeypatc
     assert seen["closed"]
     # no extra_ips: no file, the user's own NDI config left alone
     monkeypatch.delenv("NDI_CONFIG_DIR", raising=False)
-    k = NdiKind("ndi", {}, devices.Context(home=tmp_path / "other"))
+    k = NdiKind("ndi", {}, devices.Context(home=tmp_path / "other", sources=hub_of("ndi", ndisource.Senders())))
     k.open()
+    k._scan()
     k._scan()
     k.close()
     assert "NDI_CONFIG_DIR" not in os.environ and not (tmp_path / "other").exists()
 
 
 @pytest.mark.live
-def test_a_real_ndi_sender_is_received_as_rgba():
+def test_a_real_ndi_sender_is_received_as_rgba(tmp_path):
+    running = source_program(tmp_path, "hyperspace.ndisource")
     cl = pytest.importorskip("cyndilib")
     w, h = 160, 90
     snd = cl.Sender("RIG")
@@ -418,11 +430,11 @@ def test_a_real_ndi_sender_is_received_as_rgba():
     snd.open()
     th = threading.Thread(target=send, daemon=True)
     th.start()
-    k = NdiKind("ndi", {})
+    k = NdiKind("ndi", {}, devices.Context(sources=running.hub))
     k.open()
     try:
         t0 = time.monotonic()
-        while "ndi:RIG" not in k.media_sources() and time.monotonic() - t0 < 5.0:
+        while "ndi:RIG" not in k.media_sources() and time.monotonic() - t0 < 15.0:
             k.poll(0.016, time.monotonic())
             time.sleep(0.016)
         src = k.media_sources().get("ndi:RIG")
@@ -441,6 +453,7 @@ def test_a_real_ndi_sender_is_received_as_rgba():
         k.close()
         assert time.monotonic() - t < 2.0
         snd.close()
+        running.close()
 
 
 @pytest.mark.live
@@ -531,22 +544,22 @@ def test_cameras_are_listed_by_name(monkeypatch):
         finally:
             pooled.pop()
 
-    def devices(t):
+    def found(t):
         listed_in_pool.append(bool(pooled))
         return names
 
     dev = SimpleNamespace(authorizationStatusForMediaType_=lambda t: 3,
-                          devicesWithMediaType_=devices)
+                          devicesWithMediaType_=found)
     monkeypatch.setitem(sys.modules, "objc", SimpleNamespace(autorelease_pool=pool))
     monkeypatch.setitem(sys.modules, "AVFoundation",
                         SimpleNamespace(AVCaptureDevice=dev, AVMediaTypeVideo="vide"))
-    k = CameraKind("camera", {})
+    k = CameraKind("camera", {}, devices.Context(sources=hub_of("camera", camerasource.Cameras())))
     k.open()
     try:
         k._scan()
+        k._scan()
         assert sorted(k.media_sources()) == ["camera:Cam Link", "camera:FaceTime HD"]
-        assert k.media_sources()["camera:Cam Link"].reader.name == "Cam Link"
-        assert listed_in_pool == [True]
+        assert all(listed_in_pool) and listed_in_pool
     finally:
         k.close()
 
@@ -555,8 +568,7 @@ def _fake_av(monkeypatch, takes):
     """AVFoundation allowing the camera, and an `av` whose avfoundation
     input opens only with the options in `takes` (EINVAL otherwise, as
     FFmpeg says for a mode the device does not list); the tries in order."""
-    from hyperspace.media import camera
-
+    camera = camerasource
     dev = SimpleNamespace(authorizationStatusForMediaType_=lambda t: 3)
     monkeypatch.setitem(sys.modules, "AVFoundation",
                         SimpleNamespace(AVCaptureDevice=dev, AVMediaTypeVideo="vide"))
@@ -584,7 +596,7 @@ def test_a_camera_opens_in_the_first_mode_it_takes_and_tries_it_first_next_time(
     # a camera refusing every mode raises, listing the tries, the default last
     camera, tried = _fake_av(monkeypatch, [])
     r = camera.CameraReader("Odd Cam")
-    with pytest.raises(live.Fault) as e:
+    with pytest.raises(feedsource.Fault) as e:
         r.open()
     assert str(e.value).startswith("no supported mode (tried 1280x720@30")
     assert "default" in str(e.value) and tried[-1] == {}
@@ -596,11 +608,121 @@ def test_a_refused_camera_says_where_to_allow_it(monkeypatch):
                           devicesWithMediaType_=lambda t: [])
     monkeypatch.setitem(sys.modules, "AVFoundation",
                         SimpleNamespace(AVCaptureDevice=dev, AVMediaTypeVideo="vide"))
-    k = CameraKind("camera", {})
+    k = CameraKind("camera", {}, devices.Context(sources=hub_of("camera", camerasource.Cameras())))
     k.open()
     try:
+        k._scan()
         k._scan()
         assert k.status == f"error: {PERMISSION}"
         assert PERMISSION.startswith("camera permission (System Settings ▸ Privacy")
     finally:
         k.close()
+
+
+# ---- by way of a program ----
+
+class Scripted:
+    """A looker whose feeds are what the test says: a name → the pixels it gives next."""
+
+    def __init__(self):
+        self.now: dict[str, list] = {}
+        self.log: list[str] = []
+
+    def find(self, settings):
+        self.log.append("find")
+        return {n: (lambda q=q: Gives(q, self.log)) for n, q in self.now.items()}
+
+    def close(self):
+        self.log.append("close")
+
+
+class Gives:
+    def __init__(self, queue, log):
+        self.queue, self.log = queue, log
+
+    def open(self):
+        self.log.append("open")
+
+    def read(self):
+        got = self.queue.pop(0) if self.queue else None
+        if isinstance(got, Exception):
+            raise got
+        return got
+
+    def close(self):
+        self.log.append("let go")
+
+
+def test_nothing_is_looked_for_or_opened_before_it_is_asked_for_and_all_is_let_go():
+    looker = Scripted()
+    looker.now["A"] = [np.full((4, 6, 3), 9, np.uint8)]
+    hub = hub_of("camera", looker)
+    hub.first.take()
+    assert looker.log == []
+    k = CameraKind("camera", {}, devices.Context(sources=hub))
+    k.open()
+    k._scan()
+    k._scan()
+    assert list(k.media_sources()) == ["camera:A"] and "open" not in looker.log
+    r = k.media_sources()["camera:A"].reader
+    r.open()
+    got = [r.read() for _ in range(8)]
+    px = next(p for p in got if p is not None)
+    assert px.shape == (4, 6, 4) and tuple(px[0, 0]) == (9, 9, 9, 255) and px.flags.writeable
+    r.close()
+    hub.first.take()
+    assert looker.log[-1] in ("let go", "find") and "let go" in looker.log
+    k.close()
+    assert looker.log[-1] == "close"
+    hub.first.take()
+    assert k.media_sources() == {}
+
+
+def test_a_feed_that_changes_its_size_goes_on_and_one_that_fails_is_said(monkeypatch):
+    monkeypatch.setattr(feedsource, "RETRY_S", 0.0)
+    looker = Scripted()
+    queue = looker.now["A"] = []
+    hub = hub_of("camera", looker)
+    k = CameraKind("camera", {}, devices.Context(sources=hub))
+    k.open()
+    k._scan()
+    k._scan()
+    r = k.media_sources()["camera:A"].reader
+    r.open()
+    for w in range(2, 2 + 2 * feedsource.SIZES):
+        for _ in range(6):
+            queue.append(np.full((2, w, 4), w, np.uint8))
+        got = None
+        for _ in range(6):
+            p = r.read()
+            got = p if p is not None else got
+        assert got is not None and got.shape == (2, w, 4) and got[0, 0, 0] == w
+    queue.append(OSError("wire pulled"))
+    with pytest.raises(live.Fault, match="wire pulled"):
+        for _ in range(4):
+            r.read()
+    k.close()
+
+
+def test_a_cameras_pictures_come_from_the_real_program_and_its_death_is_a_feed_lost(tmp_path):
+    running = source_program(tmp_path, "hardware.cameras")
+    k = CameraKind("camera", {}, devices.Context(sources=running.hub))
+    k.open()
+
+    def looked(cond) -> bool:
+        return until(lambda: k.poll(0.0, time.monotonic()) or cond(), 20.0)
+    try:
+        assert looked(lambda: list(k.media_sources()) == ["camera:Big", "camera:Small"]), k.status
+        big, small = k.media_sources().values()
+        for src in (big, small):
+            src.open()
+        assert until(lambda: big.latest() is not None and small.latest() is not None, 10), (big.status, small.status)
+        assert big.latest().size == (1280, 720) and small.latest().size == (8, 6), "no larger than a feed is kept"
+        n = big.latest().frame
+        assert until(lambda: big.latest() is not None and big.latest().frame > n + 3)
+        running.program.kill()
+        assert looked(lambda: k.media_sources() == {})
+        assert until(lambda: big.latest() is None and big.status == LOST, 3)
+    finally:
+        k.close()
+        running.close()

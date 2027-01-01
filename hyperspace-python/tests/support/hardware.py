@@ -136,3 +136,26 @@ def link() -> None:
     linksource.LinkSource.__init__.__defaults__ = (
         lambda: NS(poll=lambda: (120.0, time.perf_counter() * 2), words=lambda: "Linked", close=lambda: None), time.monotonic)
     sys.exit(linksource.main(sys.argv[1:]))
+
+
+def cameras() -> None:
+    """`camerasource` with two cameras: one of 1920 by 1080, one of 8 by 6."""
+    from hyperspace import camerasource
+
+    class Reader:
+        def __init__(self, w: int, h: int):
+            self.px, self.n = np.zeros((h, w, 3), np.uint8), 0
+
+        def open(self) -> None:
+            pass
+
+        def read(self):
+            time.sleep(0.03)
+            self.n += 1
+            self.px[:] = self.n % 250
+            return self.px
+
+        def close(self) -> None:
+            pass
+    camerasource.Cameras.find = lambda self, settings: {"Big": lambda: Reader(1920, 1080), "Small": lambda: Reader(8, 6)}
+    sys.exit(camerasource.main(sys.argv[1:]))

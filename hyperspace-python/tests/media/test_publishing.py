@@ -13,8 +13,9 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from support.programs import source_program
 
-from hyperspace import app, config, machinestore
+from hyperspace import app, config, devices, machinestore
 from hyperspace.media import publish
 from hyperspace.outputs import Offscreen, OutputDraw, Presenter, Slot, Switches
 
@@ -507,7 +508,7 @@ def test_a_missing_publish_library_is_an_error_status(ctx, monkeypatch):
 
 
 @pytest.mark.live
-def test_a_real_ndi_out_is_received_right_way_up(ctx):
+def test_a_real_ndi_out_is_received_right_way_up(ctx, tmp_path):
     """Our NDI out, read back by the NDI receiver: the mean colour matches
     and the picture is the right way up."""
     pytest.importorskip("cyndilib")
@@ -522,13 +523,14 @@ def test_a_real_ndi_out_is_received_right_way_up(ctx):
     ctx.clear(0.1, 0.1, 0.9, 1.0, viewport=(0, 0, w, h // 2))            # the bottom: blue
     want = np.frombuffer(tex.read(), np.uint8).reshape(h, w, 4)[::-1]   # top first
     out = publish.NdiOut("RIG-T9", ctx)
-    k = NdiKind("ndi", {})
+    running = source_program(tmp_path, "hyperspace.ndisource")
+    k = NdiKind("ndi", {}, devices.Context(sources=running.hub))
     k.open()
     src = None
     try:
         t0 = time.monotonic()
         n = 0
-        while src is None and time.monotonic() - t0 < 6.0:
+        while src is None and time.monotonic() - t0 < 15.0:
             out.publish(tex, n / 30)
             n += 1
             k.poll(0.016, time.monotonic())
@@ -556,6 +558,7 @@ def test_a_real_ndi_out_is_received_right_way_up(ctx):
         src.close()
     finally:
         k.close()
+        running.close()
         t = time.monotonic()
         out.close()
         assert time.monotonic() - t < 2.0

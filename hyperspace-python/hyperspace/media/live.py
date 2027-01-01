@@ -7,8 +7,9 @@ its kind and publishes them as sources, `media_sources()`: source id →
 `LiveSource`, which the registry gathers (`DeviceRegistry.media_feeds`)
 and the app's media resolver answers `live(sid)` from. It feeds the
 Router nothing (`feeds` stays ``()``: that is the Router's tuple of fed
-schemes, not this) and makes no rows. Finding feeds can block — an NDI
-finder, AVFoundation listing cameras, a library's first import — so `poll` never does it: every `SCAN_S` it hands the
+schemes, not this) and makes no rows. The cameras and NDI are programs' (`media.feeds`); Syphon is
+read here, as its picture is a texture already. Finding servers can block — a library's first
+import — so `poll` never does it: every `SCAN_S` it hands the
 scan to the media pool, and the frame thread only reads the dict the last
 scan published (one reference swap, as `source.Latest`).
 
@@ -31,7 +32,7 @@ Each adapter library is imported inside the scan or the reader's `open`
 that is not installed is the kind's ``error: <lib> not installed``.
 
 **A first import holds the whole process.** Loading a library's native code
-(FFmpeg's for ``av``, pyobjc's frameworks for ``AVFoundation``) and
+(FFmpeg's for ``av``, a framework's through pyobjc) and
 compiling its modules happen with the GIL held, and on a Mac's first launch
 after an install (each new file checked by the system, no bytecode cached)
 that takes tens of seconds, during which no other thread of the process runs,
@@ -67,7 +68,7 @@ RETRY_S = 2.0      # a reader that failed is opened again after this long
 IDLE_S = 1 / 120   # a reader with nothing new is asked again after this long
 JOIN_S = 1.0       # app exit: how long a kind waits for its sources' threads, together
 WARM_S = 90.0      # the longest a child process importing a library is waited for (`warm`)
-WARMED = ("av", "AVFoundation", "cyndilib")   # what the launch warms (`prewarm`): the cameras' and NDI's
+WARMED = ("av", "cyndilib")   # what the launch warms (`prewarm`): what reads and records video, and sends NDI
 
 
 class Fault(Exception):
@@ -446,10 +447,7 @@ class LiveKind(devices.Base):
         waits."""
         if not self._on:
             return
-        if (self._job is None or self._job.done()) and (
-                self._scanned is None or now - self._scanned >= SCAN_S):
-            self._scanned = now
-            self._job = pool.submit(self._scan)
+        self._look(now)
         t = self.clock()
         with self._lock:
             kept = list(self._sources.items())
@@ -465,6 +463,13 @@ class LiveKind(devices.Base):
                 with self._lock:
                     if self._sources.get(sid) is src:
                         del self._sources[sid]
+
+    def _look(self, now: float) -> None:
+        """Have the next scan made when it is due."""
+        if (self._job is None or self._job.done()) and (
+                self._scanned is None or now - self._scanned >= SCAN_S):
+            self._scanned = now
+            self._job = pool.submit(self._scan)
 
     def close(self) -> None:
         """Every source shut, their threads joined within `JOIN_S`

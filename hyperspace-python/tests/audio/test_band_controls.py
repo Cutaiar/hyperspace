@@ -1,4 +1,5 @@
-# ruff: noqa: F811 — `shell_rig` is taken from support.ui_shell as the fixture argument
+# ruff: noqa: F811 — `shell_rig` is taken from support.presses import hand_on
+from support.ui_shell as the fixture argument
 """The analyzer's band params on the panel: band presets opened and reloaded,
 band resets, and band edits through the registry."""
 
@@ -20,7 +21,7 @@ from hyperspace.control import Control
 from hyperspace.deck import Deck
 from hyperspace.library import Library, slug
 from hyperspace.params import build_registry
-from hyperspace.routing import Binding, Bindings, act
+from hyperspace.routing import Binding, Bindings
 from hyperspace.view import ViewState
 
 
@@ -237,5 +238,5 @@ def test_a_key_or_pad_button_moves_a_band_meta_param(shell_rig, row):
     p = shell_rig.reg[row.target]
     was = p.value
     assert Bindings().add(row) is row
-    act(shell_rig.reg, row)
+    hand_on(shell_rig.reg).move(p, row.op, row.value)
     assert p.value != was, row.target

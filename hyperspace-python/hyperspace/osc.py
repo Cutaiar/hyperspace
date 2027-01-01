@@ -26,7 +26,7 @@ made-up value — so nothing on screen moves until the phone does.
 **Hits** are triggers (decision 13: values and triggers stay two kinds):
 each ``/hit`` that arrives is delivered as rows through the table, like a
 pad button's press — a row on ``phone:hit`` with op `fire`, `toggle`,
-`step` or `set` acts when the velocity is above 0 (`routing.act`), `abs`
+`step` or `set` acts when the velocity is above 0 (`routing.move`), `abs`
 lands the velocity itself on the param (a trigger fires), `momentary`
 holds a toggle while the velocity is above 0 and lets go at 0. The
 velocity is the message's first number clamped to 0–1 (`range` is the

@@ -501,7 +501,9 @@ def step(state: PoiState | None, pad, reg, dt: float, role: str = "", *, hand: A
     if state.on_reg is not None and state.on_reg is not reg:
         # another deck than it last wrote, by whichever road (a move, a pad back
         # after its sensors dropped, another pad): that deck's shape back home
-        hand.to(state.on_deck).nudge(*_released(state, state.on_reg))
+        here, hand = hand, hand.to(state.on_deck)
+        hand.nudge(*_released(state, state.on_reg))
+        hand = here
         state.on_reg, state.on_deck, state.driving = None, None, None
     if state.driving is None:
         state.driving, state.on_reg, state.on_deck = role, reg, hand.deck

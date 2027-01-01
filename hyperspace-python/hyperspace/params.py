@@ -366,7 +366,7 @@ class Param:
         # no route lands on a meta param, so the flag says so,
         # whatever the declaration said or left out. By the part and by the id, which is
         # what the doors judge (`is_meta_id`), so the two can't disagree. Its desk rows,
-        # keys and pad buttons set it (`routing.act`, `Router.dispatch`) and never ask this
+        # keys and pad buttons set it (`routing.move`, `Router.dispatch`) and never ask this
         if self._part in META_PARTS or is_meta_id(self.id):
             self.modulatable = False
 

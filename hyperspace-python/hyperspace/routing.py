@@ -964,25 +964,9 @@ def keys_fire(table_rows: Iterable[Binding], name: str, held: Iterable[str],
     return any(b.enabled for b in chord_rows(on_key, held, beside))
 
 
-def act(reg: Registry, b: Binding) -> None:
-    """A key's row fires. A `hold` row does nothing here."""
-    p = reg.get(b.target)
-    if p is None or not b.enabled:
-        return
-    op = b.op
-    if op == "step":
-        p.step(int(b.value))
-    elif op == "toggle":
-        p.cycle(1) if p.kind is Kind.ENUM else p.toggle()
-    elif op == "fire":
-        p.fire()
-    elif op == "set":
-        land(p, b.value)
-
-
 def move(p: Param, op: str, value: float = 1) -> tuple[str, dict[str, Any]] | None:
     """What a button's `op` does to `p`, as the control API's command: its verb and
-    arguments, by where `p` is now. The writes are those `act` makes. None: it does nothing."""
+    arguments, by where `p` is now. A `hold` row does nothing here, as who times the press fires it. None: it does nothing."""
     if p.kind is Kind.TEXT:
         return None
     if op == "step" and p.kind is Kind.CONTINUOUS:
@@ -1004,18 +988,6 @@ def move(p: Param, op: str, value: float = 1) -> tuple[str, dict[str, Any]] | No
         at = p.moved_to(int(value) if op == "step" else 1, wrap=op == "toggle")
         return None if at is None else ("set", {"at": at})
     return None
-
-
-def land(p: Param, value: float) -> None:
-    """`set` by kind: a fader's norm, a toggle's state, an enum's choice."""
-    if p.kind is Kind.CONTINUOUS:
-        p.set_norm(float(value))
-    elif p.kind is Kind.TOGGLE:
-        p.set(bool(value))
-    elif p.kind is Kind.ENUM:
-        p.set(int(value))
-    else:
-        p.fire()
 
 
 # --------------------------------------------------------------- the table
@@ -3539,8 +3511,8 @@ class Router:
 
     # ---- discrete adapters ----
 
-    def keys(self, keys, beside: Iterable[tuple[str, frozenset[str]]] = ()) -> None:
-        """One frame of keyboard rows; `keys` is anything with
+    def keys(self, keys, beside: Iterable[tuple[str, frozenset[str]]] = (), *, hand: Any) -> None:
+        """One frame of keyboard rows, by `hand` (`surface.controller.On`, this deck); `keys` is anything with
         pressed(glfw_key) — an edge, asked once per key — and shift() /
         super() / control() for the modifier state (app.Keys; a keys
         object without one of them reads as "not held").
@@ -3571,7 +3543,9 @@ class Router:
                 held = frozenset(m for m in MODIFIERS
                                  if getattr(keys, m.lower(), bool)())
             for b in chord_rows(rows, held, others.get(rows[0].key_name.upper(), ())):
-                act(self.reg, b)
+                p = self.reg.get(b.target) if b.enabled else None
+                if p is not None:
+                    hand.move(p, b.op, b.value)
 
     def pad(self, pad, now: float | None = None, *, buttons: bool = True,
             role: str = "", skip=frozenset(), quiet=frozenset(), hand: Any) -> None:

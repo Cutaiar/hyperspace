@@ -17,6 +17,11 @@ def deliver(router: Router, pad: Any, *a: Any, **how: Any) -> None:
     router.pad(pad, *a, hand=hand, **how)
 
 
+def press_keys(router: Router, keys: Any, beside: Any = ()) -> None:
+    """`Router.keys`, likewise."""
+    router.keys(keys, beside, hand=Hand("window", bare=Bare(router.reg, router.table)).on(None))
+
+
 def learn_from(pad: Any, learn: Any, **how: Any) -> bool:
     """`gamepad.learn_from`, through the door a device completes `learn` by."""
     bare = Bare(getattr(learn, "reg", None), getattr(learn, "table", None), learn)

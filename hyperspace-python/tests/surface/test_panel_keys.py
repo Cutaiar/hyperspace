@@ -12,6 +12,7 @@ from types import SimpleNamespace
 import glfw
 import pytest
 from support.app_boundary import fake  # noqa: F401
+from support.presses import press_keys
 from support.undo import boot
 from support.wire import Engine as Rig
 
@@ -293,7 +294,7 @@ def _step_1(r, keys) -> None:
     """The frame's key rows, between two of the engine's frames."""
     with r.held() as rr:
         keys.begin()
-        rr.router.keys(keys)
+        press_keys(rr.router, keys)
 
 
 def _until(r, cond, wait: float = 5.0) -> None:

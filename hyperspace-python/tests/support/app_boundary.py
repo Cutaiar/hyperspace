@@ -106,8 +106,8 @@ def _host(log: list[str], *, pad_on=True, pressed=(), held=(), super_=False, sti
             devices.Context(table=SimpleNamespace(
                 sinks=lambda role: log.append("table.sinks") or [])),
             io=Stub("bridge", log, on=True, error=""), audio=audio)])
-    # the pad's hand, each command logged as the write it is
-    rig.devices[0]._hand = SimpleNamespace(bye=lambda: None, on=lambda _deck: SimpleNamespace(
+    # the pad's hand and the windows', each command logged as the write it is
+    hand = rig.devices[0]._hand = SimpleNamespace(bye=lambda: None, on=lambda _deck: SimpleNamespace(
         nudge=lambda *moves: log.extend(f"{p._name}.nudge" for p, _by in moves)))
     # the control API's clients: the registry's last scene-setter
     rig.clients = Stub("clients", log, role="clients", kind="clients", error="")
@@ -123,7 +123,7 @@ def _host(log: list[str], *, pad_on=True, pressed=(), held=(), super_=False, sti
         draw_render=lambda dt: log.append("render.draw"),
         restart=lambda: log.append("restart"), quit=lambda: log.append("quit"),
         devices=rig, dream_io=None, undo=Stub("undo", log), media=Stub("media", log),
-        world=Stub("world", log),
+        world=Stub("world", log), hand=hand,
     )
     assert g.KEY_ESCAPE  # the fake never touches glfw; the keys are plain ints
     return h

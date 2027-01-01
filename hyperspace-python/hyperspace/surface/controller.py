@@ -41,7 +41,7 @@ class Hand:
     command was refused, in words."""
 
     def __init__(self, name: str, surface: Callable[[], Any] | None = None, bare: Any = None):
-        self.name, self.bare = name, bare
+        self.name, self.bare = name, bare if bare is not None else Bare(None)
         self._surface = surface
         self._client: tuple[Any, Any] | None = None
         self.said = ""

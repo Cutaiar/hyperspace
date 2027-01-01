@@ -61,6 +61,7 @@ from hyperspace.loadable import LoadedPatch
 from hyperspace.overlay import Output
 from hyperspace.params import build_registry
 from hyperspace.routing import Bindings, Router, bindings_path
+from hyperspace.surface.controller import Bare, Hand
 from hyperspace.view import ViewState
 
 DT = 1 / 60
@@ -170,7 +171,7 @@ def frames(r, n: int = 1, *, keys=None, hands_at=None) -> None:
         r.t += DT
         r.clock.tick(r.t)
         if keys is not None:
-            r.router.keys(keys)
+            r.router.keys(keys, hand=Hand("window", bare=Bare(r.router.reg, r.router.table)).on(None))
             keys = None
         r.midi.poll()
         r.router.follow_macros()

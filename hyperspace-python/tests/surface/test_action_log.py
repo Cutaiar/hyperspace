@@ -14,6 +14,7 @@ from types import SimpleNamespace
 
 import glfw
 import pytest
+from support.presses import press_keys
 from support.undo import boot, labels
 
 from hyperspace import actionlog, devices, surface, ui_client, undo, writes
@@ -163,7 +164,7 @@ def _keys(rig, code):
     edges = SimpleNamespace(pressed=lambda c: c == code)
     watch = action_log.watcher(rig.api)
     with watch("key", "keys", rig.router):
-        rig.router.keys(edges)
+        press_keys(rig.router, edges)
 
 
 def test_a_key_that_writes_and_a_button_that_fires_are_logged(rig):

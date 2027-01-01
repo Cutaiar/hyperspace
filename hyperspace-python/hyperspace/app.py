@@ -172,6 +172,7 @@ from .routing import SLEW_DEFAULT_S, Bindings, Router, bindings_path, register_d
 from .soundin import Inputs
 from .surface import actions as action_log
 from .surface import keys as panel_keys
+from .surface.controller import Bare, Hand, On
 from .surfacelist import Kept, SurfaceList
 from .surfaces import Surface
 from .view import DEFAULT_CAMERA, SHAPE, SHAPE_KIND, CameraState, ViewState, shape_of
@@ -1602,8 +1603,9 @@ class Mouse:
 
     def __init__(self, win, reg: Registry, view: ViewState, switches=None,
                  pointer: Pointer | None = None, surface: Callable[[], Surface] | None = None,
-                 target: str = SHAPE):
+                 target: str = SHAPE, hand: Hand | None = None):
         self.win = win
+        self.hand = hand if hand is not None else Hand("window")       # whose commands its moves are
         self.target = target
         # output 1's switches: on a flipped output the cursor
         # is mirrored before use, so a drag and the wheel follow the picture
@@ -1663,6 +1665,7 @@ class Mouse:
         # by an undo declares new param objects under the same ids
         self.use(self.reg, self.view)
         win, s, drag = self.win, self.view, self.drag
+        hand = self.hand.on(self.pointer.deck if self.pointer is not None else Bare(self.reg))
         turn, zoom, pan_x, pan_y = self.turn, self.zoom, self.pan_x, self.pan_y
         # this frame's wheel, taken whatever happens: one queued while nothing
         # could take it never moves the next target
@@ -1688,18 +1691,19 @@ class Mouse:
             # up, a drag down about its right, composed onto its orientation
             dx, dy = (x - drag["x"]) * TURN_PER_PX, (y - drag["y"]) * TURN_PER_PX
             if dx or dy:
-                worlds.turn_params(turn, (dy, dx, 0.0))
+                was = [float(p.base) for p in turn]
+                now = worlds.turned_vector(was, (dy, dx, 0.0))
+                hand.nudge(*zip(turn, (b - a for a, b in zip(was, now, strict=True)), strict=True))
             drag.update(x=x, y=y)
         elif btn == "pan":
             # the pan is in world units: the shape's centre
             # follows the cursor
             unit = _px_per_unit(self.camera(), w, h)
-            pan_x.nudge((x - drag["x"]) / unit)
-            pan_y.nudge((y - drag["y"]) / unit)
+            hand.nudge((pan_x, (x - drag["x"]) / unit), (pan_y, (y - drag["y"]) / unit))
             drag.update(x=x, y=y)
         if wheel:
             _zoom_about(zoom, pan_x, pan_y, s.nodes.get(self.target),
-                        wheel, x, y, w, h, self.camera())
+                        wheel, x, y, w, h, self.camera(), hand=hand)
 
 
 def surfaced(surface: Surface | None, x: float, y: float, w: float,
@@ -1724,12 +1728,12 @@ def flipped(switches, x: float, y: float, w: float, h: float) -> tuple[float, fl
 
 
 # ---- relative writers: the mouse, the sticks and ↑/↓ move a param by a
-# delta each frame, through Param.nudge / Param.scale — on the base, so a
+# delta each frame, as a controller's commands (surface/controller.py) — on the base, so a
 # performer's offset rides on the move. The two helpers below are the moves with geometry of
 # their own; they take Params and a view, so they run without a window.
 
 def _zoom_about(zoom, pan_x, pan_y, placed, wheel: float, x: float, y: float,
-                w: float, h: float, camera: CameraState | None = None) -> None:
+                w: float, h: float, camera: CameraState | None = None, *, hand: On) -> None:
     """Wheel zoom about the cursor: keep the point under it fixed.
 
     The picture moves by the *effective* ratio, not the base's — a
@@ -1747,7 +1751,9 @@ def _zoom_about(zoom, pan_x, pan_y, placed, wheel: float, x: float, y: float,
         return
     shape = placed
     eff = min(max(shape.zoom, zoom.lo), zoom.hi)     # apply()'s clamp, to the last bit
-    ratio = zoom.scale(2.0 ** (wheel * 0.15))
+    was = float(zoom.base)
+    hand.nudge((zoom, was * (2.0 ** (wheel * 0.15) - 1.0)))
+    ratio = float(zoom.base) / was
     factor = min(max(eff * ratio, zoom.lo), zoom.hi) / eff
     # the zoom scales the shape about the world origin and the
     # pan is in world units, so the point under the cursor is held in the
@@ -1759,8 +1765,7 @@ def _zoom_about(zoom, pan_x, pan_y, placed, wheel: float, x: float, y: float,
         # screen itself (`fractal.centre`): the wheel adds only the
         # move from the middle to the cursor, or the two pivots stack
         cx = cy = 0.0
-    pan_x.nudge((cx - (x - w / 2) / unit) * (factor - 1))
-    pan_y.nudge((cy - (y - h / 2) / unit) * (factor - 1))
+    hand.nudge((pan_x, (cx - (x - w / 2) / unit) * (factor - 1)), (pan_y, (cy - (y - h / 2) / unit) * (factor - 1)))
 
 
 def _px_per_unit(camera: CameraState | None, w: float, h: float) -> float:
@@ -1776,12 +1781,6 @@ def shown_camera(renderer, view) -> CameraState:
     (`graph.shown_camera`, in the graph it last built), in `view`'s store;
     the default camera with no renderer or none built yet."""
     return rgraph.shown_camera(getattr(renderer, "_graph", None), view)
-
-
-def _ride_depth(p, octaves: float) -> None:
-    """Move 4D depth by a number of octaves of (depth − 1) — the taper's
-    own space (gamepad.depth_ride: the triggers ride it the same way)."""
-    p.nudge(gamepad.depth_ride(p, octaves))
 
 
 class _DevicesMade(NamedTuple):
@@ -1849,6 +1848,8 @@ class Host:
     draw_render: Callable[[float], None]
     restart: Callable[[], None]
     quit: Callable[[], None]
+    # whose commands the output windows' keys are (the mouse has its own way to it)
+    hand: Hand = field(default_factory=lambda: Hand("window"))
     # the device registry (devices.py): the pad, MIDI, the
     # hands, the bridge — every input and output the config lists
     devices: devices.DeviceRegistry | None = None
@@ -2175,8 +2176,9 @@ def frame(h: Host, now: float, dt: float) -> bool:
     # started since no longer holds stops nothing
     api = getattr(getattr(h.devices, "clients", None), "surface", None)
     watch = action_log.watcher(api) if api is not None else None
+    hand = h.hand.on(h.keys_pointer.deck if h.keys_pointer is not None else Bare(on_keys.reg, on_keys.router.table))
     with watch("key", "keys", on_keys.router) if watch is not None else nullcontext():
-        on_keys.router.keys(keys, beside=getattr(keys, "panel_chords", ()) or h.stage.nav_chords)
+        on_keys.router.keys(keys, beside=getattr(keys, "panel_chords", ()) or h.stage.nav_chords, hand=hand)
     # ↑/↓ ride depth4 toward its range limit, accelerating with hold
     for key, sgn in ((glfw.KEY_UP, 1.0), (glfw.KEY_DOWN, -1.0)):
         hold = keys.held(key, now)
@@ -2184,7 +2186,8 @@ def frame(h: Host, now: float, dt: float) -> bool:
             ramp = min(hold / D4_RAMP, 1.0)
             rate = D4_RATE0 + (D4_RATE1 - D4_RATE0) * ramp * ramp
             with watch("key", "keys", on_keys.router) if watch is not None else nullcontext():
-                _ride_depth(on_keys.reg["shape.1.depth4"], sgn * rate * dt)
+                p = on_keys.reg["shape.1.depth4"]
+                hand.nudge((p, gamepad.depth_ride(p, sgn * rate * dt)))
 
     # ---- the devices, polled (devices.py): the pad (a second
     # hand on the same controls — imgui never claims it, so it works even
@@ -2531,7 +2534,7 @@ def main(argv: list[str] | None = None) -> None:
     # here on, before the control server says the engine is up; stalls looked for from `start`
     loaded: list[Callable[[], str | None]] = [lambda: None]   # what names the loaded patch, once there is one
     watchdog = Watchdog(home / LOG_NAME, loadable=lambda: loaded[0]()).listen()
-    media_live.prewarm()                  # the cameras' and NDI's libraries, in a child: off this GIL
+    media_live.prewarm()                  # video's and NDI's libraries, in a child: off this GIL
     # what is plugged in is listed (`detected.py`), beside the meta controller's own devices
     hub = sources.Hub()                     # the programs that read hardware, once they are there
     scans = {"pads": detected.pad_scan(hub), "kinects": detected.kinect_scan(hub), "hands": detected.hands_scan(hub),
@@ -2908,10 +2911,11 @@ def main(argv: list[str] | None = None) -> None:
     # (pyGLFW's stub types the callback (window, int, str); it is called (window, paths))
     if render_win is not None:              # (no display shows output 1)
         glfw.set_drop_callback(render_win, on_drop)  # pyright: ignore[reportArgumentType]
+    windows_hand = Hand("window", lambda: api)     # the output windows' mouse and keys
     mouse = Mouse(render_win, reg, s, slots[0].switches,          # the mouse: output 1 only
                   pointer=meta.pointer(MOUSE),
                   surface=(None if surface_list is None else
-                           lambda: surface_list.get(slots[0].display)))
+                           lambda: surface_list.get(slots[0].display)), hand=windows_hand)
 
     def draw_render(dt: float) -> None:
         # every render output: drawn on the root's context, presented, the
@@ -2991,7 +2995,7 @@ def main(argv: list[str] | None = None) -> None:
 
     # the flat handles are the deck's, so `frame` is unchanged
     host = Host(reg=deck.reg, view=deck.view, control=control, audio=audio, router=deck.router,
-                clock=clock, lfos=deck.lfos, keys=keys, mouse=mouse, output=output,
+                clock=clock, lfos=deck.lfos, keys=keys, mouse=mouse, output=output, hand=windows_hand,
                 renderer=deck.renderer, stage=stage, reloader=reloader,
                 render_current=lambda: glfw.make_context_current(root_win),
                 draw_render=draw_render,

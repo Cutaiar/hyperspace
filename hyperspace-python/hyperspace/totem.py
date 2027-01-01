@@ -263,7 +263,8 @@ def _given_back(state: TotemState, reg) -> list[tuple[Any, float]]:
 
 def _take_back(state: TotemState, reg, hand) -> None:
     """`_given_back`, by the pad's own hand."""
-    hand.to(state.on_deck if state.on_reg is not None else hand.deck).nudge(*_given_back(state, reg))
+    hand = hand.to(state.on_deck if state.on_reg is not None else hand.deck)
+    hand.nudge(*_given_back(state, reg))
 
 
 def _turn(state: TotemState, reg, hand) -> None:
