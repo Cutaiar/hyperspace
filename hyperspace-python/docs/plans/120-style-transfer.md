@@ -1,4 +1,4 @@
-# Plan 117: style transfer beside the dream
+# Plan 120: style transfer beside the dream
 
 **A design, nothing built** (2026-12-27). The owner wants a base video restyled by a
 control video in three modes: **recorded base, live control**; **live, live** at lower
@@ -33,7 +33,7 @@ extracts; **[I]** inferred; **[?]** unknown.
 
 ## 2. The models, tested
 
-![Adapters on three one-step models](assets/117/adapters.jpg)
+![Adapters on three one-step models](assets/120/adapters.jpg)
 
 One UNet pass each at 512², on a CPU, with TAESD as the VAE. *Edge lock* is the share of the
 control's edges that the output also has, less the share expected by chance: 0 is no control.
@@ -162,7 +162,7 @@ So a frame rate measured on an idle Mac is not the show's.
 The owner's scope: the control is the abstract picture this software makes, not camera or
 other outside footage.
 
-![Seven approaches on six Hyperspace looks](assets/117/looks.jpg)
+![Seven approaches on six Hyperspace looks](assets/120/looks.jpg)
 
 One frame each, one base, one seed, one step from t = 600 [T]. The looks are drawn by the real
 renderer: bare lines; prism and bloom; marble faces; a kaleidoscope; a glowing Menger sponge; a
@@ -190,7 +190,7 @@ follows the control's.
 **Every one of them loses the control's colours in place.** Blending the control over the base
 (screen, 0.8) before it is encoded brings some back, with no training:
 
-![Control; T2I-Adapter; T2I-Adapter with the control blended in first](assets/117/colour.jpg)
+![Control; T2I-Adapter; T2I-Adapter with the control blended in first](assets/120/colour.jpg)
 
 | T2I-Adapter | Colour agreement | Edge lock |
 |---|---|---|
@@ -329,7 +329,7 @@ the places look through loses half its lines there (0.23 to 0.11 of the area), y
 Not tried: each place following a busy part of the control.
 
 Footage with a fast camera needs places found again as they leave the frame; people need a mask that holds them to the footage. Neither is built.
-weak. So live use is open again, and recorded or baked use comes first. Not tested: motion, and speed on any GPU. No training is needed.
+Recorded or baked use comes first: no speed has been measured on a GPU. No training is needed.
 
 ### Rejected: composing the control out of the base
 
@@ -380,7 +380,7 @@ The student is SDXS-DreamShaper with a rank-32 LoRA (11 M) and the T2I-Adapter (
 control's brightness. The teacher is one-step SD 1.5 with the brightness ControlNet. Examples took
 2.4 s each and steps 4 s, on four CPU cores [T]. 600 steps of two, plain squared error on the latents.
 
-![Base, control, teacher, SDXS untrained, after 24 examples, after 240](assets/117/pilot.jpg)
+![Base, control, teacher, SDXS untrained, after 24 examples, after 240](assets/120/pilot.jpg)
 
 Nine unseen Hyperspace controls with unseen prompts. About a quarter of the training controls were
 smooth noise.
@@ -428,7 +428,7 @@ It should be the brightness ControlNet with the control's large shapes removed a
 |---|---|---|---|
 | **Baked / baked** | the desktop, overnight, or a rented GPU | Wan 2.1 VACE: control video plus a reference picture. The 1.3B is 480p; the 14B does 720p but its weights are about 32 GB [S11], so not whole on a 16 GB card | the video proxy's size cap; locking a bake to its base |
 | **Recorded / live** | the desktop over the LAN | one-step SD 1.5 with a T2I-Adapter or ControlNet, and an IP-Adapter for colour | the worker and the effect |
-| **Live / live** | the Mac | the SDXS student (§4), small and only where a mask shows it | the same effect, a local backend |
+| **Live / live** | the Mac | the SDXS student (§4), small and only where a mask shows it; feed-forward transfer is [plan 119](119-adain-and-depth.md)'s | the same effect, a local backend |
 
 **A mask does not make the network cheaper by itself.** It saves work only if the engine
 stops submitting while the mask is empty, or crops to the mask's bounds. Both are worth

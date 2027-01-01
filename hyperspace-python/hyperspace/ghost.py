@@ -119,10 +119,10 @@ class GuideState(writes.Observed):
     tethers: bool = False   # with a guide: a labelled line from each routed mark
 
 
-# The show's ghost hands: on, BONES in PLAIN — what every library preset
-# carries (tools/set_hands_look.py). `GhostState()` stays the neutral draw the
-# tests measure; the app starts each hands node's state from this
-# (`show_look`), so a new patch's fresh values are the show's.
+# The show's ghost hands: on, BONES in PLAIN. `GhostState()` stays the neutral
+# draw the tests measure; the app starts each hands node's state from this
+# (`show_look`), so a new patch's fresh values are the show's. A saved patch
+# keeps its own values; tools/set_hands_look.py writes these into them.
 SHOW_LOOK = {"on": True, "style": STYLES.index("BONES"), "material": MATERIALS.index("PLAIN")}
 
 

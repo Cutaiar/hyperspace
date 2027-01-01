@@ -1,4 +1,4 @@
-"""What the footer shows after an undo or redo: the undo line the control API reads."""
+"""What the status line shows after an undo or redo: the undo line the control API reads."""
 
 from support.undo_stacks import go, rig  # noqa: F401
 
@@ -39,9 +39,9 @@ def test_the_undo_line_stops_standing_when_any_stacks_history_moves(rig):
     assert got["status"] == "undid b" and not got["standing"]
 
 
-def test_the_footer_follows_the_panels_deck(rig):
+def test_the_status_line_follows_the_panels_deck(rig):
     """The panel's client reads through its pointer: moved to deck 2, its stack's
-    words reach the footer; what deck 2 said before the move does not."""
+    words reach the status line; what deck 2 said before the move does not."""
     two = rig.two
     two.undo._say("old words")
     api = Surface(meta=rig.meta)

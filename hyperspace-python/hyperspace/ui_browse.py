@@ -15,7 +15,7 @@ read when a dialog opens or answers), and whether a learned row takes the
 chord (`PanelClient.key_fires`); what it does is the library's verbs
 (``load``, ``save_as``), sent through the client. A refusal, and the page's own
 words (no dialog, a file that is no patch here, a place outside the library),
-go on the footer through the client (`PanelClient.warn`). The dialog itself is
+go on the status line through the client (`PanelClient.warn`). The dialog itself is
 the panel's.
 
 The dialog lists **files**, by file name (``party-tumble.json``), not patches
@@ -95,7 +95,7 @@ def _files(panel, *, off_air: bool = False, at: Path | None = None) -> dict | No
 
 def _send(panel, cmd: Command, label: str) -> None:
     """A library verb through the panel's client: once it has landed, the
-    patches' list is read again; a refusal goes on the footer. What the
+    patches' list is read again; a refusal goes on the status line. What the
     library refuses as it lands (a full disk, a bad file) it says on its own
     lines."""
     from . import ui_loadable
@@ -269,8 +269,8 @@ def _answer(panel, path: Path) -> None:
 def take(panel, path: Path) -> str | None:
     """Send the load of the patch whose file is `path` onto the deck off air
     (``load`` with ``off_air``, landed or refused in the next frame, a refusal
-    said on the footer) and return the name sent; None for a file that is no
-    patch of this library, refused on the footer."""
+    said on the status line) and return the name sent; None for a file that is no
+    patch of this library, refused on the status line."""
     said = _files(panel, off_air=True, at=path)
     if said is None:
         return None
@@ -286,7 +286,7 @@ def take(panel, path: Path) -> str | None:
 def load_named(panel, name: str) -> None:
     """Send the load of the patch listed as `name` onto the deck off air
     (``load`` with ``off_air``, landed or refused in the next frame, a refusal
-    said on the footer): what a pick in the dialog sends, and a click on a
+    said on the status line): what a pick in the dialog sends, and a click on a
     tile of the pane's browser (`ui_patch_browser`)."""
     _send(panel, Command("load", LOADABLE, {"name": name, "off_air": True}), f"load {name}")
 
@@ -296,7 +296,7 @@ def save_at(panel, path: Path) -> str | None:
     where the name is free (`MetaState.save_named`), and over that patch where a
     file is already there — the dialog asked to replace it, and its old text
     goes to the trash (``save_as``, landed in the next frame). The name sent,
-    or None with why on the footer; what the library refuses as the save
+    or None with why on the status line; what the library refuses as the save
     lands (a name taken since) it says on its warning line.
 
     A file already there is mapped back to the name it is **listed** by

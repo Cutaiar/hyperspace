@@ -204,7 +204,12 @@ The verbs and their arguments (`VERBS`):
   modifier of kind `id` reading ``inputs`` with ``params``;
   ``modifier_input``: modifier `id`'s input ``at`` reading ``source``
   (absent: none); ``remove_modifier``: modifier `id` taken out, the chain
-  closed over it. The table's verbs (`rows`), landed
+  closed over it; ``listen``: param `id` tagged to listen ``to`` a kind of
+  source at ``depth``; ``drive``: param `id` following ``to`` or ``source`` in
+  place of what moves it, asking nothing; ``unlisten``: its tag taken off; ``pin``: what its tag
+  matched made a route; ``rematch``: the named inputs filled again, no undo
+  step; ``point_input``: named input `id` reading ``source`` (absent: it fills
+  itself), a step on the meta controller's stack (`listens`). The table's verbs (`rows`), landed
   through the binding table's own doors, in the ``panel`` role alone. A
   ``route``, ``enable`` or ``move`` onto a param a performer holds, or from
   a pair of controls whose poles have rows, asks instead (`questions`), a
@@ -244,6 +249,10 @@ The verbs and their arguments (`VERBS`):
   unless it says ``air``, one undo step. The blob verbs (`blob`, which says
   what each does), each a batch of its own, in the ``panel`` and ``plugin``
   roles.
+
+- ``actions``, named by no id: the log of what the person does at the panel
+  (`actions`), ``do`` one of ``start``, ``mark`` (a stretch ends here),
+  ``stop`` and ``read`` (why the last one failed has been read). A batch of its own and no undo step, in the ``panel`` role alone.
 
 A **gesture** is a batch's `gesture` id and `phase`: ``begin`` opens one
 undo step the gesture holds, ``perform`` lands under it (a client's newer
@@ -301,6 +310,7 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "arm": ((), ("want",)),
     "disarm": ((), ()),
     "unbind": ((), ("desk", "routes")),
+    "bind": (("source",), ()),
     "sink": (("port",), ()),
     "map": ((), ()),
     "pick": ((), ("source", "idle")),
@@ -335,6 +345,12 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "add_sub": (("base", "route"), ("lo", "hi")),
     "edit_sub": ((), ("at", "base", "route", "lo", "hi")),
     "remove_sub": ((), ("at",)),
+    "listen": ((), ("to", "depth")),
+    "drive": (("to", "source"), ()),
+    "unlisten": ((), ()),
+    "pin": ((), ()),
+    "rematch": ((), ()),
+    "point_input": ((), ("source",)),
     "add_modifier": ((), ("inputs", "params")),
     "modifier_input": ((), ("at", "source")),
     "remove_modifier": ((), ()),
@@ -383,9 +399,10 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "leave_node_mode": ((), ()),
     "patch_out": ((), ()),
     "patch_in": ((), ("patch", "air")),
+    "actions": ((), ("do",)),
 }
 # Learn's verbs (`learns`)
-LEARN_VERBS = ("arm", "disarm", "unbind", "sink", "map", "pick", "complete")
+LEARN_VERBS = ("arm", "disarm", "unbind", "bind", "sink", "map", "pick", "complete")
 # a Kinect's verbs (`kinects`)
 KINECT_VERBS = ("request", "place", "fit", "people")
 # the players' moves (`players`)
@@ -411,7 +428,7 @@ NODE_MODE_VERBS = ("enter_node_mode", "leave_node_mode")
 BLOB_VERBS = ("patch_out", "patch_in")
 NO_ID = ("undo", "redo", "select", "disarm", "dismiss", "link", "find_ndi", "record_as",
          "empty_trash", "pick", "complete", "group", "leave", "crossfade", "copy_on_air",
-         "keep_layout",
+         "keep_layout", "actions", "rematch",
          *SOURCE_VERBS, *BLOB_VERBS)
 ALONE = ("undo", "redo", "answer", "link", *LEARN_VERBS, *KINECT_VERBS, *PLAYER_VERBS,
          *DEVICE_VERBS, *DISPLAY_VERBS,
@@ -430,9 +447,11 @@ FILE_VERBS = ("rename_patch", "trash", "restore", "empty_trash", "move_patch", "
               "retake", "launch_opens")
 LIBRARY_VERBS = ("load", "step", "reset", "new", "save", "save_as", *FILE_VERBS)
 PLAYLIST_VERBS = ("choose", "create", "append", "remove", "dwell", "play_at_launch")
+# the listening tags' verbs and the named inputs' (`listens`)
+LISTEN_VERBS = ("listen", "drive", "unlisten", "pin", "rematch", "point_input")
 TABLE_VERBS = ("route", "unroute", "enable", "gate", "move", "tune", "unmap", "label_macro",
                "add_sub", "edit_sub", "remove_sub", "add_modifier", "modifier_input",
-               "remove_modifier")
+               "remove_modifier", *LISTEN_VERBS)
 MODIFIER_VERBS = ("add_modifier", "modifier_input", "remove_modifier")   # named by no param
 MEDIA_VERBS = ("bin_add", "bin_remove", "file_add", "copy_shared", "find_ndi", "send_ndi", "send_syphon",
                "record_as")
@@ -461,7 +480,8 @@ NEEDS: dict[str, tuple[str, ...]] = {"ramp": ("over",), "wire": ("from",), "answ
                                      "leave": ("moves",), "take_over": ("cuts", "wires"),
                                      "insert_modifier": ("kind",),
                                      "put_onto": ("node",), "depth": ("depth",),
-                                     "enter_node_mode": ("role",), "patch_in": ("patch",)}
+                                     "enter_node_mode": ("role",), "patch_in": ("patch",),
+                                     "actions": ("do",)}
 UNITS = ("s", "beats", "bars")
 
 

@@ -78,7 +78,7 @@ PATCH_MODULES = _mods(
 # what is set for a performance or an install
 META_MODULES = _mods(
     "deck", "patchthumb", "playlist", "players", "duty", "pointer", "app", "devices", "devicecatalog", "devicesettings", "deviceentry", "groupmeta", "detected", "interface_map", "filework", "displays", "surfaces", "surfacelist", "hotplug", "control", "config", "placement", "machinestore", "metastore",
-    "hotreload", "watchdog", "daemon", "panelwatch", "navtable", "cli", "probe", "probe_sample", "controlwindow", "macapp", "glfwreads", "frametimes", "midiports", "midi", "apc40spec", "apc40", "generic", "desk_heard", "idle_lights", "gamepad", "pads", "hands", "bridge",
+    "hotreload", "watchdog", "daemon", "panelwatch", "navtable", "cli", "probe", "probe_sample", "controlwindow", "macapp", "glfwreads", "frametimes", "midiports", "midi", "actionlog", "apc40spec", "apc40", "generic", "desk_heard", "idle_effects", "idle_lights", "gamepad", "pads", "hands", "bridge",
     "osc", "ingest", "jointfeed", "kinect", "kinectspec", "kinect2", "kinect2spec", "skeleton", "bodynative", "bodyspec", "bodytrack", "people", "peopletrack", "hwload", "totem", "poi", "poi_guide", "overlay", "audio", "analysis", "analyzer", "analyzer_pool", "bands", "bandshape",
     "tempo", "linkfollow", "seq_page", "node_desk", "replay", "imgui_gl", "pinch", "multitouch", "pacing", "world", "grip",
     "interfaces", "bandrig")
@@ -86,7 +86,7 @@ META_MODULES = _mods(
 # below stands guard over what a patch module takes from them. DEBT: both-layers-modules
 BOTH_LAYERS = _mods("params", "routing", "routing_sources", "library", "undo", "learn",
                     "outputs", "groupwords", "hot_slots", "writes", "libraryspec",
-                    "learnspec", "undospec")
+                    "learnspec", "undospec", "listening")
 # above both: the panel, the edit layer, the control API and the headless tools, which may
 # read either (`dkit`: the panel's component kit, imported by the panel alone, importing nothing of
 # the package's; `browser`: the browser bridge, a process of its own importing none of it;

@@ -1,5 +1,5 @@
-"""Find, connect and watch an HP Reverb G2 controller paired to this Mac
-over Bluetooth, and answer the questions only the controller can.
+"""Find, connect and watch an HP Reverb G2 controller over
+Bluetooth, and answer the questions only the controller can.
 
     uv run python tools/wmr_probe.py --list            # every Windows Mixed Reality controller hidapi sees
     uv run python tools/wmr_probe.py                   # connect every one, read its calibration, watch it live
@@ -8,19 +8,16 @@ over Bluetooth, and answer the questions only the controller can.
     uv run python tools/wmr_probe.py --check --side left --out reverb-left.json --record reverb-left.jsonl
     uv run python tools/wmr_probe.py --dongle usb:2357:0604 --want 2   # both, through a USB dongle
 
-**Pairing.** Hold the Windows button until the controller turns on. Take
-off the battery cover and press the small button near the wrist-strap end
-until the ring flashes half on, half off. Then pick it in System Settings ▸
-Bluetooth ("Motion controller - Left" / "- Right"); it buzzes once paired.
-A controller paired to a headset's radio has to be paired again here. Close
-anything else holding it: hidapi opens it exclusively.
-
-macOS's own Bluetooth stack cannot pair a Reverb G2 controller: it runs
-service discovery before pairing, and the controller stops answering
-discovery on a link that is not yet paired, so the link drops after 5 s and
-the controller never becomes a HID device. ``--dongle`` reads the controllers
-through a USB Bluetooth dongle instead, paired by this tool's own host stack
-(`wmr_bumble`): put each in pairing mode and leave System Settings alone.
+**Pairing.** macOS's own Bluetooth stack cannot pair a Reverb G2
+controller: it runs service discovery before pairing, and the controller
+stops answering discovery on a link that is not yet paired, so the link drops
+after 5 s and the controller never becomes a HID device. ``--dongle`` reads
+the controllers through a USB Bluetooth dongle instead, paired by this tool's
+own host stack (`wmr_bumble`). To put one in pairing mode, hold the Windows
+button until it turns on, take off the battery cover and press the small
+button near the wrist-strap end until the ring flashes half on, half off.
+Without ``--dongle`` the tool sees only what hidapi lists, and opens it
+exclusively: close anything else holding it.
 
 **Connecting** sends the controller the commands a Windows Mixed Reality
 driver sends over Bluetooth, in order: a reset of its internal state, a
@@ -560,8 +557,8 @@ def main(argv=None) -> int:
         found = [d for d in found if side_of(d) == a.side]
     if a.list or not found:
         if not found:
-            print("No Windows Mixed Reality controller found. Paired in System Settings ▸ Bluetooth, "
-                  "and switched on (hold the Windows button)? Every HID device hidapi sees:")
+            print("No Windows Mixed Reality controller found. macOS cannot pair a Reverb G2 controller: "
+                  "read it with --dongle. Every HID device hidapi sees:")
             import hid
             for d in hid.enumerate(0, 0):
                 print("  " + describe(d))

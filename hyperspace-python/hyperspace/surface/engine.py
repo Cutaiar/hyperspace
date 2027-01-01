@@ -50,6 +50,7 @@ from ..params import Kind, Param, is_meta_id
 from ..pointer import Pointer
 from ..routing import Binding, is_macro
 from . import (
+    actions,
     analyzers,
     blob,
     cables,
@@ -62,6 +63,7 @@ from . import (
     hands,
     kinects,
     learns,
+    listens,
     media,
     nodemodes,
     nodes,
@@ -168,6 +170,7 @@ MAX_OVER = 3600       # the longest ramp, in its unit: an hour, or that many bea
 SNAPSHOT_S = 0.25     # a client's snapshots are at least this far apart, in frame time
 DESCRIBE_S = 2.0      # …and its descriptions, which are larger and change with the graph
 DESCRIBED_MAX = 256   # the most params a client other than a panel asks to have described at once
+RIBBON_WAVE = 24      # the points of an LFO's cycle the automators read gives
 LFO_SAMPLES = 1024    # the most points an LFO read samples its shape at
 STACKS = ("deck", "meta")
 # the graph's nodes the meta controller owns: only the panel's role wires them
@@ -187,8 +190,8 @@ NOT_KIND = {
 
 # the verbs that land no undo step on any stack: a panel's batch of these alone
 # leaves the undo focus where it is
-NO_STEP = ("select", "disarm", "dismiss", "rename", "retap", "open_band", "save_band_patch", "pick", "surface_editor",
-           "crossfade", "point", "patch_out", "keep_layout", *FILE_VERBS, *SOURCE_VERBS)
+NO_STEP = ("select", "rematch", "disarm", "dismiss", "rename", "retap", "open_band", "save_band_patch", "pick", "surface_editor",
+           "crossfade", "point", "patch_out", "keep_layout", "actions", *FILE_VERBS, *SOURCE_VERBS)
 
 
 class Surface:
@@ -1068,6 +1071,19 @@ class Surface:
         deck = self.deck_of(by)
         return analyzers.analyzer(self._audio(deck), self._listed(deck)[1], role)
 
+    def automators(self, by: Client) -> dict[str, Any] | None | Refusal:
+        """Everything `by`'s deck has to drive a param with, and what drives
+        each now (`listens.automators`); None with no table. The ``panel``
+        role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the automators")
+        deck = self.deck_of(by)
+        table = rows.table_of(deck)
+        if table is None:
+            return None
+        return listens.automators(table, self._audio(deck), getattr(deck, "router", None),
+                                  nodes.lfos(deck, RIBBON_WAVE))
+
     def band_patches(self, by: Client) -> list[str] | None | Refusal:
         """The library's band patches by name (`analyzers.band_patches`);
         None with none to open. The ``panel`` role's alone."""
@@ -1217,7 +1233,7 @@ class Surface:
 
         alone = [x.verb for x in batch.commands
                  if x.verb in (*ALONE, *GRAPH_VERBS, *CABLE_VERBS, *LIBRARY_VERBS,
-                                *PLAYLIST_VERBS, *BANK_VERBS)]
+                                *PLAYLIST_VERBS, *BANK_VERBS, "actions")]
         media_too = [x.verb for x in batch.commands if x.verb in media.BIN_VERBS]
         if media_too and batch.gesture is not None:
             return refused(Refusal(BAD_COMMAND, f"{media_too[0]} lands in no gesture"))
@@ -1248,6 +1264,8 @@ class Surface:
                 stacks.add("bins")
             elif cmd.verb in NODE_MODE_VERBS or cmd.verb == "patch_in":   # an edit or a load: a load step
                 stacks.add("graph")
+            elif cmd.verb == "rematch":     # what the inputs fill themselves with is no edit
+                continue
             elif cmd.verb in TABLE_VERBS or cmd.verb in BANK_VERBS:   # the deck's stack
                 stacks.add(getattr(got, "stack", "deck"))     # a sink's: the meta controller's
             elif cmd.verb == "surface":     # the surfaces are the meta controller's
@@ -1281,6 +1299,7 @@ class Surface:
         if batch.phase == "begin" and gesture is not None:
             self.__dict__.setdefault("gestures", {})[(c.id, batch.gesture)] = gesture
         results = []
+        take = self._logged(c, deck, batch)
         try:
             for i, landing in enumerate(landings):
                 try:
@@ -1294,6 +1313,11 @@ class Surface:
                     return self._reply(deck, ok=False, refusal=Refusal(FAILED, words, i),
                                        results=results)
         finally:
+            if take is not None:
+                try:
+                    take.done(failed=len(results) < len(landings))
+                except Exception as e:  # noqa: BLE001 — the log never stops a batch
+                    actions.fail(self, e)
             if not mine:
                 undo.keep_hand(hand)
             for stack in pushed:                    # landed whole: its step is complete
@@ -1303,6 +1327,24 @@ class Surface:
                 gesture.close()
         self._written(c, deck, [x for x, r in zip(batch.commands, results) if "question" not in r])
         return self._reply(deck, results=results)
+
+    def _logged(self, c: Client, deck: Any, batch: Batch) -> Any:
+        """The batch as the action log takes it, before its writes; None with
+        no log running, or nothing of it to log."""
+        rec = actions.of(self)
+        if rec is None:
+            return None
+        try:
+            return rec.take(self, deck, batch, c.role)
+        except Exception as e:  # noqa: BLE001 — the log never stops a batch
+            actions.fail(self, e)
+            return None
+
+    def actions(self, by: Client) -> dict[str, Any] | Refusal:
+        """The action log as it stands (`actions.status`), the person's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the action log")
+        return actions.status(self)
 
     def _push(self, deck: Any, batch: Batch, label: str, stacks: set[str],
               gesture: Hold | None) -> list[Any]:
@@ -1477,6 +1519,8 @@ class Surface:
     def _check(self, c: Client, deck: Any, cmd: Command) -> Landing | Refusal:
         if (why := c.may(cmd.verb)) is not None:
             return why
+        if cmd.verb == "actions":
+            return actions.check(self, deck, cmd)
         if cmd.verb == "select":
             return self._select(c, deck, cmd)
         if cmd.verb == "answer":
@@ -2112,7 +2156,7 @@ def _result(p: Param, deck: Any) -> dict[str, Any]:
         i = int(_json_value(p))
         out["choice"] = names[i] if 0 <= i < len(names) else None
     table = getattr(deck, "table", None)
-    b = table.owner(p.id) if table is not None else None
+    b = (table.owner(p.id) or table.listener(p.id)) if table is not None else None
     if b is not None:
         out["owner"] = (f"{deck.router.describe(b)}: the base is {p.text()}; "
                         "the performer rides on it")

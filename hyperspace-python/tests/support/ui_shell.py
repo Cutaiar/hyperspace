@@ -542,7 +542,7 @@ def _control(glyph: str):
 
 
 def _output_page(rig, monkeypatch, page="output", body=False) -> tuple[list[str], list[tuple]]:
-    """Every text and checkbox label the section (and GRAPH and the footer,
+    """Every text and checkbox label the section (and GRAPH and the status line,
     but with `body`) draws, and each closed combo's words ("shows:"
     is a picture combo), and each item's right edge against its
     window's, at the control size."""

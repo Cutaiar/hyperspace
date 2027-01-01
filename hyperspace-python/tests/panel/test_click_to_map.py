@@ -2,7 +2,7 @@
 """Picking a desk control on screen and mapping it onto a param: click a control on the desk, then
 a param's widget or its label, and the control is mapped onto that param through the knob learn's
 road; while picked every page but ROUTING is dimmed, a param no desk control can go on is no
-target, and the pick lets go after PICK_S or a click on its footer line."""
+target, and the pick lets go after PICK_S or a click on its status line."""
 
 from __future__ import annotations
 
@@ -238,7 +238,7 @@ def test_a_picked_desk_control_maps_onto_the_param_clicked_next(case, rig, monke
 
 def _a_pick_lets_go_by_itself(rig, monkeypatch):
     """`ui_desk.PICK_S` seconds with no click anywhere in the window and a picked control lets go
-    by itself. A click starts the count again; the footer counts the seconds down; it runs with
+    by itself. A click starts the count again; the status line counts the seconds down; it runs with
     the desk hidden too."""
     panel = rig.panel
     imgui.get_io().display_size = imgui.ImVec2(*CONTROL_SIZE)
@@ -251,15 +251,15 @@ def _a_pick_lets_go_by_itself(rig, monkeypatch):
         frame(panel, SHAPE_BODY)
     _click(panel, ui_desk.rect(panel, d3))
     assert lrn.control == d3.source
-    line, can_map = ui_desk.footer_line(panel)
+    line, can_map = ui_desk.status_line(panel)
     assert can_map and d3.glyph in line and f"({ui_desk.PICK_S:.0f} s)" in line
     clock[0] += 12.4
     frame(panel)
     assert lrn.control == d3.source and ui_desk.picking(panel) is d3
-    line, _ = ui_desk.footer_line(panel)
+    line, _ = ui_desk.status_line(panel)
     assert f"({math.ceil(ui_desk.PICK_S - 12.4)} s)" in line
     _click(panel, (2, 2, 4, 4))                              # a click anywhere: the count restarts
-    assert f"({ui_desk.PICK_S:.0f} s)" in ui_desk.footer_line(panel)[0]
+    assert f"({ui_desk.PICK_S:.0f} s)" in ui_desk.status_line(panel)[0]
     clock[0] += ui_desk.PICK_S - 0.5
     frame(panel)
     assert lrn.control == d3.source
@@ -268,7 +268,7 @@ def _a_pick_lets_go_by_itself(rig, monkeypatch):
     frame(panel)                                             # (the let-go lands a frame later)
     assert lrn.control is None and ui_desk.picking(panel) is None
     assert d3.glyph in lrn.last and not lrn.refused
-    assert ui_desk.footer_line(panel) is None
+    assert ui_desk.status_line(panel) is None
     # the desk hidden: a pick made before still lets go
     lrn.pick(d3.source)
     panel.desk = False
@@ -285,7 +285,7 @@ def _a_pick_lets_go_by_itself(rig, monkeypatch):
     frame(panel)
     assert ui_desk.picking(panel) is None and ui_desk.picked(panel) is not None
     does = ui_desk.text(rig.reg, ui_desk.lit_cached(panel)["SM"])
-    line, can_map = ui_desk.footer_line(panel)
+    line, can_map = ui_desk.status_line(panel)
     assert not can_map and sm.glyph in line and does in line
     assert f"({ui_desk.PICK_S:.0f} s)" in line
     clock[0] += ui_desk.PICK_S + 0.1
@@ -294,9 +294,9 @@ def _a_pick_lets_go_by_itself(rig, monkeypatch):
     assert lrn.control is None
 
 
-def _the_footer_shows_the_pick_on_every_page(rig, monkeypatch):
-    """The footer's slot reads what is picked and the seconds left on every page; the desk's
-    header says it too; a real click on the footer's line lets go. An invariant pick reads
+def _the_status_line_shows_the_pick_on_every_page(rig, monkeypatch):
+    """The status line's slot reads what is picked and the seconds left on every page; the desk's
+    header says it too; a real click on the status line lets go. An invariant pick reads
     why."""
     panel = rig.panel
     imgui.get_io().display_size = imgui.ImVec2(*CONTROL_SIZE)
@@ -316,59 +316,60 @@ def _the_footer_shows_the_pick_on_every_page(rig, monkeypatch):
 
     def lines(page=None) -> list[tuple[str, tuple, tuple]]:
         """What the frame drawn last shows, once its reads are in."""
+        frame(panel, page)      # (the top bar is drawn before the section shown)
         shown.clear()
-        frame(panel, page)
+        frame(panel)
         last = max((n for n, _ in shown), default=0)
         return [x for n, x in shown if n == last]
 
-    def footer(page=None):
+    def status(page=None):
         return [x for x in lines(page) if x[0].startswith("·  ")]
     d3, sm = _control("D3"), _control("SM")
-    assert footer("seq") == []
+    assert status("seq") == []
     lrn.pick(d3.source)
     said_on = {}
     for page in ("seq", "system", "hands"):
-        (said,) = footer(page)
+        (said,) = status(page)
         said_on[page] = said[0]
         assert d3.glyph in said[0] and f"({ui_desk.PICK_S:.0f} s)" in said[0], page
     # ROUTING is not dimmed, a click there is the widget's own, and its line says otherwise
-    (said,) = footer("routing")
+    (said,) = status("routing")
     assert d3.glyph in said[0] and said[0] != said_on["seq"]
     assert [x for x in lines() if x[0].startswith(f"{d3.glyph} picked")]
     frame(panel, SHAPE_BODY)
     clock[0] += 7.2
-    assert f"({math.ceil(ui_desk.PICK_S - 7.2)} s)" in footer("seq")[0][0]
+    assert f"({math.ceil(ui_desk.PICK_S - 7.2)} s)" in status("seq")[0][0]
     # the desk's header says it too
     head = [x for x in lines() if x[0].startswith(f"{d3.glyph} picked")]
     assert head
     # a line said before the pick gives way to it; one said after shows first
     lrn.said("a line said before")
     clock[0] += 0.1
-    assert footer()[0][0] == "·  a line said before"
+    assert status()[0][0] == "·  a line said before"
     clock[0] += ui.MESSAGE_S + 0.1
     # a click on a line that is not the pick's own lets nothing go
     lrn.said("a line said after")
     clock[0] += 0.1
-    (said,) = footer()
+    (said,) = status()
     assert said[0] == "·  a line said after"
     _click(panel, said[2])
     assert lrn.control is not None
     clock[0] += ui.MESSAGE_S + 0.1
-    (said,) = footer()
+    (said,) = status()
     assert d3.glyph in said[0] and lrn.control is not None
     _click(panel, said[2])                                   # a real click on the line
-    assert lrn.control is None and footer() == []
+    assert lrn.control is None and status() == []
     lrn.said("learned something")
     clock[0] += 0.1
-    assert footer()[0][0] == "·  learned something"
+    assert status()[0][0] == "·  learned something"
     clock[0] += 1.0
     lrn.pick(d3.source)
     clock[0] += 0.1
-    assert d3.glyph in footer()[0][0]                        # the pick is newer: it shows at once
+    assert d3.glyph in status()[0][0]                        # the pick is newer: it shows at once
     # an invariant control: why it cannot be mapped
     lrn.pick(sm.source)
     clock[0] += 0.1
-    (said,) = footer("seq")
+    (said,) = status("seq")
     assert sm.glyph in said[0]
     # with the panel hidden the header alone carries it, the whole line
     panel.open = False
@@ -376,7 +377,7 @@ def _the_footer_shows_the_pick_on_every_page(rig, monkeypatch):
     frame(panel)
     full = [x[0] for x in lines() if x[0].startswith(f"{d3.glyph} picked")]
     assert full
-    # a line said while the panel was hidden (no footer saw it) does not take the slot from the
+    # a line said while the panel was hidden (no status line saw it) does not take the slot from the
     # pick the moment the panel comes back
     ui_desk.let_go(panel)
     frame(panel)
@@ -385,17 +386,17 @@ def _the_footer_shows_the_pick_on_every_page(rig, monkeypatch):
     frame(panel)
     _desk_click(panel, d3)
     assert panel.open
-    frame(panel)                                    # the pick lands; the footer reads it a frame later in a panel process
-    (said,) = footer()
+    frame(panel)                                    # the pick lands; the status line reads it a frame later in a panel process
+    (said,) = status()
     assert d3.glyph in said[0] and f"({ui_desk.PICK_S:.0f} s)" in said[0]
 
 
 LETS_GO = {"by_itself": _a_pick_lets_go_by_itself,
-           "footer": _the_footer_shows_the_pick_on_every_page}
+           "status line": _the_status_line_shows_the_pick_on_every_page}
 
 
 @pytest.mark.parametrize("case", LETS_GO)
-def test_a_pick_lets_go_on_a_second_click_its_footer_or_after_pick_s(case, rig, monkeypatch):
+def test_a_pick_lets_go_on_a_second_click_its_status_line_or_after_pick_s(case, rig, monkeypatch):
     LETS_GO[case](rig, monkeypatch)
 
 

@@ -2,10 +2,9 @@
 sensor's picture, lifted to 3D and kept by identity (`people`), off the
 frame thread, beside the device.
 
-A Kinect owns one `PeopleTracker` beside its body tracker and hands it,
-while asked, each depth picture with the picture aligned with it that the
-people are found on (`offer`): the Kinect v2's infrared, the 360's colour or
-infrared, whichever it shows. The tracker
+A Kinect v2 owns one `PeopleTracker` beside its body tracker and hands it,
+while asked, each depth picture with the infrared picture aligned with it
+that the people are found on (`offer`); the 360 finds no people. The tracker
 
 - runs only while something has asked for the people lately (`want`,
   within `WANT_S`): unasked, an offer is dropped at once and the model is

@@ -58,7 +58,7 @@ import socket
 import numpy as np
 
 from .devicecatalog import CONTROL
-from .devices import BUILTIN_SCHEMES, CLOUD_SCHEME, Base, Context, Port
+from .devices import BUILTIN_SCHEMES, CLOCK_SCHEME, CLOUD_SCHEME, Base, Context, Port
 
 DEFAULT_HOST = "0.0.0.0"     # every interface: a phone on the LAN reaches it
 DEFAULT_PORT = 9000
@@ -238,7 +238,7 @@ class OscDevice(Base):
         from .routing import is_continuous
 
         role = self.role
-        if not is_continuous(role) or role in BUILTIN_SCHEMES or role in (CLOUD_SCHEME, CONTROL):
+        if not is_continuous(role) or role in BUILTIN_SCHEMES or role in (CLOCK_SCHEME, CLOUD_SCHEME, CONTROL):
             raise ValueError(f"role {role!r} is a scheme the app already reads — "
                              "give the device another role")
         layout = Layout(self.entry)

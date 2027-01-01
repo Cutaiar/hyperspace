@@ -454,7 +454,7 @@ def _stale_in_the_modal(how, request):
     frame(panel)
     assert ui_routing.route_asked(panel) is None
     assert not ui_routing._state(panel)["modal"] and not learn.held
-    said = ui_client.of(panel).noted                                   # the footer's news
+    said = ui_client.of(panel).noted                                   # the status line's news
     assert "nothing landed" in said and UP_DOWN not in said             # said in words, not by id
     for choice in (KEEP_BOTH, TAKE_OVER):
         reply = answered(panel, ui_routing.answer_question(panel, asked, choice))

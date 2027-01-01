@@ -63,6 +63,7 @@ import subprocess
 import sys
 import time
 from collections.abc import Callable
+from contextlib import nullcontext
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -165,6 +166,7 @@ from .players import Players
 from .pointer import Pointer, Through
 from .render import Renderer
 from .routing import SLEW_DEFAULT_S, Bindings, Router, bindings_path, register_desk
+from .surface import actions as action_log
 from .surface import keys as panel_keys
 from .surfacelist import Kept, SurfaceList
 from .surfaces import Surface
@@ -1373,8 +1375,8 @@ def dream_error(e: Exception) -> str:
 
 def _open_dream(cfg: dict) -> tuple[object | None, str]:
     """The dream worker (dream.py, torch), only when dream.enabled; with
-    the reason it is off when it would not start (the SYSTEM page and the
-    dream effect's node say it), "" otherwise. It reads no
+    the reason it is off when it would not start (the red banner and the
+    SYSTEM page say it), "" otherwise. It reads no
     registry — the dream effect hands it its knobs with each picture."""
     if not cfg.get("dream", {}).get("enabled", False):
         return None, ""
@@ -2153,14 +2155,18 @@ def frame(h: Host, now: float, dt: float) -> bool:
     # has said any, this Mac's as read at launch. So ⌘K in a render window is
     # never the bare K row, with no panel attached too, and a row a panel
     # started since no longer holds stops nothing
-    on_keys.router.keys(keys, beside=getattr(keys, "panel_chords", ()) or h.stage.nav_chords)
+    api = getattr(getattr(h.devices, "clients", None), "surface", None)
+    watch = action_log.watcher(api) if api is not None else None
+    with watch("key", "keys", on_keys.router) if watch is not None else nullcontext():
+        on_keys.router.keys(keys, beside=getattr(keys, "panel_chords", ()) or h.stage.nav_chords)
     # ↑/↓ ride depth4 toward its range limit, accelerating with hold
     for key, sgn in ((glfw.KEY_UP, 1.0), (glfw.KEY_DOWN, -1.0)):
         hold = keys.held(key, now)
         if hold > 0.0:
             ramp = min(hold / D4_RAMP, 1.0)
             rate = D4_RATE0 + (D4_RATE1 - D4_RATE0) * ramp * ramp
-            _ride_depth(on_keys.reg["shape.1.depth4"], sgn * rate * dt)
+            with watch("key", "keys", on_keys.router) if watch is not None else nullcontext():
+                _ride_depth(on_keys.reg["shape.1.depth4"], sgn * rate * dt)
 
     # ---- the devices, polled (devices.py): the pad (a second
     # hand on the same controls — imgui never claims it, so it works even
@@ -2174,7 +2180,7 @@ def frame(h: Host, now: float, dt: float) -> bool:
     _mark(h, "input")
     devs = h.devices
     if devs is not None:
-        devs.poll(dt, now, router=router, learn=h.learn)
+        devs.poll(dt, now, router=router, learn=h.learn, watch=watch)
         if devs.error:
             ok, reloader.runtime_error = False, devs.error
         devs.crop(on_air_crops(h))      # the sensors cut what the on-air patch's crop quads hide
@@ -2235,6 +2241,7 @@ def frame(h: Host, now: float, dt: float) -> bool:
         audio = h.audio
         audio.step(dt)
         audio.publish(sources)      # every analyzer's lanes and their names, like every source
+        h.clock.publish(sources)    # the clock's, a pulse a beat and one a bar
         if h.recorder is not None:
             h.recorder.hear(audio)  # this frame's samples of the recording's sound
         if devs is not None:
@@ -2686,7 +2693,7 @@ def main(argv: list[str] | None = None) -> None:
         router.use(device_reg)
         learn.devices = device_reg
         device_reg.listeners.append(point_at_devices)
-        # a device coming or going, said in the footer with what it brings
+        # a device coming or going, said on the status line with what it brings
         device_reg.said = lambda role, was, now: library.say(
             devices.arrival(device_reg.table_of(role, router.table), device_reg, role, was, now) or None)
         point_at_devices()

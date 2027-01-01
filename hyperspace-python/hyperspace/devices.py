@@ -96,6 +96,7 @@ import functools
 import math
 import sys
 import time
+from contextlib import nullcontext
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
@@ -120,10 +121,12 @@ STATUSES = ("connected", "lost", "off")     # …and "error: <why>"
 # fed by the LFOs, the envelopes and the sequencer, not a device (an
 # analyzer is a device: its lanes are ``lane@<id>``)
 BUILTIN_SCHEMES = ("lfo", "env", "seq")
+# the tempo clock's lanes (`modspec.CLOCK_SCHEME`, restated)
+CLOCK_SCHEME = "tempo.clock"
 # the schemes no device feeds, which `wants` never names — the
-# built-in lanes, the modifiers' outputs (modifiers.SCHEME, restated: this
+# built-in lanes, the clock's, the modifiers' outputs (modifiers.SCHEME, restated: this
 # module imports nothing of the app at its top) and the keyboard
-NO_DEVICE_SCHEMES = (*BUILTIN_SCHEMES, "mod", "key")
+NO_DEVICE_SCHEMES = (*BUILTIN_SCHEMES, CLOCK_SCHEME, "mod", "key")
 # a role-less row's role when no listed device publishes its scheme: the
 # meta controller's usual name for the kind behind it; a
 # scheme not here is a role of its own (an OSC device's scheme is its
@@ -601,6 +604,8 @@ class MidiDevice(Base):
         idle = getattr(io, "idle", None)            # its idle animation and app watch, too
         if idle is not None:
             out.append((idle, "idle_lights", "IdleLights"))
+            if idle.effect is not None:
+                out.append((idle.effect, "idle_effects", type(idle.effect).__name__))
             if idle.watch is not None:
                 out.append((idle.watch, "idle_lights", "AppWatch"))
         return out
@@ -2195,7 +2200,7 @@ class DeviceRegistry:
     The arrival: `poll` compares each device's `status` with
     last frame's; on a change it calls the listeners once for the frame
     and `said(role, before, after)` once per device that changed — a hook
-    the app sets to the footer line (`arrival`: "apc40 connected — 6
+    the app sets to the status line (`arrival`: "apc40 connected — 6
     controls live"), a no-op here. `apply` says an added device the same
     way. The status is only read: the hardware is polled once, by its
     device, as before."""
@@ -2716,13 +2721,15 @@ class DeviceRegistry:
         pointer_of = self.__dict__.get("pointer_of")
         return pointer_of(role).deck.table if pointer_of is not None else default
 
-    def poll(self, dt: float, now: float, *, router=None, learn=None) -> None:
+    def poll(self, dt: float, now: float, *, router=None, learn=None, watch=None) -> None:
         """The scene-setter slot: each open device polled, offered to the
         armed Learn, then its rows delivered (`act`), on the router of the
         deck that device is on (`router`: one with no pointer); then the
         control API's clients (`clients`), whose batches land last. A device that
         would not open is tried again when its schedule says; the device set
-        is asked again whether it moved (`watch`)."""
+        is asked again whether it moved (`watch`). `watch`, when given, is
+        entered around each controller's turn as ``watch("device", role,
+        router)``, so what it writes can be told (the action log)."""
         self.error = ""
         self._frames += 1
         if self._frames % WATCH_FRAMES == 0:
@@ -2735,14 +2742,17 @@ class DeviceRegistry:
                     continue
                 self._changed()         # back: polled from this very frame
                 told = True
-            if not self._guard(d, lambda d=d: d.poll(dt, now), clear=True):
-                continue                # a poll that raised delivers no rows this frame
-            if learn is not None:
-                self._guard(d, lambda d=d: d.learn(learn))
-            if router is not None:
-                p = getattr(d, "pointer", None)
-                on = p.deck.router if p is not None else router
-                self._guard(d, lambda d=d, on=on: d.act(on))
+            p = getattr(d, "pointer", None)
+            on = p.deck.router if p is not None else router
+            heard = (watch("device", d.role, on)
+                     if watch is not None and getattr(d, "controller", False) else nullcontext())
+            with heard:
+                if not self._guard(d, lambda d=d: d.poll(dt, now), clear=True):
+                    continue            # a poll that raised delivers no rows this frame
+                if learn is not None:
+                    self._guard(d, lambda d=d: d.learn(learn))
+                if router is not None:
+                    self._guard(d, lambda d=d, on=on: d.act(on))
         # the control API's clients last of all: the last writer wins
         c = self.clients
         if c is not None:
@@ -2784,7 +2794,7 @@ class DeviceRegistry:
         ``lost``, ``off`` as the device says them; an error on a device that
         is open (a poll that raised, an adapter's own error) None — its
         error line says it, and a step that raises every other frame must
-        not flap the listeners or the footer; an error on one that would
+        not flap the listeners or the status line; an error on one that would
         not open ``lost`` — the hardware is not there for the rows, and the
         open that finally succeeds is then said as a connection."""
         try:
@@ -3153,7 +3163,7 @@ def wanted_lines(ws) -> list[str]:
 
 
 def said_words(role: str, before: str | None, after: str, ws=()) -> str:
-    """The footer's line when `role`'s status moved from `before` to
+    """The status line when `role`'s status moved from `before` to
     `after` (`before` None: a device just added to
     the list), counted from the wants `ws`:
 
@@ -3178,5 +3188,5 @@ def said_words(role: str, before: str | None, after: str, ws=()) -> str:
 
 def arrival(table, registry, role: str, before: str | None, after: str) -> str:
     """`said_words` with the wants of the moment: what the
-    app's `DeviceRegistry.said` hook hands the footer (app.py)."""
+    app's `DeviceRegistry.said` hook hands the status line (app.py)."""
     return said_words(role, before, after, wants(table, registry))

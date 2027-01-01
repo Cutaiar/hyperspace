@@ -80,7 +80,7 @@ from collections.abc import Callable
 
 from imgui_bundle import imgui
 
-from . import machinestore, ui, ui_kit, ui_loadable, ui_nav, ui_players
+from . import machinestore, ui, ui_kit, ui_loadable, ui_nav, ui_players, ui_ribbon
 
 
 # each body looked up as it is called, so a hot reload of its page lands; the
@@ -122,6 +122,7 @@ CHIP_MAX = 220.0         # px: the most a chip's words take
 SECTIONS_WORD = "sections"
 WRITE_AFTER_S = 0.5      # a setting of this Mac's is written this long after the last change
 COST_KEEP = 0.9          # a body's running mean: this much the last mean, the rest the newest
+BAR_ROOM = 24.0         # px a body must fit with to spare before its scrollbar goes
 VIEW_TIP = "Show this in the pane (1–9 and 0 pick a section, - / = the one before and after)"
 MENU_TIP = "The sections that do not fit the row: show one in the pane"
 BACK_TIP = "Back to what is selected on the canvas"
@@ -298,12 +299,14 @@ def _body(panel, st: dict, key: str, body, dt: float, selection, h: float,
     `Panel._ctx_pick`'s (ROUTING: the picked control's own line is what the
     user came for)."""
     picking = getattr(panel, "_picking", False)
-    dim = panel._picking = picking and key != ROUTING
+    dim = panel._picking = picking and (key != ROUTING or ui_ribbon.holding(panel))
     imgui.push_id(f"pane.{key}")
     if dim:
         imgui.begin_disabled()
     try:
-        if imgui.begin_child("##body", imgui.ImVec2(0, h)):
+        held = st.setdefault("pane_bar", set())     # the bodies whose scrollbar stays
+        flags = imgui.WindowFlags_.always_vertical_scrollbar if key in held else 0
+        if imgui.begin_child("##body", imgui.ImVec2(0, h), 0, flags):
             if imgui.is_window_hovered(imgui.HoveredFlags_.child_windows):
                 st["pane_under"] = key     # what ⌘Z goes by (`where`)
             t0 = time.perf_counter()
@@ -316,6 +319,10 @@ def _body(panel, st: dict, key: str, body, dt: float, selection, h: float,
             finally:
                 imgui.pop_text_wrap_pos()
             drawn.append(key)
+            # a picture as wide as the body is shorter beside a scrollbar, so one that
+            # went as soon as the body fitted would come and go every frame
+            room = imgui.get_window_size().y - imgui.get_cursor_pos_y()
+            (held.add if room < (BAR_ROOM if key in held else 0.0) else held.discard)(key)
             ms = (time.perf_counter() - t0) * 1000.0
             cost = st.setdefault("pane_ms", {})
             cost[key] = ms if key not in cost else COST_KEEP * cost[key] + (1 - COST_KEEP) * ms

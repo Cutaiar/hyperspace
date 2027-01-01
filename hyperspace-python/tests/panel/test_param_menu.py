@@ -301,11 +301,11 @@ def _learn_desk_and_hand(rig, monkeypatch):
                                    "Learn hand/right"]
     assert "Learn" not in items
     # unmapped, an environment with hands: Learn desk, Learn hand, Route a lane here
-    # (and Route from ▸ after the Learn items)
+    # (and Route from ▸ and Listen to ▸ after the Learn items)
     rig.router.table.unbind("shape.1.speed")
     _, items = _menu(panel, monkeypatch, "shape.1.speed", SHAPE_BODY)
     assert [i for i in items if "/" not in i] == ["Learn desk", "Learn hand ▸",
-                                                  "Route from ▸", "Route a lane here…"]
+                                                  "Route from ▸", "Listen to ▸", "Route a lane here…"]
     # each arms with its want
     _menu(panel, monkeypatch, "shape.1.speed", SHAPE_BODY, click="Learn desk")
     assert (lrn.learning, lrn.want) == ("shape.1.speed", "desk")
@@ -345,7 +345,7 @@ def _learn_desk_and_hand(rig, monkeypatch):
     panel.hands = None
     _, items = _menu(panel, monkeypatch, "shape.1.speed", SHAPE_BODY)
     assert [i for i in items if "/" not in i] == ["Learn desk", "Route from ▸",
-                                                  "Route a lane here…"]
+                                                  "Listen to ▸", "Route a lane here…"]
     # an environment whose axes are one hand's: that side only
     panel.hands = SimpleNamespace(axes=[SimpleNamespace(side="right")])
     landed(panel)
