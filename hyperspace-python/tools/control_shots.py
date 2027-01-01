@@ -161,7 +161,7 @@ def move_hands(e):
     axis = io.axis("right.pitch")
     a = settings.axes[axis]
     a.curve, a.deadzone, a.attack, a.decay = 0.5, 0.08, 0.05, 0.3
-    # the registry lists no Leap (DEBT leap-not-listed): the synthetic tracker
+    # with no Leap there the registry lists no hands: the synthetic tracker
     # is listed as its hands device, never opened by it, and polled here
     held = next((d for d in devs.devices if d.kind == "hands"), None)
     if held is None:

@@ -67,7 +67,7 @@ settings, ``devices.leap.calibration`` in ``<home>/machine.json``
 (`devicesettings.Place`; the HANDS page's calibrate button, or
 tools/hands_probe.py --calibrate), kept as the document below. Meta controller choices — tracking mode, which
 features, the MIDI port — are this Mac's ``devices.leap``, laid over a hands device's
-entry (`devicesettings.over`); no detected unit builds one yet (DEBT `leap-not-listed`).
+entry (`devicesettings.over`).
 
 The same document holds the interaction box: bounds on the palm's
 x, y and z in the Leap's millimetres, one box for both hands, any

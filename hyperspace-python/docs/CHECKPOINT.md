@@ -239,8 +239,7 @@ an idealized control object; draft PR #342 is its record.
   scene, as lines, in the history, on one output); touch shows.
 - **Plan 29**, the devices: wands, drums, DMX / sACN lights, bulbs, a
   generic on-screen desk. Each new device type is a catalog record
-  (`devicecatalog.py`) from a real probe (`tools/device_probe.py`); the
-  Leap has none yet, so the hands do not run (DEBT `leap-not-listed`).
+  (`devicecatalog.py`) from a real probe (`tools/device_probe.py`).
 - **Known faults**: the small defects in
   [`AUDIT-2026-09.md`](AUDIT-2026-09.md); no larger finding is open.
 - **Things nobody has observed:** frame pacing with two screens; a screen

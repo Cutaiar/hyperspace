@@ -346,12 +346,10 @@ CDJs and DJM mixers on a network (Pro DJ Link) are not followed.
 
 ## The Ultraleap hands
 
-**The Leap is not listed yet**: the catalog has no record for it, so it is
-never detected and the hands do not run (DEBT `leap-not-listed`). Its
-options and its calibration are already this Mac's device settings,
-`devices.leap` in `machine.json`, and the steps below set it up for the
-day it is listed. `tools/hands_probe.py` reads the Leap without the app
-today.
+The Leap is listed while Ultraleap's tracking service sees it. Its
+options and its calibration are this Mac's device settings,
+`devices.leap` in `machine.json`. `tools/hands_probe.py` reads it without the
+app.
 
 1. Install **Ultraleap Hand Tracking** for macOS and check its control
    panel sees the camera. The `leap` wrapper loads its library from

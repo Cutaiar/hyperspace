@@ -17,7 +17,7 @@ paired, at `PORT` on every network this one is on, and takes a pairing at `PAIR_
 code is shown. A paired computer's programs say what their hardware does and hear what the engine
 sets; they can command nothing (`native/hs_channel/src/intake.rs`).
 
-Imports `channelnative` and `machinestore`."""
+Imports `channelnative`, `machinestore` and the pads' names (`pads.frames`)."""
 
 from __future__ import annotations
 
@@ -34,12 +34,13 @@ from typing import Any, NamedTuple
 
 from . import machinestore
 from .channelnative import Card, Keys, keys, pair
+from .pads import frames
 
 KEY_FILE = "computer.key"
 PORT, PAIR_PORT = 47800, 47801
 CODE_S = 300.0                  # how long a code is good
 PAIRED, ENGINE = "paired", "engine"
-WORDS = {"kinect": "Kinect", "kinect2": "Kinect v2"}       # a bus whose units have no name of their own
+WORDS = {"kinect": "Kinect", "kinect2": "Kinect v2", "leap": "Ultraleap"}   # a bus whose units have no name of their own
 
 
 def name() -> str:
@@ -208,7 +209,9 @@ class Computers:
         for link in list(links):
             if link.open and link.machine:
                 bus = link.name.partition(":")[0]
-                here.setdefault(link.machine, []).append(WORDS.get(bus) or link.unit)
+                if bus != "osc":                # (the network's, not a unit there)
+                    pad = frames.parse(link.unit) if bus == "pad" else None
+                    here.setdefault(link.machine, []).append(pad[-1] if pad else WORDS.get(bus) or link.unit)
         return {"name": name(), "host": host(), "code": self.code, "left": max(0, round(self.until - self.clock())) if self.code else 0,
                 "error": self.error,
                 "paired": [{"key": c.key, "name": c.name, "sources": here.get(c.name, [])} for c in self.cards]}

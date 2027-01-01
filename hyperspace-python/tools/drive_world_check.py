@@ -5,8 +5,8 @@ while for the screenshots; then Reset world pressed on the first.
     uv run python tools/app_driver.py tools/drive_world_check.py --out /tmp/wc
 
 The saved files land in OUT/patches (OUT from WC_OUT, else /tmp/world-check);
-tests/fixtures/world-check/ holds them. The Leap is not detected, so no hands
-run and the hands node draws nothing in the shots (DEBT `leap-not-listed`).
+tests/fixtures/world-check/ holds them. With no Leap there, no hands
+run and the hands node draws nothing in the shots.
 """
 
 import json

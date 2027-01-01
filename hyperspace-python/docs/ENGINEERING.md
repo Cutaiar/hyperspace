@@ -1279,7 +1279,7 @@ delay matters. Once: on the engine's SYSTEM page press *Pair a computer*, and at
 the other type the line it shows (`hyperspace sources pair <computer> <code>`).
 Then, whenever it should play, run `hyperspace sources run` there, and leave it
 running: it finds the engine again by itself after either restarts. Its desks,
-Kinects and sound inputs are listed beside this computer's own; a sound input's
+pads, hands, Kinects and sound inputs are listed beside this computer's own; a sound input's
 name ends in where it is (`Microphone@studio`). It does not run beside an engine on
 the same computer, which reads that hardware itself. The engine is heard at TCP
 ports 47800, and 47801 while a code is shown: a firewall has to let those in.
@@ -1699,11 +1699,9 @@ model's role, or for a generic one the slug of the unit's name (a slug a
 model or a player already uses takes its bus as a prefix, `midi-p2`). The
 second unit of a role is `<role>-2` (`devicecatalog.seat`).
 
-**Detection** (`detected.py`). `detected.Detector` looks at the buses —
-MIDI ports and GLFW's pads on the main thread every `detected.LOOK_S`, the
-USB bus by libusb's descriptors alone on a worker every `detected.USB_S`
-(the Kinects by USB id, a wired Xbox 360 pad by its XInput interface);
-nothing is opened and no device SDK is imported to detect. Seats: a MIDI
+**Detection** (`detected.py`). `detected.Detector` looks every
+`detected.LOOK_S` at which sources are there: each bus is looked at by the
+program that reads it (`sourcewatch.PROGRAMS`), never by the engine. Seats: a MIDI
 port keeps the seat it took for the run, an Xbox 360 Kinect is seated by
 its place in libusb's order (libfreenect's index), an Xbox One Kinect by
 its USB serial. An entry is the role, the kind, what tells the device
@@ -1725,9 +1723,9 @@ list not applied — … — the old list stands", and nothing changes.
 device says `lost`, its GRAPH node greys and the rows on it rest until it
 is back. A launch lists what is plugged in then.
 
-**The Leap is not listed** (DEBT `leap-not-listed`): the catalog has no
-record for it, so no hands run. Its options and calibration are already
-`devices.leap`. The catalog has no Scarlett or Volt record either; they
+**The Leap is listed while Ultraleap's service sees a tracker**, which its
+program (`leapsource`) asks; its options and calibration are
+`devices.leap`. The catalog has no Scarlett or Volt record; they
 run as generic audio inputs. **A new device type is a catalog record from
 a real probe**: `tools/device_probe.py` prints what each bus reports
 (`--out FILE` writes it too), and the records and
@@ -1748,7 +1746,7 @@ and are checked when the device opens (`osc.Layout`,
 | Kind | Its keys (defaults) |
 |---|---|
 | `midi` | `port` (the unit's), `profile` (`"apc40"` or `"generic"`), `idle` |
-| `gamepad` | `controller` (the unit's), `usb` (`true`: the one USB reader is lent to the first `usb` pad with no GLFW joystick), `hid` (`true`), `light`, `player`, `tape` |
+| `gamepad` | `controller` (the unit's), `usb` and `hid` (`true`: it may take a wired 360 pad; one read by hidapi), `light`, `player`, `tape` |
 | `hands` | `hands/core.py` `DEFAULTS` |
 | `bridge` | `out` (`"IAC"`), `in` (`""`), `encoding` (`"pitch"`), `channel` (0), `cc` (16), `rate` (100), `send` (`["lane@analyzer:*"]`, read once into sink rows, §13), `in_lanes` (16) |
 | `midi-out` | `port` (required), `virtual` (`true`: a virtual port of that name when none matches), `carries` (a hands role whose DAW messages it sends), `encoding`, `channel`, `cc`, `rate` (its sink rows' wire, as the bridge's; `deviceentry.MIDI_OUT`) |
@@ -1777,13 +1775,10 @@ player's publishes under that player's name (`pad@p2:A`, `axis@p2:LX`,
 `players.py`) — but two enabled entries of a kind that cannot qualify are
 not: a second hands device is `error: feeds 'hand', which leap already
 feeds — not opened`. Each pad reads its own controller; one whose joystick
-leaves is `lost` and takes the next free one that appears. **The libusb
-reader is one, lent, not owned** (`gamepad.Claims.lend`): each poll it
-goes to the pad holding it while that pad has `usb` on and no GLFW
-joystick (sticky), else to the first `usb` pad with no GLFW joystick; a pad
-that finds a GLFW joystick hands it back that poll. So a Bluetooth pad and
-a wired Afterglow work side by side. The reader closes when the last pad
-that could borrow it closes.
+leaves is `lost` and takes the next free one that appears. Every pad there is
+is lent, not owned (`padlink.PadHub`): an entry keeps the one it has while
+that is there, else takes the first free one its `controller` names. So a
+Bluetooth pad and a wired Afterglow work side by side.
 
 **A recorded point cloud** (kind `cloud`, `meta.clouds`, `file =
 "clouds/knot.npz"`): a `devices.write_clouds` file (version-1 `.npz`:
@@ -2239,12 +2234,11 @@ its source, and Learn pad (right-click a param) is still the way onto a
 control.
 
 **The pad is a device**, detected like any other (§5, "Devices"): a pad
-GLFW sees is listed under its catalog model's role (`xbox`,
+its program sees (`padsource`) is listed under its catalog model's role (`xbox`,
 `dualsense`, `edge`, `joycon-l` …, a second as `dualsense-2`), a wired 360
-pad by its XInput interface on the USB bus (`x360`). Its device reads its
-own controller every poll — GLFW first, then a wired 360 pad over libusb
-with `usb` on — so unplugged it is `lost`, never an error; ⌘R and quit
-close it, stopping the USB reader (`Pad.close`). In the scene-setter
+pad by its XInput interface on the USB bus (`x360`). Its device borrows its
+own controller every poll, so unplugged it is `lost`, never an error; ⌘R and
+quit give it back (`Pad.close`), its rumble stopped. In the scene-setter
 slot it is polled, offered to an armed **Learn pad**
 (`gamepad.learn_from`), delivers its rows (`Router.pad`: the `axis`
 lanes fed, with names, labels and rests from `gamepad.publish`, then the
@@ -2259,7 +2253,7 @@ pad player 2 holds feeds `axis@p2` and fires only `pad@p2:…` /
 `hat@p2:…` rows; it starts with none and gets them from Learn pad (which
 completes on whichever pad moves) or ROUTING, where its axes are listed
 as `axis@p2 left stick X`; its unrouted sticks do nothing. One feel for
-every pad. Its SYSTEM tile names the joystick it reads (`glfw 1`).
+every pad. Its SYSTEM tile names the pad it reads (`glfw 1: <name>`).
 
 **A phone, or any OSC sender** (`osc.py`): one of the meta controller's
 own devices, `meta.osc` by role (§5; [SETUP](SETUP.md) has a phone's),
@@ -2797,10 +2791,8 @@ no file. The band strips' 8-second "Reset all → Undo" is separate.
 
 ## 12. Hands
 
-Ultraleap hands (`hyperspace/hands/`). **The Leap is not listed**: the
-device catalog has no record for it, so detection never lists it and the
-hands do not run in the app (DEBT `leap-not-listed`); what follows is how
-they run once it is listed, and how `tools/hands_probe.py` runs them today.
+Ultraleap hands (`hyperspace/hands/`). The tracker is read by a program of
+its own (`leapsource`) and listed while that sees one.
 The Leap's options are this Mac's device settings, `devices.leap` in
 `machine.json` (§5), over `hands/core.py`'s `DEFAULTS`. Each hand gives its palm's pose — six axes by default, from the
 features in `hands/core.py` (`FEATURES`: x y z in mm, roll pitch yaw in
@@ -2820,7 +2812,7 @@ to the DAW).
 `core.py`, `signal.py`, `tape.py` import nothing from it). It makes the
 instrument's one call, `HandsIO.poll(dt, learn, router)`, in the
 registry's feed slot — after the audio step, before the LFOs — which
-reads the tracker, feeds `hand` and `hands`, completes a hand Learn and
+takes the tracker's newest frame, feeds `hand` and `hands`, completes a hand Learn and
 makes the frame's DAW messages. Its SYSTEM tile counts the instrument's
 lanes as sources (42 with six axes a hand) and reads `connected` while
 the tracker gives frames, `lost` while it connects, and the tracker's
@@ -3723,8 +3715,6 @@ What only a person at the machine can check is
 - **Media**: Resolume and TouchDesigner have never sent us or received a
   frame, `extra_ips` is unverified, and output 1 cannot be publish-only
   (§5, "Media").
-- **The Leap is not listed** (DEBT `leap-not-listed`): no hands run in the
-  app.
 - **Bridge, OSC, MIDI-out and recorded clouds are set by hand** in
   `machine.json`'s `meta` with the app closed, and the config's keys the
   same way (DEBT `config-keys-not-on-the-system-page`,

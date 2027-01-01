@@ -107,6 +107,9 @@ def test_a_picture_comes_whole_and_a_computer_forgotten_is_gone(two):
     link = two.hub.link("kinect:0@studio", "studio")
     assert two.seen(lambda: link.open and link.port("depth"))
     assert two.here.read()["paired"][0]["sources"] == ["Kinect"]
+    others = [two.source(n) for n in ("pad:054c:0ce6/hid0a DualSense", "leap:0", "osc:in")]
+    assert two.seen(lambda: sum(x.open for x in two.hub.links.values()) == 4), len(others)
+    assert sorted(two.here.read()["paired"][0]["sources"]) == ["DualSense", "Kinect", "Ultraleap"]
     link.want("depth", 1000.0)
     room = (np.arange(480 * 640, dtype=np.uint16) % 900 + 1500).reshape(480, 640)
     assert two.seen(lambda: k.picture(port, room))

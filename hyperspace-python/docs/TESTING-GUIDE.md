@@ -5704,14 +5704,10 @@ dim or as flicker.
 
 ## (b) The hand camera
 
-**The whole of (b) waits for the Leap to be found.** Devices are
-detected, and the device catalog has no record for the Leap yet (no
-probe of one has given its USB ids), so the app never lists it and the
-hands do not run (DEBT `leap-not-listed`). B2 runs without the app. The
-rest, and every other entry that needs hands, runs once a build's catalog
-has the Leap's record.
+The Leap is listed while Ultraleap's service sees it; nobody has yet seen that on a
+Mac. B2 runs without the app.
 
-When it does: plug in the hand camera (Ultraleap Leap Motion Controller
+Plug in the hand camera (Ultraleap Leap Motion Controller
 2) by USB; the Ultraleap Hand Tracking service must be running. Its
 options are this Mac's device settings, `devices.leap` in
 `<home>/machine.json` (`"mode": "desktop"`, `"out"`, the degrees of

@@ -11,7 +11,7 @@
 the full skeleton of each hand — as JSON (hyperspace/hands/tape.py).
 Move both hands through the box, open and closed, in and out of it.
 The tests replay every tape under tests/fixtures/hands/. The app plays
-none: the Leap is not detected, so no hands run (DEBT `leap-not-listed`).
+one (`tape` in `devices.leap`) only while a Leap is listed.
 
 `info` prints what a tape holds; `shots` renders it offscreen through
 the ghost hands over a running scene, a PNG every --every frames;
