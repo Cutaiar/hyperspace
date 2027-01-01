@@ -208,11 +208,19 @@ def effect(deck: Any, name: Any) -> dict[str, Any] | Refusal:
         "extras": list(extras(spec)),
         "extras_above": extras_above(spec),
         "sections": sections(spec),
-        "reading": reading(spec, fx.values.get(name, {}), time.monotonic()),
+        "reading": _reading(chain, spec, fx.values.get(name, {}), name),
         "pads": [{"keys": list(p.keys), "label": p.label} for p in getattr(spec, "pads", ())],
         "error": _error(chain, fx, name),
         "faces": not shapes or any(st.faces for st in shapes),
     }
+
+
+def _reading(chain: Any, spec: Any, values: Any, name: str) -> dict[str, Any]:
+    """`fx.reading`; an effect whose Python half has no words there says what its
+    last pass said of itself (`FxChain.said`: what it waits for, or its rate)."""
+    got = reading(spec, values, time.monotonic())
+    said = (getattr(chain, "said", None) or {}).get(name, "")
+    return {**got, "says": said} if said and not got["says"] else got
 
 
 def _error(chain: Any, fx: Any, name: str) -> str:

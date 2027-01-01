@@ -57,12 +57,13 @@ def test_the_core_never_imports_the_dream_worker():
               "hyperspace.fx"):
         importlib.import_module(m)
     assert "hyperspace.dream" not in sys.modules
-    # no module under hyperspace/ imports torch at the top except dream.py
+    # no module under hyperspace/ imports torch at the top except dream.py and
+    # stylenet.py, which the style worker's own process alone imports
     # (segment.py's torch backend imports it inside its own
     # functions, in the worker's first job — never at its module's top)
     root = Path(HM.__file__).parent
     for f in root.glob("*.py"):
-        if f.name == "dream.py":
+        if f.name in ("dream.py", "stylenet.py"):
             continue
         if f.name == "segment.py":
             top = [a.name for n in ast.parse(f.read_text()).body

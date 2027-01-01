@@ -13,7 +13,7 @@ own code draws, in a real imgui popup.
 
   uv run python tools/learn_shot.py unbind   # → docs/plans/assets/17-learn-and-the-desk/menu-unbind.png
   uv run python tools/learn_shot.py learn    # → …/menu-learn.png   (Learn desk · Learn hand ▸ left / right)
-  uv run python tools/learn_shot.py armed    # → …/learn-armed.png  (armed for the left hand: frame and footer)
+  uv run python tools/learn_shot.py armed    # → …/learn-armed.png  (armed for the left hand: frame and status line)
 """
 
 # ruff: noqa: I001 — undo_demo is imported first, on purpose: it sets
@@ -45,7 +45,7 @@ SHOTS = {
     "unbind": ("shape.1.speed", "shape", "Unbind", "menu-unbind.png"),
     # Learn desk and Learn hand ▸ left / right…
     "learn": ("shape.1.speed", "shape", "Learn hand", "menu-learn.png"),
-    # …and a learn armed for the left hand: the red frame and the footer's line (no menu)
+    # …and a learn armed for the left hand: the red frame and the status line (no menu)
     "armed": ("shape.1.speed", "shape", None, "learn-armed.png"),
 }
 

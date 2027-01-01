@@ -72,14 +72,14 @@ PATCH_MODULES = _mods(
     "patches", "loadable", "nodemode", "graph", "schema", "framewords", "modgraph", "modifiers", "modbank",
     "lfo", "envelope", "adsr", "sequencer", "patterns", "fx", "mandel", "mandelnative", "ghost", "handmesh", "masks", "stack", "view",
     "field", "flight", "sandbox", "geometry", "catalog", "glyphs", "pickpics", "fractal", "fractal_gl", "copystamps", "ladder", "morph", "shapeframe", "shapestore", "glsl", "motion", "tapers", "render", "media_tex",
-    "segment", "dream", "dreamhook", "flowhook", "accumhook", "media", "previews", "crops", "cropquads", "paramspec", "nodespec",
+    "segment", "dream", "dreamhook", "flowhook", "accumhook", "stylehook", "stylework", "stylenet", "styleweights", "media", "previews", "crops", "cropquads", "paramspec", "nodespec",
     "filewatch", "gpu", "gpu.fence", "gpu.late", "gpu.upload", "gpu.budget", "gpu.defer", "glguard",
     "modspec", "routespec")
 # what is set for a performance or an install
 META_MODULES = _mods(
     "deck", "patchthumb", "playlist", "players", "duty", "pointer", "app", "devices", "devicecatalog", "devicesettings", "deviceentry", "groupmeta", "detected", "interface_map", "filework", "displays", "surfaces", "surfacelist", "hotplug", "control", "config", "placement", "machinestore", "metastore",
     "hotreload", "watchdog", "daemon", "panelwatch", "navtable", "cli", "probe", "probe_sample", "controlwindow", "macapp", "glfwreads", "frametimes", "midiports", "midi", "actionlog", "apc40spec", "apc40", "generic", "desk_heard", "idle_effects", "idle_lights", "gamepad", "pads", "hands", "bridge",
-    "osc", "ingest", "jointfeed", "kinect", "kinectspec", "kinect2", "kinect2spec", "skeleton", "bodynative", "bodyspec", "bodytrack", "people", "peopletrack", "hwload", "totem", "poi", "poi_guide", "overlay", "audio", "analysis", "analyzer", "analyzer_pool", "bands", "bandshape",
+    "osc", "ingest", "jointfeed", "kinect", "kinectspec", "kinect2", "kinect2spec", "skeleton", "bodynative", "bodyspec", "bodytrack", "people", "peopletrack", "hwload", "totem", "poi", "poi_guide", "overlay", "audio", "analysis", "analyzer", "analyzer_pool", "tones", "bands", "bandshape",
     "tempo", "linkfollow", "rbscreen", "rbgrid", "rekordboxfollow", "seq_page", "node_desk", "replay", "imgui_gl", "pinch", "multitouch", "pacing", "world", "grip",
     "interfaces", "bandrig")
 # one module holding both layers' classes, which an import cannot tell apart. `META_NAMES`
@@ -103,6 +103,7 @@ SURFACE = {
                               "the shape of a hand: constants, read while drawing one"),
     ("loadable", "apc40"): ({"*"}, "an old file's desk rows, spelled as the factory's (`_cc`)"),
     ("dream", "config"): ({"DEFAULTS"}, "the dream's model paths; lazily, on its worker"),
+    ("stylework", "config"): ({"DEFAULTS"}, "the style's model paths; lazily, as its worker is made"),
     ("media.live", "devices"): ({"*"}, "a live source is a device kind (`Port`)"),
     ("media.record", "machinestore"): ({"*"}, "this Mac's preset and sound: the store's `record`"),
     ("media.publish", "machinestore"): ({"*"}, ("this Mac's NDI and Syphon choices per output: "

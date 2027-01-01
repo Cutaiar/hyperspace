@@ -302,8 +302,8 @@ def test_every_typed_writer_reports_the_hand_before_it_writes(screen, writer):
         assert "kick" in [m.label for m in rig.one.table.macros.values()]
 
 
-def test_the_footer_says_what_an_undo_took_back_until_the_history_moves(screen):
-    """⌘Z on a typed fader: the footer's line names the step, past the message's own
+def test_the_status_line_says_what_an_undo_took_back_until_the_history_moves(screen):
+    """⌘Z on a typed fader: the status line names the step, past the message's own
     time while nothing else has moved; a redo says it too; a new edit ends it."""
     rig, panel = screen.rig, screen.panel
     pid = "shape.1.depth4"

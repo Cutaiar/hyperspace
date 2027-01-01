@@ -121,6 +121,8 @@ Times are estimates [I] on the same rates. This makes 768×432 worth trying on t
 
 ### Which settings go into the app
 
+Built since as the Style effect (ENGINEERING, "The Style"), which holds the truth from here on.
+
 The look now draws in **two passes** with the authors' network: a medium one at 512×288 with the control read at 256 px, then a
 fine one at 768×432 over its result with the control read at 96 px. It replaces the single pass above. Nothing in the control's
 layout may show: `--where`, `--press` and `--local` put it across the frame, and the owner refused that.

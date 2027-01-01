@@ -6,7 +6,7 @@ plugged in, and the meta controller saves itself. What a Mac keeps of its
 own is one file, `~/Hyperspace/machine.json` (the home folder;
 `$HYPERSPACE_HOME` moves it), and the app does not need it to exist: every
 key has a default. The keys a person sets by hand are in its namespaces
-`library` (`path`), `output`, `record`, `dream`, `trackpad`, `totem`,
+`library` (`path`), `output`, `record`, `dream`, `style`, `trackpad`, `totem`,
 `segment` and `poi`, and in `devices` (this Mac's settings for one unit).
 **Edit `machine.json` with the app closed:** the app writes the file while
 it runs and may write over an edit made meanwhile, and the SYSTEM page does
@@ -95,6 +95,20 @@ dream's node says there is no worker. To turn it off, in `machine.json`:
 ```json
 "dream": {"enabled": false}
 ```
+
+## The Style
+
+The Style effect uses the same `dream` dependency group. The first time one
+draws, its network is downloaded (600 MB, kept as 44 MB) into
+`~/Hyperspace/weights`; its strip says how far it is. With no internet, copy
+another machine's `style.npz` there. To turn it off:
+`"style": {"enabled": false}` in `machine.json`.
+
+On a Linux desktop with an AMD card, `uv sync` installs PyTorch's build for
+NVIDIA, which runs on the CPU there. Put AMD's in its place, from the ROCm index
+PyTorch's own install page gives, and run `uv run --no-sync` from then on, or
+the next sync puts the other back. The strip says "on the GPU" once it is right,
+and `tools/style_bench.py` how fast.
 
 ## The segment
 

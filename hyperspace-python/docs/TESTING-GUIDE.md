@@ -55,7 +55,7 @@ explained in the [glossary](#glossary) at the end.
    list), seq, hands, routing, audio, output, system, players. The chips
    over the pane pick selection, patches, audio, routing, players and
    system; the **sections** chip's menu holds the rest. This guide calls a
-   section a page (the OUTPUT page is the output section). Messages appear in the *footer*, the line along the bottom.
+   section a page (the OUTPUT page is the output section). Messages appear in the *status line*, in the top bar after the patch's name.
 
 Below, `<home>` means whichever home folder the app is using, and
 `<library>` the library folder its `library.path` names (with none, the
@@ -223,6 +223,9 @@ libraries gets `@pytest.mark.live` as well.
 | L37 | The big desk drawing | 1 | laptop | 69 |
 | L38 | The ROUTING filter | 1 | laptop | 71 |
 | L207 | A param that listens keeps its sound across presets | 1 | laptop, music, the copy | none |
+| L208 | Drag a band, an LFO or a controller from the ribbon | 1 | laptop, music, a controller, the copy | none |
+| L209 | Open a controller in the tray and drag its knobs | 1 | laptop, a desk and a pad, the copy | none |
+| L210 | Read the top bar, wide and narrow | 1 | laptop, the copy | none |
 | L40 | Rename a preset | 1 | laptop, the copy | 87 |
 | L41 | The trash | 1 | laptop, the copy | 53, 88 |
 | L42 | The unsaved dot from a step back | 1 | laptop, the copy | 89 |
@@ -844,7 +847,7 @@ still nothing changes: its slice starts as the whole colour wheel.
 (3) at 170 → 230 the colours are pulled onto a blue-cyan slice with no
 jump anywhere; at 200 → 200 the picture is one colour, its brightness
 kept. (4) the picture becomes a greyscale
-ramp (the default anchors are greys). (5) the footer says the learn
+ramp (the default anchors are greys). (5) the status line says the learn
 landed into the preset; S2 then fades the palette in and out once it
 reaches the mix.
 
@@ -916,7 +919,7 @@ with a dream node (WAKE).
    **layer**, **passes**, **strength**, **jitter**, **scales** and
    **hold**. Save two or three looks you like as presets — candidates to
    ship.
-3. Watch the frame rate in the footer for ten minutes.
+3. Watch the frame rate on the status line for ten minutes.
 4. If the screen runs at 120 Hz, switch it to 60 Hz (System Settings →
    Displays → refresh rate) and compare WAKE's trail.
 
@@ -1054,10 +1057,10 @@ dream, with none of NOITA's effects, no extra step.
 6. Drag a slider, hold still with the button down for a full second,
    drag on.
 
-**Right if:** (1) Brightness returns, nothing else moves, the footer
+**Right if:** (1) Brightness returns, nothing else moves, the status line
 says "undid Brightness … → …" for about four seconds; ⌘⇧Z redoes it
 ("redid …"). (2) Speed returns first, then Brightness. (3) the depth
-returns. (4) only the text changes. (5) the footer says "nothing to
+returns. (4) only the text changes. (5) the status line says "nothing to
 undo" on every press. (6) this counts as **two** steps — say if it
 should be one.
 
@@ -1076,7 +1079,7 @@ F5 by hand and try ⌘⇧Z. Then load a preset from the PRESETS list and ⌘Z.
 
 **Right if:** after the first ⌘Z the look is TUMBLE with your three
 changes, the PRESETS page says TUMBLE with its dot lit, F1's button is
-lit, ROUTING shows TUMBLE's routes and desk, the footer says "undid load
+lit, ROUTING shows TUMBLE's routes and desk, the status line says "undid load
 TRIP"; ⌘⇧Z gives TRIP again, clean; after pressing F5 by hand there is
 nothing to redo; a load from the list is one ⌘Z.
 
@@ -1097,7 +1100,7 @@ presses for one load; routes not back.
 
 **Right if:** (1) fn+← loads TUMBLE; ⌘Z brings back the earlier look
 ("undid home → TUMBLE"). (2) nothing loads, and each press puts "home:
-the meta controller names no startup patch" in the footer.
+the meta controller names no startup patch" on the status line.
 
 **Wrong if:** fn+← does nothing (say so: the laptop may not send Home
 for fn+←, and the key can be changed).
@@ -1159,7 +1162,7 @@ floating with a gap.
 tracking on), one **Unbind** with a submenu "desk — K2", "route — R
 height", "both", then (hand tracking on) "Gate: none", and "Route a lane
 here…". After "both" the two lines and Unbind are gone, the preset's
-unsaved dot is lit, and the footer said "unbound shape.1.speed from K2
+unsaved dot is lit, and the status line said "unbound shape.1.speed from K2
 (track knob 2) and R height …"; ⌘Z brings both back ("undid unbind
 shape.1.speed"). (2) lines "K1 (track knob 1)", "B16 (▲) · step +3", "B17 (▼)
 · step -3", and Unbind is a single item. (3) "S8 (track fader 8) ·
@@ -1176,7 +1179,7 @@ only half.
 
 **Do:** Shape panel: right-click the word SCALE, then the word BRIGHTNESS
 above its slider. GRAPH: click the `analyzer` node, right-click the
-fourth meter, choose **Learn desk**, cancel it by clicking the footer's
+fourth meter, choose **Learn desk**, cancel it by clicking the status line's
 line. HANDS page: right-click
 Steadiness.
 
@@ -1263,7 +1266,7 @@ tempo pulse feels, or whether the depths suit.
 1. With music playing, right-click Brightness → **Listen to ▸ audio: bass**.
    Right-click another param of the shape → **Listen to ▸ tempo: beat**.
 2. Look at GRAPH, then at ROUTING's **listening** and **inputs** sections.
-   Drag the tempo tag's depth.
+   Turn the tempo tag's amount knob (drag up and down).
 3. Save as a new preset. Load another preset, then the new one again.
 4. In **inputs**, point **bass** at another band. Load the other preset and
    come back. Set **bass** to auto.
@@ -1275,7 +1278,7 @@ tempo pulse feels, or whether the depths suit.
 
 **Right if:** (1) both params move at once, with nothing wired. (2) each
 match is a dashed cable you can tell from a solid one at your usual zoom, in
-every wire style; a drag of the depth does not make the motion jump. (3) the
+every wire style; turning the amount does not make the motion jump. (3) the
 params move again as soon as the preset is back. (4) Brightness follows the
 band you pointed at after every load, and the old one after auto. (5) the
 cable turns solid and moves the same; deleting it brings the dashed one back.
@@ -1291,6 +1294,80 @@ dashed cable changes source on its own; the beat pulse lands off the beat.
 
 Run L40–L42 in a terminal where `HYPERSPACE_HOME` points at the copy.
 
+#### L208. Drag a band, an LFO or a controller from the ribbon
+
+**Needs:** laptop, music, a desk or a pad, the copy. Nobody has judged the
+ribbon's size, its colours against a loud picture, or a drag by trackpad.
+
+**Do:**
+1. With music playing, watch the row under the page. Hover a square.
+2. Select the shape. Drag an analyzer's blue square onto Brightness. Drag an
+   LFO onto Brightness. ⌘Z twice.
+3. Click a square, open another section of the side pane, and click a param
+   there. Click a square and press Esc.
+4. Expand a node on GRAPH and drag a square onto one of its rows.
+5. Drag the controller's chip onto a param and turn a knob. Drag it onto a node.
+6. Make the window narrow, with two analyzers and six LFOs or more.
+
+**Right if:** (1) the squares move with the music, low to high from left to
+right, and you can tell the six colours apart from where you stand. (2) each
+drop moves Brightness at once with nothing asked, the status line says what it took
+the place of, and undo puts that back. (3) the page dims, the params that can
+take it are outlined, and nothing else is clicked by accident. (4) the row is
+outlined under the pointer, and its cable takes the square's colour. (5) the
+knob you turned is bound; the desk plays the node. (6) what has no room is
+behind a "+n", an analyzer too wide for the row lists its bands there, and the
+controllers stay clear of it.
+
+**Wrong if:** the graph pans, a node moves or a slider jumps during a drag; the
+row flickers; the frame rate falls while it is up.
+
+#### L209. Open a controller in the tray and drag its knobs
+
+**Needs:** laptop, a desk and a pad (a hands tracker if there is one), the
+copy. Nobody has judged the pictures' size or a real device against them.
+
+**Do:**
+1. Click the arrow at the ribbon's right end, then a card. Click ‹.
+2. Click the desk's chip in the ribbon. Turn a few knobs on the desk.
+3. Drag a knob from the picture onto Brightness, then turn that knob. ⌘Z.
+4. Drag a control onto a param the tray lies over.
+5. Open the pad. Drag a button, then a stick's axis, onto two params.
+6. Drag the desk's chip onto a param. Click a knob in the picture. Do it again
+   and turn a real knob.
+7. Click the desk's chip twice.
+
+**Right if:** (1) the tray grows from the corner. (2) the picture is of the
+desk in front of you, and moves with it. (3) the knob you dragged moves
+Brightness, and undo takes it off. (4) the tray clears while you hold the
+control. (5) both move their params. (6) either way the control is bound and
+the tray shuts. (7) it opens and shuts.
+
+**Wrong if:** you can't read a control's name; a drag moves the graph or a
+slider under the tray; a press in the tray moves what lies under it.
+
+#### L210. Read the top bar, wide and narrow
+
+**Needs:** laptop, the copy; a preset that uses a device you have not
+plugged in. Nobody has judged how the bar reads on a real screen.
+
+**Do:**
+1. Load the preset. Change a slider, then press ⌘Z.
+2. Right-click a param and choose **Learn**, then click the red line.
+3. Make the window as narrow as you use it, then narrower. Hold the
+   mouse over anything cut short.
+4. Look at the window's bottom edge.
+
+**Right if:** (1) the preset's name is in the top bar and nowhere else along
+the window's edges, with a red dot after it while there is an unsaved change;
+what ⌘Z took back is beside it, and "1 device missing" and the frame rate are at the
+right. (2) the click cancels the learn. (3) nothing in the bar lies over
+anything else, and the hover says the whole of it. (4) the ribbon is the
+last row.
+
+**Wrong if:** a message is cut on a wide window; the frame rate or a warning
+jumps about as messages come and go.
+
 #### L40. Rename a preset
 
 **Needs:** the copy; one of your presets on a pad.
@@ -1299,7 +1376,7 @@ Run L40–L42 in a terminal where `HYPERSPACE_HOME` points at the copy.
 name another preset has. Rename the loaded preset while it has an
 unsaved change. Press ⌘Z.
 
-**Right if:** the footer says "renamed TRIP 3 → SUNRISE" (your names);
+**Right if:** the status line says "renamed TRIP 3 → SUNRISE" (your names);
 the list and the pad show the new name at once; `<home>/trash/` holds the
 old file; a taken name is refused ("… that name is taken — pick
 another"); the unsaved dot stays lit; ⌘Z does not undo a rename (rename
@@ -1379,7 +1456,7 @@ or refuses, and an older build that saves it throws them away (L122).
    own home, and the shared folder holds patches only.
 4. On the scratch home, with the app closed, write a `machine.json` of
    `{"schema": "hyperspace.machine/1", "library": {"path": "/no/such/folder"}}`
-   and launch. Look at the footer and the SYSTEM page, then try a save.
+   and launch. Look at the status line and the SYSTEM page, then try a save.
 5. Take Mac B offline. Save the same preset on both Macs. Bring B back
    online and wait for the sync.
 
@@ -1600,7 +1677,7 @@ bus); the copy.
 ch7`. Make brightness move by itself: on GRAPH wire LFO 1 →
 Brightness. Watch channel 7 in FL. Load another preset.
 
-**Right if:** the footer says "sent shape.1.bright → bridge:6 (into
+**Right if:** the status line says "sent shape.1.bright → bridge:6 (into
 machine.json's meta.desk)"; channel 7's pitch bend follows the brightness as it
 moves with the LFO — not just the slider — and nothing is sent while it
 holds still; the other preset leaves the sending in place.
@@ -1648,7 +1725,7 @@ Brightness → **Learn sink** → any port. Then right-click Speed →
 **Learn sink** → the same port. Right-click Speed → **Unbind**.
 
 **Right if:** no Replace / Keep question either time; the LFO still
-moves brightness; the second time the footer adds "…; param:shape.1.bright
+moves brightness; the second time the status line adds "…; param:shape.1.bright
 let go"; Speed's menu lists the sending dimmed, and Unbind leaves it;
 the preset's unsaved dot stays off.
 
@@ -1894,7 +1971,7 @@ explain the inputs and what drives them.
 
 **Needs:** laptop, music.
 
-**Do:** shape 600-cell, faces on. Note the frame rate in the footer with
+**Do:** shape 600-cell, faces on. Note the frame rate on the status line with
 the pattern panel open, then with the shape panel up. Back on the pattern panel, drag SCALE and COLOUR. Then,
 with the pattern panel still open, break `patterns.glsl` (type a made-up word into a
 line), save, wait, undo the change and save again.
@@ -1999,7 +2076,7 @@ SPREAD 0.
 
 **Needs:** laptop.
 
-**Do:** shape 600-cell, faces on. Note the footer's frame rate on FLAT,
+**Do:** shape 600-cell, faces on. Note the status line's frame rate on FLAT,
 CELLS and MARBLE; then MARBLE with Instances at 7.
 
 **Right if:** MARBLE keeps the screen's frame rate (or say by how much it
@@ -3274,7 +3351,7 @@ bins hold a `local:` file; load it on Mac 2.
 
 **Right if:** the new file is listed within about two seconds; the deleted
 one's channel goes black and reads `missing`; Mac 2 says the source it
-lacks (the footer, and the channel's pane in the warning colour) and the
+lacks (the status line, and the channel's pane in the warning colour) and the
 channel is black.
 
 **Wrong if:** the app stalls, or nothing says what is missing.
@@ -4216,7 +4293,7 @@ kept it for the preset.
 preset. Load one of your own presets from before this build that
 named an fx module, and save it.
 
-**Right if:** no preset puts a note in the footer; your old preset
+**Right if:** no preset puts a note on the status line; your old preset
 loads quietly and saves without the fx label.
 
 **Wrong if:** an fx strip or fx entry is still there, or a load says
@@ -4796,8 +4873,8 @@ knob drives → **Unbind** (choose **both** if it has a route too); ⌘Z.
 Delete a route with its ×; ⌘Z. `ls -l` again.
 
 **Right if:** after the Learn the DESK section shows "D3 shape.1.bright",
-D3's old job is gone, and the footer line ends "; K1 let go"; ⌘Z gives
-D3 its old job, K1 its row and the footer says "undid learn
+D3's old job is gone, and the status line ends "; K1 let go"; ⌘Z gives
+D3 its old job, K1 its row and the status line says "undid learn
 shape.1.bright", the unsaved dot as it was; after Unbind the ring goes dark
 and ⌘Z brings row and ring back ("both" is one ⌘Z); the route returns
 with its depth and gate; no preset file's time moved.
@@ -4813,7 +4890,7 @@ laptop part is L33.
 
 **Do:** F5 (TRIP), change a few things, press OVERDUB. ⌘Z. F7, latch
 SHIFT, press OVERDUB. Right-click any setting → **Learn desk**, press
-OVERDUB, then cancel the Learn from the footer. Quit, take `startup` out
+OVERDUB, then cancel the Learn from the status line. Quit, take `startup` out
 of `meta` in `machine.json`, launch, press OVERDUB; put it back.
 
 **Right if:** OVERDUB is lit; it loads TUMBLE with its desk lit; ⌘Z
@@ -4843,7 +4920,7 @@ its light goes dark and pressing it loads nothing.
 
 **Right if:** (1) full brightness; the OUTPUT page's first row, **Master
 dim**, reads 100%. (2) nothing happens. (3) from the right end it takes
-hold and dims smoothly to black at the left, the footer reading "dim
+hold and dims smoothly to black at the left, the status line reading "dim
 …%" in the warning colour and "dim black" at the end; back right, full,
 and the reading goes. (4) the shape, effects, trail and ghost hands are
 all half as bright. (5) it stays at half through each load and the next
@@ -4873,11 +4950,11 @@ under Master dim on the OUTPUT page (the graphics driver refused it).
 9. Press one of the first seven clip-stop buttons (the row under the
    grid; the eighth is SAVE, A24).
 
-**Right if:** (1) F8 reads "—" and the footer says "F8: cleared — NOITA
-is still in the preset list". (2) the footer says F8 is an empty slot and
+**Right if:** (1) F8 reads "—" and the status line says "F8: cleared — NOITA
+is still in the preset list". (2) the status line says F8 is an empty slot and
 to hold its pad; nothing is saved. (3) after a little over half a second
 pad 8 blinks for about 1.5 s and stays green; F8 reads **TRIP 2**, lit,
-the PRESETS strip says TRIP 2 with no dot, the footer "saved TRIP 2 → F8",
+the PRESETS strip says TRIP 2 with no dot, the status line "saved TRIP 2 → F8",
 and `<library>/loadable/trip-2.json` exists. (4) your look is back. (5) pad
 2's preset loads and nothing else happens: no new file, no blink. (6)
 slot 10 gets the new preset ("→ slot 10"). (7) it saves the same way on
@@ -4886,7 +4963,7 @@ the SHIFT layer. (8) F8 is NOITA again and TRIP 2 etc. stay in the list;
 row is dark and free for Learn.
 
 **Not fails:** the on-screen desk does not blink the pad. If the desk's
-lights never blink, note what they do; the footer line is the real sign.
+lights never blink, note what they do; the status line is the real sign.
 
 **Wrong if:** a tap saving; a save over a filled slot or a file; a
 clip-stop button saving.
@@ -4927,7 +5004,7 @@ what you see.
 2. Select the shape node. Point at Speed, click. Turn D6. ⌘Z.
 3. Click D6 again, select the shape node, wait 20 seconds without touching anything.
 4. Pick D6 and click it again; pick it and click empty ground between
-   controls; pick it and click the footer's line.
+   controls; pick it and click the status line.
 5. Press H, click D6. Click again without moving the pointer. Then move
    to Speed and click. ⌘Z.
 6. Click SM (the master fader). Latch SHIFT, click K1.
@@ -4936,9 +5013,9 @@ what you see.
 8. Pull the APC40's cable and map D8 both ways (steps 1–2 and 7).
 
 **Right if:** (1) D6 framed red; ROUTING's row list (not the page)
-scrolls to D6's line, framed red; ROUTING not dimmed; the footer counts
+scrolls to D6's line, framed red; ROUTING not dimmed; the status line counts
 down "D6 picked (20 s): click a param on any other page". (2) the shape panel is
-dimmed and takes no input except the click — page list and footer still
+dimmed and takes no input except the click — page list and status line still
 work; Speed is framed red with "click: put D6 on Speed"; the click says
 "learned shape.1.speed ← D6 (device knob 6) (into the preset); K2 let go",
 Speed does not move, the page brightens; D6's ring lights and moves
@@ -5091,8 +5168,8 @@ copy. A30–A32 work with the on-screen desk alone too.
 
 **Right if:** SAVE lights while held. Each save makes a new preset
 (TRIP 2, TRIP 3 … TRIP 11), the tapped pad blinks and then stays green,
-and the footer names the new preset and its slot. On a filled pad the
-footer adds that the old preset "is still in the preset list" — and it
+and the status line names the new preset and its slot. On a filled pad the
+status line adds that the old preset "is still in the preset list" — and it
 is, with no pad pointing at it. Nothing is ever loaded by the tap. (4)
 nothing happens. (5) every old preset is in the list; the trash is as it
 was. SHIFT does not change any of it.
@@ -5119,7 +5196,7 @@ its pad, then latch SHIFT and load it again from the pad.
 not, and its light always shows whether that layer is on — it follows
 the shape panel's tick too. Right after each load the four lights show
 TUMBLE's: points dark, the other three lit. No "dropped" line in the
-footer on a factory preset's load.
+status line on a factory preset's load.
 
 **Wrong if:** a button dark or dead under SHIFT; a light that disagrees
 with the picture after a load; a "dropped" note on load.
@@ -5182,7 +5259,7 @@ line.
 opacity, pattern mix, media alpha, brightness, speed, field amp, dream
 mix. (2) each fader does nothing until it reaches its setting's value,
 then moves it. (3) the same eight. (4) on TRIP they are dark and do
-nothing. (5) the footer says "learned shape.1.lines_alpha ← S1 … (into the
+nothing. (5) the status line says "learned shape.1.lines_alpha ← S1 … (into the
 preset)", TRIP's unsaved dot lights, and S1 then fades the lines once it
 catches them.
 
@@ -5259,7 +5336,7 @@ marked ✕.
 then the ones TRIP has changed, then its effects' settings — none of
 a node TRIP's graph does not hold; the chip shows the same,
 then a menu per group of everything else. (2) D5 is put on it: "learned
-… ← D5" in the footer, D5 labelled, one ⌘Z undoes it. Clicking a
+… ← D5" on the status line, D5 labelled, one ⌘Z undoes it. Clicking a
 setting on a page still maps too. (3) no list. (4) the pick lets go and
 the panel answers clicks again. (5) the list is bigger and easier to
 read.
@@ -5590,7 +5667,7 @@ the group's box, GRAPH's head, the PRESET strip and the SYSTEM page; hover
 **Right if:** the box says "waits for apc40 (lost): K1"; the head and the
 strip show **1 device missing**, whose hover lists the desk's controls by
 their names (K1, K2 …); SYSTEM says "wanted by the preset: apc40 — lost;
-n controls wait". When you plug it in the footer says "apc40 connected —
+n controls wait". When you plug it in the status line says "apc40 connected —
 n controls live" once, the rings light, the warning goes, and K1 turns
 the patch's knob. (With the desk unplugged every party preset shows **1
 device missing**: say whether that is useful or noise.)
@@ -5785,7 +5862,7 @@ read (the thresholds are the same for every finger).
 hand ▸ left**; move the left hand up and down. Choose **Keep**. Repeat
 and choose **Replace**.
 
-**Right if:** while armed, the footer reads "learning shape.1.bright — move
+**Right if:** while armed, the status line reads "learning shape.1.bright — move
 the left hand…" on every page and only the left hand can complete it; a
 prompt appears whichever page you are on — "ONE PERFORMER PER
 PARAMETER", "Brightness is already performed by R height positions.",
@@ -5871,7 +5948,7 @@ half a minute with both hands, in and out several times. ⌘Z once.
 
 **Right if:** Brightness goes back — the one thing you did by hand.
 
-**Wrong if:** the footer says "undid Speed …" (or another setting a hand
+**Wrong if:** the status line says "undid Speed …" (or another setting a hand
 drives), or names a rotation or the BPM.
 
 *(check 52)*
@@ -5884,10 +5961,10 @@ drives), or names a rotation or the BPM.
 trackpad, shape panel: right-click Scale → **Learn hand ▸ left**. Move the
 right hand freely over the box for five seconds. Raise the left hand
 slowly. ⌘Z. Repeat with **right** and the hands swapped. Then arm **left**,
-click the footer's line to cancel, arm again at once and keep both hands
+click the status line to cancel, arm again at once and keep both hands
 still.
 
-**Right if:** nothing is learned from the right hand; the footer reads
+**Right if:** nothing is learned from the right hand; the status line reads
 "learning shape.1.scale — move the left hand… (click to cancel)"; raising
 the left hand gives "learned shape.1.scale ← hand left.y positions (into
 the preset)" — any left-hand axis is a pass —
@@ -6096,9 +6173,9 @@ ghost drawn outside.
 3. Move S3 a little. Tap TAP TEMPO. Press SHIFT; turn K2.
 4. Press SHIFT again; turn D5.
 5. Arm **Learn desk** again and press a pad in row 1; cancel by clicking
-   the footer's line.
+   the status line.
 
-**Right if:** (1) its control framed red, the footer in red "learning
+**Right if:** (1) its control framed red, the status line in red "learning
 shape.1.depth4 — turn a knob or press a button on th…" on every page (the
 full line in its hover). (2) still armed; no new route (TUMBLE's own
 hand route still moves depth). (3) S3 moves the third band's drive and
@@ -6125,14 +6202,14 @@ latch.
 
 **Do:** F5 (TRIP), hands out. shape panel: right-click Speed → **Learn hand
 ▸ right**. Turn D1, turn the cue knob, press a filled pad in row 4 and
-an empty one. Click a control on the drawn desk. Click the footer's red
+an empty one. Click a control on the drawn desk. Click the status line's red
 line.
 
 **Right if:** D1 moves nothing (TRIP leaves it dark), the cue knob changes the shape; a
 filled row-4 pad loads its preset (Learn still armed), an empty one says
-"slot N: an empty slot"; the footer still reads "learning shape.1.speed —
+"slot N: an empty slot"; the status line still reads "learning shape.1.speed —
 move the right hand…"; no new desk line, K2 still has Speed; the click
-on the drawing does nothing; the footer click cancels.
+on the drawing does nothing; the status line click cancels.
 
 **Wrong if:** D1 now drives Speed; the drawing click mapped something.
 
@@ -6149,7 +6226,7 @@ turn K1; take the hand out. Slide the crossfader and press F2 mid-slide.
 
 **Right if:** the look is TRIP's with TRIP's brightness, not the knob's;
 under SHIFT brightness still arrives and K1's ring shows the SHIFT
-layer's value; one ⌘Z undoes a whole sweep (the footer names where it
+layer's value; one ⌘Z undoes a whole sweep (the status line names where it
 landed); ⌘Z mid-glide goes back and stays; with the hand in the picture
 does not move, and when the hand leaves brightness is where the knob put
 it; the dim finishes arriving after F2.
@@ -6802,7 +6879,7 @@ identical on both, never folded or warped.
 
 **Right if:** (1) both dim together; only the projector dims further and
 its "shows:" line ends in the product ("· 30%" at master 60%); left:
-both black, the footer "dim black". On the glass the ground stays solid
+both black, the status line "dim black". On the glass the ground stays solid
 black at every dim, never grey or see-through. (2) ⌘Z does not take a
 switch back; loads leave switches and dims alone. (3) master full, the
 projector's dim back to its 60%, switches as `output.screens` says.
@@ -6824,7 +6901,7 @@ left.
 
 **Right if:** its "shows:" line, in the warning colour, ends in turn
 "· black — its picture is muted", "· black — dim 0" and "· black —
-master dim"; for the first two the footer on every page adds "· output 2
+master dim"; for the first two the status line on every page adds "· output 2
 black" ("· outputs 1, 2 black" for both); for the master it says only
 "dim black".
 
@@ -6854,7 +6931,7 @@ scripted runs on one screen the app ran unlimited, at about 270–380
 frames a second, and the one-window path did the same.
 
 **Do:** both fullscreen, F5, a hand in the box. Note both screens' refresh rates (System Settings →
-Displays). Watch the footer's FPS; watch the projector during fast
+Displays). Watch the status line's FPS; watch the projector during fast
 rotation; after five minutes look at `stall.log`.
 
 **Right if:** FPS holds at the glass's refresh rate; no tearing (a
@@ -7291,7 +7368,7 @@ backwards.
 pad. Then right-click Brightness → **Learn pad** and press the D-pad's
 down. Afterwards put Y back: right-click Lines → **Learn pad**, press Y.
 
-**Right if:** the footer says `learned shape.1.points ← …(into
+**Right if:** the status line says `learned shape.1.points ← …(into
 machine.json's meta.desk); shape.1.lines let go`; Y now flips points; the
 D-pad's down still dims (one detent a press); `meta.desk` in
 `<home>/machine.json` holds `pad:Y` → `shape.1.points`. Pressing Y during the learn did not also flip the lines.
@@ -7423,7 +7500,7 @@ copy.
 
 **Right if:** (1) `<its role> · midi · connected · 0 sources · <its
 port> · 0 bindings`, within a couple of seconds; its lights do nothing
-new (the app sends it nothing). (2) the footer says "learned
+new (the app sends it nothing). (2) the status line says "learned
 instances.1.amplitude ← MIDI CC n ch1 on <its role> (into the preset)";
 the knob takes hold once it passes the value, then drives it. (3) the
 APC40's knob does not move it; any APC40 knob already on Amplitude still
@@ -7830,9 +7907,10 @@ control nothing else uses.)
 **FL Studio** — music software (a DAW) that the app can exchange MIDI
 with.
 
-**Footer** — the message line at the bottom of the control window.
+**Status line** — the line in the control window's top bar, after the
+patch's name: messages, then warnings that stand and the frame rate.
 
-**Frame rate (FPS)** — pictures drawn per second; shown in the footer.
+**Frame rate (FPS)** — pictures drawn per second; shown on the status line.
 
 **Gate** — a condition on a route, such as "only while pinching".
 

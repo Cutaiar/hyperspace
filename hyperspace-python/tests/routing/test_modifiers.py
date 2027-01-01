@@ -28,6 +28,7 @@ from hyperspace.learn import Learn
 from hyperspace.loadable import MODIFIERS_KEY
 from hyperspace.modifiers import Modifier, ModState, step
 from hyperspace.params import PATCH_GROUPS, part_of
+from hyperspace.routespec import NOTE_TOP, keys_at
 from hyperspace.routing import Binding
 
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures" / "modifiers"
@@ -135,6 +136,25 @@ def test_threshold_fires_once_on_the_rising_edge_and_holds():
     # a hold of 0: the edge's frame only
     m0 = Modifier("mod.2", "threshold", params={"hold": 0.0})
     assert run(m0, [0.0, 1.0, 1.0, 0.0, 1.0]) == [0, 1, 0, 0, 1]
+
+
+def test_keys_gives_each_key_its_value_in_every_octave_and_blends_along_a_slide():
+    def note(n):
+        return n / NOTE_TOP
+    vals = {"eb": 0.9, "e": 0.5, "bb": 0.2}
+    m = Modifier("mod.1", "keys", params=vals)
+    st = ModState()
+    #                 rest  Eb4       Bb4       silence    Eb2
+    assert run(m, [0.0, note(63), note(70), 0.0, note(39)], state=st) == [0.0, 0.9, 0.2, 0.2, 0.9]
+    loose = Modifier("mod.2", "keys", params={**vals, "hold": 0.0})
+    assert run(loose, [note(63), 0.0]) == [0.9, 0.0]
+    slide = [note(63 + f) for f in (0.0, 0.2, 0.375, 0.5, 0.625, 0.8, 1.0)]
+    for blend, want in ((0.0, [0.9, 0.9, 0.9, 0.5, 0.5, 0.5, 0.5]),
+                        (0.5, [0.9, 0.9, 0.8, 0.7, 0.6, 0.5, 0.5]),
+                        (1.0, [0.9, 0.82, 0.75, 0.7, 0.65, 0.58, 0.5])):
+        m = Modifier("mod.3", "keys", params={**vals, "blend": blend})
+        assert run(m, slide) == pytest.approx(want, abs=1e-6), blend
+    assert keys_at(note(71.5), 0.5) == ((11, 0.5), (0, 0.5)), "B blends into the next C"
 
 
 def test_delay_outputs_last_frames_input():

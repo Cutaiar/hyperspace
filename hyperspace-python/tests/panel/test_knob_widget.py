@@ -27,7 +27,7 @@ BIPOLAR = "shape.1.rate.XY"          # −hi…hi, its detent at 0
 STEPPED = "channel.a.slot"           # whole numbers 0…15
 SLIDING = "shape.1.scale"           # keeps its slider
 TAPERED = "shape.1.speed"            # 160 detents, a unity notch
-ANALYZER_KNOBS = ("gain", "dyn", "trim", "pre", "post", "atk", "dec", "thr", "exp", "trn")
+ANALYZER_KNOBS = ("gain", "dyn", "trim", "floor", "pre", "post", "atk", "dec", "thr", "exp", "trn")
 ROWS = (DEPTH, RATE, PHASE, BIPOLAR, STEPPED, TAPERED)
 
 

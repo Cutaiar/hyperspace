@@ -103,7 +103,7 @@ from typing import Any, Protocol, runtime_checkable
 
 import numpy as np
 
-from . import bodytrack, crops, skeleton
+from . import bodytrack, crops, skeleton, tones
 from .pads.models import PLAYER_LIGHTS
 from .people import Person
 from .people import first as first_person
@@ -1916,7 +1916,8 @@ class AnalyzerDevice(Base):
     ``mic``, ``file`` or ``mix`` — through its `taps` (``[channel, gain]``
     pairs, 1-based, summed to mono; ``[[1, 1.0]]`` by default), and named
     for its use by `name` (``kick``). Its role is its id, fixed when it is
-    made: what its lanes (``lane@<id>:3``) and its settings
+    made: what its lanes (``lane@<id>:3``; ``tone@<id>:note`` and the rest
+    of `tones.LANES` while it hears notes) and its settings
     (``band.<id>.*``) are saved under, so renaming it (`name`) moves
     nothing stored.
 
@@ -1940,8 +1941,8 @@ class AnalyzerDevice(Base):
     @classmethod
     def publishes(cls, role: str, entry: dict | None = None
                   ) -> tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]]:
-        scheme = f"lane@{role}"
-        return (scheme,), (scheme,), ()
+        schemes = (f"lane@{role}", f"tone@{role}")
+        return schemes, schemes, ()
 
     @property
     def source(self) -> str:
@@ -1990,8 +1991,13 @@ class AnalyzerDevice(Base):
         if lst is None:
             return ()
         scheme = f"lane@{self.role}"
-        return tuple(Port(str(i), name, scheme=scheme)
-                     for i, name in enumerate(lst.chain.band_names))
+        ports = tuple(Port(str(i), name, scheme=scheme)
+                      for i, name in enumerate(lst.chain.band_names))
+        if not lst.notes:
+            return ports
+        return ports + tuple(
+            Port(name, name, rest=rest, bipolar=name == "bend", scheme=f"tone@{self.role}")
+            for name, rest in zip(tones.LANES, tones.REST, strict=True))
 
 
 def _new_tracker(old: bodytrack.BodyTracker | None, name: str) -> bodytrack.BodyTracker:
@@ -2200,7 +2206,7 @@ class DeviceRegistry:
     The arrival: `poll` compares each device's `status` with
     last frame's; on a change it calls the listeners once for the frame
     and `said(role, before, after)` once per device that changed — a hook
-    the app sets to the footer line (`arrival`: "apc40 connected — 6
+    the app sets to the status line (`arrival`: "apc40 connected — 6
     controls live"), a no-op here. `apply` says an added device the same
     way. The status is only read: the hardware is polled once, by its
     device, as before."""
@@ -2794,7 +2800,7 @@ class DeviceRegistry:
         ``lost``, ``off`` as the device says them; an error on a device that
         is open (a poll that raised, an adapter's own error) None — its
         error line says it, and a step that raises every other frame must
-        not flap the listeners or the footer; an error on one that would
+        not flap the listeners or the status line; an error on one that would
         not open ``lost`` — the hardware is not there for the rows, and the
         open that finally succeeds is then said as a connection."""
         try:
@@ -3163,7 +3169,7 @@ def wanted_lines(ws) -> list[str]:
 
 
 def said_words(role: str, before: str | None, after: str, ws=()) -> str:
-    """The footer's line when `role`'s status moved from `before` to
+    """The status line when `role`'s status moved from `before` to
     `after` (`before` None: a device just added to
     the list), counted from the wants `ws`:
 
@@ -3188,5 +3194,5 @@ def said_words(role: str, before: str | None, after: str, ws=()) -> str:
 
 def arrival(table, registry, role: str, before: str | None, after: str) -> str:
     """`said_words` with the wants of the moment: what the
-    app's `DeviceRegistry.said` hook hands the footer (app.py)."""
+    app's `DeviceRegistry.said` hook hands the status line (app.py)."""
     return said_words(role, before, after, wants(table, registry))

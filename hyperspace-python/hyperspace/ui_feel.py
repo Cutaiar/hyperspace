@@ -1,7 +1,7 @@
 """A feel drawn — its shape, and the feel working live.
 
 Wherever the panel sets a feel (motion.py) two plots sit with its knobs:
-a route row's own feel (ui_routing._feel_line), a smooth modifier's in
+a route row's own feel (ui_routing._feel_cells), a smooth modifier's in
 GRAPH's side pane (ui_routing.modifier_block), the gamepad's stick feel
 on the SYSTEM page (ui). `draw` lays them out, side by side or stacked.
 

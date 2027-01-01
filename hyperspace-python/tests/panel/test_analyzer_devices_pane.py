@@ -232,6 +232,15 @@ def test_the_pane_draws_knobs_for_them_and_sliders_for_the_rest_inside_its_width
     assert len(rows) < len(STRIP_KNOBS), "knobs share rows"
 
 
+def test_the_note_floor_is_a_knob_there_only_while_notes_are_heard(rig, monkeypatch):
+    d = _driver(rig, monkeypatch)
+    assert "band.scar-1.notes" in d.rects and "band.scar-1.floor" not in d.rects
+    rig.reg["band.scar-1.notes"].set(True)
+    d.run(d.wait(3))
+    x0, _, x1, _ = d.rects["band.scar-1.floor"]
+    assert x1 - x0 == pytest.approx(2 * ui.KNOB_R)
+
+
 def test_a_knob_drag_on_the_pane_writes_the_analyzers_own_value(rig, monkeypatch):
     pid = "band.scar-1.0.atk"
     p = rig.reg[pid]

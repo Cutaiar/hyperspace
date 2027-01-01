@@ -69,7 +69,7 @@ one is selected, is that section (`ui_pane.show`).
 and the table's own calls — the same table ROUTING edits, so either page
 shows the other's change next frame — as one undo step of its own. A taken
 param asks Replace / Keep, the engine's question drawn by ROUTING's modal;
-a refusal says why on the footer (`st["note"]`) and on the drag, asked
+a refusal says why on the status line (`st["note"]`) and on the drag, asked
 ``dry`` while it is held.
 
 **Every right-click menu on the canvas is described, not drawn**
@@ -195,13 +195,13 @@ out again, each at the size it has (an expanded node stays expanded), left to ri
 each node one column past what feeds it, a passing
 cable given a lane in each column it crosses, the order down a column
 picked for the fewest crossings) — one undo step for the positions (`forget`) —
-and says so on the footer ("laid out 36 nodes ·
+and says so on the status line ("laid out 36 nodes ·
 12 idle off the canvas", or "already
 tidy"). **T** does it too (`KEY`, `tidy_pressed`: no row in
 `routing.keymap`, the key left the overlay for it, and a
 row the owner learns onto T takes it back). **C** collapses every node and
 **⇧C** expands every node (`ALL_KEY`, `_all_key`: what the canvas menu's
-chip does, said on the footer). The tidy does not move the
+chip does, said on the status line). The tidy does not move the
 canvas: the zoom and the place you are looking at stay as they are. **`**
 is what frames every node in what the pane leaves of the canvas (`FIT_KEY`,
 `ask_fit`, as the canvas's open and every load do). **A** opens the add
@@ -293,6 +293,7 @@ from . import (
     ui_players,
     ui_playlist,
     ui_record,
+    ui_ribbon,
     ui_routing,
     ui_shape,
     ui_shape_map,
@@ -375,8 +376,9 @@ RAIL_PAD = 8.0           # px between the rail's edge and its cards
 RAIL_LIFT = 2.0          # px the rail's child starts over its first card (`_rail`)
 RAIL_ID = "graph.rail.toggle"       # the rail's shut / open button
 RAIL_ICON = "panel_left"            # Lucide's (hyperspace/dkit/icons.py)
-TOP_H = 36.0             # the page's top bar (`_top_bar`): the two toggles and the patch's name
+TOP_H = 36.0             # the page's top bar (`_top_bar`): the two toggles, the patch's name and the status line
 TOP_NAME_SIZE = 14.0     # px: the name's face on it
+NAME_SHARE = 0.4         # of the bar between the buttons, the most the name takes
 RAIL_TIP = ("Shut the controls: each card is a bar that opens it ([)",
             "Open the controls: every card whole ([)")
 BAR_W = 28.0             # a card drawn as a bar (`_bar`), where there is no room for it whole
@@ -580,7 +582,7 @@ def _state(panel) -> dict:
     return st
 
 
-# the last refusal's words (shown on the footer until the next
+# the last refusal's words (shown on the status line until the next
 # edit), each drawn pin's canvas position (a drop onto a cable is found by
 # it), the right-click menu's subject, the canvas point the picker opened at
 EDIT_STATE = (("note", str), ("pin_xy", dict), ("menu", lambda: None), ("menu_at", tuple))
@@ -1067,6 +1069,7 @@ def page(panel, dt: float) -> None:
     st = _state(panel)
     if view is None:            # no canvas without a router; the sections all the same
         client = ui_client.of(panel)
+        _top_bar(panel, False, bool(ui_nav.value(panel, "ui.side")), True, 0.0)
         imgui.push_text_wrap_pos(0.0)
         imgui.text_disabled((client.graph_refused if client is not None else "") or "no router attached")
         imgui.pop_text_wrap_pos()
@@ -1081,7 +1084,7 @@ def page(panel, dt: float) -> None:
     _fit_on_a_load(panel, st, view)
     sel = _selection(st, view)
     # Esc closes a channel's source picker, else the details: nothing selected
-    if sel is not None and escaped() and not ui_media.close_picker(panel):
+    if sel is not None and escaped() and not ui_ribbon.holding(panel) and not ui_media.close_picker(panel):
         st["deselect"], sel = True, None
     publish(panel, st, sel)
     # the one node selected, if it is a page node: the section its selection shows
@@ -2109,14 +2112,23 @@ def _rail(panel, st: dict, cards: list[Card], pos: tuple[float, float],
     imgui.pop_style_var()
 
 
+def loaded_name(panel) -> tuple[str | None, bool]:
+    """The loaded patch's name, None with none, and whether the deck has
+    moved off it."""
+    said = ui_loadable._loaded(panel) if ui_client.of(panel) is not None else None
+    name = said["current"] if said is not None else None
+    return name, bool(name) and ui_loadable.deck_edited(panel)
+
+
 def _top_bar(panel, wide: bool, up: bool, rail_up: bool, graph_x: float) -> None:
     """The page's top bar, `TOP_H` tall and the page's whole width: the
     rail's shut / open button at its left (a wide page: a narrow one has no
     rail), the loaded patch's name — its left edge the canvas surface's,
     `graph_x` from the bar's left, the canvas's edge beside the shut
     rail: it stays there whatever the rail does; a red dot
-    after it while the deck has moved off it — and the side pane's button at its right, the
-    two the same but for the side their icon marks. A click flips
+    after it while the deck has moved off it — then what the panel says
+    (`ui.Panel.status_line`), and the side pane's button at its right, the
+    two buttons the same but for the side their icon marks. A click flips
     ``ui.rail`` / ``ui.side``, as their keys do. Lucide's panel icons on the
     kit; arrows off it. The cursor is left under the bar."""
     at = imgui.get_cursor_screen_pos()
@@ -2151,19 +2163,20 @@ def _top_bar(panel, wide: bool, up: bool, rail_up: bool, graph_x: float) -> None
     right = at.x + width - inset - TOGGLE
     toggle(TOGGLE_ID, right, TOGGLE_ICON, up, TOGGLE_TIP, "ui.side",
            (imgui.Dir.right, imgui.Dir.left))
-    said = ui_loadable._loaded(panel) if ui_client.of(panel) is not None else None
-    name = said["current"] if said is not None else None
-    edited = bool(name) and ui_loadable.deck_edited(panel)
-    room = right - pad - x - (2 * ui.DOT_R + pad if edited else 0.0)
-    if room > 0.0:
+    name, edited = loaded_name(panel)
+    # the name has `NAME_SHARE` of the bar at most, so on a narrow page there
+    # is still a line for what the panel says
+    room = right - pad - x
+    most = room * NAME_SHARE - (2 * ui.DOT_R + pad if edited else 0.0)
+    if most > 0.0:
         ink = ui.TEXT if name else ui.DIM
         if kit:
             with ui_kit.mod("uictx").chrome(k):
                 w = ui_kit.mod("draw").label(
                     k.dl, x, at.y, name or NO_PATCH, k.faces, "semibold", TOP_NAME_SIZE,
-                    (ink.x, ink.y, ink.z, ink.w), baseline_box=TOP_H, max_w=room)
+                    (ink.x, ink.y, ink.z, ink.w), baseline_box=TOP_H, max_w=most)
         else:
-            words = ui.fit_text(name or NO_PATCH, room)
+            words = ui.fit_text(name or NO_PATCH, most)
             imgui.set_cursor_screen_pos(
                 imgui.ImVec2(x, at.y + (TOP_H - imgui.get_text_line_height()) / 2))
             imgui.text_colored(ink, words)
@@ -2172,6 +2185,14 @@ def _top_bar(panel, wide: bool, up: bool, rail_up: bool, graph_x: float) -> None
             imgui.get_window_draw_list().add_circle_filled(
                 imgui.ImVec2(x + w + pad, at.y + TOP_H / 2), ui.DOT_R,
                 imgui.get_color_u32(ui.RED))
+            w += pad + ui.DOT_R
+        if name and imgui.is_window_hovered() and imgui.is_mouse_hovering_rect(
+                imgui.ImVec2(x, at.y), imgui.ImVec2(x + w, at.y + TOP_H)):
+            ui.tooltip(f"the loaded patch — {name}{', edited' if edited else ''}")
+        x += w + 2 * pad
+        if right - pad - x > 0.0:
+            imgui.set_cursor_screen_pos(imgui.ImVec2(x, at.y))
+            panel.status_line(right - pad - x, TOP_H)
     # (an item, so the flow knows the bar's height: the next one starts `TOP_H` down)
     imgui.set_cursor_screen_pos(
         imgui.ImVec2(at.x, at.y + TOP_H - imgui.get_style().item_spacing.y))
@@ -2312,7 +2333,7 @@ def _canvas_block(panel, st: dict, view: graphmodel.View, selected: bool = False
 
 
 def says(panel) -> tuple[str, str]:
-    """What the page has to say, for the footer's message slot
+    """What the page has to say, for the status line's message slot
     (`ui.Panel._message`): its warning (`st["note"]`: why the last edit was
     refused, standing until the next edit) and the last edit's words
     (`st["said"]`)."""
@@ -2400,7 +2421,7 @@ def panel_wants(panel, fresh: bool = False) -> dict:
     """What the loaded patch wants that this Mac lacks, as the panel's
     client reads it once a frame (`ui_client.PanelClient.wants`; `fresh`: now):
     the devices missing (``chip``, ``lines``) and the output windows nothing
-    shows (``windows``). The footer, the PRESET strip and OUTPUT share it;
+    shows (``windows``). The status line, the PRESET strip and OUTPUT share it;
     nothing wanted with no client (a panel from a test)."""
     client = ui_client.of(panel)
     return client.wants(fresh) if client is not None else NOTHING_WANTED
@@ -2409,7 +2430,7 @@ def panel_wants(panel, fresh: bool = False) -> dict:
 def window_wants(panel) -> list[str]:
     """The windows the loaded patch wires or cuts that this Mac has
     not open, one line each (`panel_wants`, read now) — what OUTPUT and the
-    footer say; [] with no loadable patches (a test's panel)."""
+    status line say; [] with no loadable patches (a test's panel)."""
     return list(panel_wants(panel, fresh=True)["windows"])
 
 
@@ -3221,6 +3242,7 @@ def _canvas(panel, st: dict, view: graphmodel.View, size: imgui.ImVec2,
     _delete(panel, st, view)
     _menus(panel, st, view)
     _hover(st, view, panel)
+    _ribbon_over(panel, st, view)
     _moved(panel, st, view)
     imgui.internal.set_font_rasterizer_density(density)
     imgui.pop_font()
@@ -3645,18 +3667,18 @@ def _pin(st: dict, pin: str, kind, port: graphmodel.VPort, stub: str, drawn: set
     st["pin_xy"][pin] = (cx, cy)        # canvas units, inside the editor
 
 
-def lit_pins(singles, bundles) -> dict[str, imgui.ImVec4]:
+def lit_pins(singles, bundles, st: dict | None = None) -> dict[str, imgui.ImVec4]:
     """The pins a wire ends on this frame (`graphmodel.wiring`'s answer),
     each with the colour of the first wire on it: a pin is drawn lit only
     while it is one, in its wire's colour, so a port whose cable is not
     drawn (its other end off the canvas) does not read as wired."""
     lit: dict[str, imgui.ImVec4] = {}
     for c, a, b in singles:
-        k = KIND_COLOURS.get(c.kind) or COLOURS.get(c.type, ui.DIM)
+        k = _input_colour(st, c) or KIND_COLOURS.get(c.kind) or COLOURS.get(c.type, ui.DIM)
         lit.setdefault(a, k)
         lit.setdefault(b, k)
     for b in bundles:
-        k = _bundle_colour(b)
+        k = _bundle_colour(b, st)
         lit.setdefault(b.src_port, k)
         lit.setdefault(b.dst_port, k)
     return lit
@@ -3718,6 +3740,34 @@ def _stub(st: dict, pin: str, kind, drawn: set[str]) -> None:
     _pin(st, pin, kind, graphmodel.VPort(pin, "", ""), "", drawn,
          room=(STUB_REACH, graphmodel.HEAD_H),
          grow=GROW_LEFT if kind == ed.PinKind.input else GROW_RIGHT)
+
+
+def _ribbon_over(panel, st: dict, view: graphmodel.View) -> None:
+    """What the ribbon holds over the canvas (`ui_ribbon.over_canvas`): the
+    open nodes' param rows and the nodes themselves, by their boxes, and an
+    outline round the one it would land on."""
+    if not ui_ribbon.holding(panel) or st.get("over_details") or _menu_up():
+        return
+    at = imgui.get_mouse_pos()          # canvas units, inside the editor
+    (x0, y0), (x1, y1) = st["seen_rect"]
+    if not (x0 <= at.x < x1 and y0 <= at.y < y1):
+        return
+    rows, nodes = [], []
+    for n in view.nodes:
+        if not drawn_node(st, n):
+            continue
+        (x, y), (w, h) = _where(st, n.id)
+        nodes.append((n.id, n.label, (x, y, x + w, y + h)))
+        if is_open(st, n.id):
+            half = port_row() / 2
+            for p in n.ports:
+                xy = st["pin_xy"].get(p.pins[0]) if p.param is not None and p.pins else None
+                if xy is not None and p.direction == graphmodel.IN:
+                    rows.append((p.param, n.id, (x, xy[1] - half, x + w, xy[1] + half)))
+    box = ui_ribbon.over_canvas(panel, (at.x, at.y), rows, nodes)
+    if box is not None:
+        imgui.get_window_draw_list().add_rect(imgui.ImVec2(*box[:2]), imgui.ImVec2(*box[2:]),
+                                              ui.u32(ui.TEXT), 6.0, 2.0)
 
 
 def _node_boxes(st: dict, view: graphmodel.View) -> list[ui_graph_layout.Box]:
@@ -3785,7 +3835,7 @@ def _set_detail(st: dict, view: graphmodel.View) -> None:
     st["far"] = is_far(st.get("far", False), st["zoom"], imgui.get_font_size(),
                        imgui.is_mouse_down(0))
     st["fold_key"] = frozenset(st["unfolded"])
-    st["lit"] = lit_pins(*_wiring(st, view))
+    st["lit"] = lit_pins(*_wiring(st, view), st=st)
     own_sketches(st)
     if st.get("sketch_view") is not view or "wired" not in st:     # its nodes and ports are other objects
         st["sketch_view"], st["sketches"] = view, {}
@@ -4324,7 +4374,7 @@ def _group_ask(panel, cmd: Command) -> ui_client.Asked:
 
 def _group_landed(panel, cmd: Command) -> ui_client.Asked:
     """`cmd` queued (`_group_ask`), heard: a refusal, or what it left out, on
-    the footer's warning; what landed on its line. Comes to the refusal."""
+    the status line's warning; what landed on its line. Comes to the refusal."""
     def heard(answer: tuple[str | None, dict]) -> str | None:
         why, got = answer
         st = _state(panel)
@@ -4337,7 +4387,7 @@ def _group_landed(panel, cmd: Command) -> ui_client.Asked:
 
 def group_nodes(panel, ids) -> ui_client.Asked:
     """Group: canvas ids `ids` made one group, folded — what
-    group's rule leaves out said on the footer ("output.all is the meta controller's
+    group's rule leaves out said on the status line ("output.all is the meta controller's
     window; left out"). Comes to the new group's id, or None."""
     def heard(answer: tuple[str | None, dict]) -> str | None:
         why, got = answer
@@ -4946,7 +4996,7 @@ def patch_list(panel) -> list[dict]:
     (`PanelClient.patches`), each ``{"name", "slug", "title", "note",
     "words", "ports"}`` ("in: picture · out: picture · wants: K1, right hand
     y, analyzer 1"). A patch the library refuses is left out (its words on
-    the footer once). Asked every frame the canvas's menu is open or a line
+    the status line once). Asked every frame the canvas's menu is open or a line
     is dragged, it is read again only when `ui_loadable`'s poll hands over
     another listing; a read refused keeps the last list."""
     from . import ui_loadable
@@ -4981,7 +5031,7 @@ def spawn(panel, slug: str, at=None, splice=None, hand: bool = False) -> ui_clie
     differently here, asks the spawn's question first (drawn by
     `ui_routing.modal`, every row the patch's). `splice`: a picture cable it
     was dropped on. `hand`: once landed, its nodes are in hand (`pick_up`:
-    the add menu's). Comes to the refusal (said on the footer), or None."""
+    the add menu's). Comes to the refusal (said on the status line), or None."""
     st = _state(panel)
     client = ui_client.of(panel)
     if client is None:
@@ -5020,7 +5070,7 @@ def cable_ends(cable) -> tuple[str, str]:
 
 def _spawned(panel, got: dict, hand: bool) -> None:
     """A spawn landed, cancelled or refused (`got`: the reply's words, its
-    nodes, or the refusal): its words on the footer, its nodes in hand."""
+    nodes, or the refusal): its words on the status line, its nodes in hand."""
     st = _state(panel)
     if "refused" in got:
         _note(st, got["refused"])
@@ -5033,13 +5083,13 @@ def _spawned(panel, got: dict, hand: bool) -> None:
 
 def wire_as_saved(panel, gid: str) -> ui_client.Asked:
     """**wire as saved** on group `gid` (the ``wire_saved`` verb): what landed
-    on the footer's line, what was refused as its note. Comes to the refusal,
+    on the status line, what was refused as its note. Comes to the refusal,
     or the pins refused while the rest landed."""
     return _group_ask(panel, Command("wire_saved", gid)).then(lambda a: _group_said(panel, *a))
 
 
 def _group_said(panel, why: str | None, got: dict) -> str | None:
-    """A group verb's reply on the footer: what was refused as its note, what
+    """A group verb's reply on the status line: what was refused as its note, what
     landed on its line. Returns the refusal, or what it left out."""
     why = why or got.get("refused") or None
     st = _state(panel)
@@ -5050,7 +5100,7 @@ def _group_said(panel, why: str | None, got: dict) -> str | None:
 
 def take_over(panel, asked: dict) -> ui_client.Asked:
     """The take-over chip pressed (the ``take_over`` verb): what landed and
-    what was cut on the footer's line, what stays refused as its note. `asked`
+    what was cut on the status line, what stays refused as its note. `asked`
     is the plan the chip showed; one that moved since is refused in the
     engine's words, nothing cut. Comes to the refusal, or None."""
     return _group_ask(panel, Command("take_over", asked["gid"],
@@ -5064,8 +5114,8 @@ def save_patch(panel, gid: str, name: str, note: str = "") -> bool:
     group's nodes (`_saved_layout`) and the map they are over: the patch's file
     written and nothing else.
     A meta controller's group (`graphmodel.META_GROUP`) carries its patch's group's.
-    Once landed, its words on the footer's line and the form closed; a refusal
-    on the footer, nothing written, the form open. False when it was not sent."""
+    Once landed, its words on the status line and the form closed; a refusal
+    on the status line, nothing written, the form open. False when it was not sent."""
     from . import ui_loadable
     client = ui_client.of(panel)
     if client is None:
@@ -6006,7 +6056,7 @@ def _cable(st: dict, c: graphmodel.VCable, a: str | None = None,
     was drawn in."""
     k = st.get("tints", {}).get(c.id)          # tinted while the switch is lit
     if k is None:
-        k = KIND_COLOURS.get(c.kind) or COLOURS.get(c.type, ui.DIM)
+        k = _input_colour(st, c) or KIND_COLOURS.get(c.kind) or COLOURS.get(c.type, ui.DIM)
     col = imgui.ImVec4(k.x, k.y, k.z, DORMANT_ALPHA if c.dormant else k.w)
     if c.type == graphmodel.VALUE:
         u = c.live if c.live is not None else 0.0
@@ -6029,17 +6079,31 @@ def _cable(st: dict, c: graphmodel.VCable, a: str | None = None,
     return col, thick
 
 
+def _input_colour(st: dict | None, c: graphmodel.VCable) -> imgui.ImVec4 | None:
+    """The named input's colour (`ui_ribbon.COLOURS`) where one moves the param
+    cable `c` ends on, else None."""
+    pid, panel = port_param(c.dst_port), (st or {}).get("map_panel")
+    if pid is None or panel is None or c.kind in KIND_COLOURS:
+        return None
+    rgb = ui_ribbon.cable_colour(panel, pid)
+    return None if rgb is None else imgui.ImVec4(*rgb, 1.0)
+
+
 def bundle_thickness(count: int) -> float:
     """A bundle's line: a single cable's resting width, a
     little more for each cable past the first, capped at `BUNDLE_MAX`."""
     return min(BUNDLE_MAX, WIRE + BUNDLE_STEP * max(0, count - 1))
 
 
-def _bundle_colour(b: graphmodel.VBundle) -> imgui.ImVec4:
+def _bundle_colour(b: graphmodel.VBundle, st: dict | None = None) -> imgui.ImVec4:
     """What a bundle carries: its kind's colour when every cable is of one kind
-    that has its own (`KIND_COLOURS`), else its type's."""
+    that has its own (`KIND_COLOURS`) or from one named input
+    (`_input_colour`), else its type's."""
     kinds = {c.kind for c in b.cables}
     k = KIND_COLOURS.get(kinds.pop()) if len(kinds) == 1 else None
+    heard = {None if t is None else (t.x, t.y, t.z) for t in (_input_colour(st, c) for c in b.cables)}
+    if len(heard) == 1 and (one := heard.pop()) is not None:
+        k = imgui.ImVec4(*one, 1.0)
     return k or COLOURS.get(b.type, ui.DIM)
 
 
@@ -6048,7 +6112,7 @@ def _bundle(st: dict, b: graphmodel.VBundle, a: str | None = None,
     """Several cables drawn as one wire (`graphmodel.VBundle`): coloured
     by what it carries, as thick as it is many, faint while dormant.
     Returns the colour and the width it was drawn in."""
-    k = _bundle_colour(b)
+    k = _bundle_colour(b, st)
     col = imgui.ImVec4(k.x, k.y, k.z, DORMANT_ALPHA if b.dormant else k.w)
     lit = st.get("onto_lit")
     thick = bundle_thickness(b.count)
@@ -6088,6 +6152,8 @@ def cable_tip(view: graphmodel.View, c: graphmodel.VCable) -> str:
 def _hover(st: dict, view: graphmodel.View, panel=None) -> None:
     if _menu_up():
         return          # a menu swallows the canvas under it, words and all
+    if panel is not None and ui_ribbon.holding(panel):
+        return          # what the ribbon holds says its own words
     if st.get("onto_lit") is not None:
         return          # a node drag's own words (`_drag_preview`) are not covered
     tip = None
@@ -6154,7 +6220,7 @@ def _hover(st: dict, view: graphmodel.View, panel=None) -> None:
 # widget's item itself. Each is a command the engine lands as one undo
 # step only when it lands (`_node_said`, `cable_send`), queued for the
 # scene-setter slot; what the page does with its reply runs when the reply
-# is heard (`PanelClient.ask`). A refusal is the footer's warning; a
+# is heard (`PanelClient.ask`). A refusal is the status line's warning; a
 # landing's words are `st["said"]`.
 
 
@@ -6394,7 +6460,7 @@ def _node_said(panel, st: dict, cmd: Command, label: str = "") -> ui_client.Aske
     None, or ``{}`` and the refusal in the engine's words. A verb that names
     the view's ids (a node, a pin, a cable's ends) is sent under the epoch
     the page's view was read in. Said as a render edit is, when heard: the
-    refusal on the footer (`_note`), else the landing's words as its line."""
+    refusal on the status line (`_note`), else the landing's words as its line."""
     client = ui_client.of(panel)
     if client is None:
         return ui_client.Asked.now(({}, None))
@@ -6840,13 +6906,13 @@ MOVE_TIP = "On {node} now: pick to move it here."
 
 def enter_node_mode(panel, role: str, nid: str) -> None:
     """Controller `role` onto node `nid`: the ``enter_node_mode`` verb, one
-    undo step, landed the next frame; a refusal said on the footer."""
+    undo step, landed the next frame; a refusal said on the status line."""
     _node_mode_send(panel, Command("enter_node_mode", nid, {"role": role}), "node mode")
 
 
 def leave_node_mode(panel, role: str) -> None:
     """Controller `role` off its node: the ``leave_node_mode`` verb, one undo
-    step, landed the next frame; a refusal said on the footer."""
+    step, landed the next frame; a refusal said on the status line."""
     _node_mode_send(panel, Command("leave_node_mode", role), "leave node mode")
 
 
@@ -7411,8 +7477,8 @@ def cloud_device_names(roles: list[str], listed: list[str]) -> list[str]:
 def side_ask(panel, view: graphmodel.View | None, cmd: Command, label: str,
              then: Callable[[dict], object] | None = None) -> ui_client.Asked:
     """`cmd`, a graph verb, queued under `view`'s graph epoch, one undo
-    step; heard: a refusal said on the footer in the engine's words, a
-    landing's words the footer's line, its result handed to `then`. Comes to
+    step; heard: a refusal said on the status line in the engine's words, a
+    landing's words the status line, its result handed to `then`. Comes to
     the refusal, or None."""
     st = _state(panel)
     client = ui_client.of(panel)
@@ -7511,7 +7577,7 @@ def timing_line(panel) -> str:
 # The page's edits, as plain functions over the panel (the tests drive
 # these, as tests/panel/test_replace_keep_modal.py drives ROUTING's). A
 # cable's is a cable verb sent to the engine (`cable_send`: one command, its
-# own undo step, refused in the edit layer's words on the footer); a question
+# own undo step, refused in the edit layer's words on the status line); a question
 # it asks (Replace / Keep, a pair's overlap) is the engine's, drawn by
 # ROUTING's modal (`ui_routing.modal`). A node's is a node verb
 # (`_node_said`). The canvas's gestures below call them; `CREATE` /
@@ -7550,9 +7616,9 @@ def cable_send(panel, command: Command, label: str = "") -> ui_client.Asked:
     epoch the page's view was read at (a ``connect`` names pins, which hold
     across epochs, and is sent from any page's param menu). What comes of
     it: its result (`said`, or the `question` it asked, which ROUTING's
-    modal draws), or `Refused` with the engine's words, said on the footer.
-    What a landed picture cable says is the footer's line; a pair's step row,
-    which is the meta controller's, says where its undo is on the footer.
+    modal draws), or `Refused` with the engine's words, said on the status line.
+    What a landed picture cable says is the status line; a pair's step row,
+    which is the meta controller's, says where its undo is on the status line.
     None with no client."""
     st = _state(panel)
     client = ui_client.of(panel)
@@ -7796,7 +7862,7 @@ def in_view(panel) -> tuple[float, float]:
 def _value_added(panel, kind: str, of: str | None, at) -> ui_client.Asked:
     """A modifier, a voice or a macro the picker adds (`_add_node`): comes to
     its node id, or the refusal (a `Refused`, which the param menu's
-    "Route from ▸" says in the footer too)."""
+    "Route from ▸" says on the status line too)."""
     def heard(answer: tuple[list[str], str | None]):
         made, why = answer
         if why is not None:
@@ -7930,8 +7996,8 @@ def route_from_items(panel, p) -> dict[str, list[tuple]] | None:
     return out or None
 
 
-def _footer_refusal(panel, res):
-    """A refusal said on the footer twice over: GRAPH's standing warning
+def _say_refusal(panel, res):
+    """A refusal said on the status line twice over: GRAPH's standing warning
     (the verb put it there, `says`) and the panel's own (`PanelClient.warn`),
     which counts each saying, so the same refusal again shows again."""
     if isinstance(res, Refused):
@@ -7946,10 +8012,10 @@ def route_from(panel, src: str, pid: str) -> ui_client.Asked:
     a voice's ``out:`` pin into the ``mod`` stub (a route), a macro's
     ``bus:`` pin into the ``base`` stub (a base subscriber; an idle macro
     named first, in the one step) — what comes of it is the result (naming
-    the question where it asks), or the refusal said (`_footer_refusal`)."""
+    the question where it asks), or the refusal said (`_say_refusal`)."""
     is_bus = graphmodel.pin_kind(src) == "bus"
     dst = f"{graphmodel.BASE if is_bus else graphmodel.MOD}:{pid}"
-    return connect(panel, src, dst, named=is_bus).then(lambda got: _footer_refusal(panel, got))
+    return connect(panel, src, dst, named=is_bus).then(lambda got: _say_refusal(panel, got))
 
 
 VOICE_WORDS = {"lfo": "LFO", "env": "envelope"}     # a bank's voice, as the picker names it
@@ -7960,11 +8026,11 @@ def route_from_new(panel, scheme: str, pid: str) -> ui_client.Asked:
     into `pid`'s ``mod`` stub (``connect`` with ``new``), one undo step
     under the picker's label, "add LFO"; the new node is revealed once it
     lands. What comes of it is the result, or the refusal said
-    (`_footer_refusal`)."""
+    (`_say_refusal`)."""
     def heard(got):
         if isinstance(got, dict) and got.get("node"):
             _place_new(panel, got["node"], None)
-        return _footer_refusal(panel, got)
+        return _say_refusal(panel, got)
     return cable_send(panel, Command("connect", f"{graphmodel.MOD}:{pid}", {"new": scheme}),
                       f"add {VOICE_WORDS.get(scheme, scheme)}").then(heard)
 
@@ -8272,7 +8338,7 @@ def put_onto(panel, view: graphmodel.View, nid: str, c: graphmodel.VCable,
     no `inlet` picked yet opens the chooser for them (`st["onto"]` with
     `inlets`: "under", "over"; a switch's in1 … in8) and changes nothing
     until one is picked — a modifier `insert_modifier`. Comes to the
-    cable, or None (asked, or refused: said on the footer)."""
+    cable, or None (asked, or refused: said on the status line)."""
     st = _state(panel)
     st["onto"] = None
     n = view.node(nid)
@@ -8771,7 +8837,7 @@ def remove_devices(panel, *nids: str) -> ui_client.Asked:
     return asked[-1]
 
 def _removal_said(panel, said: str) -> None:
-    """The removal question answered: its words on the footer, and a removed
+    """The removal question answered: its words on the status line, and a removed
     device's node (none in the graph now) no longer open or revealed."""
     st = _state(panel)
     view = view_of(panel)
@@ -8863,7 +8929,7 @@ def _delete_key() -> None:
 def _delete(panel, st: dict, view: graphmodel.View) -> None:
     """The widget's delete query: the selection's nodes first, by kind
     (`DELETE_NODE`), then its cables, by kind (`DELETE`). The first
-    refusal's words stay on the footer for the frame (`st["held"]`, `_note`)."""
+    refusal's words stay on the status line for the frame (`st["held"]`, `_note`)."""
     if ed.begin_delete():
         names = st["names"]
         st["dropped"] = {}              # render nodes this delete takes out → what comes of each
