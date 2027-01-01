@@ -141,7 +141,17 @@ from types import SimpleNamespace
 
 from imgui_bundle import imgui
 
-from . import motion, ui, ui_client, ui_feel, ui_fields, ui_kit, ui_loadable, ui_sections
+from . import (
+    motion,
+    ui,
+    ui_client,
+    ui_feel,
+    ui_fields,
+    ui_keywheel,
+    ui_kit,
+    ui_loadable,
+    ui_sections,
+)
 from .graphmodel import RowRef
 from .learnspec import (
     CANCEL,
@@ -1963,7 +1973,8 @@ def modifiers(panel) -> None:
     ui._micro("modifiers")
     if imgui.is_item_hovered():
         ui.tooltip("Nodes between a source and a route: curve, scale, smooth, "
-                          "combine two, a threshold that fires, a one-frame delay")
+                          "combine two, a threshold that fires, a one-frame delay, "
+                          "keys: a value for each key of the keyboard")
     sp = imgui.get_style().item_spacing.x
     ui.flush_right(MOD_KIND_W + ui.chip_w("+ modifier") + sp)
     imgui.set_next_item_width(MOD_KIND_W)
@@ -2018,7 +2029,7 @@ def _modifier_block(panel, m: dict, stacked: bool = False) -> bool:
     imgui.text_colored(ui.DIM, m["kind"])
     srcs = modifier_sources(panel, m["id"])
     ins = m["inputs"]
-    if stacked:
+    if stacked and m["kind"] != "keys":             # (the wheel's hub says a keys one's)
         imgui.same_line()
         _mod_bar(m)
     for k in range(len(ins)):
@@ -2030,7 +2041,11 @@ def _modifier_block(panel, m: dict, stacked: bool = False) -> bool:
         imgui.same_line()
         _input_combo(panel, m, k, srcs, MOD_IN_W)
     if stacked:
-        for s in m["params"]:
+        wheel = m["kind"] == "keys"
+        if wheel:
+            ui_keywheel.draw(panel, m)
+            ui_keywheel.settings(panel, m)
+        for s in () if wheel else m["params"]:
             if s["kind"] == "toggle":
                 panel._check(s["pid"], s["label"])
                 continue

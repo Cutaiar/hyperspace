@@ -106,6 +106,9 @@ def _host(log: list[str], *, pad_on=True, pressed=(), held=(), super_=False, sti
             devices.Context(table=SimpleNamespace(
                 sinks=lambda role: log.append("table.sinks") or [])),
             io=Stub("bridge", log, on=True, error=""), audio=audio)])
+    # the pad's hand, each command logged as the write it is
+    rig.devices[0]._hand = SimpleNamespace(bye=lambda: None, on=lambda _deck: SimpleNamespace(
+        nudge=lambda *moves: log.extend(f"{p._name}.nudge" for p, _by in moves)))
     # the control API's clients: the registry's last scene-setter
     rig.clients = Stub("clients", log, role="clients", kind="clients", error="")
     h = app.Host(

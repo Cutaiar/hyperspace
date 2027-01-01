@@ -34,6 +34,8 @@ Sources are one string, ``scheme:address``:
   cc:<ch>:<n>      MIDI control change n on 0-based channel ch, or * for any
   note:<ch>:<n>    MIDI note n
   pitch:<ch>       MIDI pitch bend
+  tone@<id>:<name> the note analyzer `id` hears: pitch, note, gate, level,
+                   bend (`tones.LANES`), fed while it hears notes
   lane@<id>:<i>    analyzer `id`'s lane i (an analyzer device's, `audio.Listener`) —
                    continuous, held every frame it is live
   ext:<i>          an external MIDI lane
@@ -316,6 +318,7 @@ from .routing_sources import (  # noqa: F401
     PAIR_SEP,
     QUALIFIER,
     ROW_SCHEMES,
+    TONE_SCHEME,
     LaneLayer,
     Layered,
     Sources,
@@ -826,6 +829,7 @@ def row_words(row: Binding | str, names=None) -> str:
 
       ``hand:right.y`` → "right hand y"    ``hands:gap`` → "hands gap"
       ``lane@kick:0`` → "analyzer 1"       ``pad:S`` → "pad south"
+      ``tone@horn:note`` → "heard note"
       ``hat:N`` → "d-pad up"              ``axis@p2:LX`` → "axis LX"
       ``cc:0:48`` → "CC 48 ch1"            ``pitch:*`` → "pitch bend any ch"
       ``lfo:0`` → "LFO 1"                  ``mod:3`` → "mod.3"
@@ -853,6 +857,8 @@ def row_words(row: Binding | str, names=None) -> str:
     k = int(n) + 1 if n.isdecimal() else None
     if scheme == "lane":
         return f"analyzer {k}" if k is not None else f"analyzer {addr}"
+    if scheme == TONE_SCHEME:
+        return f"heard {addr}"
     if scheme in ("lfo", "env"):
         return f"{scheme.upper() if scheme == 'lfo' else scheme} {k if k is not None else addr}"
     if scheme == "seq":
@@ -1718,7 +1724,7 @@ def declare_modifiers(reg: Registry, mods: Iterable[Modifier]) -> None:
             else:
                 reg.continuous(pid, label, lambda v=vals, k=k: v[k],
                                lambda x, v=vals, k=k: v.__setitem__(k, float(x)),
-                               lo=sp.lo, hi=sp.hi, group=g, tip=tip)
+                               lo=sp.lo, hi=sp.hi, group=g, tip=tip, widget=sp.widget)
 
 
 PAD_FEEL = "desk.pad"     # the pad's feel: PAD_FEEL + ".feel" / ".attack" / …
@@ -4218,6 +4224,9 @@ class Router:
             return None
         states = self.__dict__.setdefault("_mod_states", {})
         reads = [self._reading(a, feeds) for a in m.inputs]
+        loud = modifiers.loudness(m)
+        if loud is not None:
+            reads.append(self._reading(loud))
         if early and m.kind == "delay" and not cut:
             # a delay closing a loop runs before its input: its
             # input's lane as it stands is last frame's value — the loop's
@@ -4230,8 +4239,10 @@ class Router:
             vec[m.n] = math.nan
             return None
         hit = states.get(mid)
-        if hit is None or hit[0] != m.kind:
-            hit = states[mid] = (m.kind, ModState())
+        # a key held through silence is its input's: another input starts afresh
+        what = (m.kind, tuple(m.inputs) if m.kind == "keys" else None)
+        if hit is None or hit[0] != what:
+            hit = states[mid] = (what, ModState())
         out = modifiers.step(m, tuple(reads), hit[1], dt)
         if not math.isfinite(out):
             # a non-finite output (an input that read ±inf): not live, and

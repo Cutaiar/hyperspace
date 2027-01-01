@@ -80,6 +80,7 @@ from ..modifiers import PARAMS as MOD_PARAMS
 from ..modifiers import smooth_motion
 from ..motion import DEFAULT_ROUTE_FEEL, Motion
 from ..params import Kind, part_of
+from ..routespec import loudness_of
 from ..routing import (
     MOD_OPS,
     OP_WORDS,
@@ -883,7 +884,8 @@ def routing(surface: Any, by: Any) -> dict[str, Any]:
     the macros; ``modifiers``, each its ``id``, ``n``, ``kind``, ``inputs``
     and where each is among ``sources`` and the other modifiers' lanes,
     its output ``address`` and kind of output, its ``params`` the registry
-    has, its ``output`` and first input's reading this frame, and a smooth
+    has, its ``output`` and first input's reading this frame, how ``loud`` the
+    note a keys one reads is (None: its input says no loudness), and a smooth
     one's ``feel``; ``mod_sources``, [address, label] a modifier's input may
     read (the route sources but the modifiers', then each modifier's lane);
     ``sinks``, each its source, target, ``enabled`` and
@@ -927,6 +929,7 @@ def routing(surface: Any, by: Any) -> dict[str, Any]:
     for got, m in zip(out["modifiers"], mods):
         got["output"] = _reading(router, m.address)
         got["input"] = _reading(router, m.inputs[0] if m.inputs else None)
+        got["loud"] = _loudness(router, m)
         got["feel"] = smooth_motion(m.params).to_json() if m.kind == "smooth" else None
     dropped = getattr(table, "dropped", ()) or ()
     out["dropped"] = [b.describe() for b, _ in dropped]
@@ -935,6 +938,12 @@ def routing(surface: Any, by: Any) -> dict[str, Any]:
                     "loops": [str(n) for n in getattr(router, "modgraph_notes", ()) or ()]}
     out["router"] = router is not None
     return out
+
+
+def _loudness(router: Any, m: Any) -> float | None:
+    """The `level` lane beside the heard note a `keys` modifier reads."""
+    lane = loudness_of(m.inputs[0]) if m.kind == "keys" and m.inputs else None
+    return None if lane is None else _reading(router, lane)
 
 
 def _structure_key(surface: Any, deck: Any, table: Any, router: Any, reg: Any) -> tuple:
@@ -993,7 +1002,8 @@ def _structure(surface: Any, deck: Any, table: Any, router: Any, reg: Any) -> di
             "params": [{"pid": f"{m.id}.{sp.key}", "label": sp.label, "kind": sp.kind}
                        for sp in MOD_PARAMS[m.kind] if f"{m.id}.{sp.key}" in reg],
             "output": _reading(router, m.address),
-            "input": _reading(router, m.inputs[0] if m.inputs else None)})
+            "input": _reading(router, m.inputs[0] if m.inputs else None),
+            "loud": _loudness(router, m)})
     out["mod_sources"] = [[a, lb] for a, lb in sources if not a.startswith("mod:")] + [
         [a, lb] for a, lb in lanes.items()]
     out["sinks"] = [{"source": b.source, "target": b.target, "enabled": bool(b.enabled),

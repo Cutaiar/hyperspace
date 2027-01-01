@@ -122,12 +122,14 @@ def test_an_undo_of_a_delete_gives_the_analyzers_back(catalog, tmp_path):
 def test_update_patch_writes_the_members_as_they_run_tuning_included(rig):
     assert spawned(rig, "full-band") is None
     _held(rig)["band.kick.gain"] = 0.4
+    _held(rig)["band.kick.notes"] = True
     rig.lib.meta_state.analyzers["vox"]["taps"] = [[11, 1.0]]
     g = rig.panel.library.loaded_patch.groups[-1]
     e = panel_edit(rig.panel, step=False)
     assert e.save_patch(g["id"], "full band") is None
     back = rig.lib.read_patch("full-band")
     assert back[patches.ANALYZERS]["kick"]["tuning"]["gain"] == 0.4
+    assert back[patches.ANALYZERS]["kick"]["tuning"]["notes"] is True
     assert back[patches.ANALYZERS]["kick"]["tuning"]["layout"] == TWO
     assert back[patches.ANALYZERS]["vox"]["taps"] == [[11, 1.0]]
     assert patches.DEVICES not in back, "a group's meta members are its analyzers, not devices"

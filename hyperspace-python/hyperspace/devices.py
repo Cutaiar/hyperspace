@@ -103,7 +103,7 @@ from typing import Any, Protocol, runtime_checkable
 
 import numpy as np
 
-from . import bodytrack, crops, skeleton
+from . import bodytrack, crops, skeleton, tones
 from .pads.models import PLAYER_LIGHTS
 from .people import Person
 from .people import first as first_person
@@ -1938,7 +1938,8 @@ class AnalyzerDevice(Base):
     ``mic``, ``file`` or ``mix`` — through its `taps` (``[channel, gain]``
     pairs, 1-based, summed to mono; ``[[1, 1.0]]`` by default), and named
     for its use by `name` (``kick``). Its role is its id, fixed when it is
-    made: what its lanes (``lane@<id>:3``) and its settings
+    made: what its lanes (``lane@<id>:3``; ``tone@<id>:note`` and the rest
+    of `tones.LANES` while it hears notes) and its settings
     (``band.<id>.*``) are saved under, so renaming it (`name`) moves
     nothing stored.
 
@@ -1962,8 +1963,8 @@ class AnalyzerDevice(Base):
     @classmethod
     def publishes(cls, role: str, entry: dict | None = None
                   ) -> tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]]:
-        scheme = f"lane@{role}"
-        return (scheme,), (scheme,), ()
+        schemes = (f"lane@{role}", f"tone@{role}")
+        return schemes, schemes, ()
 
     @property
     def source(self) -> str:
@@ -2012,8 +2013,13 @@ class AnalyzerDevice(Base):
         if lst is None:
             return ()
         scheme = f"lane@{self.role}"
-        return tuple(Port(str(i), name, scheme=scheme)
-                     for i, name in enumerate(lst.chain.band_names))
+        ports = tuple(Port(str(i), name, scheme=scheme)
+                      for i, name in enumerate(lst.chain.band_names))
+        if not lst.notes:
+            return ports
+        return ports + tuple(
+            Port(name, name, rest=rest, bipolar=name == "bend", scheme=f"tone@{self.role}")
+            for name, rest in zip(tones.LANES, tones.REST, strict=True))
 
 
 def _new_tracker(old: bodytrack.BodyTracker | None, name: str) -> bodytrack.BodyTracker:

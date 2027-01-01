@@ -4,7 +4,7 @@ and the channel its sound inputs are heard over."""
 import pytest
 from walls import family, imports, inside, module_of, shown
 
-FILES = [f for stem in ("audio", "analysis", "analyzer", "bands", "bandshape", "offline") for f in family(stem)]
+FILES = [f for stem in ("audio", "analysis", "analyzer", "bands", "bandshape", "offline", "tones") for f in family(stem)]
 ALLOWED = {module_of(f)[0] for f in FILES} | {"tapers", "motion", "soundin", "sources", "channelnative"}
 
 

@@ -94,7 +94,7 @@ def test_a_frame_with_no_devices_runs_the_same_order_without_their_steps():
 
 def test_the_sticks_and_depth_ride_write_camera_bases_between_the_key_rows_and_the_macros():
     """↑/↓ held and the pad's sticks are relative writers on the base
-    (`nudge` / `scale`): each runs after the key rows and before the macros'
+    (a nudge): each runs after the key rows and before the macros'
     base subscribers. Their order among themselves is not part of the order."""
     g = app.glfw
     log: list[str] = []
@@ -102,8 +102,8 @@ def test_the_sticks_and_depth_ride_write_camera_bases_between_the_key_rows_and_t
     app.frame(h, now=1.0, dt=1 / 60)
     i = log.index
     assert app.gamepad.W_PLANES == ("XW", "YW", "ZW")
-    writers = ["shape.1.depth4.nudge", "shape.1.orientation.x.set", "shape.1.orientation.y.set",
-               "shape.1.orientation.z.set", "shape.1.scale.scale",
+    writers = ["shape.1.depth4.nudge", "shape.1.orientation.x.nudge", "shape.1.orientation.y.nudge",
+               "shape.1.orientation.z.nudge", "shape.1.scale.nudge",
                *(f"shape.1.rate.{p}.nudge" for p in app.gamepad.W_PLANES)]
     for w in writers:
         assert i("router.keys") < i(w) < i("router.follow_macros"), w
