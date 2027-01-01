@@ -73,6 +73,7 @@ OBJECTS = {
     ("self.table.inputs", "put"), ("self.inputs", "put"),            # which lane each named input is
     ("rec", "put"), ("self.recorder", "put"), ("self.log", "put"), ("self._queue", "put"),   # the action log's
     ("gs", "put"), ("marks", "put"), ("self.aside", "put"), ("players", "put"),   # what an undo keeps
+    ("F", "pad"),                                                    # torch's, a picture's edges
     ("fronting", "restore"),                                         # the window in front
     ("self.an", "feed"), ("an", "feed"), ("self._mixer()", "feed"), ("self.decoder", "feed"),
 }
