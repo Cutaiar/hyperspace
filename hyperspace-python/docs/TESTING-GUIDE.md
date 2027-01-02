@@ -4649,6 +4649,7 @@ that is not, and the controller that plays them.
 4. Play the unanalysed track. Quit Rekordbox and open it again.
 5. Unlink, then run `pgrep -f rekordboxsource`. Link, quit the app, and run
    it again.
+6. Link, and change Rekordbox to a 4-deck layout.
 
 **Right if:** (1) the row leaves "Allow Accessibility access". (2) it reads
 "Deck 1 · <bpm>", and the beat stays on the kick for three minutes, back on
@@ -4656,6 +4657,9 @@ it within 2 s of a tempo move. (3) it moves to deck 2, then reads "Play a
 deck". (4) "tempo only", then "Rekordbox isn't running", then it reads the
 deck again. (5) `pgrep` finds nothing, and `$TMPDIR` holds no
 `hyperspace-rb-*` folder.
+
+(6) In a 4-deck layout the row names the deck that plays with its own tempo,
+or reads "Use a 2-deck layout".
 
 **Wrong if:** the beat drifts; the row reads "Can't read Rekordbox" with no
 dialog open there; the frame rate falls while linked.
