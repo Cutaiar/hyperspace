@@ -3,7 +3,7 @@
 For the session that packages every outstanding Mac test. Branch `claude/input-channel`.
 Nothing here has run on a Mac or with real hardware; the Linux suites pass.
 
-**Ready to run.** Test `c1bf643c5`. What passed on `fbe590061` stands, but for the pads (15 to 19). On
+**Ready to run.** Test `8a57cd522`. What passed on `fbe590061` stands, but for the pads (15 to 19). On
 `918559b54` row 4 had 2 of its 6 fail; both are put right, one in the test and one in `syphonsource`.
 Main is merged in up to #945 (`ffeea86fb`), which is the baseline for the benches.
 
