@@ -79,7 +79,15 @@ def test_the_desk_whose_profile_wrote_the_table_owns_the_bare_rows_and_shift(bui
     assert r.reg[SHIFT_PARAM].value is True
     only = devices.DeviceRegistry(
         [entries(apc=False)[0]], devices.Context(table=NS(profile="apc40", midi_roles=())))
-    assert only.midi_roles() == ("launch",)           # its only desk: it owns them
+    assert only.midi_roles() == ("apc40", "launch")   # its only desk: still not the bare rows'
+
+    # alone on the bus, another desk reads none of the APC40's rows and holds no SHIFT
+    alone = build([entries(apc=False)[0]], plug=(LAUNCH,))
+    assert alone.table.midi_roles == ("apc40", "launch")
+    assert alone.devices.get("launch").io.qualifier == "launch"
+    assert len(alone.devices.get("launch").io.bindings) == 0
+    push_to(alone, LAUNCH, note(apc40.N_SHIFT), note(apc40.N_SHIFT, 0))
+    assert alone.reg[SHIFT_PARAM].value is False
 
     # plugged in before the APC40, a generic box still leaves it the first midi role
     found = detected.Detector(tmp_path, scans={})

@@ -35,7 +35,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .. import apc40, learn
+from .. import apc40, ddjflx4, learn
 from ..groupwords import group_part, group_word
 from ..params import PATCH_GROUPS, Kind
 from ..routing import (
@@ -298,6 +298,25 @@ def read(surface: Any, deck: Any, meta: Any, regs: Any) -> dict[str, Any]:
         **words,
         "patch": getattr(getattr(deck, "loaded_patch", None), "current", None),
     }
+
+
+def device_rows(deck: Any, role: str) -> dict[str, dict[str, Any]] | None:
+    """What the FLX4 in `role` drives on `deck`, as its picture draws it:
+    {control's unqualified source: what its row shows (`shows`)} over the rows
+    up on that device, node mode's among them. None with no table."""
+    table = getattr(deck, "table", None)
+    if table is None:
+        return None
+    rows = [b for b in table.active(role) if b.enabled]
+    filled = filled_rows(table, role)
+    out: dict[str, dict[str, Any]] = {}
+    for c in ddjflx4.LAYOUT:
+        # (the Beat FX knob sends on whichever channel its switch picks)
+        probe = Binding(c.source, "")
+        hit = next((b for b in rows if Binding(b.bare, "").overlaps(probe)), None)
+        if hit is not None:
+            out[c.source] = shows(deck.reg, hit, filled)
+    return out
 
 
 def control(deck: Any, source: str | None = None) -> dict[str, Any] | None:

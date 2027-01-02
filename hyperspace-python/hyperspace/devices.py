@@ -511,7 +511,7 @@ class RefusedDevice(Base):
 
 # ---- today's inputs as devices ----
 
-MIDI_PROFILES = ("apc40", "generic")    # midi.PROFILES' names (midi is imported lazily)
+MIDI_PROFILES = ("apc40", "ddj-flx4", "generic")    # midi.PROFILES' names (midi is imported lazily)
 
 
 class MidiDevice(Base):
@@ -2370,19 +2370,19 @@ class DeviceRegistry:
         """Every MIDI entry's role, off or not, the one whose rows are
         unqualified first (`Bindings.midi_roles`): the first MIDI role whose
         profile is the binding table's (`meta.desk`'s "profile",
-        `apc40` by default) — the desk the file's rows were written for —
-        else the first listed; the rest in list order. So a generic box
-        listed above the APC40 never inherits the APC40's rows or SHIFT,
-        and a meta controller whose only desk is generic still maps."""
+        `apc40` by default), the desk the unqualified rows are written for.
+        With no such desk listed that role is still first, under the
+        profile's name, so no other desk ever reads its rows or its SHIFT.
+        The rest are in list order; () with no MIDI entry at all."""
         midi = [d for d in self.devices if d.kind == "midi"]
         table = getattr(self.ctx, "table", None)
         want = str(getattr(table, "profile", "") or "apc40")
         owner = next((d for d in midi
                       if str(getattr(d, "entry", {}).get("profile") or "apc40") == want), None)
-        if owner is not None:
-            midi.remove(owner)
-            midi.insert(0, owner)
-        return tuple(d.role for d in midi)
+        first = owner.role if owner is not None else want
+        if not midi:
+            return ()
+        return (first, *(d.role for d in midi if d is not owner and d.role != first))
 
     def primaries(self) -> dict[str, str]:
         """scheme → the role whose rows on it are unqualified, for every

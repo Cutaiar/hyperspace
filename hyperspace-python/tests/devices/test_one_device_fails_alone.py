@@ -259,7 +259,7 @@ def test_a_desk_missing_at_launch_is_lost_its_rows_wait_and_it_comes_up_with_its
     assert r2.devices.get("nano").status.startswith("error: ValueError: the generic profile")
     bad = build([{"role": "x", "kind": "midi", "enabled": True, "profile": "akai"}], plug=())
     assert bad.devices.get("x").status == "error: ValueError: no MIDI profile 'akai'; one of " \
-        "apc40, generic"
+        "apc40, ddj-flx4, generic"
 
 
 @pytest.mark.parametrize("step", ["open", "learn", "act", "send"])

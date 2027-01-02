@@ -946,6 +946,9 @@ class Learn:
             self.refuse(f"{why} — not learned{road}")
             return False
         kind, number = b.kind, b.number
+        op_of = getattr(profile, "op_of", None)
+        if op is None and op_of is not None:
+            op = op_of(b.bare)
         if pid in HELD_ONLY and kind != "note":
             self.refuse(f"{pid} is held: it takes a button, not {named(b)}")
             return False

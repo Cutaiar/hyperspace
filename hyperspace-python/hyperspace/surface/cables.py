@@ -47,6 +47,7 @@ from ..learn import META_UNDO, PairAsk
 from ..routing import PAIR_SCHEME, Binding, row_words
 from . import graphread
 from .commands import Command, finite
+from .learns import desk_profile
 from .questions import RouteAsk, deck_table, route_pair_question, route_question
 from .refusal import BAD_VALUE, BUSY, NO_NODE, REFUSED, WOULD_ASK, Refusal
 
@@ -72,6 +73,8 @@ def edit_of(surface: Any, by: Any, deck: Any) -> graphview.Edit | None:
                        graph=getattr(lp, "graph", None),
                        render=getattr(getattr(deck, "renderer", None), "_graph", None))
     e.loaded_patch = lp
+    regs = surface._held(deck)[1]
+    e.desk_profile = lambda addr: desk_profile(addr, table, regs)
     e.show = getattr(getattr(lp, "lib", None), "meta_state", None)
     slots = surface.outputs if surface.outputs is not None else getattr(deck, "outputs", None)
     e.slots = slots or ()

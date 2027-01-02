@@ -4,7 +4,7 @@ picture of each to drag its controls from.
 The arrow at the ribbon's right end opens it on a card per connected
 controller; a click on a card, or on the controller's chip in the ribbon, opens
 that controller's picture (`VIEWS`): the APC40 and a gamepad as their own
-diagrams draw them (`ui_desk`, `ui_pad`), a hands tracker as its axes. A desk
+diagrams draw them, the DDJ-FLX4 under its printed names (`ui_desk`, `ui_pad`), a hands tracker as its axes. A desk
 nothing here has the layout of shows a line of words: its chip still learns.
 
 Every control is a cell of the ribbon's (`ui_ribbon.Held`): dragged onto a
@@ -27,7 +27,7 @@ from typing import Any
 
 from imgui_bundle import imgui
 
-from . import apc40spec, ui, ui_client, ui_desk, ui_kit, ui_pad, ui_players, ui_ribbon
+from . import apc40spec, ddjflx4, ui, ui_client, ui_desk, ui_kit, ui_pad, ui_players, ui_ribbon
 from .pads.layout import LAYOUT_H, LAYOUT_W, layout_for
 from .surface import Command
 from .ui_diagram import GLYPH_PX
@@ -37,6 +37,7 @@ PAD = 12.0
 ROUND = 14.0
 CARD_W, CARD_H, CARD_GAP, COLUMNS = 104.0, 72.0, 8.0, 3
 VIEW_W, VIEW_H = 560.0, 356.0
+FLX_W, FLX_H = 900.0, 520.0     # the FLX4's picture: twice as wide as it is tall, and much written on
 HEAD_H = 34.0               # an open controller's line: back, its name, the learn
 GROW_S = 0.07               # the time constant of the tray's growth into its size
 FROM = 0.6                  # the share of its size it opens at
@@ -103,12 +104,13 @@ def _follow_learn(panel, client) -> None:
 
 # ---- the window ----
 
-def _target(held: ui_ribbon.Held | None, plain: bool, count: int) -> tuple[float, float]:
+def _target(held: ui_ribbon.Held | None, plain: bool, count: int,
+            flx: bool = False) -> tuple[float, float]:
     if held is not None and plain:          # a line of words, no picture
         return (max(imgui.calc_text_size(NO_PICTURE).x + 2 * PAD, VIEW_W / 2),
                 HEAD_H + imgui.get_text_line_height() + 2 * PAD)
     if held is not None:
-        return VIEW_W, VIEW_H
+        return (FLX_W, FLX_H) if flx else (VIEW_W, VIEW_H)
     n = max(1, min(count, COLUMNS))
     rows = max(1, math.ceil(count / COLUMNS))
     w = n * CARD_W + (n - 1) * CARD_GAP
@@ -141,7 +143,8 @@ def draw(panel) -> None:
     if not st["open"]:
         return
     x, y, w = row
-    to = _target(held, st["plain"], len(listed))
+    flx = held is not None and held.kind == "midi" and _is_flx4(client, held)
+    to = _target(held, st["plain"], len(listed), flx)
     tw, th = _grown(st, (min(to[0], w - 2 * EDGE), min(to[1], y - 2 * EDGE)))
     busy = ui_ribbon.holding(panel)
     imgui.set_next_window_pos(imgui.ImVec2(x + w - EDGE - tw, y - EDGE - th), imgui.Cond_.always)
@@ -299,6 +302,11 @@ def _tip(name: str, says: str) -> str:
     return f"{name}\n{says}" if says else name
 
 
+def _midi(panel, client, held: ui_ribbon.Held) -> Picture | None:
+    """A desk's picture: the one its profile has a layout for."""
+    return (_flx4 if _is_flx4(client, held) else _apc40)(panel, client, held)
+
+
 def _apc40(panel, client, held: ui_ribbon.Held) -> Picture | None:
     d = client.desk()
     if d is None or not d.get("table") or d.get("role") != held.role or not _is_apc40(client, held):
@@ -325,6 +333,74 @@ def _device(client, role: str) -> dict[str, Any]:
 def _is_apc40(client, held: ui_ribbon.Held) -> bool:
     d = _device(client, held.role)
     return bool(d) and ui_players._glyph_key(d)[0] == "apc40"
+
+
+def _is_flx4(client, held: ui_ribbon.Held) -> bool:
+    return (_device(client, held.role).get("entry") or {}).get("profile") == "ddj-flx4"
+
+
+def _flx4(panel, client, held: ui_ribbon.Held) -> Picture | None:
+    """The DDJ-FLX4 under the names printed on it, each control with what it
+    drives and, on those node mode fills, its place in the order."""
+    rows = client.desk_device(held.role)
+    if rows is None:
+        return None
+    q = _device(client, held.role).get("qualifier") or ""
+
+    def controls() -> Iterator[Control]:
+        for c in ddjflx4.LAYOUT:
+            lv = rows.get(c.source)
+            says = lv["says"] if lv is not None and not lv["empty"] else ""
+            rank = ddjflx4.rank(c.source)
+            kind, _, address = c.source.partition(":")
+            source = f"{kind}@{q}:{address}" if q else c.source
+            tip = _tip(c.name, says)
+            if rank is not None:
+                tip += f"\nnode mode fills it {rank} of {len(ddjflx4.FREEDOMS)}"
+
+            def paint(dl, *at, c=c, lv=lv, says=says, rank=rank) -> None:
+                _flx4_cell(dl, c, lv, says, rank, *at)
+            yield (_one(held.role, c.glyph, source, "midi", tip), (c.x, c.y, c.w, c.h), paint)
+    return (ddjflx4.LAYOUT_W, ddjflx4.LAYOUT_H), controls()
+
+
+def _flx4_cell(dl, c: ddjflx4.Control, lv: dict | None, says: str, rank: int | None,
+               x0: float, y0: float, x1: float, y1: float) -> None:
+    """The printed name, what the control drives under it, a fader's or knob's
+    value as a bar at the foot, and node mode's place in the top corner."""
+    lo, hi = imgui.ImVec2(x0, y0), imgui.ImVec2(x1, y1)
+    node = lv.get("node") if lv is not None else None
+    dl.add_rect_filled(lo, hi, ui_ribbon.rgba((1.0, 1.0, 1.0), 0.14 if says else 0.05), 4.0)
+    if node is not None:
+        dl.add_rect(lo, hi, ui.u32(ui_desk._node_ink(node)), 4.0, 1.5)
+    line = imgui.get_text_line_height()
+    y = y0 + 2
+    for words in _wrapped(c.label, x1 - x0 - 6, 2):
+        dl.add_text(imgui.ImVec2(x0 + 3, y), ui.u32(ui.TEXT if says else ui.DIM), words)
+        y += line
+    if says and y + line <= y1 - 3:
+        dl.add_text(imgui.ImVec2(x0 + 3, y), ui.u32(ui.RED), ui.fit_text(says, x1 - x0 - 6))
+    if lv is not None and lv.get("norm") is not None and c.kind in ("knob", "fader"):
+        dl.add_rect_filled(imgui.ImVec2(x0 + 3, y1 - 4), imgui.ImVec2(x0 + 3 + (x1 - x0 - 6) * lv["norm"], y1 - 2),
+                           ui.u32(ui.TEXT))
+    if rank is not None:
+        words = str(rank)
+        dl.add_text(imgui.ImVec2(x1 - 3 - imgui.calc_text_size(words).x, y1 - line - 5), ui.u32(ui.DIM), words)
+
+
+def _wrapped(text: str, width: float, most: int) -> list[str]:
+    """`text` broken at its spaces into at most `most` lines `width` wide, the
+    last one cut short where the rest does not fit."""
+    words, lines = text.split(" "), []
+    while words and len(lines) < most - 1:
+        n = 1
+        while n < len(words) and imgui.calc_text_size(" ".join(words[:n + 1])).x <= width:
+            n += 1
+        lines.append(ui.fit_text(" ".join(words[:n]), width))
+        words = words[n:]
+    if words:
+        lines.append(ui.fit_text(" ".join(words), width))
+    return lines
 
 
 def _gamepad(panel, client, held: ui_ribbon.Held) -> Picture | None:
@@ -386,4 +462,4 @@ def _hands(panel, client, held: ui_ribbon.Held) -> Picture | None:
 
 
 VIEWS: dict[str, Callable[[Any, Any, ui_ribbon.Held], Picture | None]] = {
-    "midi": _apc40, "gamepad": _gamepad, "hands": _hands}
+    "midi": _midi, "gamepad": _gamepad, "hands": _hands}

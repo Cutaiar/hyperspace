@@ -146,7 +146,7 @@ from itertools import pairwise
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
-from . import apc40, generic, seq_page
+from . import apc40, ddjflx4, generic, seq_page
 from .channelnative import DOWN, HELD, SAID, STANDS, TURNED, UP
 from .desk_heard import HeardControls
 from .learn import Learn
@@ -182,7 +182,7 @@ if TYPE_CHECKING:
 # a MIDI device entry's `profile` names one of these (its catalog model's
 # default or this Mac's setting for its role, never meta.desk's "profile" field, which says only
 # which profile the file's unqualified rows were written for)
-PROFILES = {"apc40": apc40, "generic": generic}
+PROFILES = {"apc40": apc40, "ddj-flx4": ddjflx4, "generic": generic}
 HOLD_S = 0.6        # a `hold` row fires once its button has been down this long
 # a listening learn (`heard_as`): how long it hears a CC before it writes the
 # row — long enough for a fader's LSB and a jog's second tick, short enough to

@@ -2485,8 +2485,10 @@ is found as fast. Meanwhile its SYSTEM tile reads `lost` and its rows wait; when
 comes, it gets its power-up and every light.
 
 **Several desks.** Each MIDI unit plugged in is a desk of its own — its
-role, its port and its `profile`: `apc40` (the APC40's catalog record), or
-`generic` (any other desk, the DDJ-FLX4 among them; `generic.py`: plain
+role, its port and its `profile`: `apc40` (the APC40's catalog record),
+`ddj-flx4` (`ddjflx4.py`: a listening desk like `generic`, with its controls'
+printed names and a fixed node-mode order), or
+`generic` (any other desk; `generic.py`: plain
 CC, note and pitch; the app sends it nothing but idle lights; a CC
 absolute with soft pickup unless a learn reads it otherwise, a note a
 toggle; no layout, so its tile counts 0
@@ -2496,7 +2498,7 @@ the way it spoke (`midi.heard_as`): `abs14` for a 14-bit pair, `rel64` or
 unqualified rows were written for; the unit's profile is the desk's.
 **One desk owns the unqualified rows** — every row in `meta.desk` and in
 every loadable patch that names no role (`cc:0:48`): the first MIDI desk
-whose profile is `meta.desk`'s (`apc40`), else the first listed
+whose profile is `meta.desk`'s (`apc40`). With none listed no desk takes them
 (`DeviceRegistry.midi_roles`). **Any other desk's rows carry its role**
 after `@` on the kind — `cc@launch-control-xl:0:21`,
 `note@launch-control-xl:0:40`, `pitch@launch-control-xl:3`

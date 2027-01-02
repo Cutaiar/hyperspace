@@ -54,10 +54,11 @@ controller (`players.device`); the Learn and the device registry are duck-typed.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from typing import Any
 
-from .. import apc40, generic
+from .. import apc40, ddjflx4, generic
 from ..routing import Binding, base_scheme
 from .commands import Command, finite
 from .desks import FINE_OWNS, PAGE_OWNS, is_fine, on_page
@@ -65,8 +66,25 @@ from .players import device
 from .read import real
 from .refusal import BAD_COMMAND, BAD_VALUE, NO_LEARN, NO_PARAM, REFUSED, Refusal
 
-PROFILES = {"apc40": apc40, "generic": generic}      # a desk's, by name
+PROFILES = {"apc40": apc40, "ddj-flx4": ddjflx4, "generic": generic}      # a desk's, by name
 VERBS = ("arm", "disarm", "unbind", "bind", "sink", "map", "pick", "complete")
+
+
+def desk_profile(source: str, table: Any, regs: Any) -> Any:
+    """The profile of the desk control `source` names, asked of the listed desk
+    that holds it: the qualifier's role, or for a bare address the table's first
+    MIDI role. With no such desk listed, a bare address has the table's profile
+    and a qualified one the profile its role is named for (``apc40-2``, a second
+    unit of a model), else none (None)."""
+    qualifier = Binding(source, "").device
+    primary = getattr(table, "primary_role", None)
+    role = qualifier or (primary() if primary is not None else "")
+    get = getattr(regs, "get", None)
+    d = get(role) if role and get is not None else None
+    name = getattr(d, "profile", None) if getattr(d, "kind", "") == "midi" else None
+    if name is None:
+        name = re.sub(r"-\d+$", "", qualifier) if qualifier else getattr(table, "profile", "apc40")
+    return PROFILES.get(name)
 
 
 def row_name(b: Any, table: Any, router: Any) -> str:
@@ -87,9 +105,10 @@ def _flag(cmd: Command, key: str) -> bool | Refusal:
     return v
 
 
-def check(deck: Any, cmd: Command, words: str) -> Callable[[], dict[str, Any]] | Refusal:
+def check(deck: Any, cmd: Command, words: str, regs: Any = None) -> Callable[[], dict[str, Any]] | Refusal:
     """`cmd`, one of `VERBS`, checked on `deck` (`words` the deck as the panel
-    says it): its landing, or why not."""
+    says it): its landing, or why not. `regs`, the device registry, says which
+    profile a desk control is read by (`desk_profile`)."""
     lrn = getattr(deck, "learn", None)
     if lrn is None:
         return Refusal(NO_LEARN, f"{words} has no learn")
@@ -119,10 +138,11 @@ def check(deck: Any, cmd: Command, words: str) -> Callable[[], dict[str, Any]] |
             return _lane(lrn, cmd, source)
         if how != "control":
             return Refusal(BAD_VALUE, f"complete takes how as control, button or lane, not {how!r}")
-        name = cmd.args.get("profile", "apc40")
-        if name not in PROFILES:
+        name = cmd.args.get("profile")
+        if name is not None and name not in PROFILES:
             return Refusal(BAD_VALUE, f"complete takes profile as one of {', '.join(PROFILES)}, not {name!r}")
-        return lambda: (lrn.learn_control(source, PROFILES[name], op=cmd.args.get("op")),
+        profile = PROFILES[name] if name is not None else desk_profile(source, lrn.table, regs)
+        return lambda: (lrn.learn_control(source, profile, op=cmd.args.get("op")),
                         _said(lrn, cmd, source=source))[1]
     reg = deck.reg
     p = reg.get(cmd.id)
@@ -142,7 +162,7 @@ def check(deck: Any, cmd: Command, words: str) -> Callable[[], dict[str, Any]] |
         owns = _owns(deck, source)
         if owns is not None:
             return Refusal(REFUSED, owns)
-        return lambda: (lrn.bind(source, cmd.id, apc40), _said(lrn, cmd, source=source))[1]
+        return lambda: (lrn.bind(source, cmd.id, desk_profile(source, lrn.table, regs)), _said(lrn, cmd, source=source))[1]
     if cmd.verb == "unbind":
         desk, routes = _flag(cmd, "desk"), _flag(cmd, "routes")
         if isinstance(desk, Refusal):
@@ -163,7 +183,7 @@ def check(deck: Any, cmd: Command, words: str) -> Callable[[], dict[str, Any]] |
         return lambda: (lrn.learn_sink(cmd.id, port), _said(lrn, cmd, port=port))[1]
     if getattr(lrn, "control", None) is None:
         return Refusal(NO_LEARN, "no desk control is picked: pick one first")
-    return lambda: (lrn.map_picked(cmd.id, apc40), _said(lrn, cmd))[1]
+    return lambda: (lrn.map_picked(cmd.id, desk_profile(lrn.control, lrn.table, regs)), _said(lrn, cmd))[1]
 
 
 def _lane(lrn: Any, cmd: Command, source: str) -> Callable[[], dict[str, Any]] | Refusal:
