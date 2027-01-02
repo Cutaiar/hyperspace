@@ -211,7 +211,4 @@ def _add_link(state: _State) -> None:
         if imgui.is_item_hovered():
             ui.tooltip("One receiver's address. Blank reaches every one on the network.")
     if imgui.button("add link"):
-        n = 1
-        while f"link{n}" in state.links:
-            n += 1
-        state.write({**state.links, f"link{n}": dict(new)})
+        state.write({**state.links, rig.new_name(state.home): dict(new)})

@@ -135,8 +135,10 @@ class Link:
         group_looks, master, blackout = looks(feed)
         data = spec.levels(self.spec.fixtures, group_looks, master, blackout)
         if data != self.sent or now - self.sent_at >= KEEPALIVE_S:
-            self.io.send(data)
-            self.sent, self.sent_at = data, now
+            if self.io.send(data):
+                self.sent, self.sent_at = data, now
+            else:
+                self.sent = b""         # unsaid: offered again next turn
 
     def _hear(self, now: float) -> None:
         self.engine.poll()

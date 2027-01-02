@@ -974,7 +974,7 @@ fix deletes the entry and its pointers.
 ### lights-protocol-gaps
 
 - **Where:** `hyperspace/lights/sacn.py`, `artnet.py`, `source.py`
-- **What it does now:** there is no RDM (nothing discovers or addresses a fixture); Art-Net answers no ArtPoll, so a console that only finds nodes by polling will not list Hyperspace; two sACN sources of one universe are not merged by priority, the later packet stands; only channels 1 to 32 of an input are sources; there are four groups and no pan or tilt.
+- **What it does now:** there is no RDM (nothing discovers or addresses a fixture); Art-Net answers no ArtPoll, so a console that only finds nodes by polling will not list Hyperspace; two sACN sources of one universe are not merged by priority, the later packet stands; only channels 1 to 32 of an input are sources; there are four groups and no pan or tilt; a sACN or Art-Net input takes any sender on the network.
 - **The proper fix:** RDM over the USB Pro and Art-Net (ArtTodRequest, ArtRdm); an ArtPollReply; priority merging; more lanes a client; motion as params of a group.
 - **Cost while it stays:** addresses are set on the fixtures and typed in; some consoles need the computer's address typed; moving heads cannot be aimed.
 

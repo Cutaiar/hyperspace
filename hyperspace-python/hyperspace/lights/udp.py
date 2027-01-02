@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import contextlib
 import socket
+from collections import deque
 
 MAX_DATAGRAMS = 128      # read per call at most, so a flood cannot stall the frame
 
@@ -16,8 +17,7 @@ def sender() -> socket.socket:
     return s
 
 
-def receiver(port: int) -> socket.socket:
-    """Bound to `port` on every interface, beside any other app listening there."""
+def _bound(port: int) -> socket.socket:
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
         s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -31,19 +31,45 @@ def receiver(port: int) -> socket.socket:
     return s
 
 
-def join(s: socket.socket, group: str) -> None:
-    """Hear multicast `group`; a machine with no route for it still hears unicast."""
-    with contextlib.suppress(OSError):
-        s.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP,
-                     socket.inet_aton(group) + socket.inet_aton("0.0.0.0"))
+_open: dict[int, tuple[socket.socket, list[Receiver]]] = {}     # by port
 
 
-def waiting(s: socket.socket) -> list[bytes]:
-    """The datagrams that have arrived, oldest first."""
-    out: list[bytes] = []
-    for _ in range(MAX_DATAGRAMS):
-        try:
-            out.append(s.recv(2048))
-        except (BlockingIOError, InterruptedError):
-            break
-    return out
+class Receiver:
+    """One listener on a port, bound on every interface, beside any other app
+    listening there. Listeners of one port share its socket, and each gets
+    every datagram: a unicast one reaches a single socket, whatever universe
+    it carries."""
+
+    def __init__(self, port: int) -> None:
+        self.port = port
+        self.sock, self.peers = _open.get(port) or (_bound(port), [])
+        self.queue: deque[bytes] = deque(maxlen=MAX_DATAGRAMS)
+        self.peers.append(self)
+        _open[port] = (self.sock, self.peers)
+
+    def join(self, group: str) -> None:
+        """Hear multicast `group`; a machine with no route for it still hears unicast."""
+        with contextlib.suppress(OSError):
+            self.sock.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP,
+                                 socket.inet_aton(group) + socket.inet_aton("0.0.0.0"))
+
+    def waiting(self) -> list[bytes]:
+        """The datagrams that have arrived since the last call, oldest first."""
+        for _ in range(MAX_DATAGRAMS):
+            try:
+                datagram = self.sock.recv(2048)
+            except (BlockingIOError, InterruptedError):
+                break
+            for peer in self.peers:
+                peer.queue.append(datagram)
+        out = list(self.queue)
+        self.queue.clear()
+        return out
+
+    def close(self) -> None:
+        if self not in self.peers:
+            return
+        self.peers.remove(self)
+        if not self.peers:
+            del _open[self.port]
+            self.sock.close()

@@ -44,9 +44,10 @@ class Out:
         self.sock = udp.sender()
         self.words = f"Art-Net universe {link.universe} → {self.to[0]}"
 
-    def send(self, data: bytes) -> None:
+    def send(self, data: bytes) -> bool:
         self.sequence = self.sequence % 255 + 1      # 0 means unsequenced
         self.sock.sendto(packet(self.universe, data, self.sequence), self.to)
+        return True
 
     def close(self) -> None:
         self.sock.close()
@@ -57,12 +58,12 @@ class In:
 
     def __init__(self, link: Link) -> None:
         self.universe = link.universe
-        self.sock = udp.receiver(PORT)
+        self.sock = udp.Receiver(PORT)
         self.words = f"Art-Net universe {link.universe} in"
 
     def read(self) -> bytes | None:
         got = None
-        for datagram in udp.waiting(self.sock):
+        for datagram in self.sock.waiting():
             p = parse(datagram)
             if p is not None and p[0] == self.universe:
                 got = p[1]

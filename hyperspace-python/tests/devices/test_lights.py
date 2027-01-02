@@ -6,11 +6,12 @@ from __future__ import annotations
 import os
 import socket
 import sys
+import time
 
 import pytest
 
 from hyperspace import params
-from hyperspace.lights import artnet, rig, sacn, spec, usbpro
+from hyperspace.lights import artnet, rig, sacn, spec, udp, usbpro
 
 RED = spec.Look(1.0, (1.0, 0.0, 0.0))
 
@@ -128,3 +129,55 @@ def test_a_socket_that_cannot_be_bound_says_which_port(monkeypatch):
             artnet.In(spec.Link("artnet", "in")).close()
     finally:
         held.close()
+
+
+def test_every_input_on_a_port_hears_a_datagram_meant_for_any_of_them():
+    probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    probe.bind(("127.0.0.1", 0))
+    port = probe.getsockname()[1]
+    probe.close()
+    one, two = udp.Receiver(port), udp.Receiver(port)
+    try:
+        for i in range(8):      # a source port each: no flow hash hides a socket
+            with udp.sender() as send:
+                send.sendto(bytes([i]), ("127.0.0.1", port))
+        got: list[list[bytes]] = [[], []]
+        end = time.monotonic() + 2.0
+        while time.monotonic() < end and min(map(len, got)) < 8:
+            got[0] += one.waiting()
+            got[1] += two.waiting()
+        assert got[0] == got[1] == [bytes([i]) for i in range(8)]
+    finally:
+        one.close()
+        two.close()
+
+
+def test_a_blackout_behind_a_half_written_frame_is_still_to_be_sent(monkeypatch):
+    link = spec.link({"protocol": "usbpro", "serial": "/dev/x", "fixtures": []})
+    out = usbpro.Out(link, fd=-1)
+    wire = bytearray()
+    room = [100]
+
+    def write(_fd, data):
+        n = min(len(data), room[0])
+        if not n:
+            raise BlockingIOError
+        room[0] -= n
+        wire.extend(data[:n])
+        return n
+
+    monkeypatch.setattr(usbpro.os, "write", write)
+    bright, dark = bytes([255]) * spec.CHANNELS, bytes(spec.CHANNELS)
+    assert not out.send(bright)
+    assert not out.send(dark)
+    room[0] = 10_000
+    assert out.send(dark)
+    assert [data[1:] for _, data in usbpro.messages(wire)] == [bright, dark]
+
+
+def test_a_removed_links_name_is_not_given_again(tmp_path):
+    entry = {"protocol": "artnet", "direction": "in", "universe": 0}
+    assert rig.new_name(tmp_path) == "link1"
+    rig.write(tmp_path, {"link1": entry})
+    rig.write(tmp_path, {})
+    assert rig.new_name(tmp_path) == "link2"

@@ -62,9 +62,10 @@ class Out:
         self.sequence = (self.sequence + 1) & 0xFF
         self.sock.sendto(packet(self.universe, data, self.sequence, self.cid, options), self.to)
 
-    def send(self, data: bytes) -> None:
+    def send(self, data: bytes) -> bool:
         self._last = data
         self._put(data)
+        return True
 
     def close(self) -> None:
         """Say the universe is over, three times as E1.31 asks, and let go."""
@@ -82,13 +83,13 @@ class In:
 
     def __init__(self, link: Link) -> None:
         self.universe = link.universe
-        self.sock = udp.receiver(PORT)
-        udp.join(self.sock, group(link.universe))
+        self.sock = udp.Receiver(PORT)
+        self.sock.join(group(link.universe))
         self.words = f"sACN universe {link.universe} in"
 
     def read(self) -> bytes | None:
         got = None
-        for datagram in udp.waiting(self.sock):
+        for datagram in self.sock.waiting():
             p = parse(datagram)
             if p is not None and p[0] == self.universe and not p[1] & (TERMINATED | PREVIEW):
                 got = p[2]

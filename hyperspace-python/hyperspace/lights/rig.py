@@ -8,6 +8,7 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import re
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -29,13 +30,29 @@ def read(machine: Path) -> dict[str, dict[str, Any]]:
 def write(machine: Path, links: Mapping[str, Mapping[str, Any]]) -> None:
     """The rig replaced by `links`, each checked (`spec.link`): ValueError says
     which is wrong and nothing is written."""
+    made = max(_made(machine), _highest(read(machine)), _highest(links))
     docs = {}
     for name, entry in links.items():
         try:
             docs[name] = spec.link(entry).doc()
         except ValueError as e:
             raise ValueError(f"{name}: {e}") from e
-    machinestore.write(machine, machinestore.LIGHTS, {"links": docs})
+    machinestore.write(machine, machinestore.LIGHTS, {"links": docs, "made": made})
+
+
+def new_name(machine: Path) -> str:
+    """A name no link of this rig has had: routes hold an input's channels by
+    its link's name, so a new link must not answer to an old one's."""
+    return f"link{max(_made(machine), _highest(read(machine))) + 1}"
+
+
+def _made(machine: Path) -> int:
+    got = machinestore.read(machine, machinestore.LIGHTS).get("made")
+    return got if isinstance(got, int) else 0
+
+
+def _highest(links: Mapping[str, object]) -> int:
+    return max((int(m[1]) for name in links if (m := re.fullmatch(r"link(\d+)", name))), default=0)
 
 
 def say(machine: Path, status: Mapping[str, str]) -> None:

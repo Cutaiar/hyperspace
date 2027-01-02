@@ -64,17 +64,26 @@ class Out:
     def __init__(self, link: Link, fd: int | None = None) -> None:
         self.fd = open_serial(link.serial) if fd is None else fd
         self.pending = b""      # the rest of a message the port has not taken yet
+        self.writing = b""      # that message, whole
         self.words = f"DMX → {link.serial}"
 
-    def send(self, data: bytes) -> None:
-        """A message goes whole: while one is half written, a newer frame is
-        left for the next call."""
-        if not self.pending:
-            self.pending = message(SEND_DMX, b"\x00" + data[:CHANNELS])
-        try:
-            self.pending = self.pending[os.write(self.fd, self.pending):]
-        except BlockingIOError:
-            pass
+    def send(self, data: bytes) -> bool:
+        """Write `data`'s message; True once all of it is with the port. A
+        message goes whole: a half-written one is finished first, and False
+        asks for `data` again."""
+        want = message(SEND_DMX, b"\x00" + data[:CHANNELS])
+        for _ in range(2):      # the rest of an older message, then `data`'s
+            if not self.pending:
+                self.pending = self.writing = want
+            try:
+                self.pending = self.pending[os.write(self.fd, self.pending):]
+            except BlockingIOError:
+                return False
+            if self.pending:
+                return False
+            if self.writing == want:
+                return True
+        return False
 
     def close(self) -> None:
         os.close(self.fd)
