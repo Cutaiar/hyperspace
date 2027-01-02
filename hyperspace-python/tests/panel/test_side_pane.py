@@ -143,7 +143,7 @@ def test_page_keys_are_append_only_so_saved_indices_keep_their_slot(pane):  # no
     # the retired slots are kept for saved bindings and show the selection
     assert ui_pane.section_of("graph") == "selection"
     retired = {"view", "faces", "playlist", "lookback", "fx", "camera", "lfo", "media",
-               "analyzer", "fractal"}
+               "analyzer", "fractal", "routing"}
     assert {k for k in PAGE_KEYS if ui_pane.section_of(k) != k} == {"graph"} | retired
     assert {ui_pane.section_of(k) for k in retired} == {"selection"}
     assert set(ui_pane.KEYS) - set(PAGE_KEYS) == {"selection"}
@@ -174,7 +174,7 @@ def test_every_section_has_an_icon_and_a_place_in_the_row():
     assert whole[:len(ui_pane.TABS)] == ui_pane.TABS
 
 
-@pytest.mark.parametrize("w, kept", [(0.0, 1), (80.0, 1), (320.0, 7), (10_000.0, 9)])
+@pytest.mark.parametrize("w, kept", [(0.0, 1), (80.0, 1), (320.0, 8), (10_000.0, 8)])
 def test_the_row_holds_what_its_width_allows_and_the_ellipsis_the_rest(w, kept):
     """`split` hands the row as many sections as fit and the ellipsis the
     rest — every section, once, in the row's order; a row wide enough for all
@@ -358,7 +358,6 @@ def test_each_later_section_draws_in_the_pane_and_nothing_passes_its_edge(
 
 
 STAGE3_IDS = {
-    "routing": "macro.1",
     "hands": "hands.mirror",
     "system": "ui.cheatsheet",
 }

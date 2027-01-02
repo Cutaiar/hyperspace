@@ -16,6 +16,7 @@ from support.wire import heard
 
 from hyperspace import loadable, ui, ui_client, ui_graph, ui_loadable
 from hyperspace.library import LOADABLE, PATCHES
+from hyperspace.surface import Command
 
 ACID_WASH = Path(__file__).resolve().parents[1] / "fixtures" / "patches" / "acid-wash.json"
 STRIP = f"strip.{LOADABLE}"
@@ -89,17 +90,6 @@ def test_the_top_bar_names_the_loaded_patch_and_whether_the_deck_moved_off_it(tm
         assert ui_graph.loaded_name(panel) == ("shown", True)
 
 
-def _texts(monkeypatch) -> list[str]:
-    """Every text the page draws, from here on."""
-    texts: list[str] = []
-    for fn in ("text", "text_disabled", "text_wrapped"):
-        real = getattr(imgui, fn)
-        monkeypatch.setattr(imgui, fn, lambda s, _real=real: (texts.append(s), _real(s))[1])
-    real_c = imgui.text_colored
-    monkeypatch.setattr(imgui, "text_colored", lambda c, s: (texts.append(s), real_c(c, s))[1])
-    return texts
-
-
 def test_edits_change_the_live_table_and_write_no_patch_file(tmp_path, monkeypatch):
     with build_rig(tmp_path) as rig:
         panel, lib, reg, table = rig.panel, rig.lib, rig.reg, rig.router.table
@@ -114,36 +104,15 @@ def test_edits_change_the_live_table_and_write_no_patch_file(tmp_path, monkeypat
                          "from": 0.0, "to": 1.0}]}})
         lib.load(LOADABLE, "SHOW")
         shown = (tmp_path / "loadable" / "show.json").read_bytes()
-        texts = _texts(monkeypatch)
-        frame(panel, "routing")
         frame(panel)
-        assert "desk layer: patch" in texts                       # the head names the layer
         assert not lib.is_dirty(LOADABLE)
-        # an edit on the page: a subscriber's `to` dragged
-        real = imgui.slider_float
-        hit = []
-
-        def drag(label, v, lo, hi, fmt="%.3f", *a):
-            if label == "##to" and not hit:
-                hit.append(label)
-                real(label, v, lo, hi, fmt, *a)
-                return True, 0.9
-            return real(label, v, lo, hi, fmt, *a)
-        monkeypatch.setattr(imgui, "slider_float", drag)
-        frame(panel)
-        frame(panel)                                              # the drag's write lands
+        # an edit from the panel: a subscriber's `at full` knob turned
+        ui_client.of(panel).send(Command("set", "macro.1.s1.hi", {"value": 0.9}))
+        frame(panel)                                              # the knob's write lands
         assert table.macros["macro.1"].subs[0].hi == pytest.approx(0.9)
         assert lib.is_dirty(LOADABLE)
-        frame(panel)
-        assert "head.dot" in ui_loadable._state(panel)["rects"]   # the head's dot lights
         assert (tmp_path / "loadable" / "show.json").read_bytes() == shown   # no patch file written
         assert (path.read_text(), path.stat().st_mtime_ns) == before
-        # SHIFT latched: the head says so
-        table.set_layer("global")
-        texts.clear()
-        frame(panel)
-        assert "desk layer: global" in texts
-
         # an output's mute is the window's own: it dirties nothing and leaves the graph section
         acid = frame_runs.as_saved(frame_runs.section("acid.1", trail=1))
         put(lib.home, "Free", graph=acid)

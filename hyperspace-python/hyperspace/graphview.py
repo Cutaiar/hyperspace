@@ -10,7 +10,7 @@ listed device, its ports its `Device.sources` in their port groups) and
 the render graph the renderer last built (`graph.Graph`: its nodes, their
 typed ports and the edges between them), and returns a `View`. The page
 rebuilds it whenever any of those changes (`key`), and `refresh` moves
-only the readings each frame. One table, two views: the ROUTING page and
+only the readings each frame. One table, two views: a side pane's rows and
 this one read the same rows, so an edit on either is on both next frame.
 
 **Nodes** (`VNode.kind`, the design's §3):
@@ -185,6 +185,7 @@ from .graphmodel import (  # noqa: F401 — the model's words, re-exported  # no
     SCENE_PIC,
     SCENE_SEEN_THROUGH,
     SEQ,
+    SINK,
     SPLICE_ONE,
     SPLICE_TYPE,
     STARTERS,
@@ -283,6 +284,8 @@ from .routing import (
     is_meta_row,
     meta_refusal,
     meta_row_refusal,
+    parse_sink,
+    range_macro,
     row_words,
 )
 from .schema import group_number
@@ -1676,6 +1679,7 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
     routes = [b for b in rows if b.op in MOD_OPS]
     setters = [b for b in rows if b.op not in MOD_OPS and not b.is_sink]
     heard = _heard(table)
+    sent = [b for b in rows if b.is_sink]
     macros = dict(getattr(table, "macros", {}) or {})
     targets: list[str] = []
     seen_t: set[str] = set()
@@ -1696,6 +1700,9 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
     held = node_desk.held() if node_desk is not None else ()
     for b in (*routes, *heard, *setters, *(r for h in held for r in h.rows)):
         want(b.target)
+    for b in sent:                  # a param going out is drawn, to leave from
+        if b.scheme == "param":
+            want(b.source.partition(":")[2])
     for mid, m in macros.items():
         if m.subs or m.label:
             want(mid)
@@ -1717,6 +1724,14 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
             group = kept.group[at] = _sub_group(pid, p)
         return _PortSpec(f"param:{pid}", p.label or pid, IN, typ, group=group, pins=pins, param=pid)
 
+    def macro_node(mid: str) -> VNode:
+        node = nodes.get(mid)
+        if node is None:
+            m = macros.get(mid)
+            node = add_node(VNode(mid, "macro", (m.label if m and m.label else mid), ref=m))
+            add_port(node, _PortSpec(f"bus:{mid}", "out", OUT, VALUE, param=mid))
+        return node
+
     for pid in targets:
         p = reg.get(pid)
         if p is None:
@@ -1737,12 +1752,9 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
             mid = ".".join(pid.split(".")[:2])
             owner = nodes.get(mid) or _group_node(nodes, p.group, add_node)
         elif is_macro(pid):
-            owner = nodes.get(pid)
-            if owner is None:
-                m = macros.get(pid)
-                owner = add_node(VNode(pid, "macro", (m.label if m and m.label else pid),
-                                       ref=m))
-                add_port(owner, _PortSpec(f"bus:{pid}", "out", OUT, VALUE, param=pid))
+            owner = macro_node(pid)
+        elif (mid := range_macro(pid)) is not None:
+            owner = macro_node(mid)             # its ranges' ports sit on it
         else:
             at = (pid, p.group)
             if at in kept.owner:
@@ -1878,6 +1890,51 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
                                       ref=(li, env), kind="lane", off=mute or not running,
                                       label=f"lane {li + 1} fires env {env}{why}",
                                       addr=spec_of(SEQ, src).addr))
+    # ---- what goes out: each sink row, into its port on the device's node ----
+    sink_devices = {str(getattr(d, "role", "") or ""): d for d in listed}
+
+    def sink_pin(target: str) -> str | None:
+        got = parse_sink(target)
+        if got is None:
+            return None
+        pin = f"sink:{target}"
+        if pin in view.pins:
+            return pin
+        role, channel = got
+        nid = f"device:{role}"
+        owner = nodes.get(nid) or add_node(VNode(nid, "device", role, grey=True,
+                                                 status=PLACEHOLDER_STATUS, role=role,
+                                                 placeholder=True))
+        d = sink_devices.get(role)
+        name = next((p.label for p in getattr(d, "sinks", ()) or () if p.address == target),
+                    f"out {channel}")
+        add_port(owner, _PortSpec(pin, name, IN, VALUE, group="sends", addr=None))
+        return pin
+
+    def sent_pin(b: Binding) -> str | None:
+        """The pin a sink row's value leaves from: the param's own output pin,
+        made when it is first sent, or the lane's."""
+        head, _, rest = b.source.partition(":")
+        if head != "param":
+            return source_pin(b.source)
+        pin = f"send:{rest}"
+        if pin not in view.pins:
+            at = view.pins.get(f"{BASE}:{rest}")
+            if at is None:
+                return None
+            p = reg.get(rest)
+            add_port(nodes[at[0]], _PortSpec(pin, (p.label if p else "") or rest, OUT, VALUE,
+                                             group="sends", param=rest))
+        return pin
+
+    for b in sent:
+        src, dst = sent_pin(b), sink_pin(b.target)
+        if src is None or dst is None:
+            continue
+        view.cables.append(VCable(cable_id(f"send:{b.source}>{b.target}"), src, dst,
+                                  pin_type.get(src, VALUE), ref=b, kind=SINK,
+                                  off=not b.enabled, label="sent" if b.enabled else "held",
+                                  addr=b.source if b.scheme != "param" else None))
     # each wire of the section, as it stands, a render cable —
     # `ground`'s from the Ground node, a wire into a
     # window this Mac has not open dormant (it builds nothing)
@@ -2055,7 +2112,7 @@ def refresh(view: View, reg: Registry, router: Router | None,
     and each cable's reading, each param port's effective value, and which
     cables are dormant (`off`, or a source not live), and each route's
     effective depth and words (a macro's depth subscriber turning, a
-    depth dragged on ROUTING: `key` leaves the values out, so neither
+    depth dragged on a route's row: `key` leaves the values out, so neither
     rebuilds the view). Cheap: no structure changes. A node `collapsed`
     says true for reads only what its lines show — its
     patched ports, its outputs and a macro's knob — not every port."""
@@ -2097,6 +2154,8 @@ def refresh(view: View, reg: Registry, router: Router | None,
             c.live = _norm(reg.get(at[1].target)) if at is not None else c.live
         elif c.addr is not None:
             c.live = read(c.addr)
+        elif c.kind == SINK:
+            c.live = _norm(reg.get(c.ref.source.partition(":")[2]))
         elif c.kind == "sub":
             c.live = _norm(reg.get(c.ref[0]))
             c.label = sub_said(c.ref[1])
@@ -3198,10 +3257,10 @@ def patch_words(doc: Mapping, names: Callable[[str], str | None] | None = None) 
 # `replace_owner`, `move_route`, `remove`, `bind`, the macros' subscribers,
 # `add_modifier` / `set_modifiers` / `remove_modifier`), so undo (which
 # watches the table), the loadable patch's dirt, the referee and the meta controller /
-# loadable patch split are what they are for ROUTING. Each request returns what the
+# loadable patch split are what they are for a row. Each request returns what the
 # table call returned, a `Refusal` (the words the page shows, nothing
 # changed) or an `Ask` (the target has a performer: the page puts up the
-# same Replace / Keep prompt ROUTING does, `ui_routing.ask`, and *Replace*
+# same Replace / Keep prompt a row does, `ui_routing.ask`, and *Replace*
 # runs `commit`) or a `learn.PairAsk` (a pair whose poles have rows:
 # `ui_routing.ask_pair`).
 #
@@ -3231,12 +3290,12 @@ ALREADY = "already patched"
 SELF_LOOP = "a modifier cannot read itself (a loop)"
 MACRO_NO_LANE = "a macro is no lane: it cannot feed a modifier"
 NO_LANE = "{what} is no lane: it cannot feed a modifier"
-KEY_ROWS = "keys are the meta controller's rows: map them on ROUTING"
+KEY_ROWS = "keys are the meta controller's rows: map them in machine.json, meta.desk"
 MOD_ONLY_ROUTE = "a modifier goes onto a route or a modifier's input"
 ROUTE_END = "a route's end moves to another param's mod"
-META_ROW = "{what} is the meta controller's: edit it on ROUTING"
+META_ROW = "{what} is the meta controller's: edit it in machine.json, meta.desk"
 SHIFT_NODE = ("{addr} on the SHIFT node is the meta controller's: "
-              "map it on ROUTING")
+              "map it in machine.json, meta.desk")
 NO_SUCH_MOD = "no modifier {kind}"
 # the banks' nodes and the sequencer's bindings
 LANE_ENV_KEPT = "{label} is a sequencer lane's envelope: it stays (an extra one can go)"
@@ -3751,15 +3810,17 @@ class Edit:
 
     def subscribe(self, mid: str, kind: str, pid: str) -> Sub:
         """A macro's cable: into `pid`'s base (a base subscriber from where
-        the param sits to its fader's end, `routing.base_sub` — ROUTING's
-        "+ base") or onto the depth of the route landing on `pid` (a depth
-        subscriber over 0…1 — ROUTING's "+ depth")."""
+        the param sits to its fader's end, `routing.base_sub`, as the
+        macro panel's add) or onto the depth of the route landing on `pid` (a depth
+        subscriber over 0…1 — as its route add)."""
         if kind == BASE:
             s = base_sub(self._param(pid))
         else:
             r = self._route_on(pid)
             s = Sub(depth=(r.source, r.target), lo=0.0, hi=1.0)
-        self.table.macros.setdefault(mid, Macro()).subs.append(s)
+        m = self.table.macros.setdefault(mid, Macro())
+        m.subs.append(s)
+        m.number()
         self.table.macros_serial += 1
         return s
 
@@ -3866,7 +3927,7 @@ class Edit:
         row of the loaded patch → `remove`; a macro subscriber → out of
         its macro; a modifier's input → unset. The meta controller's rows (keys,
         the pad, an invariant or global-layer desk row) are `meta.desk`'s
-        and are refused: ROUTING edits them."""
+        and are refused: `meta.desk` is where they are edited."""
         table = self.table
         if cable.kind == "route":
             return table.remove(cable.ref)
@@ -3885,7 +3946,9 @@ class Edit:
             m = table.macros.get(mid)
             if m is None:
                 return Refusal(NOT_A_PORT)
+            m.number()
             m.subs = [x for x in m.subs if x is not s]
+            table.forget_range(mid, s)
             table.macros_serial += 1
             return None
         if cable.kind == "input":
@@ -3996,7 +4059,7 @@ class Edit:
 
     def show_macro(self, mid: str):
         """An idle macro picked on the canvas: it gets a label ("macro 3"),
-        so ROUTING's macro strip and the canvas both name it as in use."""
+        so the canvas both name it as in use."""
         if not is_macro(mid) or mid not in self.reg:
             return Refusal(NO_PARAM.format(pid=mid))
         m = self.table.macros.setdefault(mid, Macro())
@@ -4067,6 +4130,8 @@ class Edit:
         if kind == "modifier" and self.table.modifier(nid) is not None:
             return self.table.remove_modifier(nid, self.reg)
         if kind == "macro" and nid in self.table.macros:
+            for s in self.table.macros[nid].subs:
+                self.table.forget_range(nid, s)
             return self.table.set_macros(
                 {k: v for k, v in self.table.macros_doc().items() if k != nid}, self.reg)
         return Refusal(NOT_REMOVABLE.format(label=node.label if node is not None else nid))
@@ -7302,7 +7367,7 @@ def bank_reading(router: Router | None, reg: Registry, scheme: str,
 
 
 def macro_reading(table: Bindings | None, reg: Registry, pid: str | None = None) -> list[dict[str, Any]]:
-    """The meta controller's macros: each its ``id``, its ``label`` (ROUTING's
+    """The meta controller's macros: each its ``id``, its ``label`` (its panel's
     and the canvas's: its own, else "macro 3"), whether it does nothing yet
     (``empty``: no label, no subscriber) and whether it base-subscribes
     param `pid` (``on``)."""

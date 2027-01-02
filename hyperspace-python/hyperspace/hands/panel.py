@@ -737,7 +737,7 @@ def _dance(t, h: float) -> None:
     row for the two hands together — gap, twist.
     Each a small bar like an axis's output, hollow while it reads nothing
     (the hand away, no skeleton). Hover a bar for its address and value:
-    what a ROUTING row names."""
+    what a route row names."""
     d = t["dance"]
     lanes = d["lanes"]
     imgui.begin_group()

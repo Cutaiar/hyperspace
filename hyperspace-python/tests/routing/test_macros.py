@@ -7,7 +7,7 @@ from support.analyzer import feed
 from support.loadable import boot, put
 from support.routing import rig
 
-from hyperspace import routing
+from hyperspace import listening, routing
 from hyperspace.bands import CEIL
 from hyperspace.library import LibraryError
 from hyperspace.routing import Binding, Bindings, Router
@@ -205,3 +205,136 @@ def test_base_subscribers_follow_the_macro_base_along_their_fader():
     frame(router, reg)
     assert speed.norm == pytest.approx(0.9)
     assert router.table.macros_doc()["macro.1"]["label"] == "Heat"
+
+
+def ranged(window=False, **sub):
+    """A rig whose macro.1, at half, sets the shape's speed over 0.2…0.4."""
+    r = rig()
+    table = Bindings([])
+    table.set_macros({"macro.1": {"subs": [
+        {"base": "shape.1.speed", "from": 0.2, "to": 0.4, "window": window, **sub}]}})
+    router = Router(r.reg, table)
+    r.reg["macro.1"].set_norm(0.5)
+    frame(router, r.reg)
+    return r.reg, table, router
+
+
+def range_params(reg, *keys, n=1):
+    return [reg[f"macro.1.s{n}.{k}"] for k in keys]
+
+
+def test_a_range_is_set_by_its_ends_or_its_window_and_flipping_moves_nothing():
+    reg, table, router = ranged()
+    speed = reg["shape.1.speed"]
+    lo, hi, center, width = range_params(reg, "lo", "hi", "center", "width")
+    assert speed.norm == pytest.approx(0.3)
+    assert lo.modulatable and hi.modulatable and not center.modulatable
+    hi.set(0.6)                                   # a knob re-lands its param
+    frame(router, reg)
+    assert speed.norm == pytest.approx(0.4)
+    table.set_sub("macro.1", 0, reg, window=True)
+    frame(router, reg)
+    lo, center, width = range_params(reg, "lo", "center", "width")
+    assert center.modulatable and width.modulatable and not lo.modulatable
+    assert speed.norm == pytest.approx(0.4)
+    assert (center.value, width.value) == (pytest.approx(0.4), pytest.approx(0.4))
+    center.set(0.6)
+    frame(router, reg)
+    assert speed.norm == pytest.approx(0.6)
+    assert table.macros["macro.1"].to_json()["subs"][0] == {
+        "base": "shape.1.speed", "from": 0.4, "to": 0.8, "window": True}
+
+
+def test_a_window_stops_at_the_edge_and_keeps_its_width():
+    reg, _, router = ranged(window=True)
+    center, width = range_params(reg, "center", "width")
+    center.set(1.0)
+    frame(router, reg)
+    assert reg["shape.1.speed"].norm == pytest.approx(0.9)      # 0.8…1.0, at half
+    assert width.value == pytest.approx(0.2)
+
+
+def test_a_lane_on_a_range_rides_its_param_and_writes_no_base():
+    reg, table, router = ranged(window=True)
+    speed = reg["shape.1.speed"]
+    center, = range_params(reg, "center")
+    table.add(Binding("lfo:0", center.id, "push", 0.4))
+    router.rests["lfo"] = [0.5]
+    for _ in range(2):
+        router.feed("lfo", [1.0])
+        frame(router, reg)
+    assert speed.norm == pytest.approx(0.3)                     # the setting stays
+    assert speed.eff_norm == pytest.approx(0.5, abs=1e-6)       # what it does moves
+    assert table.macros["macro.1"].to_json()["subs"][0]["from"] == 0.2
+    table.bindings = []
+    frame(router, reg)
+    frame(router, reg)
+    assert speed.eff_norm == pytest.approx(0.3)
+
+
+def test_a_range_keeps_its_id_when_another_goes_and_takes_its_own_rows_with_it():
+    r = rig()
+    reg = r.reg
+    table = Bindings([])
+    table.set_macros({"macro.1": {"subs": [{"base": "shape.1.speed"}, {"base": "shape.1.bright"}]}})
+    router = Router(reg, table)
+    table.add(Binding("lfo:0", "macro.1.s1.lo", "push", 0.1))
+    table.add(Binding("lfo:1", "macro.1.s2.lo", "push", 0.1))
+    table.remove_sub("macro.1", 0)
+    frame(router, reg)
+    assert "macro.1.s1.lo" not in reg and "macro.1.s2.lo" in reg
+    assert [b.target for b in table.routes()] == ["macro.1.s2.lo"]
+    doc = table.macros_doc()
+    assert doc["macro.1"]["subs"][0]["id"] == 2
+    table.set_macros(doc, reg)
+    assert table.macros["macro.1"].subs[0].n == 2
+
+
+def test_a_subscriber_that_goes_takes_its_tags_and_rows_however_it_goes():
+    r = rig()
+    reg = r.reg
+    table = Bindings([])
+    table.set_macros({"macro.1": {"subs": [{"base": "shape.1.speed"}]}})
+    router = Router(reg, table)
+    table.set_tags([listening.Tag("macro.1.s1.hi", "audio:bass")])
+    table.remove_sub("macro.1", 0)
+    assert table.tags == ()
+    # a depth subscriber that goes with the route it scales
+    route = Binding("lfo:0", "shape.1.bright", "push", 0.5)
+    table.add(route)
+    table.set_macros({"macro.1": {"subs": [
+        {"depth": {"source": "lfo:0", "target": "shape.1.bright"}}]}})
+    frame(router, reg)
+    table.add(Binding("lfo:1", "macro.1.s1.lo", "push", 0.1))
+    table.set_tags([listening.Tag("macro.1.s1.hi", "audio:bass")])
+    table.remove(route)
+    assert table.tags == () and table.routes() == []
+
+
+def test_a_range_over_a_param_no_lane_may_drive_takes_no_lane():
+    reg, table, router = ranged()
+    speed = reg["shape.1.speed"]
+    speed.modulatable = False
+    table.set_macros({"macro.1": {"subs": [{"base": "shape.1.speed"}]}}, reg)
+    frame(router, reg)
+    assert not any(p.modulatable for p in range_params(reg, "lo", "hi", "center", "width"))
+
+
+def test_a_reloaded_router_goes_on_following_its_macros():
+    reg, _, router = ranged()
+    del router._range_key, router._range_ends
+    router.on_reload()
+    reg["macro.1"].set_norm(1.0)
+    frame(router, reg)
+    assert reg["shape.1.speed"].norm == pytest.approx(0.4)
+
+
+def test_a_load_keeps_a_row_on_a_range_the_loaded_macros_hold_the_other_way(tmp_path):
+    subs = [{"base": "shape.1.speed", "from": 0.2, "to": 0.4}]
+    put(tmp_path, "Window", macros={"macro.1": {"subs": [{**subs[0], "window": True}]}},
+        routes=[{"source": "lfo:0", "target": "macro.1.s1.center", "op": "push", "value": 0.4}])
+    put(tmp_path, "Ends", macros={"macro.1": {"subs": subs}})
+    app = boot(tmp_path)
+    for name in ("window", "ends", "window"):
+        app.loaded_patch.load(name)
+    assert [b.target for b in app.router.table.routes()] == ["macro.1.s1.center"]

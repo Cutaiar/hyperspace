@@ -467,7 +467,7 @@ class MidiIO:
         # (kind, channel, number), with the row that drew it: a redraw
         # darkens each one no active row draws now, even when the row that
         # lit it has left the table (a loadable patch load's smaller desk, the
-        # ROUTING page's ×)
+        # an unmap)
         self._shown: dict[tuple, Binding] = {}
         # knob smoothing: the glides in flight, by param id, and the clock
         # at the previous poll (where a new glide's line starts)
@@ -776,7 +776,7 @@ class MidiIO:
         """A layer switch or a desk replacement since the last look: redraw
         every ring and LED; a replacement (a loadable patch load) also clears the
         catch of each fader whose param it moved; a desk row edited in place (`redraw_serial`, the
-        ROUTING page) only redraws."""
+        panel) only redraws."""
         seen = self._serials()
         if seen != self._seen:
             load = seen[1] != self._seen[1]
@@ -1550,7 +1550,7 @@ class MidiIO:
         """Every ring and LED for the layer that is up: each
         control some row names, or feedback drew since the last redraw
         (`_shown` — a row since removed lit it: a loadable patch load's smaller
-        desk, the ROUTING page's ×), goes dark unless an active row draws
+        desk, an unmap), goes dark unless an active row draws
         it; then every active row is re-sent — a knob's ring re-bases
         it (`_rebase`). `load` (a desk replacement: a loadable patch load) also
         clears a fader's catch when its param is no longer where this

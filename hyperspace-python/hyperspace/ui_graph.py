@@ -15,7 +15,7 @@ reading), no row per port, one ``in`` and one ``out`` stub on its title
 line. Every value / trigger cable between two collapsed nodes is **one
 wire** (`graphmodel.VBundle`, drawn from stub to stub, as thick as it is
 many, capped; hover lists its cables; selected, the side pane lists its
-rows, each route as ROUTING's `_row`; Delete is refused in words). An
+rows, each route as its row (`_row`); Delete is refused in words). An
 expanded node's cables leave its own ports and meet at a collapsed
 neighbour's stub, so its patched ports show. A render cable stays one wire each,
 drawn to a collapsed node's stub. A node's **+** (or the head's **expand
@@ -35,11 +35,11 @@ subgraph.) A desk
 layer that is down (SHIFT not latched, or latched) draws its node and its
 ports faint. Hovering a cable says its reading and its depth; a
 port, its reading; a device, its status. Selecting a route shows its
-ROUTING row (`ui_routing._row`, the same widgets, the same table) beside
+route row (`ui_routing._row`, the same widgets, the same table) beside
 the canvas — below it while the page is narrow — selecting an effect's
 node shows its strip (`ui_fx.strip`), and a modifier's node the
 MODIFIERS strip's editor for it (`ui_routing.modifier_block`:
-GRAPH edits the routes and the modifiers; ROUTING points here).
+GRAPH edits the routes and the modifiers).
 Any other node shows its params as the panel's own rows:
 `_param_rows`, `Panel._row` per param port — patched first in
 each group, an alias left out — so an edit is the param's (undo, dirt,
@@ -66,9 +66,9 @@ one is selected, is that section (`ui_pane.show`).
 **Editing the modulation**: a cable dragged between two pins
 (`_create`) or deleted (`_delete`) is a cable verb sent to the engine
 (`cable_send`: ``connect``, ``disconnect``), landed through the edit layer
-and the table's own calls — the same table ROUTING edits, so either page
+and the table's own calls — the same table a row edits, so either
 shows the other's change next frame — as one undo step of its own. A taken
-param asks Replace / Keep, the engine's question drawn by ROUTING's modal;
+param asks Replace / Keep, the engine's question drawn by the Replace / Keep modal;
 a refusal says why on the status line (`st["note"]`) and on the drag, asked
 ``dry`` while it is held.
 
@@ -284,6 +284,7 @@ from . import (
     ui_kit,
     ui_lfo,
     ui_loadable,
+    ui_macro,
     ui_media,
     ui_menu,
     ui_nav,
@@ -6778,6 +6779,10 @@ def _node_side(panel, st: dict, view: graphmodel.View, n: graphmodel.VNode) -> N
         ui_fx.strip(panel, n.ref.effect)
         _key_rows(panel, n)
         return
+    if n.kind == "macro":
+        _name_line(panel, n, "macro " + n.id.partition(".")[2])    # (the label is a field below)
+        ui_macro.draw(panel, n.id)
+        return
     if n.kind == "modifier" and ui_routing._modifier(panel, n.id) is not None:
         _name_line(panel, n, "")                # (its editor names it: "mod 1")
         if ui_routing.modifier_block(panel, n.id, stacked=True):    # the MODIFIERS strip's editor
@@ -6796,6 +6801,8 @@ def _node_side(panel, st: dict, view: graphmodel.View, n: graphmodel.VNode) -> N
         imgui.text_disabled(n.status.partition(" · id ")[0]
                             if n.kind in graphmodel.FRAME_VKINDS else n.status)
         imgui.pop_text_wrap_pos()
+    if n.kind == "device":
+        _sends_block(panel, view, n)
     if graphmodel.is_a(n.ref, "Shape"):         # the shape's panel: its state in sections
         ui_shape.draw(panel, n.ref.name, [pid for _, pids in side_groups(panel, n) for pid in pids],
                       _dive(panel, n.ref.name))
@@ -6837,9 +6844,11 @@ def _node_side(panel, st: dict, view: graphmodel.View, n: graphmodel.VNode) -> N
         return
     if ui_analyzers.is_analyzer_node(n):        # an analyzer device: meters, knobs, its strip
         ui_analyzers.body(panel, n.ref)
+        ui_routing.inputs_block(panel)      # what the tags match against
         return
     if ui_interface.is_interface_node(n):       # an interface: its channels, its analyzers' map
         ui_interface.body(panel, n.ref)
+        ui_routing.inputs_block(panel)      # what the tags match against
         return
     if n.kind == "channel":                     # a channel: picture, bin, source, transport
         ui_media.body(panel, words.letter or "a")
@@ -6860,8 +6869,46 @@ def _node_side(panel, st: dict, view: graphmodel.View, n: graphmodel.VNode) -> N
     if n.kind in FRAME_READINGS:            # (a source's readings are its content; a picture
         return                              # node's "image: not live" says nothing)
     for port in n.ports:
-        if port.patched:
+        if port.patched and port.group != "sends":   # (a send port's row is `_sends_block`'s)
             imgui.text_disabled(f"{port.name}: {_said(port.live)}")
+
+
+SENDS_HEAD = "sends out"
+SEND_TIP = "Lit: the value is going out. Click to hold it."
+STOP_TIP = "Stop sending this value"
+
+
+def _sends_block(panel, view: graphmodel.View, n: graphmodel.VNode) -> None:
+    """The values going out to device node `n`, a row each: the port and
+    what feeds it, its switch and a × that stops it."""
+    sent = [c for c in view.cables if c.kind == graphmodel.SINK
+            and graphmodel.node_of(view, c.dst_port) == n.id]
+    if not sent:
+        return
+    imgui.spacing()
+    ui._micro(SENDS_HEAD)
+    for c in sent:
+        src, dst = view.owner(c.src_port), view.owner(c.dst_port)
+        if src is None or dst is None or src[1] is None or dst[1] is None:
+            continue
+        on = c.ref.enabled
+        key = f"{c.ref.source}>{c.ref.target}"
+        if ui.lit_chip(f"{'on' if on else 'off'}##graph.side.send.{key}", on):
+            _sink_send(panel, c, "enable", "hold" if on else "send", on=not on)
+        if imgui.is_item_hovered():
+            ui.tooltip(SEND_TIP)
+        imgui.same_line()
+        if ui.lit_chip(f"×##graph.side.stop.{key}", False):
+            _sink_send(panel, c, "unroute", "stop")
+        if imgui.is_item_hovered():
+            ui.tooltip(STOP_TIP)
+        imgui.same_line()
+        words = f"{dst[1].name} ← {src[0].label} {src[1].name}"
+        shown = ui.fit_text(words, imgui.get_content_region_avail().x)
+        imgui.text(shown)
+        if shown != words and imgui.is_item_hovered():
+            ui.tooltip(words)
+    imgui.spacing()
 
 
 def _node_mode(panel, nid: str) -> dict | None:
@@ -7363,6 +7410,7 @@ def _name_line(panel, n: graphmodel.VNode, name: str, about: str = "") -> None:
     ui.tag(kind_icon(n), n.kind, KIND_TIP.format(kind=n.kind), node_hue(n))
     if nd is not None:
         _desk_words(panel, nd, n)
+    ui_routing.listens_block(panel, {p.param for p in n.ports if p.param})
 
 
 def switch_feeds(view: graphmodel.View, n: graphmodel.VNode) -> list[str | None]:
@@ -7524,7 +7572,7 @@ def _cloud_device_row(panel, view: graphmodel.View, n: graphmodel.VNode) -> None
 
 
 def _route_row(panel, view: graphmodel.View, c: graphmodel.VCable) -> None:
-    """A cable in the side pane: a route as its ROUTING row (`ui_routing._row`,
+    """A cable in the side pane: a route as its route row (`ui_routing._row`,
     the routing read's — its × the ``unroute`` verb, one undo step); anything
     else, or a route the read no longer has, in words."""
     if c.kind == "route" and c.ref is not None:
@@ -7542,8 +7590,8 @@ def _route_row(panel, view: graphmodel.View, c: graphmodel.VCable) -> None:
 
 def route_rows(panel, rows) -> None:
     """Routes `rows` as the side pane lists a bundle's: each
-    its ROUTING row (`ui_routing._row`), under its own id, the source
-    combo's list built once for the lot (as ROUTING's page did)."""
+    its route row (`ui_routing._row`), under its own id, the source
+    combo's list built once for the lot (asked once, not a row)."""
     if ui_client.of(panel) is None:
         return
     rst = ui_routing._state(panel)
@@ -7575,11 +7623,11 @@ def timing_line(panel) -> str:
 # ---------------------------------------------------------------- editing
 #
 # The page's edits, as plain functions over the panel (the tests drive
-# these, as tests/panel/test_replace_keep_modal.py drives ROUTING's). A
+# these, as tests/panel/test_replace_keep_modal.py drives the rows'). A
 # cable's is a cable verb sent to the engine (`cable_send`: one command, its
 # own undo step, refused in the edit layer's words on the status line); a question
 # it asks (Replace / Keep, a pair's overlap) is the engine's, drawn by
-# ROUTING's modal (`ui_routing.modal`). A node's is a node verb
+# the Replace / Keep modal (`ui_routing.modal`). A node's is a node verb
 # (`_node_said`). The canvas's gestures below call them; `CREATE` /
 # `DELETE` are the dispatch by type.
 
@@ -7615,7 +7663,7 @@ def cable_send(panel, command: Command, label: str = "") -> ui_client.Asked:
     `put_onto`, `depth`), queued — one naming a cable by id under the
     epoch the page's view was read at (a ``connect`` names pins, which hold
     across epochs, and is sent from any page's param menu). What comes of
-    it: its result (`said`, or the `question` it asked, which ROUTING's
+    it: its result (`said`, or the `question` it asked, which the panel's
     modal draws), or `Refused` with the engine's words, said on the status line.
     What a landed picture cable says is the status line; a pair's step row,
     which is the meta controller's, says where its undo is on the status line.
@@ -8682,7 +8730,7 @@ def _sprout_menu(panel, st: dict, view: graphmodel.View, m: ui_menu.Menu) -> Non
 def _still_picking(panel, st: dict) -> bool:
     """Is the row that was picked still being answered? Some rows of the
     picker add nothing themselves: **effects…** opens the tile dialog, and
-    a starter whose routes are taken opens ROUTING's Replace / Keep. The
+    a starter whose routes are taken opens the Replace / Keep modal. The
     node arrives when that is answered, which is as long as the person
     takes — so the wait for it does not run down while one is up."""
     if fxpick.state(st) is not None:
@@ -8766,16 +8814,30 @@ def _node_mode_cut(panel, st: dict, view: graphmodel.View, c: graphmodel.VCable)
     _note(st, graphmodel.LEAVE_WORDS)
 
 
+def _sink_send(panel, c: graphmodel.VCable, verb: str, said: str, **args) -> None:
+    """A verb on the sink row behind cable `c`: one step on the meta
+    controller's stack, written at once."""
+    r = c.ref
+    ui_routing.edit(panel, Command(verb, r.target, {"source": r.source, **args}),
+                    label=f"{said} {r.source} → {r.target}")
+
+
+def _sink_cut(panel, st: dict, view: graphmodel.View, c: graphmodel.VCable) -> None:
+    """Delete pressed on a cable going out: the value stops being sent."""
+    if ed.accept_deleted_item():
+        _sink_send(panel, c, "unroute", "stop")
+
+
 # a delete's handler by the cable's kind
 DELETE = {"route": _value_cut, graphmodel.LISTEN: _value_cut, "setter": _value_cut, "sub": _value_cut,
           "input": _value_cut, "render": _delete_render_cable,
-          graphmodel.NODE_MODE: _node_mode_cut}
+          graphmodel.NODE_MODE: _node_mode_cut, graphmodel.SINK: _sink_cut}
 
 
 def _value_node_cut(panel, st: dict, view: graphmodel.View, n: graphmodel.VNode) -> None:
     """Delete pressed on a modifier or a macro node: it goes, without its
     cables (`accept_deleted_item(False)`): a removed modifier's chain is
-    closed over it — what fed it now feeds what it fed — as on ROUTING."""
+    closed over it — what fed it now feeds what it fed — as a removed modifier does."""
     if ed.accept_deleted_item(False):
         remove_node(panel, n.id)
 
@@ -9148,6 +9210,12 @@ def _cable_menu(panel, view: graphmodel.View, c: graphmodel.VCable, at,
         role = c.ref[0] if c.ref is not None else None
         if role is not None:
             m.item(f"{role}: leave node mode", lambda: leave_node_mode(panel, role))
+        return
+    if c.kind == graphmodel.SINK and c.ref is not None:
+        on = c.ref.enabled
+        m.item("hold" if on else "send",
+               lambda: _sink_send(panel, c, "enable", "hold" if on else "send", on=not on))
+        m.item("stop sending", lambda: _sink_send(panel, c, "unroute", "stop"))
         return
     if c.kind == graphmodel.LISTEN and c.ref is not None:
         pid = c.ref.target
