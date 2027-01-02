@@ -11,7 +11,8 @@ from support.analyzer import feed
 from support.meta_controller import DESK, _pointed
 from support.undo import boot
 
-from hyperspace import devices, gamepad, node_desk, nodemode, undo
+from hyperspace import devices, gamepad, node_desk, nodemode, padwire, undo
+from hyperspace.pads import lanes
 from hyperspace.pads.models import MODELS
 from hyperspace.routing import Binding
 
@@ -34,7 +35,7 @@ class StandIn(gamepad.Pad):
 
     def frame(self, axes=AT_REST, held=(), hat=0):
         self.prev_buttons, self.prev_hat = self.buttons, self.hat
-        self.buttons = [1 if i in held else 0 for i in range(gamepad.N_BUTTONS)]
+        self.buttons = [1 if i in held else 0 for i in range(padwire.N_BUTTONS)]
         self.hat = hat
         self.axes = list(axes)
 
@@ -176,7 +177,7 @@ def test_the_node_mode_map_fills_from_the_pads_model(tmp_path):
     assert pid == pids[6]
     q = p.one.reg[pid]
     q.set_norm(0.5)
-    for hat, want in ((gamepad.HAT_UP, 1.0), (gamepad.HAT_DOWN, 0.0), (0, 0.5)):
+    for hat, want in ((lanes.HAT_UP, 1.0), (lanes.HAT_DOWN, 0.0), (0, 0.5)):
         for _ in range(3):
             step(p, hat=hat)
         assert q.eff_norm == pytest.approx(want, abs=1e-6)

@@ -13,7 +13,7 @@ Two rows, whatever the pane's width:
 The row answers the pane's width (`split`): one icon is `TAB_W` wide, so a
 wider pane takes more sections out of the menu and a narrower one puts them
 back, in `order` — the sections no canvas node leads to first (`ui_pane.TABS`:
-selection, patches, audio, routing, players, system), since nothing else
+selection, patches, audio, players, system), since nothing else
 reaches them, then the rest in the menu's own order. The ellipsis is the
 lifted tab while the view is one it holds, so the row always says where the
 pane is. Each tab's name, and what it would say live (`ui_pane._live`), is
@@ -52,7 +52,6 @@ ICONS = {               # Lucide's names (hyperspace/dkit/icons.py): one a secti
     "loadable": "layers",
     "seq": "list_music",
     "hands": "hand",
-    "routing": "route",
     "audio": "audio_lines",
     "output": "monitor",
     "system": "cpu",

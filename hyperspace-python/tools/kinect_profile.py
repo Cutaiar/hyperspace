@@ -37,15 +37,15 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from hyperspace import kinect
+from hyperspace import kinect, kinectwire
 
 LOG_NOTICE = 3           # libfreenect's level: packet losses and short frames are said at it
 
 
 class Probe:
-    """A `kinect.Sensor` whose depth callback and log are also written down."""
+    """A `kinectwire.Sensor` whose depth callback and log are also written down."""
 
-    def __init__(self, s: kinect.Sensor):
+    def __init__(self, s: kinectwire.Sensor):
         self.s = s
         self.stamps: list[tuple[float, int]] = []          # (arrival, camera timestamp)
         self.notes: list[tuple[float, str]] = []
@@ -78,7 +78,7 @@ def main() -> None:
     a = ap.parse_args()
 
     o = kinect.Options.of({"video": a.video})
-    s = kinect.Sensor(o)
+    s = kinectwire.Sensor(o)
     probe = Probe(s)
     stop = threading.Event()
 

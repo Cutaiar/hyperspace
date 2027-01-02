@@ -211,11 +211,12 @@ F_KEYS = 8
 PATCH_GROUPS = ("view", "rot", "transform", "camera", "instances", "pattern", "fx", "channel",
                       "composite", "switch", "resize", "matte", "cut", "segment", "key", "delay",
                       "hands.node", "guide",
-                      "cloud", "lfo", "env", "seq", "macro", "pad", "grip", "handmask", "bodymask", "mod")
+                      "cloud", "lfo", "env", "seq", "macro", "macro.range", "pad", "grip", "handmask", "bodymask", "mod",
+                      "light")
 # `grip` (the hand rig): a patch's own, each deck's. The on-air deck's acts on the one world
 # `world`: `world.reset`, over the one `world.World` both decks draw from
 SHARED_META_GROUPS = ("tempo", "hands", "band", "audio", "output",
-                  "overlay", "ui", "desk", "playlist", "world", "analyzer")
+                  "overlay", "ui", "desk", "playlist", "world", "analyzer", "rig")
 
 # the shared meta params whose group is not their id's first segment
 # (`edit.undo`, `app.restart`: group `ui`; `seq.page`: group `desk`;
@@ -366,7 +367,7 @@ class Param:
         # no route lands on a meta param, so the flag says so,
         # whatever the declaration said or left out. By the part and by the id, which is
         # what the doors judge (`is_meta_id`), so the two can't disagree. Its desk rows,
-        # keys and pad buttons set it (`routing.act`, `Router.dispatch`) and never ask this
+        # keys and pad buttons set it (`routing.move`, `Router.dispatch`) and never ask this
         if self._part in META_PARTS or is_meta_id(self.id):
             self.modulatable = False
 
@@ -697,6 +698,17 @@ class Param:
                     k = j
                     break
         return k
+
+    def moved_to(self, n: int, *, wrap: bool) -> int | None:
+        """The choice of an enum that `step(n)`, or with `wrap` `cycle(n)`, lands on;
+        None when there is none to land on."""
+        m = len(self.names)
+        if not m:
+            return None
+        to = int(self.base or 0) + n
+        at = (self._walk(n, wrap=wrap) if self.has is not None else
+              to % m if wrap else min(max(to, 0), m - 1))
+        return at if 0 <= at < m else None
 
     def cycle(self, n: int = 1) -> None:
         """Like step, but an enum wraps around."""

@@ -52,7 +52,7 @@ for the turn alone).
 **The turn is integrated per report**, not here: each report's rate,
 less a soft dead band (`gesture.TURN_DEADBAND_DPS`; a still Joy-Con reads
 up to ~2 deg/s), times its own time — summed on the hid reader's thread
-(`hid.Turn`), else by `gesture.Motion.step` — into an angle the totem
+(`pads.tape.Turn`), else by `gesture.Motion.step` — into an angle the totem
 takes each frame (`Motion.take_turn`). A report that stalls adds no turn,
 two reports between frames both count, a slow frame loses none.
 
@@ -154,6 +154,7 @@ class TotemState:
     # decks (`app._share_experiments`), one pad's, and what it holds of a look
     # goes no further than the deck it took it from
     on_reg: Any = None
+    on_deck: Any = None           # …and the deck that is, as a hand's commands name it
 
     def say(self, note: str) -> None:
         self.note = note
@@ -168,13 +169,17 @@ def register(reg, state: TotemState) -> None:
         return
     reg.totem = state
 
+    def give_back() -> None:
+        for p, by in _given_back(state, reg):
+            p.nudge(by)
+
     def set_on(v) -> None:
         v = bool(v)
         if v != state.on:
             state.on = v
             state.driving = None           # the next step takes over afresh
             if not v:
-                _give_back_pan(state, reg)
+                give_back()
             state.say(f"on — {readout(state)}" if v else "off")
     reg.toggle(f"{GROUP}.on", "Totem", lambda: state.on, set_on, group=GROUP,
                persist=False, modulatable=False,
@@ -196,7 +201,7 @@ def register(reg, state: TotemState) -> None:
     def set_target(v) -> None:
         v = str(v).strip()
         if v != state.target:
-            _give_back_pan(state, reg)    # the old target's pan back where it was
+            give_back()                   # the old target's pan back where it was
             state.target = v
             state.driving = None          # the next step adopts the new target's phases
     reg.text(f"{GROUP}.target", "Totem target", lambda: state.target, set_target,
@@ -241,23 +246,32 @@ def reset(state: TotemState, reg) -> None:
     state.say(f"reset — {readout(state)}")
 
 
-def _give_back_pan(state: TotemState, reg) -> None:
-    """Take back the pan the tilt added (off, or a pad letting go), on the deck
-    it added it to, whichever deck asks."""
+def _given_back(state: TotemState, reg) -> list[tuple[Any, float]]:
+    """The moves that take back the pan the tilt added (off, or a pad letting go), on the deck
+    it added it to, whichever deck asks; the totem's share is none from here."""
+    moves = []
     reg = state.on_reg if state.on_reg is not None else reg
     ids = pose_ids(state.target) or {}
     for j, axis in enumerate("xy"):
         pid = ids.get(axis)
         p = reg.get(pid) if pid is not None and hasattr(reg, "get") else None
         if state.pan_out[j] and p is not None:
-            p.nudge(-state.pan_out[j])          # what was applied, so never past a stop
+            moves.append((p, -state.pan_out[j]))    # what was applied, so never past a stop
     state.pan_out = [0.0, 0.0]
+    return moves
 
 
-def _set(reg, pid: str, v: float) -> None:
-    p = reg.get(pid) if hasattr(reg, "get") else None
-    if p is not None:
-        p.set(v)
+def _take_back(state: TotemState, reg, hand) -> None:
+    """`_given_back`, by the pad's own hand."""
+    hand = hand.to(state.on_deck if state.on_reg is not None else hand.deck)
+    hand.nudge(*_given_back(state, reg))
+
+
+def _turn(state: TotemState, reg, hand) -> None:
+    """The target's six phases at the totem's angles, as one batch."""
+    got = reg.get if hasattr(reg, "get") else (lambda pid: None)
+    phases = [got(f"{state.target}.phase.{n}") for n in PLANES]
+    hand.nudge(*((p, a - float(p.base)) for p, a in zip(phases, state.ang, strict=True) if p is not None))
 
 
 def _base(reg, pid: str) -> float:
@@ -313,9 +327,9 @@ def _live(pad) -> bool:
 
 
 def step(state: TotemState | None, pad, reg, dt: float, role: str = "",
-         now: float | None = None) -> None:
+         now: float | None = None, *, hand: Any) -> None:
     """One frame of the pad of device role `role` (gamepad.Pad,
-    duck-typed): the buttons, the turn since the last frame into the three
+    duck-typed), written by its `hand` (`surface.controller.On`, on `reg`'s deck): the buttons, the turn since the last frame into the three
     live planes, the tilt onto the pan. Nothing while the totem is off, or
     reads another pad heard from within `LOST_S` (`now`, monotonic)."""
     if state is None or not state.on:
@@ -326,13 +340,13 @@ def step(state: TotemState | None, pad, reg, dt: float, role: str = "",
         # pad coming back takes over afresh, as any other would
         state.say(f"{state.driving or 'the pad'} went quiet")
         state.driving = None
-        _give_back_pan(state, reg)                # …and the shape comes back meanwhile
+        _take_back(state, reg, hand)              # …and the shape comes back meanwhile
     if state.driving is not None and state.driving != role:
         return                                    # another pad holds it
     if not _live(pad):
         if state.driving == role:
             state.driving = None
-            _give_back_pan(state, reg)
+            _take_back(state, reg, hand)
             state.say("the pad's sensors went quiet")
         return
     motion = pad.motion
@@ -341,21 +355,20 @@ def step(state: TotemState | None, pad, reg, dt: float, role: str = "",
     if state.driving is not None and state.on_reg is not reg:
         state.driving = None                      # its pad moved decks: this deck's angles
     if state.driving is None:                     # taking over: nothing jumps
-        _give_back_pan(state, reg)
-        state.driving, state.on_reg = role, reg
+        _take_back(state, reg, hand)
+        state.driving, state.on_reg, state.on_deck = role, reg, hand.deck
         state.ang = [_base(reg, f"{state.target}.phase.{n}") for n in PLANES]
         state.ref = None
         turn = (0.0, 0.0, 0.0)                    # what it turned before is not ours
         state.say(f"reading {role or 'the pad'} — {readout(state)}")
     state.seen = now
-    _buttons(state, pad, reg)
+    _buttons(state, pad, reg, hand)
     dt = max(0.0, float(dt))
     for i in range(3):                            # degrees, dead-banded per report
         p = PLANES.index(plane_of(i, state.w[i]))
         state.ang[p] = _fold(state.ang[p] + AXIS_SIGN[i] * math.radians(float(turn[i])))
-    for p, name in enumerate(PLANES):
-        _set(reg, f"{state.target}.phase.{name}", state.ang[p])
-    _pan(state, motion, reg, dt, pad)
+    _turn(state, reg, hand)
+    _pan(state, motion, reg, dt, pad, hand=hand)
 
 
 def own_layout(model) -> bool:
@@ -376,14 +389,12 @@ def quiet_stick(model, reg, role: str, steers: bool = True) -> bool:
     return own_layout(model) and steers and not drives(state_of(reg), role)
 
 
-def keep_turn(state: TotemState | None, reg) -> None:
+def keep_turn(state: TotemState | None, reg, hand: Any) -> None:
     """The phases back to the totem's angles, after the pad's rows ran: a row that fired
     the target's reset (a Joy-Con's stick click) would otherwise show the shape at no
     rotation for a frame, and the totem would put it back on the next."""
-    if state is None:
-        return
-    for p, name in enumerate(PLANES):
-        _set(reg, f"{state.target}.phase.{name}", state.ang[p])
+    if state is not None:
+        _turn(state, reg, hand)
 
 
 def skip_of(pad) -> frozenset:
@@ -392,24 +403,24 @@ def skip_of(pad) -> frozenset:
     return SKIP - {f"pad:{RESET_BUTTON}"} if own_layout(getattr(pad, "model", None)) else SKIP
 
 
-def _buttons(state: TotemState, pad, reg) -> None:
+def _buttons(state: TotemState, pad, reg, hand) -> None:
     named = getattr(pad, "buttons_named", {}) or {}
     for i, b in enumerate(W_BUTTON):
         code = named.get(b)
         if code is not None and pad.pressed(code):
             p = reg.get(f"{GROUP}.w.{AXES[i]}")
             if p is not None:
-                p.set(not state.w[i])
+                hand.move(p, "toggle")
     if own_layout(getattr(pad, "model", None)):
         return                                    # its reset is a row of its layout
     code = named.get(RESET_BUTTON)
     if (code is not None and pad.pressed(code)) or pad.hat_pressed(HAT_DOWN):
         p = reg.get(f"{GROUP}.reset")
         if p is not None:
-            p.fire()
+            hand.move(p, "fire")
 
 
-def _pan(state: TotemState, motion, reg, dt: float, pad=None) -> None:
+def _pan(state: TotemState, motion, reg, dt: float, pad=None, *, hand: Any) -> None:
     """The tilt against the reference onto the target's position (its pose's
     x and y, `world.pose_ids`), as a relative move
     of what the totem added last frame: x right for the right side down,
@@ -436,7 +447,9 @@ def _pan(state: TotemState, motion, reg, dt: float, pad=None) -> None:
         pid = ids.get(axis)
         p = reg.get(pid) if pid is not None else None
         if d and p is not None:
-            out[j] += p.nudge(d)
+            was = float(p.base)
+            hand.nudge((p, d))
+            out[j] += float(p.base) - was
     state.pan_out = out
 
 

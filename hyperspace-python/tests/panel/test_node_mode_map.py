@@ -28,11 +28,11 @@ from hyperspace import (
     ui_menu,
     undo,
 )
-from hyperspace.midi import MidiIO
 from hyperspace.nodemode import Slot, fill
 from hyperspace.pads.models import MODELS
 from hyperspace.params import Param
 from hyperspace.routing import Binding, layout_of
+from tools.local_desk import desk
 
 from ._7 import (
     AWKWARD,
@@ -725,7 +725,7 @@ def test_entering_on_no_node_or_nothing_fillable_is_refused(request, case):
 
 def a_players_second_desk_is_refused_in_words(rig):
     t = rig.one.table
-    io2 = MidiIO(rig.one.reg, t, inp=FakeIn(), out=FakeOut(), learner=rig.one.learn, role="launch")
+    io2 = desk(rig.one.reg, t, inp=FakeIn(), out=FakeOut(), learner=rig.one.learn, role="launch")
     rig.devs.devices.append(devices.MidiDevice("launch", {"profile": "apc40"},
                             devices.Context(reg=rig.one.reg, table=t), io=io2))
     t.midi_roles = (DESK, "launch")

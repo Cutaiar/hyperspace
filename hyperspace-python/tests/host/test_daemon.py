@@ -142,24 +142,25 @@ def _control(store) -> dict:
 
 
 def _own(engine: bool, base) -> tuple:
-    return tuple((*o, daemon.control(base)) if engine and o[1] == "control" else o
+    return tuple((*o[:2], daemon.control(base)) if engine and o[1] == "control" else o
                  for o in detected.OWN)
 
 
-def test_the_app_serves_control_as_this_macs_settings_say(tmp_path, base):
+def test_the_app_serves_control_always_and_as_this_macs_settings_say(tmp_path, base):
     machinestore.write(tmp_path, machinestore.DEVICES,
                        {"control": {"transport": "tcp", "roles": ["performer"], "enabled": False}})
-    store = detected.DeviceSet(detected.Detector(tmp_path, scans={}, usb=None, start=False),
+    store = detected.DeviceSet(detected.Detector(tmp_path, scans={}),
                                own=_own(False, base))
     got = _control(store)
-    assert got["transport"] == "tcp" and got["enabled"] is False and "owner" not in got
+    assert got["transport"] == "tcp" and got["roles"] == ["performer"] and "owner" not in got
+    assert got["enabled"] is True, "every source comes in by it"
 
 
 def test_the_engine_lays_its_server_over_this_macs_settings_for_its_run_alone(tmp_path, base):
     machinestore.write(tmp_path, machinestore.DEVICES,
                        {"control": {"transport": "tcp", "roles": ["performer"], "enabled": False}})
     before = machinestore.read(tmp_path, machinestore.DEVICES)
-    store = detected.DeviceSet(detected.Detector(tmp_path, scans={}, usb=None, start=False),
+    store = detected.DeviceSet(detected.Detector(tmp_path, scans={}),
                                own=_own(True, base))
     got = _control(store)
     assert got["enabled"] is True and got["owner"] is True and got["dir"] == str(base)

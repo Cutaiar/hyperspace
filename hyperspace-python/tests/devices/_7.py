@@ -11,6 +11,7 @@ from support.pads_joycon_real import calibration as joycon_calibration
 from support.pads_joycon_real import windows as joycon_windows
 from support.pads_nintendo import joycon_pad
 from support.pads_sony import CALIBRATION, usb_report
+from support.presses import deliver
 from support.totem import DT, FakePad, ShimRouter
 from support.totem import rig as totem_rig
 
@@ -63,9 +64,9 @@ def layout_rig(model=JOYCON, table_rows=()):
 
 def press(router, pad, name):
     pad.frame(hold=(name,))
-    router.pad(pad, buttons=True)
+    deliver(router, pad, buttons=True)
     pad.frame()
-    router.pad(pad, buttons=True)
+    deliver(router, pad, buttons=True)
 
 
 def stick_rig(model=JOYCON):
@@ -151,7 +152,6 @@ class FakeReader:
 
 def sony_pad(monkeypatch, reader, controller="any"):
     """A Pad on the hid road: no GLFW joystick, `reader` lent."""
-    monkeypatch.setattr(gp.glfw, "joystick_present", lambda j: False)
     pad = gp.Pad(hid=True, controller=controller)
-    pad._hid_reader = lambda: reader
+    pad._reader = lambda: reader
     return pad

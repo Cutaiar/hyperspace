@@ -27,6 +27,8 @@ from pathlib import Path
 
 from .. import devicesettings
 from ..devices import Base, Context, Port
+from ..handslink import LOST, RemoteHands
+from ..sources import Hub, unit_name
 
 
 class HandsDevice(Base):
@@ -59,7 +61,11 @@ class HandsDevice(Base):
         place = (Path(cal) if cal else
                  devicesettings.Place(home, devicesettings.LEAP, devicesettings.CALIBRATION)
                  if home is not None else None)
-        self.io = HandsIO(self.ctx.hand_settings, e, cal_path=place)
+        source = None
+        if not e.get("tape"):
+            hub = self.ctx.sources if self.ctx.sources is not None else Hub()
+            source = RemoteHands(hub.link(unit_name("leap:0", str(e.get("at", "")))), str(e.get("mode", "desktop")))
+        self.io = HandsIO(self.ctx.hand_settings, e, source=source, cal_path=place)
 
     @property
     def status(self) -> str:
@@ -69,7 +75,7 @@ class HandsDevice(Base):
         s = io.status or ""
         if getattr(io.source, "on", True) or s in ("tracking", "connected"):
             return "connected"
-        if s in ("", "connecting") or s.startswith("tape"):
+        if s in ("", "connecting", LOST) or s.startswith("tape"):
             return "lost"
         return f"error: {s}"
 
@@ -119,7 +125,7 @@ class HandsDevice(Base):
         self._dt = dt
 
     def learn(self, learn) -> bool:
-        self._learn = learn
+        self._learn = self.door(learn) if getattr(learn, "learning", None) is not None else learn
         return False
 
     def feed(self, router) -> None:

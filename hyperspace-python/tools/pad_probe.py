@@ -1,9 +1,10 @@
 """Watch a gamepad's raw buttons, hat and axes in a terminal.
 
-    uv run python tools/pad_probe.py          # GLFW, else a wired 360 pad over USB
-    uv run python tools/pad_probe.py --no-usb # GLFW only
+    uv run python tools/pad_probe.py          # the first pad there is
+    uv run python tools/pad_probe.py --no-usb # not a wired 360 pad
 
-The pad is read exactly as the app reads it (`gamepad.Pad`), so the
+The pad is read exactly as the app reads it (`gamepad.Pad` over the
+program's own readers, in this process), so the
 indices printed here are the ones `gamepad.py`'s map and a `pad:<NAME>`
 binding mean. Press a button and the line says which raw index went down
 and what name — if any — this build calls it: that is how a pad whose
@@ -22,6 +23,8 @@ import time
 import glfw
 
 from hyperspace import gamepad as gp
+from hyperspace import padsource
+from tools.local_pads import LocalPads
 
 FPS = 60
 NAMES = {i: n for n, i in gp.BUTTONS.items()}
@@ -30,7 +33,7 @@ HAT_NAMES = {bit: n for n, bit in gp.HATS.items()}
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
-    ap.add_argument("--no-usb", action="store_true", help="don't look over libusb")
+    ap.add_argument("--no-usb", action="store_true", help="leave a wired 360 pad out")
     args = ap.parse_args()
     if not glfw.init():
         raise SystemExit("glfw: init failed")
@@ -39,16 +42,19 @@ def main() -> None:
     if not win:
         glfw.terminate()
         raise SystemExit("glfw: no window")
-    pad = gp.Pad(usb=not args.no_usb)
+    hub, bus = LocalPads(), padsource.Bus().start()
+    pad = gp.Pad(usb=not args.no_usb, hid=True)
+    pad.attach(hub.claims())
     print("press buttons; Ctrl-C or close the window to stop\n", file=sys.stderr)
     was = None
     try:
         while not glfw.window_should_close(win):
             glfw.poll_events()
+            hub.offer(padsource.offered(bus, True))
             pad.poll()
             if pad.source != was:
                 print(f"-- pad: {pad.source or 'none'}"
-                      f"{f' (jid {pad.jid})' if pad.source == 'glfw' else ''}"
+                      f"{f' (joystick {pad.hid_pad.key})' if pad.source == 'glfw' else ''}"
                       f", {len(pad.buttons)} buttons", file=sys.stderr)
                 was = pad.source
             for i in range(len(pad.buttons)):
@@ -65,8 +71,8 @@ def main() -> None:
         pass
     finally:
         print()
-        if pad.usb_pad is not None:
-            pad.usb_pad.close()
+        pad.close()
+        bus.close()
         glfw.terminate()
 
 

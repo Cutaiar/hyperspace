@@ -5,6 +5,7 @@ from types import SimpleNamespace as NS
 import pytest
 
 import hyperspace.gamepad as gp
+from hyperspace import padwire
 from hyperspace.control import Control
 from hyperspace.learn import Learn
 from hyperspace.library import Library
@@ -23,7 +24,7 @@ class ScriptedPad(gp.Pad):
 
     def frame(self, held=(), hat=0, axes=None) -> None:
         self.prev_buttons, self.prev_hat = self.buttons, self.hat
-        self.buttons = [1 if i in held else 0 for i in range(gp.N_BUTTONS)]
+        self.buttons = [1 if i in held else 0 for i in range(padwire.N_BUTTONS)]
         self.hat = hat
         self.axes = list(axes) if axes is not None else [0.0, 0.0, 0.0, 0.0, -1.0, -1.0]
 

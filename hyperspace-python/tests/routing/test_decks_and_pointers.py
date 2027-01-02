@@ -5,10 +5,11 @@
 from types import SimpleNamespace
 
 import pytest
+from support.presses import poi_step, totem_step
 from support.totem import FakePad
 from support.undo import boot
 
-from hyperspace import devices, gamepad, graphview, osc, poi, totem, undo
+from hyperspace import devices, gamepad, graphview, osc, poi, undo
 from hyperspace.deck import KEYS, MOUSE, Deck, MetaController
 from hyperspace.learn import SAVE_PARAM
 from hyperspace.players import Duty, Players
@@ -423,7 +424,7 @@ def test_every_player_on_air_is_to_the_bit_what_no_players_was(tmp_path):
 def _turn(pad, reg, state, frames=30):
     for _ in range(frames):
         pad.frame(gyro=(0.0, 0.0, 200.0))
-        totem.step(state, pad, reg, DT, "pad")
+        totem_step(state, pad, reg, DT, "pad")
 
 
 def _a_turn_on_deck_2_does_not_jump_deck_1s_phase(shared):
@@ -451,15 +452,15 @@ def _the_tilt_goes_back_to_the_deck_it_was_added_to(shared):
     pad = FakePad()
     tilted = (0.5, 0.86, 0.0)
     pad.frame(accel=(0.0, 1.0, 0.0))
-    totem.step(state, pad, two.reg, DT, "pad")
+    totem_step(state, pad, two.reg, DT, "pad")
     for _ in range(40):
         pad.frame(accel=tilted)
-        totem.step(state, pad, two.reg, DT, "pad")
+        totem_step(state, pad, two.reg, DT, "pad")
     assert any(state.pan_out)
     p1, p2 = one.reg[PX].base, two.reg[PX].base
     assert p2 != 0.0
     pad.frame(accel=(0.0, 1.0, 0.0))
-    totem.step(state, pad, one.reg, DT, "pad")
+    totem_step(state, pad, one.reg, DT, "pad")
     assert two.reg[PX].base == pytest.approx(0.0, abs=1e-9)     # given back where it was added
     assert one.reg[PX].base == p1
 
@@ -469,10 +470,10 @@ def _switching_off_on_the_other_deck_gives_the_pan_back_where_it_was(shared):
     state.on = True
     pad = FakePad()
     pad.frame(accel=(0.0, 1.0, 0.0))
-    totem.step(state, pad, two.reg, DT, "pad")
+    totem_step(state, pad, two.reg, DT, "pad")
     for _ in range(40):
         pad.frame(accel=(0.5, 0.86, 0.0))
-        totem.step(state, pad, two.reg, DT, "pad")
+        totem_step(state, pad, two.reg, DT, "pad")
     assert two.reg[PX].base != 0.0
     one.reg["totem.on"].set(False)              # the panel on deck 1
     assert two.reg[PX].base == pytest.approx(0.0, abs=1e-9) and one.reg[PX].base == 0.0
@@ -525,7 +526,7 @@ def test_the_totem_keeps_its_angles_per_deck(shared, scenario):
 def _swing(pad, reg, state, frames=30):
     for _ in range(frames):
         pad.frame(gyro=(0.0, 0.0, 200.0))
-        poi.step(state, pad, reg, DT, "pad")
+        poi_step(state, pad, reg, DT, "pad")
 
 
 def _the_poi_leaves_a_deck_at_home_and_writes_only_the_next(shared):
@@ -562,7 +563,7 @@ def _a_poi_whose_sensors_dropped_still_leaves_its_deck_at_home(shared):
     _swing(pad, one.reg, swing)
     assert one.reg[PX].base != 0.25
     pad.on = False
-    poi.step(swing, pad, one.reg, DT, "pad")     # the sensors go quiet
+    poi_step(swing, pad, one.reg, DT, "pad")     # the sensors go quiet
     assert swing.driving is None and swing.on_reg is one.reg
     pad.on = True
     _swing(pad, two.reg, swing, frames=1)        # back, on the other deck
@@ -590,10 +591,10 @@ def _the_poi_owns_the_pan_only_on_its_own_deck(shared):
     state.on = True
     pad = FakePad()
     pad.frame(accel=(0.0, 1.0, 0.0))
-    totem.step(state, pad, one.reg, DT, "other")
+    totem_step(state, pad, one.reg, DT, "other")
     for _ in range(40):
         pad.frame(accel=(0.5, 0.86, 0.0))
-        totem.step(state, pad, one.reg, DT, "other")
+        totem_step(state, pad, one.reg, DT, "other")
     assert one.reg[PX].base != 0.0              # the totem's tilt on the deck the poi is not on
 
 

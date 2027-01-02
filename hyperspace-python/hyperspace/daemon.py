@@ -223,7 +223,7 @@ def control(base: Path | None = None) -> dict:
     """What the engine lays over the app's own ``control`` entry for this run
     (`detected.DeviceSet`'s `own`), over this Mac's settings for it: the server
     on, in `folder`, with an owner token. Never kept: the next launch without
-    ``--engine`` serves as this Mac's settings say."""
+    ``--engine`` serves as this Mac's settings say, where and to whom."""
     return {"enabled": True, "dir": str(control_dir(base)), "owner": True}
 
 

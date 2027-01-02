@@ -49,6 +49,7 @@ from .. import graph as rgraph
 from ..params import Kind, Param, is_meta_id
 from ..pointer import Pointer
 from ..routing import Binding, is_macro
+from ..sources import Hub
 from . import (
     actions,
     analyzers,
@@ -84,7 +85,7 @@ from . import library as libverbs
 from . import seq as bank
 from . import source as sound_source
 from . import tempo as clock_api
-from .clients import PANEL, PERFORMER, ROLES, Client
+from .clients import CONTROLLER, PANEL, PERFORMER, ROLES, Client
 from .commands import (
     ALONE,
     BANK_VERBS,
@@ -191,7 +192,23 @@ NOT_KIND = {
 # the verbs that land no undo step on any stack: a panel's batch of these alone
 # leaves the undo focus where it is
 NO_STEP = ("select", "rematch", "disarm", "dismiss", "rename", "retap", "open_band", "save_band_patch", "pick", "surface_editor",
-           "crossfade", "point", "patch_out", "keep_layout", "actions", *FILE_VERBS, *SOURCE_VERBS)
+           "crossfade", "point", "patch_out", "keep_layout", "actions", "computers", *FILE_VERBS, *SOURCE_VERBS)
+
+
+def _computers(other: Any, cmd: Command) -> Landing | Refusal:
+    """``computers`` checked (`computers.Computers`): what it does is done as it lands."""
+    do, key = cmd.args["do"], cmd.args.get("key", "")
+    if do not in ("pair", "stop", "forget"):
+        return Refusal(BAD_VALUE, f"computers takes do as pair, stop or forget, not {do!r}")
+    if other is None:
+        return Refusal(REFUSED, "this engine pairs with no other computer")
+
+    def land() -> dict[str, Any]:
+        why = other.pair() if do == "pair" else other.forget(key) if do == "forget" else other.stop()
+        if why:
+            other.error = why
+        return {"verb": "computers", "id": "", "do": do, "error": why or ""}
+    return land
 
 
 class Surface:
@@ -253,6 +270,12 @@ class Surface:
     # panel line (`status`) and the wire's ``panel`` op; the app hands it over,
     # None: no panel this engine supervises or places
     panels: Any = None
+    # the programs that read this computer's hardware, supervised (`sourcewatch.Watches`): their
+    # lines on the SYSTEM page
+    source_watch: Any = None
+    # the other computers paired with this one (`computers.Computers`); the app hands it over,
+    # None: none can be
+    computers: Any = None
     # what this engine's launch found that a panel shows (`launch`): the config's
     # ``config_error`` and ``config_notes``, ``dream_error`` and ``start_screen``
     # (does this Mac's launch open the start screen); the app hands it over,
@@ -276,7 +299,7 @@ class Surface:
         a step labelled with an id is that session's alone. `pointer`:
         the deck pointer it lands through (a panel's is
         `MetaController.panel_pointer`); None: a new one on the panel's deck."""
-        if role not in ROLES:
+        if role not in (*ROLES, CONTROLLER):
             return Refusal(BAD_COMMAND, f"no role {role!r}: the roles are {', '.join(ROLES)}")
         if not name or not isinstance(name, str) or ":" in name:
             return Refusal(BAD_COMMAND, "a hello names its client, in a name with no colon")
@@ -510,7 +533,7 @@ class Surface:
         return rows.rows(self, by, ids)
 
     def routing(self, by: Client) -> dict[str, Any]:
-        """`by`'s deck's routes, macros, modifiers and sinks as the ROUTING
+        """`by`'s deck's routes, macros, modifiers and sinks as the panel
         page draws them, read now (`rows.routing`)."""
         return rows.routing(self, by)
 
@@ -875,7 +898,7 @@ class Surface:
         return desks.offer(self, self.deck_of(by))
 
     def desk_lines(self, by: Client) -> dict[str, Any] | None | Refusal:
-        """`by`'s deck's MIDI rows as ROUTING lists them, a line each, with the
+        """`by`'s deck's MIDI rows as the panel lists them, a line each, with the
         picked control's marked (`desks.lines`); None: the deck has no table.
         The ``panel`` role's alone."""
         if by.role != PANEL:
@@ -1209,6 +1232,10 @@ class Surface:
 
     # ---- a batch ----
 
+    def _hub(self) -> Hub:
+        """The programs that read hardware, by the device registry; none of them without one."""
+        return getattr(getattr(self.devices, "ctx", None), "sources", None) or Hub()
+
     def land(self, batch: Batch, by: Client) -> Reply:
         """`batch` from session `by`, landed whole, or refused whole with
         nothing written. A batch that names another client, or a session that
@@ -1288,7 +1315,10 @@ class Surface:
         # batch lands as no one's, and the panel's hand is put back after it
         mine = c.role == PANEL and any(x.verb not in NO_STEP for x in batch.commands)
         hand = undo.hand_kept()
-        if batch.phase in ("", "begin"):
+        # a controller's writes are undo's to gather into steps, as any hand's are, and
+        # leave the focus where it is
+        apart = c.role == CONTROLLER
+        if batch.phase in ("", "begin") and not apart:
             undo.by_hand(mine)
             try:
                 pushed = self._push(deck, batch, label, stacks, gesture)
@@ -1318,7 +1348,7 @@ class Surface:
                     take.done(failed=len(results) < len(landings))
                 except Exception as e:  # noqa: BLE001 — the log never stops a batch
                     actions.fail(self, e)
-            if not mine:
+            if not mine and not apart:
                 undo.keep_hand(hand)
             for stack in pushed:                    # landed whole: its step is complete
                 undo.landed(stack)
@@ -1335,7 +1365,7 @@ class Surface:
         if rec is None:
             return None
         try:
-            return rec.take(self, deck, batch, c.role)
+            return rec.take(self, deck, batch, c.role, c.id)
         except Exception as e:  # noqa: BLE001 — the log never stops a batch
             actions.fail(self, e)
             return None
@@ -1413,7 +1443,10 @@ class Surface:
         the `serial` event and the fast feed), a `library` event for each library
         verb, its verb and group: a load writes the group's values, which a
         reader reads again; a `playlist` event for each playlist verb, its verb;
-        and a `media` event for each media verb, its verb and id."""
+        and a `media` event for each media verb, its verb and id. None for a
+        ``controller``'s (`clients`)."""
+        if c.role == CONTROLLER:
+            return
         ids = list(dict.fromkeys(x.id for x in commands
                                  if x.verb not in (*NO_ID, "answer", "spawn", "add_node", "save_patch", "light", "claim",
                                                    *LIBRARY_VERBS, *LEARN_VERBS, *PLAYLIST_VERBS,
@@ -1521,6 +1554,8 @@ class Surface:
             return why
         if cmd.verb == "actions":
             return actions.check(self, deck, cmd)
+        if cmd.verb == "computers":
+            return _computers(self.computers, cmd)
         if cmd.verb == "select":
             return self._select(c, deck, cmd)
         if cmd.verb == "answer":
@@ -1539,7 +1574,7 @@ class Surface:
         if cmd.verb in SURFACE_VERBS:
             return projection.check(self._rows(deck), cmd)
         if cmd.verb == "link":
-            return clock_api.check(deck, cmd, self.words(deck))
+            return clock_api.check(deck, cmd, self.words(deck), self._hub())
         if cmd.verb in MEDIA_VERBS:
             return media.check(self, c, deck, cmd)
         if cmd.verb in HANDS_VERBS:
@@ -1607,7 +1642,14 @@ class Surface:
         if cmd.verb == "press":
             if p.kind is not Kind.TRIGGER:
                 return Refusal(KIND, f"{p.id} is {_kind(p)}, not a trigger: set it")
-            return lambda: (p.fire(), _result(p, deck))[1]
+            return lambda: {"done": p.fire() is not False, **_result(p, deck)}
+        if cmd.verb == "touch":
+            u = cmd.args["norm"]
+            if (why := _norm_arg(p, u, "a norm")) is not None:
+                return why
+            return lambda: {"id": p.id, "taken": p.touched is not None and bool(p.touched(float(u)))}
+        if cmd.verb == "keep_live":
+            return _keep_live(p, cmd.args)
         return Refusal(BAD_COMMAND, f"no verb {cmd.verb!r}")
 
 
@@ -2075,7 +2117,13 @@ def _set(p: Param, args: Any, deck: Any) -> Landing | Refusal:
         if (why := _norm_arg(p, args["norm"], "a norm")) is not None:
             return why
         u = float(args["norm"])
+        if args.get("between") is True and p.kind is Kind.CONTINUOUS:
+            return lambda: (p.set(p._value_of_norm(u)), _result(p, deck))[1]
         return lambda: (p.set_norm(u), _result(p, deck))[1]
+    if "at" in args:
+        if (why := _place(p, args["at"])) is not None:
+            return why
+        return lambda: (p.set(args["at"]), _result(p, deck))[1]
     if "value" in args:
         if p.kind is not Kind.CONTINUOUS:
             return Refusal(KIND, f"{p.id} is {_kind(p)}: set it by {NOT_KIND[p.kind]}")
@@ -2099,6 +2147,23 @@ def _set(p: Param, args: Any, deck: Any) -> Landing | Refusal:
     if not isinstance(on, bool):
         return Refusal(BAD_VALUE, f"{p.id} takes on as true or false, not {on!r}")
     return lambda: (p.set(on), _result(p, deck))[1]
+
+
+def _place(p: Param, i: Any) -> Refusal | None:
+    if p.kind is not Kind.ENUM:
+        return Refusal(KIND, f"{p.id} is {_kind(p)}: set it by {NOT_KIND[p.kind]}")
+    if isinstance(i, bool) or not isinstance(i, int) or not 0 <= i < len(p.names):
+        return Refusal(NO_CHOICE, f"{p.id} has {len(p.names)} choices, from 0: none at {i!r}")
+    return None
+
+
+def _keep_live(p: Param, args: Any) -> Landing | Refusal:
+    keep = p.save_into if args.get("over") is True else p.held
+    if keep is None:
+        return Refusal(KIND, f"{p.id} keeps nothing in its choices")
+    if (why := _place(p, args["at"])) is not None:
+        return why
+    return lambda: {"id": p.id, "done": keep(args["at"]) is not False}
 
 
 def _nudge(p: Param, args: Any, deck: Any) -> Landing | Refusal:
@@ -2129,6 +2194,8 @@ def _target(p: Param, target: Any) -> Any:
         return p.value_in_range(float(target["value"]))
     if "choice" in target:
         return list(p.names).index(target["choice"])
+    if "at" in target:
+        return target["at"]
     return bool(target.get("on"))
 
 
@@ -2157,7 +2224,7 @@ def _result(p: Param, deck: Any) -> dict[str, Any]:
         out["choice"] = names[i] if 0 <= i < len(names) else None
     table = getattr(deck, "table", None)
     b = (table.owner(p.id) or table.listener(p.id)) if table is not None else None
-    if b is not None:
+    if b is not None and getattr(deck, "router", None) is not None:
         out["owner"] = (f"{deck.router.describe(b)}: the base is {p.text()}; "
                         "the performer rides on it")
     return out

@@ -8,6 +8,7 @@ import pytest
 from support.analyzer import feed
 from support.pad_learn import ScriptedPad
 from support.pad_learn import rig as pad_rig  # noqa: F401
+from support.presses import deliver
 from support.routing import rig
 
 import hyperspace.gamepad as gp
@@ -81,12 +82,12 @@ def test_a_push_adds_depth_times_deflection_from_the_rest_the_source_publishes(p
     amp = pad_rig.reg["instances.1.amplitude"]
     amp_base = amp.value
     pad.frame()
-    rt.pad(pad)
+    deliver(rt, pad)
     rt.modulate()
     pad_rig.reg.apply()
     assert amp.value == pytest.approx(amp_base)                  # at rest: the base
     pad.frame(axes=[0.5 + 0.5 * gp.DEADZONE, 0.0, 0.0, 0.0, -1.0, -1.0])   # halfway right
-    rt.pad(pad)
+    deliver(rt, pad)
     rt.modulate()
     pad_rig.reg.apply()
     assert amp.value == pytest.approx(amp_base + 0.5 * (amp.hi - amp.lo))

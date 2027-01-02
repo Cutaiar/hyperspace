@@ -239,8 +239,7 @@ an idealized control object; draft PR #342 is its record.
   scene, as lines, in the history, on one output); touch shows.
 - **Plan 29**, the devices: wands, drums, DMX / sACN lights, bulbs, a
   generic on-screen desk. Each new device type is a catalog record
-  (`devicecatalog.py`) from a real probe (`tools/device_probe.py`); the
-  Leap has none yet, so the hands do not run (DEBT `leap-not-listed`).
+  (`devicecatalog.py`) from a real probe (`tools/device_probe.py`).
 - **Known faults**: the small defects in
   [`AUDIT-2026-09.md`](AUDIT-2026-09.md); no larger finding is open.
 - **Things nobody has observed:** frame pacing with two screens; a screen
@@ -307,7 +306,7 @@ an idealized control object; draft PR #342 is its record.
   bar could follow too, and their status packets the master deck and
   what is on air. Not on a computer running Rekordbox's own Pro DJ Link
   (one program per interface holds its ports). Rekordbox on the same
-  computer is followed by Ableton Link (`linkfollow.py`).
+  computer is followed by reading its window (`rekordboxsource.py`).
 - Audio delay compensation: stream latency + analysis latency − about
   1 ms, calibrated with a metronome.
 - FL Studio does not fuse 14-bit MSB/LSB pairs in "Link to controller":

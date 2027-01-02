@@ -17,7 +17,7 @@ import time
 
 import mido
 
-from hyperspace import apc40
+from hyperspace import apc40, apc40wire
 
 
 def main() -> None:
@@ -34,7 +34,7 @@ def main() -> None:
     out = mido.open_output(oname) if oname else None
     print(f"listening on {iname!r} for {secs:g}s — move things")
     if out is not None and "apc40" in iname.lower():
-        for m in apc40.enter():
+        for m in apc40wire.enter():
             out.send(m)
         for k, ccn in enumerate((*apc40.DEVICE_KNOBS, *apc40.TRACK_KNOBS)):
             out.send(mido.Message("control_change", control=ccn + 8, value=apc40.RING_VOLUME))
@@ -51,7 +51,7 @@ def main() -> None:
             time.sleep(0.005)
     finally:
         if out is not None and "apc40" in iname.lower():
-            for m in apc40.leave():
+            for m in apc40wire.leave():
                 out.send(m)
         inp.close()
         if out is not None:

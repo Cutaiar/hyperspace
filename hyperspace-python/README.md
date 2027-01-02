@@ -22,7 +22,9 @@ Get Hyperspace running on this Mac. Be brief: a line per step, no summaries.
      to run myself)
    - uv (`uv --version`; else `brew install uv`)
 3. `cd hyperspace-python`. If `/Applications/Ultraleap Hand Tracking.app`
-   exists, run `uv sync`. If not, run `uv sync --no-group hands`.
+   exists, run `uv sync`. If not, run `uv sync --no-group hands`. Then run
+   `tools/build_channel.sh` (it needs Rust: `cargo --version`, else
+   `brew install rust`).
 4. Start the app in the background: `uv run --no-sync hyperspace --laptop`.
    A render window and a control window should open. If it exits or logs an
    error in its first 15 seconds, show me the error and fix it.
@@ -35,18 +37,22 @@ By hand, the same thing:
 
 ```bash
 xcode-select --install          # once; skip if already installed
-brew install uv
+brew install uv rust
 cd hyperspace-python
 uv sync --no-group hands        # plain `uv sync` once Ultraleap Hand Tracking is installed
+tools/build_channel.sh          # the channel the panel reaches the engine by
 uv run --no-sync hyperspace --laptop
 ```
 
-Optional, for the Mandelbrot effect: `brew install rust`, then
-`tools/build_mandel.sh`. It compiles the search that keeps a deep view on its
+`tools/build_channel.sh` is not optional: the engine serves its panel, and every
+other client, through it. Run it again when a pull changes `native/hs_channel/`;
+the engine says so when it must.
+
+Optional, for the Mandelbrot effect: `tools/build_mandel.sh`. It compiles the search that keeps a deep view on its
 landmark; without it the app does the same search in Python, slowly enough to drop a
 frame. Run it again when a pull changes `native/hs_mandel/`.
 
-Optional, for the Kinect's body fit: the same Rust, then `tools/build_body.sh`.
+Optional, for the Kinect's body fit: `tools/build_body.sh`.
 It compiles the work of fitting a skeleton to each cloud; without it the app does
 the same work in Python, about five times slower and too slow for the sensor's 30
 a second in the harder poses. Run it again when a pull changes `native/hs_body/`.
@@ -64,6 +70,7 @@ over IAC, a second screen — is [`docs/SETUP.md`](docs/SETUP.md).
 
 ```bash
 uv sync --no-group hands   # plain `uv sync` once Ultraleap Hand Tracking is installed
+tools/build_channel.sh     # needs Rust: `brew install rust`
 uv run --no-sync pytest -q       # the test suite
 uv run --no-sync hyperspace      # opens the render window and the control window
 uv run --no-sync hyperspace --laptop   # no projector: the render output stays a plain window

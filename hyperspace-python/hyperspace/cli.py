@@ -13,10 +13,14 @@ engine (`daemon`); with none, or with the app's own flags, it is the app
     hyperspace publish syphon on              # output 1 as a Syphon server (ndi likewise)
     hyperspace undo [--stack meta]            # one step back on the panel's deck (redo likewise)
     hyperspace probe frames|panels|passes|state|stages|activity|sample   # what the screen shows, as JSON (`probe`)
+    hyperspace sources pair stage.local 482913   # this computer's controllers, Kinects and sound inputs
+                                              # play the engine on another, which shows that code (SYSTEM)
+    hyperspace sources run                    # …for as long as this runs (forget: no more)
     hyperspace panel                          # the control window, as a process of its own:
                                               # the engine's supervised one started again, if it has one
 
-Each verb says ``hello`` with the owner's token (`daemon.owner`), sends one
+``sources`` is for a computer that runs no engine of its own: it is `computers`'s guest, and keeps
+the programs that read its hardware running (`sourcewatch`). Each other verb says ``hello`` with the owner's token (`daemon.owner`), sends one
 batch, prints the reply in the engine's own words and exits: 0 when it
 landed, 1 when it was refused, 2 for a command line that does not read, 3
 when no engine runs. A verb that waits (``record``) follows the event feed
@@ -45,6 +49,7 @@ import re
 import signal
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -52,7 +57,7 @@ from typing import Any
 from . import daemon
 
 OK, REFUSED, USAGE, NO_ENGINE = 0, 1, 2, 3
-VERBS = ("engine", "load", "record", "publish", "set", "undo", "redo", "probe", "panel")
+VERBS = ("engine", "sources", "load", "record", "publish", "set", "undo", "redo", "probe", "panel")
 NAME = "cli"                # the client name the command line says hello as
 ROLE = "panel"
 LOADABLE = "loadable"       # the library's group of loadable patches
@@ -571,6 +576,47 @@ def do_record(eng: Any, preset: str | None, sound: str | None, length: float | N
     return OK
 
 
+# ---- this computer's hardware, for an engine on another ----
+
+def sources(args: argparse.Namespace, base: Path, over: threading.Event | None = None) -> int:
+    """``hyperspace sources``; `run` goes on until Ctrl-C, or `over`."""
+    from . import computers
+    from .library import ensure_home
+    home = ensure_home()
+    if args.what == "pair":
+        try:
+            at = computers.pair_with(home, args.host, args.code)
+        except (RuntimeError, OSError) as e:
+            _err(f"not paired: {e}")
+            return REFUSED
+        _say(f"paired with {at.name}: `hyperspace sources run` plays it from here")
+        return OK
+    at = computers.engine(home)
+    if at is None:
+        _err("this computer is paired with no other: press Pair a computer on the engine's SYSTEM page, then "
+             "`hyperspace sources pair <that computer> <code>`")
+        return REFUSED
+    if args.what == "forget":
+        computers.leave(home)
+        _say(f"this computer's sources go to {at.name} no more (forget this one there too)")
+        return OK
+    if (pid := daemon.holder(base)) is not None:
+        _err(f"an engine runs on this computer (pid {pid}) and reads its hardware itself: stop that first")
+        return REFUSED
+    from . import sourcewatch
+    w, over = sourcewatch.Watches(tuple(p for p in sourcewatch.PROGRAMS if p.afar)), over or threading.Event()
+    w.follow(sourcewatch.Afar(home))
+    _say(f"playing {at.name} ({at.host}) from here, until Ctrl-C")
+    try:
+        while not over.wait(0.1):
+            w.tick()
+    except KeyboardInterrupt:
+        pass
+    w.close()
+    w.tick()
+    return OK
+
+
 # ---- the command line ----
 
 def parser() -> argparse.ArgumentParser:
@@ -591,6 +637,13 @@ def parser() -> argparse.ArgumentParser:
     ev.add_parser("stop", help="ask the engine to quit; a signal only if it does not")
     ev.add_parser("status", help="whether an engine runs: its pid, its endpoint, its clients, "
                                  "its panel")
+    so = verbs.add_parser("sources", help="play the engine on another computer with what is plugged into this one")
+    sv = so.add_subparsers(dest="what", required=True)
+    sp = sv.add_parser("pair", help="pair with the engine that shows a code (SYSTEM, Pair a computer)")
+    sp.add_argument("host", help="the computer it runs on: stage.local, or its address")
+    sp.add_argument("code", help="the code it shows")
+    sv.add_parser("run", help="read this computer's controllers, Kinects and sound inputs for it, until Ctrl-C")
+    sv.add_parser("forget", help="play it no more")
     lo = verbs.add_parser("load", help="load a loadable patch, by its library name")
     lo.add_argument("name", help="its name in the library, folders and all: kinetic/kinetic-tunnel")
     lo.add_argument("--air", action="store_true",
@@ -669,6 +722,8 @@ def main(argv: list[str]) -> int:
         if args.what == "start":
             return start(base, args.no_window, args.wait, args.panel)
         return stop(base) if args.what == "stop" else status(base)
+    if args.verb == "sources":
+        return sources(args, base)
     if args.verb == "probe" and args.what == "sample":
         return do_sample(args, base)
     try:

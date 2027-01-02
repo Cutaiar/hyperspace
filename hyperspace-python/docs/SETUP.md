@@ -326,32 +326,45 @@ adds a name and an input count that the check holds the taps to.
 
 ## Rekordbox's tempo
 
-With Rekordbox on the same Mac, the clock can follow the DJ: tempo and beat.
+Press **Link to Rekordbox** under the tempo block. Hyperspace reads
+the tempo and the playing time off Rekordbox's window, so Rekordbox needs no
+setting, but macOS must allow it: System Settings ▸ Privacy & Security ▸
+Accessibility, then turn on Hyperspace (or the terminal that started it). The
+row names the deck it follows. "tempo only" means the track's beatgrid was not
+found, or the deck has only just started. Press **one** on the downbeat to
+place bar 1.
 
-1. In Rekordbox (Performance mode), turn on the global **LINK** button,
-   then **LINK** on the deck that should set the tempo — usually the one
-   you press **MASTER** on.
-2. In Hyperspace, press **Link to Rekordbox** under the tempo pad on
-   GRAPH's head. The row says what it hears: "Rekordbox isn't running",
-   "Turn on LINK in Rekordbox", then "Linked · 1 Link peer". The pad
-   says LINK.
-3. Press **one** on a downbeat. Rekordbox's bar 1 does not come over
-   Link, so the clock keeps yours; it lands on Rekordbox's nearest beat.
-   **Nudge** shifts the grid against the DJ's beat, to make up for a
-   projector's delay.
+Use a 2-deck layout. Keep Rekordbox's window open. If the row says it can't read Rekordbox, close
+any dialog or menu there.
 
-Nothing Hyperspace does changes Rekordbox's tempo. Press the row again to
-unlink; the clock runs on from where it was. A launch starts unlinked.
-CDJs and DJM mixers on a network (Pro DJ Link) are not followed.
+Rekordbox is read on a Mac. One playing on another Mac is followed once that
+computer is paired (`hyperspace sources`): the same button, and the row names
+the computer.
+
+## Stage lights
+
+In the panel, open OUTPUT and scroll to **lights**. Under **rig**, add a link:
+
+- **sACN** or **Art-Net** over the network: pick the universe, and give the
+  node's IP or leave it blank to reach every one.
+- **DMX (USB Pro)**: an Enttec DMX USB Pro or an adapter that speaks its
+  messages; give its device, `/dev/cu.usbserial-…` (`ls /dev/cu.*`).
+
+Then add its fixtures: the kind, the channel its address starts at, and a
+group from 1 to 4. A patch sets the patch colour and each group's brightness;
+a group can take its own colour. Route an LFO, a band or `tempo.clock:beat`
+onto any of them as onto any param. **Master** and **Blackout** hold across
+patches.
+
+A link that **receives** makes its first 32 channels into sources: Learn a
+param, then move a channel on the console.
 
 ## The Ultraleap hands
 
-**The Leap is not listed yet**: the catalog has no record for it, so it is
-never detected and the hands do not run (DEBT `leap-not-listed`). Its
-options and its calibration are already this Mac's device settings,
-`devices.leap` in `machine.json`, and the steps below set it up for the
-day it is listed. `tools/hands_probe.py` reads the Leap without the app
-today.
+The Leap is listed while Ultraleap's tracking service sees it. Its
+options and its calibration are this Mac's device settings,
+`devices.leap` in `machine.json`. `tools/hands_probe.py` reads it without the
+app.
 
 1. Install **Ultraleap Hand Tracking** for macOS and check its control
    panel sees the camera. The `leap` wrapper loads its library from

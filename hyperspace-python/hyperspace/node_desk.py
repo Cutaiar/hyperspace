@@ -71,7 +71,7 @@ PAD_KIND = "gamepad"           # ...and of a pad (`PadDevice.kind`)
 PAD_DEPTH = 1.0
 PAD_SCHEMES = ("axis", "pad", "hat", PAIR_SCHEME)   # what can hold a freedom of a pad's
 # a pad's dropdowns go on the buttons its sticks, triggers and pairs left, in this order,
-# one dropdown a button, each press the next choice, wrapping (`routing.act`: `toggle` on
+# one dropdown a button, each press the next choice, wrapping (`routing.move`: `toggle` on
 # an enum cycles). Not GUIDE, the system's button. A press is an edit, as a desk's knob is:
 # it stays
 PAD_BUTTONS = ("pad:LB", "pad:RB", "pad:LSTICK", "pad:RSTICK",
@@ -496,7 +496,7 @@ class NodeDesk:
 
     def pressed(self) -> list[Binding]:
         """The button rows `Router.pad` fires, read each frame: each pad's on this `Deck`
-        that cycle a dropdown. A press acts (`routing.act`) as a table row's."""
+        that cycle a dropdown. A press acts (`routing.move`) as a table row's."""
         if not self.deck.loaded_patch.node_mode:
             return []
         return [b for b in self._pad_now() if b.op == CYCLE_OP]

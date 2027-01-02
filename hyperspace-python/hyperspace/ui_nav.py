@@ -36,7 +36,7 @@ holds no row on it: the panel keeps its own rows and acts on them itself.
   (`claims`), so a Learn onto it is refused in words.
 
 A row's op is one of `OPS`, acting as the engine's ops act on a param
-(`routing.act`): ``toggle`` flips a switch, steps a choice round its end and
+(`routing.move`): ``toggle`` flips a switch, steps a choice round its end and
 fires a trigger; ``step`` moves a choice by its value and stops at its ends,
 flips a switch when its value is not 0, and fires a trigger; ``set`` puts a
 switch or a choice at its value and fires a trigger; ``fire`` fires a

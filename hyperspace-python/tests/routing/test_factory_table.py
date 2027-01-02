@@ -10,12 +10,14 @@ from pathlib import Path
 import pytest
 from support.meta_controller import _pointed
 from support.pad_learn import ScriptedPad, rig  # noqa: F401
+from support.presses import deliver
 from support.routing import rig as registry_rig
 from support.undo import boot
 
 import hyperspace.gamepad as gp
 from hyperspace import apc40, routing, tempo, undo
 from hyperspace import app as app_module
+from hyperspace.pads import lanes
 from hyperspace.routing import (
     MOD_OPS,
     SCHEMA,
@@ -26,7 +28,7 @@ from hyperspace.routing import (
     is_meta_row,
 )
 
-UP, DOWN = gp.HAT_UP, gp.HAT_DOWN
+UP, DOWN = lanes.HAT_UP, lanes.HAT_DOWN
 
 
 def test_the_factory_table_binds_only_real_params(tmp_path):
@@ -89,17 +91,17 @@ def _no_factory_pad_row_loads_a_loadable_or_taps_the_tempo(rig):
     reg["preset.list.prev"].fire = lambda: walked.append(-1)
     reg["preset.list.next"].fire = lambda: walked.append(1)
     reg["tempo.tap"].fire = lambda: tapped.append(1)
-    for hat in (gp.HAT_LEFT, gp.HAT_RIGHT):
+    for hat in (lanes.HAT_LEFT, lanes.HAT_RIGHT):
         pad.frame(hat=hat)
-        r.pad(pad, now=1.0)
+        deliver(r, pad, now=1.0)
         pad.frame(hat=hat)
-        r.pad(pad, now=2.0 + routing.HOLD_S)
+        deliver(r, pad, now=2.0 + routing.HOLD_S)
     points, strokes = reg["shape.1.points"].value, reg["shape.1.screen_strokes"].value
     for button in (gp.B, gp.X, gp.VIEW):
         pad.frame()
-        r.pad(pad, now=5.0)
+        deliver(r, pad, now=5.0)
         pad.frame(held={button})
-        r.pad(pad, now=5.0)
+        deliver(r, pad, now=5.0)
     assert reg["shape.1.points"].value != points
     assert reg["shape.1.screen_strokes"].value != strokes
     assert tapped == [] and walked == []
@@ -122,9 +124,9 @@ def _back_chases_and_start_is_free_on_the_generic_rows(rig):
     saved = []
     rig.reg["preset.save_new"].fire = lambda: saved.append(1)
     pad.frame(held={gp.MENU})
-    r.pad(pad, now=1.0)
+    deliver(r, pad, now=1.0)
     pad.frame(held={gp.MENU})
-    r.pad(pad, now=1.0 + routing.HOLD_S)
+    deliver(r, pad, now=1.0 + routing.HOLD_S)
     assert saved == []
 
 
@@ -139,7 +141,7 @@ def _the_right_stick_click_resets_the_4d_spin(rig):
         reg[f"shape.1.phase.{name}"].set(1.0)
     pad, r = ScriptedPad(), rig.router
     pad.frame(held={gp.RSTICK})
-    r.pad(pad)
+    deliver(r, pad)
     for name in ("XW", "YW", "ZW"):
         assert reg[f"shape.1.rate.{name}"].value == 0.0
         assert reg[f"shape.1.phase.{name}"].value == 0.0
@@ -158,30 +160,30 @@ def _the_factory_pairs_act_exactly_as_they_did(rig):
     pad = ScriptedPad()
     bright, shape = rig.reg["shape.1.bright"], rig.reg["shape.1.form"]
     pad.frame()
-    rig.router.pad(pad, 0.0)
+    deliver(rig.router, pad, 0.0)
     pos = bright.position()
     pad.frame(hat=UP)
-    rig.router.pad(pad, 0.1)
+    deliver(rig.router, pad, 0.1)
     assert bright.position() == pos + 3
-    rig.router.pad(pad, 0.2)                 # held: `prev_hat` still 0, as a frame's scripted
+    deliver(rig.router, pad, 0.2)                 # held: `prev_hat` still 0, as a frame's scripted
     pad.frame(hat=UP)
-    rig.router.pad(pad, 0.3)
+    deliver(rig.router, pad, 0.3)
     pad.frame()
-    rig.router.pad(pad, 0.4)
+    deliver(rig.router, pad, 0.4)
     pos = bright.position()
     pad.frame(hat=DOWN)
-    rig.router.pad(pad, 0.5)
+    deliver(rig.router, pad, 0.5)
     assert bright.position() == pos - 3
     pad.frame()
-    rig.router.pad(pad, 0.6)
+    deliver(rig.router, pad, 0.6)
     was = shape.base
     pad.frame(held={gp.RB})
-    rig.router.pad(pad, 0.7)
+    deliver(rig.router, pad, 0.7)
     assert shape.base == was + 1
     pad.frame()
-    rig.router.pad(pad, 0.8)
+    deliver(rig.router, pad, 0.8)
     pad.frame(held={gp.LB})
-    rig.router.pad(pad, 0.9)
+    deliver(rig.router, pad, 0.9)
     assert shape.base == was
 
 

@@ -22,9 +22,10 @@ SCARLETT = {"name": "Focusrite Scarlett 18i20", "max_input_channels": 18}
 
 def test_the_device_list_says_how_many_channels_each_input_has(fake_sd):
     fake_sd.devices.append(dict(SCARLETT))
-    got = {d["name"]: d["channels"] for d in A.input_devices()}
+    got = {d["name"]: d["channels"] for d in AudioEngine().devices}
     assert got == {"MacBook Pro Microphone": 1, "BlackHole 2ch": 2, "Focusrite Scarlett 18i20": 18}
-    assert A.find_input("scarlett")["index"] == 3 and A.find_input("nothing") is None
+    inputs = AudioEngine().inputs
+    assert inputs.find("scarlett")["index"] == 2 and inputs.find("nothing") is None
     assert A.channel_names("scar", 3) == ["scar:1", "scar:2", "scar:3"]
 
 
@@ -42,10 +43,10 @@ def test_a_bus_keeps_its_channels_apart_and_a_mono_push_fills_every_one():
 def test_the_mic_opens_every_channel_and_the_analyzer_hears_the_chosen_one(fake_sd, monkeypatch):
     fake_sd.devices.append(dict(SCARLETT))
     a, _ = engine()
-    assert a.start_mic(3)
+    assert a.start_mic(2)
     s = FakeStream.opened[-1]
     assert s.channels == 18 and a.buses["mic"].channels == 18
-    block = np.zeros((480, 18))
+    block = np.zeros((480, 18), np.float32)
     block[:, 4] = np.linspace(-1, 1, 480)         # input 5 alone carries a signal
     fed = []
     monkeypatch.setattr(Analyser, "feed", lambda self, x: fed.append(np.array(x)))

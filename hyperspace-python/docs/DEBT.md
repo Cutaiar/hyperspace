@@ -30,9 +30,9 @@ fix deletes the entry and its pointers.
 ### action-log-taps-param-writes
 
 - **Where:** `hyperspace/writes.py:tap`, told by `hyperspace/params.py:Param.set` and `Registry.trigger`; `hyperspace/surface/actions.py:watcher`, `Heard`; the ``watch`` argument of `hyperspace/devices.py:DeviceRegistry.poll`
-- **What it does now:** keys and controllers write params without a command (DECISIONS, "Everything live enters the engine by one channel"), so the action log hears them by being told of every write and trigger made during the keys' and each controller's turn.
+- **What it does now:** keys and every controller but a MIDI desk write params without a command (DECISIONS, "Everything live enters the engine by one channel"), so the action log hears them by being told of every write and trigger made during the keys' and each controller's turn.
 - **The proper fix:** as each input comes to send commands, `Surface.land` logs it as it logs a panel's batches; with the last one, delete the tap, the watcher and the ``watch`` argument.
-- **Cost while it stays:** the log takes a controller's move from its effect, not from what was asked, and every `Param.set` looks for a tap.
+- **Cost while it stays:** the log takes such a controller's move from its effect, not from what was asked, and every `Param.set` looks for a tap.
 
 ### config-toml-reader
 
@@ -68,13 +68,6 @@ fix deletes the entry and its pointers.
 - **What it does now:** the config's keys (`output`, `record`'s folder, `dream`, `trackpad`, `totem`, `segment`, `poi`, `library.path`) are set by a hand edit of `machine.json` with the app closed; the SYSTEM page shows the config's notes and error but edits none of the keys.
 - **The proper fix:** a SYSTEM page section per namespace that edits its keys through `machinestore.write`, checked as `config.load` checks them, each saying whether it applies now or at the next launch.
 - **Cost while it stays:** changing a config key means quitting the app and editing JSON by hand.
-
-### leap-not-listed
-
-- **Where:** `hyperspace/detected.py:DeviceSet`, `hyperspace/devicecatalog.py:MODELS`
-- **What it does now:** the registry lists detected hardware, the app's own devices and the meta controller's; the Leap is none of these (the catalog has no USB ids for it), so it is never listed and the hands do not run.
-- **The proper fix:** the Leap's USB ids in the catalog, read off the unit, so detection lists it as it lists the Kinects; its options and calibration are already `devices.leap` in `machine.json`.
-- **Cost while it stays:** no hands.
 
 ### clouds-in-the-meta-controller
 
@@ -159,13 +152,6 @@ fix deletes the entry and its pointers.
 - **What it does now:** a whole-number param's base is a detent, so a commit of the base chase leaves the part of the played offset between that detent and where the push stood in the trim. The trim can then be larger than the played offset, or of the other sign, and `_came_home` takes that part off at the first landing after the release: the look's target moves by less than one step with the played source held still. Alone the detent's hysteresis hides it; beside a modulator the swing can cross a step one frame early or late.
 - **The proper fix:** keep the remainder apart from the trim (its own number on the param, emptied wherever the base is replaced, carried by `Registry.take_running` and an undo's state as the trim is), so the trim is always between zero and the played offset.
 - **Cost while it stays:** `tests/registry/test_base_chase.py::test_letting_go_beside_a_modulator_jumps_nothing` leaves whole-number params out; a freeze on a stepped continuous param with an LFO on it can show a one-step difference for a frame after the release.
-
-### pad-press-between-polls
-
-- **Where:** `hyperspace/gamepad.py:Pad.poll`, `Pad.pressed` (`hyperspace/pads/hid.py:HidPad.latest`)
-- **What it does now:** a pad's buttons are read once a frame as the newest report's state, and a press is this frame's state against the last frame's. A button that goes down and up between two polls is in no report the frame loop sees, so no row hears it: a tap on the base chase shorter than a frame commits nothing.
-- **The proper fix:** the hid reader notes each button's presses per report on its own thread, as it sums the gyro (`hid.Turn`), and `Pad.poll` takes them, so a press seen by any report is a press for one frame.
-- **Cost while it stays:** at 60 frames a second a tap under about 17 ms is lost, and one under a slow frame's length when the app stutters; the performer taps again. GLFW pads have the same limit and no reader thread to fix it on.
 
 ### bridge-session-polls
 
@@ -286,12 +272,33 @@ fix deletes the entry and its pointers.
 - **The proper fix:** send a spectrum as the columns written since the client's last (a ring delta) or pooled, in a binary frame, encoded off the frame thread, and publish only the ids that changed.
 - **Cost while it stays:** a remote client watching a spectrum costs the engine's frame several milliseconds, so none should until a remote panel needs one.
 
-### roads-round-the-channel
+### a-device-class-for-each-controller
 
-- **Where:** `tests/contracts/test_one_way_in.py` (`ROADS`, `LIBRARIES`, `KINDS`: every site, by function)
-- **What it does now:** the pads, the desks, the hands, the Kinects, OSC, the MIDI bridge, the totem, the poi, the cameras, sound, Link and the output windows' mouse and keys are read in the engine's process and write params, fire triggers, feed lanes and complete a Learn there directly, each by its own code. The panel's keys and the plugin's lanes come over the control API but by messages of their own (``keys``, the ingest).
-- **The proper fix:** each becomes a source, a client of the one channel that declares ports, and its entries go from the lists; the output windows' own input stays in the engine's process and goes into the same intake (DECISIONS, "The control API").
-- **Cost while it stays:** a controller works only on the engine's own computer, and every new kind of input needs engine code.
+- **Where:** `hyperspace/devices.py` (`kinds`), `tests/contracts/test_one_way_in.py` (`KINDS`)
+- **What it does now:** what a controller says comes over the channel, by port, but what it means is a device class of its own in the engine, whose rows have a scheme of their own (`cc:`, `pad:`, `hand:`).
+- **The proper fix:** rows that name any source's ports alike, so a new controller is a program and its rows.
+- **Cost while it stays:** every new kind of controller needs engine code.
+
+### new-input-while-another-is-heard
+
+- **Where:** `hyperspace/audiosource.py:main`
+- **What it does now:** PortAudio reads the list of inputs once, as it starts, and starting it again ends every stream, so the program looks again only while it captures nothing. An interface plugged in while another is heard is not listed until that one is let go.
+- **The proper fix:** hear of a new device from the system (CoreAudio's device-list listener), and capture each input in a process or a PortAudio of its own, or through CoreAudio directly.
+- **Cost while it stays:** in a show that listens to one interface, a second one plugged in is not seen until the first is unplugged or its analyzers are taken out.
+
+### no-build-check-between-computers
+
+- **Where:** `native/hs_channel/src/wire.rs` (the hello), `hyperspace/computers.py`
+- **What it does now:** a computer that plays another's engine has to run the same build of Hyperspace; nothing checks it. Messages of another build are passed over where they do not read.
+- **The proper fix:** the channel's version in a source's hello, an engine that refuses another and says so on the computer's card on SYSTEM.
+- **Cost while it stays:** after a pull on one of the two, a controller over there may be silent, or its pictures not come, with nothing that says why.
+
+### a-moved-unit-takes-a-new-seat
+
+- **Where:** `hyperspace/detected.py:Detector.take`
+- **What it does now:** a seat is a unit's at its computer, for the run. A controller unplugged here and plugged into a paired computer while the engine runs is a second one (`apc40-2`), since its own seat is kept for it here.
+- **The proper fix:** a seat whose unit is gone is given to one of the same model that arrives at another computer.
+- **Cost while it stays:** the rows of `apc40` wait until it is plugged in where it was, or the engine starts again.
 
 ### ingest-lanes-by-session-id
 
@@ -386,8 +393,8 @@ fix deletes the entry and its pointers.
 ### panel-nav-learn
 
 - **Where:** `hyperspace/ui_nav.py` (`check`, `combo`), `<home>/navigation.json`
-- **What it does now:** the panel's navigation controls (the cheat sheet, desk diagram and pad diagram switches, the pad view's drop-down) have no right-click menu and no Learn, and ROUTING lists none of the panel's own rows: a key, desk or pad row on navigation is added or changed by editing `navigation.json` by hand, read at the next launch.
-- **The proper fix:** a Learn and a listing of the panel's own: Learn on a navigation control waits for a key, a desk note or a pad button (the `pressed` events) and writes the row into the panel's table and file; ROUTING lists the panel's rows beside the engine's and edits them.
+- **What it does now:** the panel's navigation controls (the cheat sheet, desk diagram and pad diagram switches, the pad view's drop-down) have no right-click menu and no Learn, and nothing lists the panel's own rows: a key, desk or pad row on navigation is added or changed by editing `navigation.json` by hand, read at the next launch.
+- **The proper fix:** a Learn and a listing of the panel's own: Learn on a navigation control waits for a key, a desk note or a pad button (the `pressed` events) and writes the row into the panel's table and file; the panel's rows are listed beside the engine's and edited there.
 - **Cost while it stays:** the owner cannot put a desk button or a key on a section, the cheat sheet or a diagram from the panel, as they could while these were params.
 
 ### loadable-nav-rows
@@ -633,7 +640,7 @@ fix deletes the entry and its pointers.
 - **Where:** `hyperspace/lfo.py:register` (`lfo.trigger`, group `lfo`), `hyperspace/graphview.py:ON_GROUP`, `hyperspace/ui_tempo.py:TRIGGER`
 - **What it does now:** the global trigger, which sets the meta controller's downbeat, keeps the id `lfo.trigger` and the patch group `lfo`, and each deck registers its own copy, because it also restarts that deck's synced LFOs and their per-LFO reset offsets. The panel draws it with the clock's controls and GRAPH puts it on the tempo node by name.
 - **The proper fix:** a shared meta param `tempo.trigger` that only calls `Clock.trigger`, with each LFO dropping its reset offset when it sees `clock.epoch` move and holding a late trigger itself; the bindings file, the APC40's map, ⇧B and any loadable patch route renamed through a mapping that reads an old file as it was, with a backup before the first rewrite and a test that opens an old `meta.desk` end to end.
-- **Cost while it stays:** the trigger's id and group say LFO, so a param list, ROUTING and a Learn message name an LFO control for what is the clock's; a route onto it is a patch's row on each deck rather than one meta row; and a special case in `graphview` moves its port onto the tempo node.
+- **Cost while it stays:** the trigger's id and group say LFO, so a param list, a route row and a Learn message name an LFO control for what is the clock's; a route onto it is a patch's row on each deck rather than one meta row; and a special case in `graphview` moves its port onto the tempo node.
 
 ### hands-overlay-by-group-name
 
@@ -693,7 +700,7 @@ fix deletes the entry and its pointers.
 
 ### record-first-two-channels
 
-- **Where:** `hyperspace/media/record.py:_Writer._sound`, `hyperspace/media/record.py:_DeviceCapture.open`
+- **Where:** `hyperspace/media/record.py:_Writer._sound`, `hyperspace/media/record.py:_DeviceCapture`
 - **What it does now:** a recording's sound source with more than two channels (an audio interface, an `audio-in` bus) gives the file its first two; a device captured for the recording opens at most two channels.
 - **The proper fix:** a channel pair (or a mixdown) chosen beside the sound on the OUTPUT page, kept in `machine.json`'s `record` namespace, and the device's stream opened at the channels the pair needs.
 - **Cost while it stays:** an interface whose show mix is not on inputs 1–2 records the wrong channels; the workaround is a loopback device (BlackHole) carrying the mix.
@@ -943,9 +950,44 @@ fix deletes the entry and its pointers.
 - **The proper fix:** on a calm show Mac, run `uv run python tools/bench_hw.py --ref HEAD` (the same code twice). Every case should be measured, none `BROKEN` or `skipped`, with "no change past the noise"; fix what is not, correct the time in `docs/ENGINEERING.md`, and delete this entry.
 - **Cost while it stays:** a first run may find a case broken, or a threshold that flags noise as a change.
 
+### rekordbox-reader-unmeasured
+
+- **Where:** `rekordboxfollow.py`, `rbscreen.py`, `rbgrid.py`
+- **What it does now:** the beat's phase from the elapsed text and the beatgrid has not been scored against the beat on a playing deck, and the follower and its source process have not run against Rekordbox. Its fields are found by Rekordbox's English tooltips and the tree's order in the 2-deck layout; the 4-deck layout has not been read since a synced deck's tempo block was found, and `WIDE` as a tempo range is a guess.
+- **The proper fix:** at the decks, run `tools/rekordbox_ax_spike.py` (`discover`, `watch`, `phase`) and hold the results to its pass marks; then TESTING-GUIDE L211. Fix what fails, and delete this entry.
+- **Cost while it stays:** the phase may be off by a constant or a drift (nudge takes up a constant); a layout, language or version of Rekordbox may read nothing; Rekordbox has been seen to lose its window from the accessibility tree.
+
+### rekordbox-followed-deck-is-a-guess
+
+- **Where:** `rekordboxfollow.Follower._look`
+- **What it does now:** follows the deck it already follows while that plays, else the first that does, whichever is MASTER or audible. The MASTER button's title, value and help read the same either way. A title is looked up once, in the copy of the library made at the first lookup.
+- **The proper fix:** find what in the tree marks the master deck (or take the faders and crossfader for the audible one) and follow it; copy the library again when a title is not found.
+- **Cost while it stays:** through a transition the clock holds the outgoing deck's tempo until it stops; a track imported after linking gives its tempo alone.
+
 ### laid-over-stops-at-switch-delay-resize
 
 - **Where:** `hyperspace/graph.py:_Build.laid_over`
 - **What it does now:** it follows a picture to a composite's `over` through effects, cuts and segments only. A scene that gets there through a switch, a delay or a resize clears to the window's ground, and an effect before one of them does not keep see-through.
 - **The proper fix:** follow those three nodes' picture paths too, make the ground each paints when it has no picture see-through where it is laid over, and pin each path in `tests/graph/test_scenes_and_composites.py`.
 - **Cost while it stays:** on an opaque window such a scene covers the whole of the composite's `under`, so the layering looks like a replace.
+
+### lights-untried-on-hardware
+
+- **Where:** `hyperspace/lights/`
+- **What it does now:** sACN, Art-Net and the Enttec USB Pro messages are written to their published shapes and tested against this code's own reading of them (a pseudo-terminal stands in for the adapter); no fixture, node, console or adapter has been tried.
+- **The proper fix:** on the show Mac, drive a fixture by each of the three, receive from a console, and fix what differs.
+- **Cost while it stays:** a rig may read nothing, or colours may be wrong.
+
+### lights-protocol-gaps
+
+- **Where:** `hyperspace/lights/sacn.py`, `artnet.py`, `source.py`
+- **What it does now:** there is no RDM (nothing discovers or addresses a fixture); Art-Net answers no ArtPoll, so a console that only finds nodes by polling will not list Hyperspace; two sACN sources of one universe are not merged by priority, the later packet stands; only channels 1 to 32 of an input are sources; there are four groups and no pan or tilt; a sACN or Art-Net input takes any sender on the network.
+- **The proper fix:** RDM over the USB Pro and Art-Net (ArtTodRequest, ArtRdm); an ArtPollReply; priority merging; more lanes a client; motion as params of a group.
+- **Cost while it stays:** addresses are set on the fixtures and typed in; some consoles need the computer's address typed; moving heads cannot be aimed.
+
+### lights-rig-written-by-the-panel
+
+- **Where:** `hyperspace/ui_lights.py`, `lights/rig.py`
+- **What it does now:** the panel writes `machine.json`'s `lights` namespace and reads `lights.status.json` itself, not through the control API.
+- **The proper fix:** a verb and a read on the control API, which the panel and the command line use.
+- **Cost while it stays:** a panel on another computer cannot set up the engine's rig.

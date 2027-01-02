@@ -219,7 +219,7 @@ def test_the_lanes_view_shows_routed_lanes_and_pairs(rig, monkeypatch):  # noqa:
     assert "axis:L.N" in texts and "0.80" in texts
     assert "axis:R.S" not in texts
     pad = ScriptedPad()
-    pad.frame(hat=gamepad.HAT_UP)
+    pad.frame(hat=gamepad.HATS["N"])
     groups = dict(ui_pad_views._lane_rows(ui_pad_views.read(gamepads.reading(pad))))
     row = {s: (v, rest, bip) for s, _, v, rest, bip in groups["pairs"]}
     assert row["pair:hat.N/hat.S"] == (1.0, 0.5, True) and row["pair:RB/LB"] == (0.5, 0.5, True)

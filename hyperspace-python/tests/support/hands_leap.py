@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace as NS
 
-from hyperspace.hands import core as hc
+from hyperspace.hands import leapwire
 
 
 class FakeLeap:
@@ -61,6 +61,6 @@ class Clock:
 
 
 def source(leap, mode="desktop", clock=None):
-    src = hc.LeapSource(mode, clock or Clock())
+    src = leapwire.LeapSource(mode, clock or Clock())
     src.connecting.join(5.0)
     return src, leap.connections[-1]

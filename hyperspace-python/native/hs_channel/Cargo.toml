@@ -1,0 +1,27 @@
+[package]
+name = "hs_channel"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "The one channel live input enters the engine by"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+
+[dependencies]
+zmq = "0.10.0"
+libc = "0.2"
+zmq-sys = "0.12.0"      # for the one option of an XPUB the crate above has no call for
+zstd = { version = "0.13", default-features = false }
+spake2 = "0.4"
+hmac = "0.12"
+sha2 = "0.10"
+
+# ZeroMQ built with CURVE, which the published crate leaves out
+[patch.crates-io]
+zmq-sys = { path = "vendor/zmq-sys" }

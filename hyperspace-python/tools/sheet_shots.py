@@ -30,6 +30,7 @@ from OpenGL import GL
 from PIL import Image
 from support.local_client import local_client
 
+from hyperspace.surface.controller import Bare, Hand
 from hyperspace.app import CONTROL_SIZE
 from hyperspace.ui import Panel, apply_style, load_fonts
 
@@ -89,7 +90,7 @@ def main() -> None:
     draw()
     assert not panel.cheatsheet and panel.desk, "the launch state is not sheet off, desk on"
     shoot("launch-no-sheet.png")                      # nothing pressed: the launch state
-    r.router.keys(demo.Keys(glfw.KEY_SLASH))          # the `/` row, through the router
+    r.router.keys(demo.Keys(glfw.KEY_SLASH), hand=Hand("window", bare=Bare(r.router.reg, r.router.table)).on(None))          # the `/` row, through the router
     draw()
     assert panel.cheatsheet, "the / row did not bring the sheet up"
     shoot("launch-sheet-on.png")

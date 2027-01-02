@@ -22,9 +22,10 @@ from devices._12 import (
     depth_at,
     device,
     live,
+    program,
     until,
 )
-from hyperspace import devices, headless, kinect, library
+from hyperspace import devices, headless, kinect, kinectlink, kinectspec, kinectwire, library
 from hyperspace.media.source import READY
 
 PATCHES = Path(__file__).resolve().parents[2] / "loadable" / "kinect"
@@ -33,8 +34,8 @@ PATCHES = Path(__file__).resolve().parents[2] / "loadable" / "kinect"
 @pytest.fixture()
 def lib(monkeypatch):
     lib = Lib()
-    monkeypatch.setattr(kinect, "_load", lambda: lib)
-    monkeypatch.setattr(kinect, "usb_cameras", lambda: [267])
+    monkeypatch.setattr(kinectwire, "_load", lambda: lib)
+    monkeypatch.setattr(kinectwire, "usb_cameras", lambda: [267])
     return lib
 
 
@@ -148,13 +149,13 @@ def test_the_depth_and_video_pictures_are_drawn_as_their_mode(lib):
     assert px.shape == (480, 640, 4) and (px[..., 3] == 255).all()
     assert px[0, 639, 0] == 255 and px[0, 638, 0] == 40 and px[0, 0, 0] == 0
 
-    s = kinect.Sensor(O(infrared=True))
+    s = kinectwire.Sensor(O(infrared=True))
     s.open()
-    buf = (C.c_uint8 * (kinect.IR_H * kinect.W))(*([7] * (kinect.IR_H * kinect.W)))
+    buf = (C.c_uint8 * (kinectspec.IR_H * kinect.W))(*([7] * (kinectspec.IR_H * kinect.W)))
     s._got_video(None, C.cast(buf, C.c_void_p), 0)
-    assert s._rgb.shape == (kinect.IR_H, kinect.W) and s.frames["video"] == 1
+    assert s._rgb.shape == (kinectspec.IR_H, kinect.W) and s.frames["video"] == 1
     px = kinect._rgba(s._rgb, O())
-    assert px.shape == (kinect.IR_H, kinect.W, 4) and px[0, 0, 0] == 7 and px[0, 0, 3] == 255
+    assert px.shape == (kinectspec.IR_H, kinect.W, 4) and px[0, 0, 0] == 7 and px[0, 0, 3] == 255
 
 
 def test_a_colour_picture_is_published_once_and_a_silent_stream_let_go(lib, monkeypatch):
@@ -179,9 +180,10 @@ def test_a_colour_picture_is_published_once_and_a_silent_stream_let_go(lib, monk
         d.close()
 
     feed = Feed()
-    monkeypatch.setattr(kinect, "_load", lambda: feed)
-    monkeypatch.setattr(kinect, "QUIET_S", 0.4)
-    d = kinect.KinectDevice("room", {"colors": True})
+    monkeypatch.setattr(kinectwire, "_load", lambda: feed)
+    monkeypatch.setattr(kinectwire, "QUIET_S", 0.4)
+    monkeypatch.setattr(kinectlink, "QUIET_S", 0.4)
+    d = kinect.KinectDevice("room", {"colors": True}, program("kinect:0"))
     d.open()
     try:
         assert until(lambda: d.status == "connected")
@@ -189,14 +191,17 @@ def test_a_colour_picture_is_published_once_and_a_silent_stream_let_go(lib, monk
         src.open()
         feed.video = 3
         assert until(lambda: (d.poll(1 / 60, time.monotonic()) or True)
-                     and src.latest() is not None and src.latest().frame == 3)
+                     and src.latest() is not None)
         assert until(lambda: (d.poll(1 / 60, time.monotonic()) or True)
                      and d.cloud is not None and d.cloud.colors is not None)
         time.sleep(0.1)
-        assert src.latest().frame == 3                 # the one picture is not published again
+        n = src.latest().frame                         # (one that gave way to a newer is not heard of)
+        assert 1 <= n <= 3
+        time.sleep(0.1)
+        assert src.latest().frame == n                 # the one picture is not published again
         assert until(lambda: (d.poll(1 / 60, time.monotonic()) or True)
                      and d.cloud is not None and d.cloud.colors is None)
-        assert src.latest().frame == 3
+        assert src.latest().frame == n
     finally:
         d.close()
 
@@ -244,13 +249,13 @@ def test_a_missing_busy_or_silent_sensor_is_said_and_tried_again(monkeypatch):
 
     # a stream that starts silent is started again, the other left
     calls = []
-    s = kinect.Sensor(O(colors=True))
+    s = kinectwire.Sensor(O(colors=True))
     s._lib = NS(
         freenect_process_events_timeout=lambda c, tv: 0,
         freenect_stop_video=lambda d: calls.append("stop video") or 0,
         freenect_start_video=lambda d: calls.append("start video") or 0)
     now = time.monotonic()
-    s._heard = {"depth": now, "video": now - kinect.QUIET_S - 0.1}
+    s._heard = {"depth": now, "video": now - kinectwire.QUIET_S - 0.1}
     assert s.read() is None
     assert calls == ["stop video", "start video"]
     s.read()

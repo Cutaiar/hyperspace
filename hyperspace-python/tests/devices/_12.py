@@ -10,7 +10,8 @@ from types import SimpleNamespace as NS
 
 import numpy as np
 
-from hyperspace import devices, kinect, routing
+from hyperspace import devices, kinect, kinectsource, routing, sources
+from tools.local_source import LocalLink
 
 F = 575.0
 O = kinect.Options
@@ -102,6 +103,15 @@ class Steered:
 def device(*sensors, **entry):
     made = iter(sensors)
     return kinect.KinectDevice("room", entry, sensor=lambda o: next(made))
+
+
+def program(name: str, make=None) -> devices.Context:
+    """A context in which sensor `name` (``kinect:0``) is held by its program's own code
+    (`kinectsource.SensorSource`), with no channel between; `make` its sensor's class."""
+    hub = sources.Hub()
+    kind = name.partition(":")[0]
+    hub.links[name] = LocalLink(name, lambda wire: kinectsource.SensorSource(wire, kind, make=make))
+    return devices.Context(sources=hub)
 
 
 def live(d) -> None:

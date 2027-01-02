@@ -54,6 +54,7 @@ class Options:
     lanes_y: float = 0.0        # metres, the cloud's y that reads 0.5 on a lane
     lanes_reach: float = 1.0    # metres from the middle to either end of a lane
     infrared: bool = False      # not the entry's: this run's video choice (`colors` and this exclude each other)
+    at: str = ""                # the other computer it is on, by name
 
     @property
     def video(self) -> str:
@@ -92,7 +93,8 @@ class Options:
                 flag("mirror", True), flag("colors", False),
                 word("pipeline", "auto", PIPELINES), flag("filters", True),
                 lanes=flag("lanes", False), lanes_x=number("lanes_x", 0.0),
-                lanes_y=number("lanes_y", 0.0), lanes_reach=number("lanes_reach", 1.0))
+                lanes_y=number("lanes_y", 0.0), lanes_reach=number("lanes_reach", 1.0),
+                at=word("at", ""))
         if o.lanes_reach <= 0.0:
             raise ValueError(f"lanes_reach = {o.lanes_reach:g} is not a positive number of metres")
         if not 0.0 <= o.near < o.far:

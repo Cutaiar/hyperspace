@@ -136,21 +136,20 @@ a reconnect lets go of it, as of SAVE.
 
 from __future__ import annotations
 
+import json
 import sys
 import time
 from collections import deque
+from collections.abc import Callable
 from dataclasses import dataclass
 from itertools import pairwise
 from pathlib import Path
-from typing import cast
-
-import mido
+from typing import TYPE_CHECKING, Any, cast
 
 from . import apc40, generic, seq_page
+from .channelnative import DOWN, HELD, SAID, STANDS, TURNED, UP
 from .desk_heard import HeardControls
-from .idle_lights import IdleLights
 from .learn import Learn
-from .midiports import port_names
 from .params import Kind, Param, Registry, is_meta_id
 from .pointer import Through
 from .routing import (
@@ -164,27 +163,27 @@ from .routing import (
     SAVE_PARAM,
     Binding,
     Bindings,
-    act,
     bindings_path,
     fine_gives_way,
+    held_by,
     is_shared_meta_id,
     layer_word,
     led_lit,
     led_shade,
-    let_go_lost,
-    press_momentary,
+    let_go,
+    move,
     register_desk,
 )
+from .surface.controller import Bare, Hand
+
+if TYPE_CHECKING:
+    from .sources import Link, Said
 
 # a MIDI device entry's `profile` names one of these (its catalog model's
 # default or this Mac's setting for its role, never meta.desk's "profile" field, which says only
 # which profile the file's unqualified rows were written for)
 PROFILES = {"apc40": apc40, "generic": generic}
-RECONNECT_S = 2.0
-RECONNECT_FAST = 5        # bridge.OutPort: looks at RECONNECT_S after a port goes missing,
-RECONNECT_SLOW_S = 10.0   # then this often; a port that opens starts the count again
 HOLD_S = 0.6        # a `hold` row fires once its button has been down this long
-REENTER_S = 2.0     # the intro is sent again at most this often (`MidiIO._reenter`)
 # a listening learn (`heard_as`): how long it hears a CC before it writes the
 # row — long enough for a fader's LSB and a jog's second tick, short enough to
 # feel immediate — and how far from 64 (rel64) or 0 / 128 (rel) an encoder's
@@ -229,8 +228,7 @@ SLEW_TOL = 1e-6     # norm: further than this from our last write, someone else 
 SLEW_BACK_S = 0.05  # a new glide starts at the previous poll, no further back than this
 DESK_LOG_SIZE = 20  # the desk event log keeps this many events
 
-__all__ = ["FINE_DIV", "FINE_PARAM", "PICKUP_TOL", "Binding", "DeskEvent", "DeskLog", "MidiIO", "Ports", "Slew",
-           "find_port", "retry_after"]
+__all__ = ["FINE_DIV", "FINE_PARAM", "PICKUP_TOL", "Binding", "DeskEvent", "DeskLog", "MidiIO", "Slew"]
 
 
 # the desk's held buttons: a toggle the hand holds on, never saved, never
@@ -293,124 +291,22 @@ class Slew:
     fine: bool = False  # an abs14 row's: it rests on `target` itself, not a detent (`_rest`)
 
 
-def find_port(names: list[str], match: str) -> str | None:
-    """The port `match` names: exactly, else the first it is part of, so an entry for
-    "Launch Control XL" never opens "Launch Control XL 2" when both are there."""
-    m = match.lower()
-    return next((n for n in names if m == n.lower()), None) or next(
-        (n for n in names if m in n.lower()), None)
-
-
-def retry_after(misses: int) -> float:
-    """Seconds until `bridge.OutPort`'s next try, after `misses` in a row that opened
-    nothing (`devices.retry_after` is held equal). A desk's `Ports` doesn't slow down."""
-    return RECONNECT_S if misses <= RECONNECT_FAST else RECONNECT_SLOW_S
-
-
-class Ports:
-    """An input and an output, found by name substring, reopened on their
-    own when they vanish — the port handling MidiIO and bridge.py share.
-
-    `inp`/`out` may be injected (tests hand in fakes with iter_pending()
-    and send()). A controller names both by one substring; the bridge
-    names each side on its own — None leaves that side closed. An error
-    on either side drops both, and `retry` looks again every RECONNECT_S,
-    all night: a look is cheap (`midiports`), and a desk plugged back in late
-    comes back as soon as one that was only just lost.
-    """
-
-    def __init__(self, in_match: str | None, out_match: str | None = None, *,
-                 inp=None, out=None, clock=time.monotonic):
-        self.in_match, self.out_match = in_match, out_match
-        self.clock = clock
-        self.inp, self.out = inp, out
-        self.injected = inp is not None or out is not None
-        self.name = "injected" if self.injected else ""
-        self.in_name = self.out_name = self.name
-        self.error = ""
-        self._next_try = 0.0
-
-    @property
-    def on(self) -> bool:
-        return self.inp is not None or self.out is not None
-
-    def connect(self) -> bool:
-        """Open whatever is present now; True when something opened."""
-        self._next_try = self.clock() + RECONNECT_S
-        # (the one road; it can't abort on a refusal it sees)
-        seen = port_names(fresh=True)
-        # (only the sides this entry names: an out-only bridge doesn't care for the inputs)
-        self.error = (seen.in_why if self.in_match else "") or (seen.out_why if self.out_match else "")
-        if self.error:
-            return False
-        iname = find_port(seen.inputs, self.in_match) if self.in_match else None
-        oname = find_port(seen.outputs, self.out_match) if self.out_match else None
-        if iname is None and oname is None:
-            self.inp = self.out = None
-            return False
-        try:
-            self.inp = mido.open_input(iname) if iname else None
-            self.out = mido.open_output(oname) if oname else None
-        except Exception as e:  # noqa: BLE001
-            self.error = f"open {iname or oname}: {e}"[:120]
-            self.inp = self.out = None
-            return False
-        self.in_name, self.out_name = iname or "", oname or ""
-        self.name = iname or oname
-        self.error = ""
-        return True
-
-    def retry(self) -> bool:
-        """Reconnect when due; True the frame the ports come back."""
-        if self.on or self.injected or self.clock() < self._next_try:
-            return False
-        return self.connect()
-
-    def recv(self) -> list:
-        """Drain the input; a read error drops the ports (retry reopens)."""
-        if self.inp is None:
-            return []
-        try:
-            return list(self.inp.iter_pending())
-        except Exception as e:  # noqa: BLE001
-            self.error = f"read: {e}"[:120]
-            self.inp = self.out = None
-            return []
-
-    def send(self, msg) -> None:
-        if self.out is None:
-            return
-        try:
-            self.out.send(msg)
-        except Exception as e:  # noqa: BLE001 — device yanked mid-frame
-            self.error = f"send: {e}"[:120]
-            self.inp = self.out = None
-
-    def close(self) -> None:
-        for port in (self.inp, self.out):
-            if port is not None and not self.injected:
-                try:
-                    port.close()
-                except Exception:  # noqa: BLE001, S110
-                    pass
-        self.inp = self.out = None
-
-
 class MidiIO:
-    """One controller: opens the ports, routes input, sends feedback.
+    """One controller's mapping: what its source says (`sources.Link`) to the
+    params, by way of the table's rows, and what they are to its lights.
 
-    `inp`/`out` may be injected (tests hand in fakes with iter_pending()
-    and send()); otherwise the ports are found by substring and reopened
-    on their own if the device disappears (`Ports`).
+    **Every write is a command** (`_do`), landed by the control API
+    (`Surface.land`) as a ``controller``'s: this module writes no param, fires
+    no trigger and completes no Learn itself. `surface` is a call that gives
+    the app's surface; None, one of this desk's own over `reg` and `table`.
 
-    Several at once: each is one MIDI device entry,
-    with its own `role` and `profile`. It reads and draws only its own
-    rows of the shared table (`Bindings.serves`): an unqualified row is the
-    first MIDI role's, any other device's rows carry its role
-    (``cc@launch:0:7``), and a learn on it writes that form (`qualifier`).
-    Each role has its own layer (`Bindings.layer_of`); SHIFT's latch,
-    `desk.shift`, is the first role's. `role` None is the first role —
-    a bare adapter (the tests', the probe's) is a single desk.
+    Several at once: each is one MIDI device entry, with its own `role` and
+    `profile`. It reads and draws only its own rows of the shared table
+    (`Bindings.serves`): an unqualified row is the first MIDI role's, any other
+    device's rows carry its role (``cc@launch:0:7``), and a learn on it writes
+    that form (`qualifier`). Each role has its own layer (`Bindings.layer_of`);
+    SHIFT's latch, `desk.shift`, is the first role's. `role` None is the first
+    role: a bare adapter (the tests') is a single desk.
 
     `reg` and `table` read through this desk's own pointer, and
     `learner` through the panel's, once it has them (`point`).
@@ -419,17 +315,14 @@ class MidiIO:
     reg = Through("reg")
     table = Through("table")
     learner = Through("learn", via="panel_pointer")
-    # the entry's idle animation (idle_lights.py), set by `devices.MidiDevice.open`;
-    # a class default so a desk made before it existed reads None after a hot reload
-    idle: IdleLights | None = None
     # what this desk's knobs and faders are, as heard (desk_heard.py): set by
     # `devices.MidiDevice.open` for a desk whose profile lists none
     heard: HeardControls | None = None
 
-    def __init__(self, registry: Registry, table: Bindings | None = None, *,
-                 path: Path | None = None, port: str | None = None, profile: str = "apc40",
-                 inp=None, out=None, clock=time.monotonic, learner: Learn | None = None,
-                 role: str | None = None):
+    def __init__(self, registry: Registry, table: Bindings | None = None, *, link: Link,
+                 path: Path | None = None, profile: str = "apc40", settings: dict | None = None,
+                 clock=time.monotonic, learner: Learn | None = None, role: str | None = None,
+                 surface: Callable[[], Any] | None = None):
         self.reg = registry
         # the binding table — the app's shared one, or one loaded from
         # `path` (a meta.desk) — the home's own when neither is given, resolved now,
@@ -441,16 +334,19 @@ class MidiIO:
         if profile not in PROFILES:
             raise ValueError(f"no MIDI profile {profile!r}; one of {', '.join(PROFILES)}")
         self.profile = PROFILES[profile]
-        self.port_match = port or self.profile.PORT_MATCH
-        if not self.port_match and inp is None and out is None:
-            raise ValueError(f"the {profile} profile matches no port by itself — "
-                             "give the entry a `port` (a substring of its name)")
-        self.ports = Ports(self.port_match, self.port_match, inp=inp, out=out, clock=clock)
+        self.profile_name = profile
+        self.link = link
+        # what the source is asked to hold the port with (`midisource`), said at each meeting
+        self.settings = {"open": True, "profile": profile, **(settings or {})}
+        self._met = 0                       # the source's `met` it was last said at
+        self._state: dict[str, Any] = {}    # the source's word on the port
+        self._bare = Bare(lambda: self.reg, lambda: self.table, lambda: self.learner)
+        self.hand = Hand(role or profile, surface, self._bare)      # what its writes go by
         self.clock = clock      # times a `hold` row's press and the blink after it
         self.last = ""          # last message seen, for the status line
         # the armed param and the held question (learn.py) — the app's
         # shared one, so a hand can complete a learn this adapter never
-        # sees; a bare adapter (tests, the probe) makes its own
+        # sees; a bare adapter (tests) makes its own
         self.learner = learner if learner is not None else Learn(registry, self.table)
         self._writes: dict[str, float] = {}  # param → norm we last wrote / saw
         # a note-on's rows, by (channel, note), so its note-off goes to
@@ -467,7 +363,7 @@ class MidiIO:
         # (kind, channel, number), with the row that drew it: a redraw
         # darkens each one no active row draws now, even when the row that
         # lit it has left the table (a loadable patch load's smaller desk, the
-        # ROUTING page's ×)
+        # an unmap)
         self._shown: dict[tuple, Binding] = {}
         # knob smoothing: the glides in flight, by param id, and the clock
         # at the previous poll (where a new glide's line starts)
@@ -491,40 +387,42 @@ class MidiIO:
         self._fine_held: tuple[int, int] | None = None   # FINE's press, held
         self._fine_seen: tuple | None = None             # `_fine_control`'s cache key
         self._fine_at: tuple[int, int] | None = None
-        if self.ports.injected:
-            self._enter()
-        elif self.ports.connect():
-            self._connected()
 
-    # ---- ports ----
+    # ---- the source ----
 
     @property
     def on(self) -> bool:
-        return self.ports.on
-
-    @property
-    def inp(self):
-        return self.ports.inp
-
-    @property
-    def out(self):
-        return self.ports.out
+        """The source is there and holds the port."""
+        return self.link.open and bool(self._state.get("on"))
 
     @property
     def name(self) -> str:
-        return self.ports.name
+        return str(self._state.get("name", ""))
 
     @property
     def error(self) -> str:
-        return self.ports.error
+        return str(self._state.get("error", "")) if self.link.open else ""
 
-    def _connected(self) -> None:
-        print(f"midi: {self.name} ({self.profile.__name__.rsplit('.', 1)[-1]}, "
-              f"{len(self.bindings)} bindings)", file=sys.stderr)
-        self._enter()
+    def _meet(self) -> None:
+        """A source just found is asked to hold the port."""
+        if self.link.open and self.link.met != self._met and self.link.say(
+                "settings", json.dumps(self.settings).encode()):
+            self._met = self.link.met
+
+    def _source_says(self, state: dict[str, Any]) -> None:
+        """The source's word on the port: a `run` it has not said before is a
+        device just woken."""
+        was, self._state = self._state, state
+        if state.get("on") and state.get("run") != was.get("run"):
+            if state.get("why") == "mode":
+                self._log().add(self.name or "desk", "back in the app's mode (it was in Generic "
+                                "mode: a power cycle?)", "both")
+            else:
+                print(f"midi: {self.name} ({self.profile_name}, {len(self.bindings)} bindings)", file=sys.stderr)
+            self._enter()
 
     def _enter(self) -> None:
-        """Device power-up: mode SysEx and every ring/LED at its true value.
+        """The device has just been woken: every ring and LED at its true value.
         A press held across a reconnect is forgotten: no hold, no blink."""
         self._hold_state()[0].clear()
         self._hold_state()[1].clear()
@@ -543,28 +441,23 @@ class MidiIO:
             b.caught = False
             if b.kind in ("cc", "pitch"):
                 b.last_hw = None    # and each row's own last position
-        if self.out is not None:
-            for msg in self.profile.enter():
-                self._send(msg)
-            self.redraw(whole=True)     # every control: lit by a row, else dark
-        if self.idle is not None:
-            self.idle.forget_sent()     # a running animation sends every light again
+        self.redraw(whole=True)     # every control: lit by a row, else dark
 
-    def _let_go_held(self, reg=None) -> None:
-        """Every press this desk can no longer end (`routing.let_go_lost`), its
+    def _let_go_held(self, deck=None) -> None:
+        """Every press this desk can no longer end (`routing.let_go`), its
         own and no other desk's, and every held button (`HELD_PARAMS`) up, unless
         another device's button still has it. FINE records no press, so this
-        is what lets it go. `reg`: the deck it pressed them on, if not this one."""
-        reg = reg if reg is not None else self.reg
+        is what lets it go. `deck`: the one it pressed them on, if not this one."""
+        reg = deck.reg if deck is not None else self.reg
         presses = self._presses()
         gone = {source for rows in presses.values() for source, _target in rows}
         presses.clear()
-        if gone:
-            let_go_lost(reg, gone.__contains__)
+        for p in let_go(reg, gone.__contains__) if gone else ():
+            self._do("set", p.id, deck, on=False)
         for pid in HELD_PARAMS:
             held = reg.get(pid)
             if held is not None and held.value and not held.__dict__.get("_pressed_by"):
-                held.set(False)
+                self._do("set", pid, deck, on=False)
 
     def _presses(self) -> dict[tuple[int, int], set[tuple[str, str]]]:
         """What each note of this desk still down holds through a momentary row:
@@ -573,24 +466,55 @@ class MidiIO:
         return self.__dict__.setdefault("_momentary_down", {})
 
     def close(self) -> None:
-        self._let_go_held()     # no poll follows, so `poll`'s cable check will not
+        self._let_go_held()     # no poll follows, so `poll`'s own look will not
         self._land_all()        # knob smoothing: no value is left between detents at exit
-        idle = self.idle
-        if idle is not None:
-            idle.close()
-        if self.out is not None:
-            try:
-                if idle is not None:
-                    self._send_idle(idle.end_now())     # no frame of it is left lit
-                for msg in self.profile.leave():
-                    self._send(msg)
-            except Exception:  # noqa: BLE001, S110
-                pass
-        self.ports.close()
+        self.link.say("settings", json.dumps({"open": False}).encode())
+        self._state = {}
+        self.hand.bye()
 
-    def _send(self, msg) -> None:
-        if getattr(self.profile, "FEEDBACK", True):      # a generic desk: no lights, nothing sent
-            self.ports.send(msg)
+    # ---- its writes, as commands ----
+
+    def _do(self, verb: str, pid: str, deck: Any = None, **args: Any) -> dict[str, Any] | None:
+        """`verb` on `pid` landed by the control API, on this desk's deck or `deck`;
+        what it landed on, or None: refused, the words on the status line."""
+        pointer = self.__dict__.get("pointer")
+        landed = self.hand.do(verb, pid, pointer.deck if deck is None and pointer is not None else deck, **args)
+        if landed is None:
+            self.last = f"{pid or verb}: {self.hand.said}"
+        return landed
+
+    def _deck(self) -> Any:
+        """The deck this desk is on."""
+        pointer = self.__dict__.get("pointer")
+        return pointer.deck if pointer is not None else self._bare
+
+    def _move(self, p: Param, op: str, value: float = 1) -> None:
+        """What a button's `op` does to `p` (`routing.move`)."""
+        made = move(p, op, value)
+        if made is not None:
+            self._do(made[0], p.id, **made[1])
+
+    def _write(self, p: Param, u: float, *, between: bool = False) -> None:
+        """`p`'s base at norm `u`, on a detent or `between` them."""
+        args = {"between": True} if between else {}
+        self._do("set", p.id, norm=min(max(float(u), 0.0), 1.0), **args)
+
+    def _press(self, p: Param, source: str, down: bool, deck: Any = None) -> None:
+        """A `momentary` row's press or release (`routing.held_by`)."""
+        on = held_by(p, source, down)
+        if on is not None:
+            self._do("set", p.id, deck, on=on)
+
+    # ---- its lights ----
+
+    def _led(self, b: Binding, velocity: int) -> None:
+        self.link.set(f"led:{b.channel or 0}:{b.number}", velocity)
+
+    def _ring(self, b: Binding, v: int) -> None:
+        self.link.set(f"ring:{b.channel or 0}:{b.number}", v)
+
+    def _style(self, b: Binding, style: int) -> None:
+        self.link.set(f"style:{b.channel or 0}:{b.number}", style)
 
     # ---- the table's MIDI rows ----
 
@@ -656,34 +580,42 @@ class MidiIO:
         return (name(b.bare) if name is not None else None) or b.describe()
 
     def _learned(self, kind: str, channel: int, number: int, value: int) -> None:
-        """A desk message completes the armed learn: `Learn.learn_control`
-        with this device's profile (the row-making
-        lives there, so a click on the on-screen desk makes the same row
-        with no adapter). When it lands, the table's `redraw_serial` tells
+        """A desk message completes the armed learn (`Learn.learn_control`)
+        with this device's profile. When it lands, the table's `redraw_serial` tells
         this adapter to redraw; a refusal (the global layer) changes
         nothing and leaves the learn armed."""
-        self.learner.learn_control(self._source(kind, channel, number), self.profile)
+        self._complete(self._source(kind, channel, number))
+
+    def _complete(self, source: str, op: str | None = None) -> None:
+        pointer = self.__dict__.get("panel_pointer")
+        args = {} if op is None else {"op": op}
+        if self._do("complete", "", pointer.deck if pointer is not None else None, source=source,
+                    profile=self.profile_name, **args) is None:
+            self.learner.refuse(self.last.partition(": ")[2])
 
     # ---- per frame ----
 
     def poll(self) -> None:
+        self._meet()
+        said = self.link.take()
+        if said and self.on:
+            self._look()
+        for x in said:
+            if x.port == "state":
+                self._source_says(json.loads(x.value))
+                if self.on:
+                    self._look()
+            elif self.on:
+                self._hear_port(x)
         if not self.on:
             if self.__dict__.pop("_was_on", False):
-                self._let_go_held()     # the cable went: no note-off is coming
-            if self.ports.retry():
-                self._connected()
-            if not self.on:
-                self._land_all()    # no device: nothing is left in flight
-                self.__dict__.pop("_heard", None)   # a learn half heard: the device went
-                return
+                self._let_go_held()     # the source or its cable went: no note-off is coming
+            self._land_all()    # no device: nothing is left in flight
+            self.__dict__.pop("_heard", None)   # a learn half heard: the device went
+            return
         self._was_on = True
-        self._follow_pointer()
-        self._follow_table()
-        self._uncatch_moved()
-        heard = False
-        for msg in self.ports.recv():
-            heard = self._is_touch(msg) or heard
-            self._handle(msg)
+        if not said:
+            self._look()
         self._flush14()             # an MSB no LSB followed this poll
         self._settle_heard()        # a listening learn that has heard enough
         self._fire_holds()
@@ -693,49 +625,58 @@ class MidiIO:
         # ended its glides (`redraw`) before any of them steps over it
         self._glide(self._now())
         self._follow_fine()
-        if not self._idle_frame(heard):
-            self.feedback()
+        self.feedback()
 
-    def _idle_frame(self, heard: bool) -> bool:
-        """The idle animation's frame (idle_lights.py), sent past the profile's
-        FEEDBACK gate: it is the entry's own choice to light the device. True
-        while it holds the lights, so this frame's feedback waits. On the
-        frame it ends, a desk that owns its lights (FEEDBACK) redraws them."""
-        idle = self.idle
-        if idle is None:
-            return False
-        if heard:
-            idle.touched()
-        self._send_idle(idle.tick())
-        if idle.ended and getattr(self.profile, "FEEDBACK", True):
-            self.redraw(whole=True)
-        return idle.running
+    def _look(self) -> None:
+        """What moved since the last frame that a message must be read after."""
+        self._follow_pointer()
+        self._follow_table()
+        self._uncatch_moved()
 
-    def _is_touch(self, msg) -> bool:
-        """Does this message end the idle animation (`IdleLights.is_touch`)? A clock
-        tick never does, a fader's twitch doesn't; a press or a SysEx does."""
-        idle, t = self.idle, msg.type
-        if idle is None or t in ("clock", "active_sensing"):
-            return False
-        if t == "control_change":
-            return idle.is_touch("cc", msg.channel, msg.control, msg.value)
-        if t == "pitchwheel":
-            return idle.is_touch("pitch", msg.channel, 0, (msg.pitch + 8192) >> 7)
-        return True
+    def _hear_port(self, x: Said) -> None:
+        """One thing the source said on a control, its port named as a row names it."""
+        kind, _, rest = x.port.partition(":")
+        if kind not in ("cc", "note", "pitch"):
+            return
+        channel, _, number = rest.partition(":")
+        ch, n = int(channel), int(number or 0)
+        if x.what in (DOWN, UP):
+            self._handle(kind, ch, n, max(1, round(x.value[0] * 127)) if x.what == DOWN else 0)
+        elif x.what == TURNED:
+            self._handle(kind, ch, n, x.value[0] % 128, steps=x.value[0])
+        elif x.what == STANDS:
+            self._stands(kind, ch, n, round(x.value[0]))
+        elif x.what == HELD:
+            self._still_held(ch, n)
+        else:
+            self._handle(kind, ch, n, x.value[0] if x.what == SAID else round(x.value[0]))
 
-    def _send_idle(self, msgs: list) -> None:
-        for kind, ch, number, value in msgs:
-            if kind == "cc":
-                self.ports.send(mido.Message("control_change", channel=ch, control=number,
-                                             value=value))
-            else:
-                self.ports.send(mido.Message("note_on", channel=ch, note=number, velocity=value))
+    def _stands(self, kind: str, ch: int, number: int, value: int) -> None:
+        """Where a fader or knob is, told as its source is found and not a move: it
+        writes nothing, and its rows pick up from there."""
+        self.__dict__.setdefault("_hw", {})[(kind, ch, number)] = value / (16383.0 if kind == "pitch" else 127.0)
+        for b in self.table.dispatch(kind, ch, number, self._role()):
+            self._passed_over(b, value)
+
+    def _still_held(self, ch: int, number: int) -> None:
+        """A button that is down as its source is found, pressed before: what it
+        holds it holds again (SAVE, FINE), and nothing is pressed."""
+        if self._fine_control() == (ch, number):
+            self._fine_press(ch, number, True)
+            return
+        rows = self._held[(ch, number)] = [b for b in self.table.dispatch("note", ch, number, self._role())
+                                           if b.op == "momentary" and b.enabled]
+        for b in rows:
+            p = self.reg.get(b.target)
+            if p is not None and p.kind is Kind.TOGGLE:
+                self._press(p, b.source, True)
+                self._presses().setdefault((ch, number), set()).add((b.source, b.target))
 
     def point(self, pointer, panel=None) -> None:
         """This desk's rows act on the deck `pointer` is on from now on, and
         its learn is the one the panel's deck holds. The first
         desk carries the sequencer page with it (`seq_page.of`)."""
-        self._on = (self.reg, self.table)      # where it was: `_follow_pointer` compares
+        self._on = (self._deck(), self.table)  # where it was: `_follow_pointer` compares
         self.pointer, self.panel_pointer = pointer, panel
         if self.table.is_primary(self._role()):
             page = seq_page.of(self.reg)
@@ -754,16 +695,16 @@ class MidiIO:
         was = self.__dict__.get("_on")
         table = self.table
         if was is None or was[1] is table:
-            self._on = (self.reg, table)
+            self._on = (self._deck(), table)
             return
         for key, rows in self._held.items():
             for b in rows:
-                p = was[0].get(b.target)
+                p = was[0].reg.get(b.target)
                 if p is not None and b.enabled and b.op != "hold":
-                    self._apply(b, p, 0)
+                    self._apply(b, p, 0, deck=was[0])
             self._held[key] = []
         self._let_go_held(was[0])
-        self._on = (self.reg, table)
+        self._on = (self._deck(), table)
         holds, blinks = self._hold_state()
         holds.clear()
         blinks.clear()
@@ -776,7 +717,7 @@ class MidiIO:
         """A layer switch or a desk replacement since the last look: redraw
         every ring and LED; a replacement (a loadable patch load) also clears the
         catch of each fader whose param it moved; a desk row edited in place (`redraw_serial`, the
-        ROUTING page) only redraws."""
+        panel) only redraws."""
         seen = self._serials()
         if seen != self._seen:
             load = seen[1] != self._seen[1]
@@ -824,35 +765,17 @@ class MidiIO:
         for b in self._own_rows():
             if b.kind not in ("cc", "pitch") or b.op not in ABS_OPS or not b.pickup:
                 continue
-            p = self.reg.get(b.target)
+            p = cast(Registry, self.reg).get(b.target)
             if p is None or p.kind is Kind.TRIGGER:
                 continue
             seen = self._writes.get(b.target)
             if b.caught and seen is not None and abs(p.norm - seen) > PICKUP_TOL:
                 b.caught = False
 
-    def _handle(self, msg) -> None:
-        t = msg.type
-        if t == "control_change":
-            kind, number, value = "cc", msg.control, msg.value
-        elif t in ("note_on", "note_off"):
-            kind, number = "note", msg.note
-            value = msg.velocity if t == "note_on" else 0
-        elif t == "pitchwheel":
-            kind, number, value = "pitch", 0, msg.pitch + 8192
-        else:
-            return
-        ch = msg.channel
-        self.last = f"{kind} {number} ch{ch + 1} = {value}"
-        # a desk that fell back to its power-up mode (apc40.fell_back):
-        # the intro again, and the message read as Mode 2 would
-        # send it (a device button on channel 0)
-        fell_back = getattr(self.profile, "fell_back", None)
-        fell = fell_back is not None and fell_back(kind, ch, number, value > 0,
-                                                   (ch, number) in self._held)
-        if fell:
-            self._reenter()
-        ch = getattr(self.profile, "in_channel", lambda k, c, n: c)(kind, ch, number)
+    def _handle(self, kind: str, ch: int, number: int, value: int, steps: int | None = None) -> None:
+        """A control moved: `value` as MIDI has it (0–127, a pitch bend's 0–16383, a
+        button's 0 let go), and `steps` how far an endless encoder turned."""
+        self.last = f"{kind} {number} ch{ch + 1} = {value if steps is None else f'{steps:+d}'}"
         if kind == "cc" and self.heard is not None:
             self.heard.hear(ch, number, value)
         if kind != "note":          # where the control is now (`redraw`)
@@ -864,8 +787,6 @@ class MidiIO:
         if kind == "note" and ((value > 0 and self._fine_control() == (ch, number))
                                or (value == 0 and held_fine == (ch, number))):
             self._fine_press(ch, number, value > 0)
-            if fell and value > 0 and number in getattr(self.profile, "MODE0_TOGGLES", ()):
-                self._fine_press(ch, number, False)     # no release will come (see below)
             return
         # an armed learn: a CC or a press is a candidate only
         # when the learn waits for the desk (`Learn.accepts`: not during a
@@ -937,7 +858,7 @@ class MidiIO:
                 timed.append(b)
                 did.append(f"{p.label}: held {HOLD_S:g} s fires it")
             else:
-                self._apply(b, p, value)
+                self._apply(b, p, value, steps=steps)
                 if pressed and b.op == "momentary" and p.kind is Kind.TOGGLE:
                     self._presses().setdefault((ch, number), set()).add((b.source, b.target))
                 did.append(p.label if p.kind is Kind.TRIGGER else f"{p.label} → {p.text()}")
@@ -947,7 +868,7 @@ class MidiIO:
             for pressed_by, target in self._presses().pop((ch, number), ()):
                 p = self.reg.get(target)        # whatever became of the row since
                 if p is not None and pressed_by in p.__dict__.get("_pressed_by", ()):
-                    press_momentary(p, pressed_by, False)
+                    self._press(p, pressed_by, False)
         if pressed:
             what = ("; ".join(did) if did
                     else "nothing (its row is off)" if rows
@@ -956,31 +877,6 @@ class MidiIO:
         if timed and pressed:
             self._hold_state()[0][(ch, number)] = (self._now(), timed)
             self._light_bars()
-        # a Mode-0 toggle's note-on that revealed the fall-back is a whole
-        # press: the desk, in Alternate mode now, never sends its release,
-        # so it is released here (`_held` popped, an echo dark) — else the
-        # next press would read as a second note-on while held. The release
-        # is no sign itself (held, and off)
-        if (fell and pressed
-                and number in getattr(self.profile, "MODE0_TOGGLES", ())):
-            self._handle(mido.Message("note_off", channel=msg.channel, note=number))
-
-    def _reenter(self) -> None:
-        """The desk sent a message only its power-up mode sends
-        (`profile.fell_back`): the intro again (`_enter`: the mode SysEx and
-        every light, as at a reconnect), at most once every REENTER_S, said
-        on stderr and in the desk log."""
-        now = self._now()
-        last = self.__dict__.get("_reentered")
-        if last is not None and now - last < REENTER_S:
-            return
-        self._reentered = now
-        print(f"midi: {self.name} had left the app's mode (it sent a Generic-mode "
-              "message) — put back", file=sys.stderr)
-        self._log().add(self.name or "desk", "back in the app's mode (it was in Generic "
-                        "mode: a power cycle?)", "both")
-        self._enter()
-
     # ---- the two-handed save and the desk log ----
 
     def _save_tap(self, rows: list[Binding], source: str, layer: str) -> bool:
@@ -1006,7 +902,8 @@ class MidiIO:
         blinks = self._hold_state()[1]
         for b, p in taps:
             k = int(b.value)
-            if p.save_into(k) is False:      # not in the slot: no blink (the status line says why)
+            kept = self._do("keep_live", p.id, at=k, over=True)
+            if kept is None or not kept["done"]:      # not in the slot: no blink (the status line says why)
                 self._log_press(source, f"save into slot {k + 1}: did not land there", layer)
                 continue
             blinks[b.control] = self._now() + BLINK_S
@@ -1088,7 +985,7 @@ class MidiIO:
             return
         self._heard = None
         ch, number, op = heard_as(h["msgs"])
-        lrn.learn_control(self._source("cc", ch, number), self.profile, op=op)
+        self._complete(self._source("cc", ch, number), op)
 
     # ---- hold rows ----
 
@@ -1099,7 +996,7 @@ class MidiIO:
         return d.setdefault("_holds", {}), d.setdefault("_blinks", {})
 
     def _now(self) -> float:
-        return self.__dict__.setdefault("clock", self.ports.clock)()
+        return self.clock()
 
     def _light_bars(self) -> None:
         """A `hold` row's press echo, spread over its bar: every enabled
@@ -1145,9 +1042,11 @@ class MidiIO:
                 filled = b.op != "hold" and has is not None and has(int(b.value))
                 # a `hold` row fires its trigger; a `set` row held (a bank
                 # pad) hands its choice to the param's `held` (Param.held)
-                done = p.fire() if b.op == "hold" else p.held(int(b.value))
+                got = (self._do("press", p.id) if b.op == "hold" else
+                       self._do("keep_live", p.id, at=int(b.value)))
+                done = got is not None and got["done"]
                 layer = "both" if b.layer is None else b.layer
-                if done is False:
+                if not done:
                     self._log_press(b.source, "held: nothing saved" + (
                         " (a filled pad only loads)" if filled else ""), layer)
                     continue
@@ -1166,15 +1065,16 @@ class MidiIO:
                 del holds[key]
             self._light_bars()
 
-    def _apply(self, b: Binding, p: Param, value: int) -> None:
+    def _apply(self, b: Binding, p: Param, value: int, *, steps: int | None = None, deck: Any = None) -> None:
+        """Row `b` moved to `value` (`_handle`'s) on `p`, of this desk's deck or `deck`'s."""
         op = b.op
         if b.kind == "note":
             pressed = value > 0
             if op == "momentary":
                 if p.kind is Kind.TOGGLE:
-                    press_momentary(p, b.source, pressed)
-                elif pressed:
-                    p.toggle()
+                    self._press(p, b.source, pressed, deck)
+                elif pressed and p.kind is Kind.TRIGGER:
+                    self._do("press", p.id)
             elif not pressed:
                 # a press echo goes dark at the release: a trigger's, and an
                 # enum stepped by a toggle row
@@ -1182,7 +1082,7 @@ class MidiIO:
                     b.lit = False
                 return
             else:  # set / step / toggle / fire — the discrete ops every button shares
-                act(self.reg, b)
+                self._move(p, op, b.value)
                 if op == "toggle":
                     b.lit = True
             self._note_written(p)
@@ -1191,26 +1091,26 @@ class MidiIO:
         full = FULL14 if b.kind == "pitch" or op == ABS14 else 127.0
         u = value / full
         if op == "rel":
-            n = value if value < 64 else value - 128
-            p.step(n)
+            self._move(p, "step", steps if steps is not None else value if value < 64 else value - 128)
         elif op == "rel64":
-            p.step(value - 64)
+            self._move(p, "step", steps if steps is not None else value - 64)
         elif op == "toggle":
             was = b.last_hw or 0.0
             b.last_hw = u
             if u > 0 and was == 0:
-                p.cycle(1) if p.kind is Kind.ENUM else p.toggle()
+                self._move(p, "toggle")
         elif op == "step":
             if u > 0 and (b.last_hw or 0.0) == 0:
-                p.step(int(b.value))
+                self._move(p, "step", b.value)
             b.last_hw = u
         else:  # abs, with pickup
             if p.kind is Kind.TRIGGER:
                 if u >= 0.5 and (b.last_hw or 0.0) < 0.5:
-                    p.fire()
+                    self._do("press", p.id)
                 b.last_hw = u
                 return
-            if p.touched is not None and p.touched(u):
+            told = self._do("touch", p.id, norm=u) if p.touched is not None else None
+            if told is not None and told["taken"]:
                 b.last_hw = u                     # (a timed fade's: jitter writes nothing)
                 return
             if self._fine_on() and b.feedback == "ring" and p.kind is Kind.CONTINUOUS \
@@ -1277,13 +1177,13 @@ class MidiIO:
         if pressed:
             self._held[(ch, number)] = []
             self._fine_held = (ch, number)
-            p.set(True)
+            self._do("set", p.id, on=True)
             self._log_press(self._source("note", ch, number),
                             f"fine: knobs move {FINE_DIV}× less while held", "both")
         else:
             self._held.pop((ch, number), None)
             self._fine_held = None
-            p.set(False)
+            self._do("set", p.id, on=False)
             self._fine_release()     # now: a coarse CC later in this batch must not jump
 
     def _fine_move(self, b: Binding, p: Param, u: float) -> None:
@@ -1303,10 +1203,10 @@ class MidiIO:
             d = 1.0 / 127.0 if u == 1.0 else -1.0 / 127.0
         s = self._slew_state().pop(p.id, None)
         if s is not None and abs(p.norm - s.wrote) <= SLEW_TOL:
-            p.set_norm(s.target)    # a glide in flight lands where the ring showed
+            self._write(p, s.target)    # a glide in flight lands where the ring showed
         y = p.norm + d / FINE_DIV
         y = y % 1.0 if p.wrap else min(max(y, 0.0), 1.0)
-        p.set(p._value_of_norm(y))
+        self._write(p, y, between=True)
         self._note_written(p)
         self.__dict__.setdefault("_fine_moved", set()).add(b.control)
 
@@ -1340,7 +1240,7 @@ class MidiIO:
         v = 1 if self._fine_on() else 0
         if v != self.__dict__.get("_fine_out"):
             self._fine_out = v
-            self._send(mido.Message("note_on", channel=c[0], note=c[1], velocity=v))
+            self.link.set(f"led:{c[0]}:{c[1]}", v)
 
     # ---- knob smoothing ----
 
@@ -1357,17 +1257,13 @@ class MidiIO:
         v = p.taper.map(k) if p.taper is not None else p._value_of_norm(k / p.steps)
         return p._norm_of(v)
 
-    @staticmethod
-    def _rest(p: Param, u: float, fine: bool = False) -> None:
+    def _rest(self, p: Param, u: float, fine: bool = False) -> None:
         """Where a write comes to rest: `set_norm(u)`, on a detent — or, `fine`
         (an abs14 row on a continuous, non-integer param), at u itself,
         between detents (`Param.set` of the un-detented value, as a glide's
         step and a performer's lane write): 16383 steps would otherwise
         round to the param's 100 (RAW_STEPS) and gain nothing over 7 bits."""
-        if fine:
-            p.set(p._value_of_norm(min(max(float(u), 0.0), 1.0)))
-        else:
-            p.set_norm(u)
+        self._write(p, u, between=fine)
 
     def _aim(self, p: Param, u: float, seconds: float, fine: bool = False) -> None:
         """Point the param's glide at what `set_norm(u)` would land, to
@@ -1418,7 +1314,7 @@ class MidiIO:
                 else:
                     f = min(max((now - s.t) / (s.t_end - s.t), 0.0), 1.0)
                     s.y += (s.target - s.y) * f
-                    p.set(p._value_of_norm(s.y))        # the base, between detents
+                    self._write(p, s.y, between=True)
                     s.t = now
                     s.wrote = p.norm
                     s.steps += 1
@@ -1464,7 +1360,7 @@ class MidiIO:
         shades (a step under the playhead, a muted lane) take the profile's
         `shade_of` velocity. A playhead moving sends only what changed.
         """
-        if self.out is None:
+        if not self.on:
             return
         blinks = self._hold_state()[1]
         if blinks:
@@ -1487,13 +1383,10 @@ class MidiIO:
             if b.feedback == "ring":
                 v = round(self._ring_norm(p) * 127)
                 if b.last_out is None:
-                    for msg in self.profile.ring_setup(b.channel or 0, b.number, b.ring):
-                        self._send(msg)
+                    self._style(b, b.ring)
                 if v != b.last_out:
                     b.last_out = v
-                    self._send(mido.Message(
-                        "control_change", channel=b.channel or 0, control=b.number, value=v
-                    ))
+                    self._ring(b, v)
                     self._rebase(b, p, v)
             elif b.feedback == "led":
                 shade = led_shade(b, p)
@@ -1510,9 +1403,7 @@ class MidiIO:
                     v = blink_of(b.number, b.on) if blink_of is not None else b.on
                 if v != b.last_out:
                     b.last_out = v
-                    self._send(mido.Message(
-                        "note_on", channel=b.channel or 0, note=b.number, velocity=v
-                    ))
+                    self._led(b, v)
         self._client_lights(drawn)
         self._fine_light()
 
@@ -1531,8 +1422,7 @@ class MidiIO:
                 continue
             if out.get(b.control) != v:
                 out[b.control] = v
-                self._send(mido.Message("note_on", channel=b.channel or 0, note=b.number,
-                                        velocity=v))
+                self._led(b, v)
 
     def _rebase(self, b: Binding, p: Param, v: int) -> None:
         """A ring that re-bases its knob (`profile.RING_REBASES_KNOB`): the ring
@@ -1550,7 +1440,7 @@ class MidiIO:
         """Every ring and LED for the layer that is up: each
         control some row names, or feedback drew since the last redraw
         (`_shown` — a row since removed lit it: a loadable patch load's smaller
-        desk, the ROUTING page's ×), goes dark unless an active row draws
+        desk, an unmap), goes dark unless an active row draws
         it; then every active row is re-sent — a knob's ring re-bases
         it (`_rebase`). `load` (a desk replacement: a loadable patch load) also
         clears a fader's catch when its param is no longer where this
@@ -1619,7 +1509,7 @@ class MidiIO:
                         or abs(p.norm - seen) > PICKUP_TOL
                         or abs(self._ring_norm(p) - b.last_hw) > PICKUP_TOL):
                     b.caught = False
-        if self.out is None:
+        if not self.on:
             return
         shown, self._shown = getattr(self, "_shown", {}), {}   # hot-reload safe
         dark: set = set()
@@ -1657,13 +1547,9 @@ class MidiIO:
 
     def _dark(self, b: Binding, velocity: int | None = None) -> None:
         if b.kind == "note":
-            self._send(mido.Message(
-                "note_on", channel=b.channel or 0, note=b.number,
-                velocity=b.off if velocity is None else velocity,
-            ))
+            self._led(b, b.off if velocity is None else velocity)
         elif b.kind == "cc" and b.feedback == "ring":
-            for msg in self.profile.ring_setup(b.channel or 0, b.number, 0):
-                self._send(msg)
+            self._style(b, 0)
         b.last_out = None
 
     def on_reload(self) -> None:

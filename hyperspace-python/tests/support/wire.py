@@ -37,7 +37,7 @@ class Engine:
     over the defaults), then `more`, with the `ClientsDevice` last; `quit` is
     the host's door out an owner's ``quit`` asks; `meta`: the surface over a
     meta controller of the deck and a second (`MetaController`), whose panel
-    pointer a panel's session lands through. `start` runs frames on
+    pointer a panel's session lands through; `hub`: the sources' (`sources.Hub`). `start` runs frames on
     a thread at about `hz` (frame time advances `DT` a frame whatever the
     wall clock does); `held` stops them while a test reads the engine.
     `panels`, a `panelwatch.Watch` a test hands over, is ticked each frame,
@@ -45,7 +45,7 @@ class Engine:
 
     def __init__(self, home: Path, *, patch: Path | None = KINETIC_TUNNEL, entry: dict | None = None,
                  more: list[dict] | None = None, quit: Callable[[], None] | None = None,
-                 meta: bool = False):
+                 meta: bool = False, hub: Any = None):
         self.r = r = boot(home)
         if patch is not None:
             folder = Path(home) / library.LOADABLE / patch.parent.name
@@ -61,7 +61,8 @@ class Engine:
         self.api = surface.Surface(deck=r.deck) if self.meta is None else surface.Surface(meta=self.meta)
         self.clients = surface.ClientsDevice(self.api)
         e = {"role": "control", "kind": "control", "enabled": True, "dir": str(self.dir), **(entry or {})}
-        self.devices = devices.DeviceRegistry([e, *(more or [])], devices.Context(reg=r.reg, table=r.table, quit=quit))
+        self.devices = devices.DeviceRegistry([e, *(more or [])], devices.Context(reg=r.reg, table=r.table, quit=quit,
+                                                                       learn=r.learn, sources=hub))
         self.devices.clients = self.clients
         self.devices.open_all()
         self.control = self.devices.get("control")
@@ -198,13 +199,11 @@ class Inline:
         return media_remote.Pictures(self.loop.source, ctx=self.gl, clock=self.clock)
 
     def serve(self) -> None:
-        """The control server's share of a frame: the gone sessions ended,
-        the events and feeds published, the requests read and answered."""
+        """The control server's share of a frame: the events and feeds published, the requests read and answered."""
         if self.serving:                # a landing's reply that pumps: served already
             return
         self.serving = True
         try:
-            self.server.settle(self.api)
             self.server.serve(self.clients, self.t)
             self.read += self.server.reads
         finally:

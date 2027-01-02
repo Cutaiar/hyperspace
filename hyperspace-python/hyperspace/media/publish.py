@@ -7,13 +7,12 @@ once the frame is drawn — a texture of the renderer's context, rows GL's
 way up (`Renderer._publish`) — and the SYSTEM page shows one line per
 publisher: ``<kind> out <name> — <fps> fps, readback <ms> ms``.
 
-- **Syphon** (`SyphonOut`): the texture itself is handed to a Syphon
-  server made once with the render context current; Syphon shares it
-  with the client app on the GPU — no readback. It runs on the frame
-  thread, which owns the context. Syphon copies the texture in a context
-  of its own that shares ours, which sees only what ours has flushed, so
-  the frame's drawing is flushed first (`glFlush`): without it a server
-  sends the picture as an earlier flush left it.
+- **Syphon** (`SyphonOut`): the server is a program's (`syphonsink`), and
+  none of Syphon's code runs here. Its server makes the surface its clients
+  read and says its number (`syphonservers`); the texture is copied into that
+  on the GPU, once and with no readback, on the frame thread, which owns the
+  context, and the program tells the clients. What other programs see is
+  only what was flushed, so the copy is (`glFlush`).
 - **NDI** (`NdiOut`): NDI takes host memory, so the picture is read back
   — asynchronously, through two pixel-pack buffers taken in turn: this
   frame's texture is read into one (a GPU command, no wait) and the
@@ -39,15 +38,20 @@ import socket
 import sys
 import threading
 import time
+from collections import deque
+from collections.abc import Callable
 from fractions import Fraction
 from typing import Protocol
 
 import numpy as np
 
 from .. import machinestore
-from . import live, pool
-from . import syphon as syphon_in
+from ..sources import Hub
+from . import iosurface, live, pool
+from .frame import TEX_RECT
 from .source import error
+from .syphon import Picture, free
+from .syphonservers import Servers
 
 NDI_RATE = Fraction(60, 1)    # the frame rate an NDI sender announces (the loop's)
 RATE_S = 1.0                  # fps is counted over this long
@@ -130,54 +134,115 @@ class _Out:
 
 
 class SyphonOut(_Out):
-    """A Syphon server of `name` on the render context `ctx`, made here —
-    so made with that context current (app.main does, as the renderer is
-    made). `publish` hands the texture over; frame thread only."""
+    """The Syphon server `name` among `servers` (`syphonservers.Servers`), whose surface `publish` draws
+    the texture into on the render context `ctx`; frame thread only, that context current."""
 
     kind = "syphon"
 
-    def __init__(self, name: str, ctx, clock=time.monotonic):
+    def __init__(self, name: str, ctx, servers: Servers | None = None, clock=time.monotonic, *,
+                 calls=lambda: iosurface.calls()):
         super().__init__(name, ctx, clock)
-        self._srv = None
-        self._uuid = ""
-        try:
-            syphon = live.need("syphon")
-            self._pool = live.need("objc").autorelease_pool
-            self._srv = syphon.SyphonOpenGLServer(name)
-            self._uuid = _uuid_of(self._srv)
-            syphon_in.ours(self._uuid)        # its port is this process's: never swept
-        except Exception as e:  # noqa: BLE001 — a publisher must not stop the launch
-            self._failed(e)
+        self.servers, self.calls, self.clock = servers if servers is not None else Servers(Hub()), calls, clock
+        self._place = self.servers.place()
+        if self._place is None:
+            self.fail("too many Syphon servers")
+        self._picture: Picture | None = None
+        self._gone: deque[tuple[int, int]] = deque()
+        self._fbos: tuple[int, int] | None = None       # what is read from, and drawn into
+        self._shown = 0                                 # the surface `_picture` is, by number
+        self._missed = False                            # the last picture is in no surface
+        self._retry_at = 0.0
+
+    def _surface(self) -> tuple[int, int, int] | None:
+        return None if self._place is None else self.servers.made.get(self._place)
+
+    @property
+    def missed(self) -> bool:
+        """The last picture handed over is not in the surface there is now, so it is to be handed over
+        again: a picture that stands still is published once."""
+        self.servers.hear()
+        got = self._surface()
+        return self._missed or (self._shown != 0 and got is not None and got[0] != self._shown)
 
     def publish(self, tex, t: float) -> None:
-        srv = self._srv
-        if srv is None or tex is None:
+        if self._place is None or tex is None:
+            return
+        self._missed = True
+        size = int(tex.size[0]), int(tex.size[1])
+        self.servers.want(self._place, self.name, size)
+        self.servers.hear()
+        got = self._surface()
+        if got is None or got[1:] != size:              # (the program has yet to make it)
+            if self.servers.error:
+                self.fail(self.servers.error)
+            elif not self.status.startswith("error"):
+                self.status = "waiting"
+            return
+        if self.clock() < self._retry_at:
             return
         try:
-            from OpenGL import GL  # syphon-python's
-
-            GL.glFlush()
-            with self._pool():      # Syphon's messages to its clients: the frame thread's own pool is never drained
-                srv.publish_frame_texture(int(tex.glo), size=tuple(int(v) for v in tex.size))
-        except Exception as e:  # noqa: BLE001 — said, and tried again next frame
+            if got[0] != self._shown:
+                self._take(got[0])
+            self._draw(int(tex.glo), size)
+        except Exception as e:  # noqa: BLE001 — said, and tried again
+            self._shown, self._retry_at = 0, self.clock() + live.RETRY_S
             self._failed(e)
             return
-        self.status = "sending"
+        self.servers.drew(self._place)
+        self._missed, self.status = False, "sending"
         self._rate.tick()
 
+    def _take(self, number: int) -> None:
+        self._picture = Picture(self.calls(), number, self._gone)
+        self._shown = number
+        free(self.calls(), self._gone)
+
+    def _draw(self, texture: int, size: tuple[int, int]) -> None:
+        """`texture` copied into the surface on the GPU, and the GPU given it: another program's reads
+        see only what was."""
+        from OpenGL import GL  # syphon-python's
+
+        assert self._picture is not None
+        _ = self.ctx.error                              # (one that stood is not this one's)
+        if self._fbos is None:
+            self._fbos = int(GL.glGenFramebuffers(1)), int(GL.glGenFramebuffers(1))
+        was, cut = self.ctx.fbo, GL.glIsEnabled(GL.GL_SCISSOR_TEST)
+        w, h = size
+        try:
+            if cut:
+                GL.glDisable(GL.GL_SCISSOR_TEST)        # (a blit is cut by it)
+            for which, fbo, target, name in ((GL.GL_READ_FRAMEBUFFER, self._fbos[0], GL.GL_TEXTURE_2D, texture),
+                                             (GL.GL_DRAW_FRAMEBUFFER, self._fbos[1], TEX_RECT, self._picture.texture)):
+                GL.glBindFramebuffer(which, fbo)
+                GL.glFramebufferTexture2D(which, GL.GL_COLOR_ATTACHMENT0, target, name, 0)
+            GL.glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, GL.GL_COLOR_BUFFER_BIT, GL.GL_NEAREST)
+            for which in (GL.GL_READ_FRAMEBUFFER, GL.GL_DRAW_FRAMEBUFFER):
+                GL.glFramebufferTexture2D(which, GL.GL_COLOR_ATTACHMENT0, GL.GL_TEXTURE_2D, 0, 0)
+            GL.glFlush()
+        finally:
+            if cut:
+                GL.glEnable(GL.GL_SCISSOR_TEST)
+            if was is not None:
+                was.use()                               # moderngl binds what it thinks is bound
+
     def close(self) -> None:
-        srv, self._srv = self._srv, None
-        syphon_in.ours(getattr(self, "_uuid", ""), publishing=False)
-        if srv is not None:
-            live._quiet(srv.stop)
+        """With the render context current."""
+        place, self._place = self._place, None
+        if place is not None:
+            self.servers.drop(place)
+        self._picture, self._shown = None, 0
+        if self._gone:
+            live._quiet(lambda: free(self.calls(), self._gone))
+        fbos, self._fbos = self._fbos, None
+        if fbos is not None:
+            from OpenGL import GL
+            live._quiet(lambda: GL.glDeleteFramebuffers(2, list(fbos)))
 
 
-def _uuid_of(srv) -> str:
-    """The uuid Syphon lists server `srv` under ("" where it says none)."""
-    try:
-        return str(srv.server_description.uuid or "")
-    except Exception:  # noqa: BLE001 — a server that says no description: not kept from the sweeps
-        return ""
+def syphon_maker(hub: Hub) -> Callable[..., SyphonOut]:
+    """What makes a Syphon publisher, by name and context, of those that the program at `hub` runs."""
+    servers = Servers(hub)
+    return lambda name, ctx: SyphonOut(name, ctx, servers)
 
 
 def _ndi_sender(name: str, size: tuple[int, int]):
@@ -527,7 +592,8 @@ def take_ask(slot, ctx, make_tap, notes: list | None = None, make_ndi=None,
              make_syphon=None) -> bool:
     """The asks for `slot`, carried out — on the frame, with `ctx` (the render
     context) current: its NDI sender and its Syphon server each closed or made
-    (by `make_ndi(name, ctx)`, `NdiOut` by default; `make_syphon`, `SyphonOut`).
+    (by `make_ndi(name, ctx)`, `NdiOut` by default; `make_syphon`, likewise,
+    `SyphonOut`).
     A window with publishers gets a tap (`make_tap(ctx)`); one left with none
     frees its tap. True when there was an ask."""
     made = {"ndi": make_ndi or NdiOut, "syphon": make_syphon or SyphonOut}

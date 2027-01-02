@@ -12,7 +12,6 @@ from support.pad_learn import rig as learn_rig  # noqa: F401
 from support.routing import rig
 
 from hyperspace import apc40, routing, tempo
-from hyperspace.midi import MidiIO
 from hyperspace.params import DEPTH_TAPER, DEPTH_UNIT, UNITS_KEY
 from hyperspace.routing import (
     SCHEMA,
@@ -24,6 +23,7 @@ from hyperspace.routing import (
     bindings_path,
 )
 from hyperspace.routing_sources import Sources
+from tools.local_desk import desk
 
 from ._3 import meta_rows
 
@@ -114,7 +114,7 @@ def test_a_learn_on_one_view_lands_in_the_desks_rows(tmp_path):
             pass
 
     t = Bindings.factory(path=bindings_path(tmp_path))
-    m = MidiIO(rig(tmp_path=tmp_path, full=True).reg, t, inp=Quiet(), out=Quiet())
+    m = desk(rig(tmp_path=tmp_path, full=True).reg, t, inp=Quiet(), out=Quiet())
     assert m.bindings and all(b.is_midi for b in m.bindings)
     m.table.bind(Binding("cc:0:99", "view.zoom", "abs"))
     assert m.table.for_param("view.zoom").number == 99

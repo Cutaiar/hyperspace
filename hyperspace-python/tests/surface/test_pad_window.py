@@ -13,7 +13,7 @@ from support.totem import rig as totem_rig
 
 from hyperspace import gamepad, params, routing
 from hyperspace.devices import Context, PadDevice
-from hyperspace.pads import layout, models
+from hyperspace.pads import lanes, layout, models
 from hyperspace.routing import Binding, Bindings, padmap
 from hyperspace.surface import PANEL, Surface, gamepads
 from hyperspace.surface.refusal import Refusal
@@ -119,10 +119,10 @@ def test_the_read_says_each_row_as_data_and_scans_no_row_until_the_table_moves()
 def test_the_pad_reads_as_data_and_a_performer_may_not_read_it():
     reg, _, _ = totem_rig()
     pad = ScriptedPad()
-    pad.frame(hat=gamepad.HAT_UP)
+    pad.frame(hat=lanes.HAT_UP)
     api, me = _api(reg, _table(), pad=pad)
     got = api.pad(me)["pad"]
-    assert got["on"] and got["hats"] == ["N"] and got["hat"] == gamepad.HAT_UP
+    assert got["on"] and got["hats"] == ["N"] and got["hat"] == lanes.HAT_UP
     assert len(got["lanes"]) == len(gamepad.LANES)
     assert got["touch"] is None and got["effects"] is None and got["stick_norm"] is None
     assert isinstance(api.pad(api.hello("desk")), Refusal)

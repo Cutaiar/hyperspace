@@ -436,7 +436,11 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
     pacing = remote_pictures.Pacing(pace_of(args, home), glfw.swap_interval)
     gl = moderngl.create_context()
     tap = CanvasTap(gl)
-    pics = remote_pictures.for_this_mac(gl, tap=tap)
+    feeds = None
+    if sys.platform == "darwin":
+        from .media.syphonclient import SyphonFeeds
+        feeds = SyphonFeeds()
+    pics = remote_pictures.for_this_mac(gl, tap=tap, feeds=feeds)
     if host.pictures is None:
         host.pictures = pics
     times = host.times
@@ -460,6 +464,7 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
     def made(panel: Panel) -> None:
         panel.graph_start_zoom = placement.window_zoom(glfw, win)
         panel.__dict__["nav"] = navtable.Table.load(home / navtable.FILE)    # its own rows (`ui_nav.table_of`)
+        panel.__dict__["machine_home"] = home   # where the lighting rig is (`ui_lights`)
 
     host.made = made
     host.connect()

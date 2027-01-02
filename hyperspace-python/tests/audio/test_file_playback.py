@@ -41,6 +41,21 @@ def test_a_file_attaches_once_at_its_own_rate_with_its_duration(fake_sd, track, 
     assert a.channels[("audio", 1)].an.sample_rate == sr
 
 
+def test_a_stream_that_plays_at_once_after_the_mic_fills_the_files_own_bus(fake_sd, track, monkeypatch):
+    path, _ = track
+    a, _ = engine()
+    assert a.start_mic(a.devices[0]["index"])
+    heard = []
+
+    def start(self):
+        self.running = True
+        heard.append(self.pull(64))           # PortAudio may call back before its start returns
+
+    monkeypatch.setattr(FakeStream, "start", start)
+    assert a.start_file(path), a.error
+    assert len(heard) == 1 and a.mode == "file"
+
+
 def test_the_position_counts_played_frames_and_loops(fake_sd, track):
     path, sr = track
     a = AudioEngine()

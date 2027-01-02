@@ -226,6 +226,7 @@ libraries gets `@pytest.mark.live` as well.
 | L208 | Drag a band, an LFO or a controller from the ribbon | 1 | laptop, music, a controller, the copy | none |
 | L209 | Open a controller in the tray and drag its knobs | 1 | laptop, a desk and a pad, the copy | none |
 | L210 | Read the top bar, wide and narrow | 1 | laptop, the copy | none |
+| L211 | The clock follows Rekordbox's window | 1 | laptop, Rekordbox and its controller | none |
 | L40 | Rename a preset | 1 | laptop, the copy | 87 |
 | L41 | The trash | 1 | laptop, the copy | 53, 88 |
 | L42 | The unsaved dot from a step back | 1 | laptop, the copy | 89 |
@@ -326,7 +327,7 @@ libraries gets `@pytest.mark.live` as well.
 | L146 | A video: speed, scrub, loop; the cue knob as a jog wheel | 1 | laptop; APC40 for the jog | 298, 299 |
 | L147 | A file dropped in the media folder appears; a missing-local banner | 1 | laptop; the cloud and a second Mac | 300, 301 |
 | L148 | Junk files, a renamed clip, rapid switching; the pane at distance | 1 | laptop | 302, 303 |
-| L149 | Syphon and NDI in from Resolume and TouchDesigner; `extra_ips` | 1 | laptop, Resolume or TouchDesigner, a second Mac | 304–307, 313, 315 |
+| L149 | Syphon and NDI in from Resolume and TouchDesigner, and Syphon's program killed; `extra_ips` | 1 | laptop, Resolume or TouchDesigner, a second Mac | 304–307, 313, 315 |
 | L150 | Syphon and NDI out; a publish-only output | 1 | laptop, Resolume or TouchDesigner, a second screen | 308–310 |
 | L151 | A webcam; a phone through an NDI camera app; an old bitmap preset | 1 | laptop, a phone, the copy | 311, 312, 314, 316 |
 | L152 | A preset with a pattern and a bin, saved and reloaded | 1 | laptop, a picture, the copy | 317 |
@@ -2566,12 +2567,13 @@ person. Build your own modifiers and wires, on the copy when you save. Two pins 
 (**mod**) takes one performer (a hand, a band, an LFO); the square one
 (**base**) takes the desk's knobs and the pad.
 
-**ROUTING has no routes and no MODIFIERS strip.** Wherever an entry below says "on ROUTING add
-a route" or "the MODIFIERS strip", do it on GRAPH: drag from the source's
-dot onto the setting's round dot (or onto a closed box's small left dot
-and pick the setting), right-click the empty canvas → modifier, click a
-modifier's box to set its inputs and knobs, click a wire to see its rows.
-Right-click a slider → Route a lane here… also works and opens GRAPH.
+**There is no ROUTING page.** Wherever an entry below says "ROUTING", do it
+on GRAPH: a route or a desk row is a cable (click it for its row; drag from a
+source's dot onto a setting's to add one), a modifier and a macro are nodes, a
+value going out is a cable into its device's node, a setting's listening tag is
+under its node's panel, the named inputs are on the audio device's node, and
+what a load dropped is on the status line. Right-click a slider → Route a lane
+here… also works.
 
 #### L103. An LFO on another LFO's depth, the same frame
 
@@ -3384,11 +3386,14 @@ listed, nothing to set up.
 
 **Do:** on the Live tab put a Syphon server, then a Resolume NDI sender,
 then a TouchDesigner sender from the second Mac, on the backdrop. Quit and
-restart each sender. Where mDNS is blocked, give `devices.ndi` in
+restart each sender; change the Syphon sender's picture size. With the Syphon
+picture on, run `kill -9 $(pgrep -f syphonsource)`. Where mDNS is blocked, give `devices.ndi` in
 `machine.json` an `"extra_ips"` list (app closed).
 
 **Right if:** each appears in a few seconds, upright; a quit sender holds
-its last frame a second, goes black and returns by itself.
+its last frame a second, goes black and returns by itself. The Syphon picture
+moves on through the kill without a flicker, and SYSTEM says the Syphon program
+was started again.
 
 **Wrong if:** nothing is found, the picture is flipped, or it needs a
 relaunch to return.
@@ -4632,6 +4637,39 @@ band after +; the analyzers listed by id where they have a name.
 
 **Changes:** the analyzer's tuning, which the meta controller keeps.
 
+## Rekordbox's tempo (L211)
+
+#### L211. The clock follows Rekordbox's window
+
+**Needs:** Rekordbox with its two-deck layout, two analysed tracks and one
+that is not, and the controller that plays them.
+
+**Do:**
+1. Press **Link to Rekordbox** under the tempo block; allow the app macOS
+   names under Privacy & Security ▸ Accessibility.
+2. Play a track on deck 1; press **one** on a downbeat; ride its tempo.
+3. Play deck 2, then stop deck 1; stop both.
+4. Play the unanalysed track. Quit Rekordbox and open it again.
+5. Link, run `kill -9 $(pgrep -f rekordboxsource)`, and wait. Quit the app, then
+   run `pgrep -f rekordboxsource`.
+6. Start the app, link, and change Rekordbox to a 4-deck layout.
+
+**Right if:** (1) the row leaves "Allow Accessibility access". (2) it reads
+"Deck 1 · <bpm>", and the beat stays on the kick for three minutes, back on
+it within 2 s of a tempo move. (3) it moves to deck 2, then reads "Play a
+deck". (4) "tempo only", then "Rekordbox isn't running", then it reads the
+deck again. (5) the clock runs on, SYSTEM says the program stopped, and the row
+reads the deck again within a few seconds; once quit, `pgrep` finds nothing, and `$TMPDIR` holds no
+`hyperspace-rb-*` folder.
+
+(6) In a 4-deck layout the row names the deck that plays with its own tempo,
+or reads "Use a 2-deck layout".
+
+**Wrong if:** the beat drifts; the row reads "Can't read Rekordbox" with no
+dialog open there; the frame rate falls while linked.
+
+**Changes:** nothing of Rekordbox's; the clock's tempo.
+
 ## (a) The APC40
 
 Plug the APC40 in by USB before launching. On the desk: the 8 × 5 grid
@@ -5704,14 +5742,10 @@ dim or as flicker.
 
 ## (b) The hand camera
 
-**The whole of (b) waits for the Leap to be found.** Devices are
-detected, and the device catalog has no record for the Leap yet (no
-probe of one has given its USB ids), so the app never lists it and the
-hands do not run (DEBT `leap-not-listed`). B2 runs without the app. The
-rest, and every other entry that needs hands, runs once a build's catalog
-has the Leap's record.
+The Leap is listed while Ultraleap's service sees it; nobody has yet seen that on a
+Mac. B2 runs without the app.
 
-When it does: plug in the hand camera (Ultraleap Leap Motion Controller
+Plug in the hand camera (Ultraleap Leap Motion Controller
 2) by USB; the Ultraleap Hand Tracking service must be running. Its
 options are this Mac's device settings, `devices.leap` in
 `<home>/machine.json` (`"mode": "desktop"`, `"out"`, the degrees of

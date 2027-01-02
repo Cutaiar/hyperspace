@@ -15,7 +15,7 @@ from support.meta_controller import _pointed
 from support.midi import cc, push, rig, shift  # noqa: F401 — the fixture
 from support.undo import boot
 
-from hyperspace import apc40, devices, gamepad, loadable, nodemode, undo
+from hyperspace import apc40, devices, gamepad, loadable, nodemode, padwire, undo
 from hyperspace import graph as G
 from hyperspace.routing import Binding
 from hyperspace.surface import desks
@@ -109,7 +109,7 @@ class StandIn(gamepad.Pad):
 
     def frame(self, axes=AT_REST, held=(), hat=0):
         self.prev_buttons, self.prev_hat = self.buttons, self.hat
-        self.buttons = [1 if i in held else 0 for i in range(gamepad.N_BUTTONS)]
+        self.buttons = [1 if i in held else 0 for i in range(padwire.N_BUTTONS)]
         self.hat = hat
         self.axes = list(axes)
 

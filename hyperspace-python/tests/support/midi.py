@@ -11,12 +11,12 @@ from hyperspace.control import Control
 from hyperspace.deck import Mix, register_xfade
 from hyperspace.library import Library
 from hyperspace.loadable import LoadedPatch
-from hyperspace.midi import MidiIO
 from hyperspace.overlay import Output
 from hyperspace.params import build_registry, declare_nodes
 from hyperspace.routing import Router
 from hyperspace.view import PATTERN, ViewState
 from support.analyzer import engine
+from tools.local_desk import desk
 
 
 class FakeIn:
@@ -64,7 +64,7 @@ def rig(tmp_path):
     lfo.register(reg, lfo.LFOs(), clock)
     hands.register(reg, hands.HandSettings.from_config({}))   # the global track knobs
     inp, out = FakeIn(), FakeOut()
-    m = MidiIO(reg, path=tmp_path / "midi_map.json", inp=inp, out=out)
+    m = desk(reg, path=tmp_path / "midi_map.json", inp=inp, out=out)
     LoadedPatch(lib, reg, Router(reg, m.table))     # the bank the clip row and QUANT load
     return SimpleNamespace(reg=reg, view=view, control=control, audio=audio, lib=lib,
                            home=tmp_path, loaded_patch=project, midi=m, inp=inp, out=out,

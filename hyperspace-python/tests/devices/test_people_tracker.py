@@ -181,7 +181,7 @@ def test_the_model_is_handed_the_picture_cut_by_the_depth_and_the_lift_the_whole
 
 class FakeV2Sensor(FakeSensor):
     """A Kinect v2 sensor replaying (depth, infrared) pairs: the infrared is
-    read with a depth only while `ir_wanted` (as `kinect2.Sensor`), and no
+    read with a depth only while `ir_wanted` (as `kinect2wire.Sensor`), and no
     video is shown."""
 
     def __init__(self, frames):

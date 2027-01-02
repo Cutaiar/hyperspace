@@ -1,0 +1,16 @@
+# zmq-sys 0.12.0 as published (MIT/Apache-2.0, github.com/erickt/rust-zmq), but for build.rs: the
+# published one builds ZeroMQ without CURVE, and offers no way to ask for it.
+[package]
+name = "zmq-sys"
+version = "0.12.0"
+edition = "2015"
+links = "zmq"
+license = "MIT/Apache-2.0"
+publish = false
+
+[dependencies]
+libc = "0.2.15"
+libsodium-sys-stable = "1.25"
+
+[build-dependencies]
+zeromq-src = "0.2.6"

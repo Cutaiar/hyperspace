@@ -56,9 +56,11 @@ SCHEMA = "hyperspace.machine/1"
 LIBRARY, PANEL, WINDOWS, META, DEVICES = "library", "panel", "windows", "meta", "devices"
 # this Mac's config sections (`config.SECTIONS`, the library's `path` in `LIBRARY`)
 OUTPUT, RECORD = "output", "record"
+COMPUTERS = "computers"     # the other computers paired with this one (`computers`)
 PUBLISH = "publish"     # each output's NDI sender as this Mac last chose it (`media.publish`)
+LIGHTS = "lights"       # the lighting rig wired to this Mac (`lights.rig`)
 CONFIG = (OUTPUT, RECORD, "dream", "style", "trackpad", "totem", "segment", "poi")
-OWNERS = (LIBRARY, PANEL, WINDOWS, META, DEVICES, PUBLISH, *CONFIG)
+OWNERS = (LIBRARY, PANEL, WINDOWS, META, DEVICES, COMPUTERS, PUBLISH, LIGHTS, *CONFIG)
 MIGRATE = "tools/migrate_library.py"
 
 # kept across a hot reload, which re-executes this module over the same globals: one
@@ -75,6 +77,15 @@ def _owner(owner: str) -> str:
     if owner not in OWNERS:
         raise ValueError(f"{FILE} has no namespace {owner!r} (one of {', '.join(OWNERS)})")
     return owner
+
+
+def stamp(machine) -> int | None:
+    """When the file last changed (ns); None with no file. A stat, cheap enough
+    to ask every second."""
+    try:
+        return os.stat(Path(machine) / FILE).st_mtime_ns
+    except OSError:
+        return None
 
 
 def _load(machine) -> tuple[dict, str]:

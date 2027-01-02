@@ -17,6 +17,7 @@ import pytest
 from support.wire import Engine
 
 from hyperspace.media import remote as remote_pictures
+from hyperspace.media.syphonclient import SyphonOut
 
 TOOLS = Path(__file__).resolve().parents[2] / "tools"
 sys.path.insert(0, str(TOOLS))
@@ -37,13 +38,22 @@ def script(d, panel, h):
 
 REAL_MOUSE = """
 import glfw
+from imgui_bundle import imgui
 
 def script(d, panel, h):
     window = glfw.get_current_context()
     yield
-    # setting a callback hands back the one it replaces: what heard the real mouse
-    for heard in (glfw.set_cursor_pos_callback, glfw.set_mouse_button_callback, glfw.set_scroll_callback):
-        assert heard(window, None) is None, heard.__name__
+    io = imgui.get_io()
+    was = tuple(io.mouse_pos)
+    # setting a callback hands back the one it replaces: what hears the real mouse, which
+    # is called here as GLFW calls it
+    for heard, said in ((glfw.set_cursor_pos_callback, (37.0, 41.0)), (glfw.set_mouse_button_callback, (0, glfw.PRESS, 0)),
+                        (glfw.set_scroll_callback, (0.0, 3.0))):
+        hears = heard(window, None)
+        hears(window, *said)
+        heard(window, hears)
+    yield
+    assert tuple(io.mouse_pos) == was and not io.mouse_down[0] and io.mouse_wheel == 0.0
 """
 
 
@@ -81,7 +91,7 @@ def test_a_chord_names_its_keys():
 @pytest.fixture()
 def engine(tmp_path):
     eng = Engine(tmp_path / "home", entry={"owner": True}, meta=True)
-    eng.api.shared = remote_pictures.engine_shared()
+    eng.api.shared = remote_pictures.engine_shared(SyphonOut if sys.platform == "darwin" else None)
     eng.start(hz=240)
     yield eng
     eng.close()

@@ -8,8 +8,7 @@ from types import SimpleNamespace as NS
 
 import numpy as np
 
-from hyperspace.hands import HandSettings, HandsIO
-from hyperspace.hands import core as hc
+from hyperspace.hands import HandSettings, HandsIO, leapwire
 from hyperspace.hands import tape as T
 from support.hands import Clock, FakeOut, hand
 
@@ -48,8 +47,8 @@ def write_tape(path, poses, side="right", mode="desktop", at=(40.0, 200.0, 0.0))
         hands = {}
         if p is not None:
             h = hand(side, pos=at, normal=p[0], direction=p[1])
-            hands[side] = {"features": hc.features(h), "confidence": 1.0,
-                           "skeleton": hc.skeleton(h)}
+            hands[side] = {"features": leapwire.features(h), "confidence": 1.0,
+                           "skeleton": leapwire.skeleton(h)}
         frames.append({"t": k / FPS, "hands": hands})
     T.save({"schema": T.TAPE_SCHEMA, "mode": mode, "frames": frames}, path)
     return path

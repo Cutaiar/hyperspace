@@ -16,6 +16,7 @@ from hyperspace.control import Control
 from hyperspace.params import build_registry
 from hyperspace.routing import Bindings, Router
 from hyperspace.view import ViewState
+from tools.local_desk import LocalHub, LocalLink
 
 
 class FakeIn:
@@ -58,8 +59,15 @@ def rig():
 def bridge(reg, clock=None, **cfg):
     """A bridge on fake ports; `cfg` overrides the [bridge] defaults."""
     inp, out = FakeIn(), FakeOut()
-    b = Bridge(reg, cfg, inp=inp, out=out, clock=clock or Clock())
+    b = Bridge(reg, {"in": "bus", **cfg}, hub=bus(inp), out=out, clock=clock or Clock())
     return b, inp, out
+
+
+def bus(inp):
+    """A hub with one MIDI input, "a bus", read from `inp`."""
+    hub = LocalHub()
+    hub.links["midi:a bus"] = LocalLink("midi:a bus", "a bus", inp=inp)
+    return hub
 
 
 def pw(channel, v):
@@ -84,7 +92,7 @@ def table_rig(tmp_path):
 def bridge_device(r, clock=None, **cfg):
     """A bridge device on fake ports over the meta controller's table, opened."""
     out = FakeOut()
-    io = Bridge(r.reg, cfg, inp=FakeIn(), out=out, clock=clock or Clock())
+    io = Bridge(r.reg, cfg, hub=bus(FakeIn()), out=out, clock=clock or Clock())
     d = devices.BridgeDevice("bridge", {"role": "bridge", "kind": "bridge", **cfg},
                              devices.Context(reg=r.reg, table=r.table), io=io)
     return d, out

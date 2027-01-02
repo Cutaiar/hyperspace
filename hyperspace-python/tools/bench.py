@@ -311,7 +311,9 @@ def child(kind: str, folder: str, size: tuple[int, int], out_fd: int,
         detector = detected.Detector.__init__
 
         def alone(self: Any, home: Any = None, **kw: Any) -> None:
-            detector(self, home, **{**kw, "scans": {}, "usb": None})
+            # (a build whose engine looks at the USB bus itself is told not to)
+            usb = {"usb": None} if "usb" in detector.__code__.co_varnames else {}
+            detector(self, home, **{**kw, "scans": {}, **usb})
         detected.Detector.__init__ = alone
         app.main(["--engine", "--no-window", "--panel", "none"])
         return
@@ -382,7 +384,8 @@ class Child:
 @contextlib.contextmanager
 def tree_of(ref: str | None) -> Iterator[Path]:
     """The package to run: this one, or `ref`'s, unpacked for the run, with this
-    tree's built libraries where its own source for them is the same."""
+    tree's built libraries where its own source for them is the same, and built
+    there by its own script where it is not."""
     if ref is None:
         yield ROOT
         return
@@ -395,10 +398,14 @@ def tree_of(ref: str | None) -> Iterator[Path]:
             subprocess.run(["tar", "-x", "-C", str(top)], stdin=tar, check=True)
         for built in ROOT.glob("native/*/out"):
             src = built.parent.relative_to(repo)
-            if subprocess.run(["git", "diff", "--quiet", ref, "--", str(src)], cwd=repo, check=False).returncode:
-                print(f"{src} differs at {ref}: its library is not built there", file=sys.stderr)
-            elif (top / src).is_dir():
+            if not (top / src).is_dir():
+                continue                    # `ref` has no such library
+            if not subprocess.run(["git", "diff", "--quiet", ref, "--", str(src)], cwd=repo, check=False).returncode:
                 (top / src / "out").symlink_to(built)
+                continue
+            build = top / ROOT.name / "tools" / f"build_{src.name.removeprefix('hs_')}.sh"
+            print(f"{src} differs at {ref}: building its own", file=sys.stderr)
+            subprocess.run([str(build)], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         yield top / ROOT.name
     finally:
         shutil.rmtree(top, ignore_errors=True)

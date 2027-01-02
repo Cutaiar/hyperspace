@@ -236,7 +236,7 @@ def only_scripted(window: Any) -> None:
     clicks and scrolls to the same queue the script's go to, where one would
     end a scripted drag or drop it elsewhere."""
     for unhear in (glfw.set_cursor_pos_callback, glfw.set_mouse_button_callback, glfw.set_scroll_callback):
-        unhear(window, None)
+        unhear(window, lambda *_: None)         # (glfw makes a callback of None that raises when it is called)
 
 
 def run(script: Any, out: Path, folder: Path, *, laptop: bool = True, settle: int = 30,

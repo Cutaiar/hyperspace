@@ -32,7 +32,7 @@ first frame the page is back.
 
 **From a panel in another process** the source has no tap but a
 ``remote``: a source of the panel process's canvas as it publishes it
-(`media.syphon.SyphonSource` on its server, `SyphonKind.named`; any source
+(`media.syphon.SyphonKind.named`; any source
 with `gl_poll`). `gl_poll` notes that the canvas is read (`asked_at`) and
 hands on the remote's newest frame (the remote opened by the source's
 first holder and closed by its last); `wanted` is what the control API tells

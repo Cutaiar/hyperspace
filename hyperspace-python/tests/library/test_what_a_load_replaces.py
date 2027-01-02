@@ -134,7 +134,7 @@ def test_a_file_naming_the_retired_effects_bypass_and_mix_loads_without_a_word(r
         macros={"macro.1": {"label": "INT", "subs": [
             {"base": "fx.mix", "from": 0.0, "to": 0.8},
             {"depth": {"source": "lfo:0", "target": "fx.mix"}, "from": 0.0, "to": 1.0},
-            {"base": "shape.1.speed", "from": 0.5, "to": 1.5}]}})
+            {"base": "shape.1.speed", "from": 0.5, "to": 1.5, "id": 3}]}})
     lib.warning = ""
     assert rig.loaded_patch.load("OLD FX") == []
     assert rig.loaded_patch.notes == [] and lib.warning == ""
@@ -142,7 +142,7 @@ def test_a_file_naming_the_retired_effects_bypass_and_mix_loads_without_a_word(r
     assert [b.target for b in table.routes()] == ["shape.1.speed"]
     assert [b.target for b in table.desk()] == ["shape.1.speed"]
     assert table.macros_doc()["macro.1"] == {
-        "label": "INT", "subs": [{"base": "shape.1.speed", "from": 0.5, "to": 1.5}]}
+        "label": "INT", "subs": [{"base": "shape.1.speed", "from": 0.5, "to": 1.5, "id": 3}]}
     saved = json.loads(rig.loaded_patch.save_as("OLD FX AGAIN").read_text())
     assert not {"fx.on", "fx.mix"} & set(saved["values"])
     assert all(r["target"] not in ("fx.on", "fx.mix")

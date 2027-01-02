@@ -69,6 +69,8 @@ dependencies = [
     # panel's side send, at C speed. A wheel for each platform and Python the
     # lock names
     "orjson>=3.10",
+    "pyobjc-framework-applicationservices>=12.2 ; sys_platform == 'darwin'",
+    "pyrekordbox>=0.4 ; sys_platform == 'darwin'",
 ]
 
 [dependency-groups]

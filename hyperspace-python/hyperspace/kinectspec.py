@@ -18,6 +18,8 @@ USB_VENDOR, USB_CAMERA = 0x045E, 0x02AE      # the Xbox NUI Camera
 # Kinect for Windows v2, the two libfreenect2 opens; and the adaptor they sit behind, a hub
 USB_ONE, USB_ONE_WINDOWS, USB_ONE_ADAPTOR = 0x02C4, 0x02D8, 0x02D9
 W, H = 640, 480
+IR_H = 488           # the infrared picture's rows, 8 more than the depth's
+QUIET_S = 1.0        # no frame of a stream for this long: that stream is started again
 FOCAL = 575.0        # the depth camera's focal length, pixels, until the sensor says (Telemetry.focal)
 RADAR_RANGE = 5.0        # metres, the radar's far edge
 RADAR_COLS = 80          # columns the radar reads: every 8th of the picture's 640
@@ -33,6 +35,10 @@ VIDEO = ("off", "color", "ir")
 PLACEMENT = ("near", "far", "centre", "step", "mirror")     # what `place` changes
 
 
+class Fault(Exception):
+    """A Kinect that will not open or has stopped, in the words of the status line."""
+
+
 @dataclass(frozen=True)
 class Options:
     """An entry's settings, checked."""
@@ -46,6 +52,7 @@ class Options:
     colors: bool = False
     motor: bool = True
     infrared: bool = False      # not the entry's: this run's video choice (`colors` and this exclude each other)
+    at: str = ""                # the other computer it is on, by name
 
     @property
     def video(self) -> str:
@@ -72,9 +79,13 @@ class Options:
                 raise ValueError(f"{key} = {v!r} is not true or false")  # noqa: TRY004
             return v
 
+        at = entry.get("at", "")
+        if not isinstance(at, str):
+            raise ValueError(f"at = {at!r} is not a string")  # noqa: TRY004
         o = cls(whole("index", 0, 0, 15), number("near", 0.5), number("far", 4.5),
                 number("centre", 2.0), whole("step", 2, 1, 16),
-                flag("mirror", True), flag("colors", False), flag("motor", True))
+                flag("mirror", True), flag("colors", False), flag("motor", True),
+                at=at)
         if not 0.0 <= o.near < o.far:
             raise ValueError(f"near = {o.near:g} and far = {o.far:g}: 0 <= near < far")
         return o

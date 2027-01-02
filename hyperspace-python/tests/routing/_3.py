@@ -11,12 +11,13 @@ import numpy as np
 import pytest
 from support.analyzer import feed
 from support.meta_controller import _pointed
+from support.presses import deliver
 from support.routing import legacy6_routes
 from support.totem import FakePad as TotemPad
 from support.totem import rig as totem_rig
 from support.undo import boot
 
-from hyperspace import devices, gamepad, node_desk, nodemode, routing, undo
+from hyperspace import devices, gamepad, node_desk, nodemode, padwire, routing, undo
 from hyperspace.pads import models
 from hyperspace.params import CHASE_PARAM
 from hyperspace.routing import Binding, Bindings
@@ -153,9 +154,9 @@ def layout_rig(model=JOYCON, table_rows=()):
 
 def press(router, pad, name):
     pad.frame(hold=(name,))
-    router.pad(pad, buttons=True)
+    deliver(router, pad, buttons=True)
     pad.frame()
-    router.pad(pad, buttons=True)
+    deliver(router, pad, buttons=True)
 
 
 def saved(reg):
@@ -171,11 +172,11 @@ def saved(reg):
 
 def hold_menu(router, pad, seconds):
     pad.frame(hold=("MENU",))
-    router.pad(pad, now=100.0, buttons=True)
+    deliver(router, pad, now=100.0, buttons=True)
     pad.frame(hold=("MENU",))
-    router.pad(pad, now=100.0 + seconds, buttons=True)
+    deliver(router, pad, now=100.0 + seconds, buttons=True)
     pad.frame()
-    router.pad(pad, now=100.0 + seconds + 0.01, buttons=True)
+    deliver(router, pad, now=100.0 + seconds + 0.01, buttons=True)
 
 
 def momentary_layout(button="LB", target="shape.1.points", table_rows=()):
@@ -402,7 +403,7 @@ class StandIn(gamepad.Pad):
 
     def frame(self, axes=AT_REST, held=(), hat=0):
         self.prev_buttons, self.prev_hat = self.buttons, self.hat
-        self.buttons = [1 if i in held else 0 for i in range(gamepad.N_BUTTONS)]
+        self.buttons = [1 if i in held else 0 for i in range(padwire.N_BUTTONS)]
         self.hat = hat
         self.axes = list(axes)
 

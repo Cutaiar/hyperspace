@@ -6,6 +6,7 @@ import math
 
 import pytest
 from support.pad_learn import ScriptedPad
+from support.presses import deliver
 from support.undo import frames, labels
 from support.undo_stacks import go as go_stacks
 
@@ -60,7 +61,7 @@ def test_a_tap_seen_by_one_frame_commits_once_and_is_one_step(rig):
     start = p.base
     pad = ScriptedPad()
     pad.frame()
-    rig.router.pad(pad)
+    deliver(rig.router, pad)
     rig.out_value[0] = 0.7
     go(rig, 3)
     shown = p.value
@@ -68,11 +69,11 @@ def test_a_tap_seen_by_one_frame_commits_once_and_is_one_step(rig):
 
     def tap():
         pad.frame(held={gp.VIEW})
-        rig.router.pad(pad)
+        deliver(rig.router, pad)
         assert rig.reg.chasing
         go(rig)
         pad.frame()
-        rig.router.pad(pad)
+        deliver(rig.router, pad)
         assert not rig.reg.chasing
         go(rig)
 

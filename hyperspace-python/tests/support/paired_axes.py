@@ -5,6 +5,7 @@ from types import SimpleNamespace as NS
 import pytest
 
 import hyperspace.gamepad as gp
+from hyperspace import padwire
 from hyperspace.control import Control
 from hyperspace.learn import Learn
 from hyperspace.library import Library
@@ -12,6 +13,7 @@ from hyperspace.params import build_registry, declare_nodes
 from hyperspace.render import ViewState
 from hyperspace.routing import Bindings, Router
 from support.analyzer import engine
+from support.presses import deliver, learn_from
 
 AT_REST = [0.0, 0.0, 0.0, 0.0, -1.0, -1.0]
 
@@ -25,7 +27,7 @@ class ScriptedPad(gp.Pad):
 
     def frame(self, held=(), hat=0) -> None:
         self.prev_buttons, self.prev_hat = self.buttons, self.hat
-        self.buttons = [1 if i in held else 0 for i in range(gp.N_BUTTONS)]
+        self.buttons = [1 if i in held else 0 for i in range(padwire.N_BUTTONS)]
         self.hat = hat
         self.axes = list(AT_REST)
 
@@ -55,8 +57,8 @@ def clear_pad_rows(table) -> None:
 
 def press(rig, pad, t, **frame) -> None:
     pad.frame(**frame)
-    taken = gp.learn_from(pad, rig.learn)
-    rig.router.pad(pad, t, buttons=not taken)
+    taken = learn_from(pad, rig.learn)
+    deliver(rig.router, pad, t, buttons=not taken)
     pad.frame()
-    gp.learn_from(pad, rig.learn)
-    rig.router.pad(pad, t + 0.01)
+    learn_from(pad, rig.learn)
+    deliver(rig.router, pad, t + 0.01)

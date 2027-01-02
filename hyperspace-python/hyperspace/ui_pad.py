@@ -3,7 +3,7 @@
 A picture of the pad in the control window, top-left: every control of
 `pads.layout.LAYOUT` at its place on the device, with its glyph, so what the
 pad does can be read at a glance instead of pieced together from the
-ROUTING rows.
+route rows.
 
 **It takes the room it has** (`room`): the top of the column left of the
 panel — the whole window's width while the panel is hidden — and the
@@ -652,7 +652,7 @@ def state(panel) -> tuple[str, str]:
         return word, (f"{model} over {link}{battery} — read over hidapi (pads/hid.py): the "
                       "touchpad, the motion sensors and, on an Edge, the back and Fn buttons"
                       + (", played from a recording" if source == "tape" else "") + ".")
-    note = pad["usb_note"]
+    note = pad["note"]
     return "no pad", f"{read} None is connected" + (f" — {note}." if note else ".")
 
 

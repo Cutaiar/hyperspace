@@ -13,6 +13,7 @@ import pytest
 from support.analyzer import engine
 from support.pads_nintendo import full_report, joycon_pad
 from support.poi import rig as poi_rig
+from support.presses import deliver, poi_step, totem_step
 from support.totem import DT, FLAT, FakePad, ShimRouter, phase, real_reports, rig
 
 from devices._14 import (  # noqa: F401
@@ -27,10 +28,10 @@ from devices._14 import (  # noqa: F401
     step,
     stick_rig,
 )
-from hyperspace import gamepad, geometry, poi, totem
+from hyperspace import gamepad, geometry, totem
 from hyperspace.control import Control
 from hyperspace.devices import Context, PadDevice
-from hyperspace.pads import gesture, models, nintendo
+from hyperspace.pads import gesture, lanes, models, nintendo
 from hyperspace.pads.models import MODELS
 from hyperspace.params import build_registry
 from hyperspace.view import ViewState, shape_of
@@ -41,7 +42,7 @@ EDGE = models.MODELS["edge"]
 def run(reg, state, pad, n, **kw):
     for _ in range(n):
         pad.frame(**kw)
-        totem.step(state, pad, reg, kw.get("dt", DT))
+        totem_step(state, pad, reg, kw.get("dt", DT))
 
 
 def test_the_totem_is_off_by_default_and_never_saved():
@@ -73,19 +74,19 @@ def test_taking_over_adopts_the_phases_so_nothing_jumps():
     s, c = math.sin(math.radians(30)), math.cos(math.radians(30))
     for k in range(60):
         pad.frame(gyro=(0.0, 0.0, 90.0))
-        totem.step(state, pad, reg, DT, "joy", now=k * DT)
+        totem_step(state, pad, reg, DT, "joy", now=k * DT)
     gone = 60 * DT
     reg["shape.1.phase.XY"].set(-1.0)                           # the integrator moved on meanwhile
     for _ in range(120):
         pad.frame(accel=(-s, c, 0.0))                        # ...and the pad came back tilted
     back = gone + totem.LOST_S + 0.1
     assert totem.will_drive(state, pad, "joy", now=back)
-    totem.step(state, pad, reg, DT, "joy", now=back)
+    totem_step(state, pad, reg, DT, "joy", now=back)
     assert phase(reg, "XY") == pytest.approx(-1.0, abs=1e-9)     # adopted, no jump
     assert state.note.startswith("reading joy")
     for k in range(1, 60):
         pad.frame(accel=(-s, c, 0.0))
-        totem.step(state, pad, reg, DT, "joy", now=back + k * DT)
+        totem_step(state, pad, reg, DT, "joy", now=back + k * DT)
     assert reg["shape.1.position.x"].value == pytest.approx(0.0, abs=1e-3)   # re-referenced
 
 
@@ -117,7 +118,7 @@ def test_the_pads_turn_turns_one_plane_per_axis_the_right_way():
     assert totem.live_planes([True] * 3) == ("XW", "YW", "ZW")
 
     assert totem.PLANES == tuple(geometry.PLANE_NAMES)
-    assert totem.HAT_DOWN == gamepad.HAT_DOWN
+    assert totem.HAT_DOWN == lanes.HAT_DOWN
     # a right-hand turn about each body axis is +AXIS_SIGN in its plane, as
     # rotate4 composes it: omega x v for a small angle
     eps = 1e-4
@@ -156,15 +157,15 @@ def test_only_new_reports_turn_and_a_still_pad_does_not_drift():
     pad = FakePad()
     run(reg, state, pad, 1)
     pad.frame(gyro=(0.0, 0.0, 90.0))
-    totem.step(state, pad, reg, DT)
+    totem_step(state, pad, reg, DT)
     xy = phase(reg, "XY")
     assert xy > 0.0
     for _ in range(30):                     # no report comes: the last one's 90 deg/s stands
-        totem.step(state, pad, reg, DT)
+        totem_step(state, pad, reg, DT)
     assert phase(reg, "XY") == pytest.approx(xy, abs=1e-12)
     for _ in range(2):                      # two reports between one frame and the next
         pad.motion.step((0.0, 0.0, 90.0), FLAT, DT)
-    totem.step(state, pad, reg, DT)
+    totem_step(state, pad, reg, DT)
     want = math.radians(2 * gesture._banded(90.0) * DT)   # the band per report
     assert phase(reg, "XY") - xy == pytest.approx(want, abs=1e-9)
 
@@ -196,9 +197,9 @@ def test_only_new_reports_turn_and_a_still_pad_does_not_drift():
     before = [phase(reg, n) for n in totem.PLANES]
     for _ in range(120):
         pad.frame(gyro=(1.5, -2.0, 2.5))               # a still Joy-Con's noise
-        totem.step(state, pad, reg, DT)
+        totem_step(state, pad, reg, DT)
         view.integrate(DT)                             # the host's spin, after the devices
-    totem.step(state, pad, reg, DT)
+    totem_step(state, pad, reg, DT)
     after = [phase(reg, n) for n in totem.PLANES]
     assert after == pytest.approx(before, abs=1e-9)
 
@@ -224,7 +225,7 @@ def test_real_joycon_bytes_hold_still_and_turn_right():
                 last = t
                 pad.motion.step(amap.pick(cal.gyro_dps(f.gyro), amap.gyro),
                                 amap.pick(cal.accel_g(f.accel), amap.accel), dt)
-                totem.step(state, pad, reg, dt)
+                totem_step(state, pad, reg, dt)
         return reg, state
 
     reg, _ = drive(["still"])
@@ -247,7 +248,7 @@ def test_a_joycons_sensors_turn_the_shape_and_move_no_position_and_an_edges_tilt
         reg["totem.on"].set(True)
         for i in range(100):
             pad.frame(gyro=(0.0, 0.0, 90.0), accel=(2.0 * math.sin(i), 1.0, -1.0))
-            totem.step(state, pad, reg, DT)
+            totem_step(state, pad, reg, DT)
         return reg
 
     reg = flung(JOYCON)
@@ -407,20 +408,20 @@ def test_a_pad_gone_quiet_lets_the_totem_go():
     reg["totem.on"].set(True)
     a, b = FakePad(), FakePad()
     a.frame()
-    totem.step(state, a, reg, DT, "pad", now=10.0)
+    totem_step(state, a, reg, DT, "pad", now=10.0)
     assert state.driving == "pad" and totem.reading(state, now=10.1) == "pad"
     b.frame(gyro=(0.0, 0.0, 90.0))
-    totem.step(state, b, reg, DT, "p2", now=10.2)           # "pad" still heard: held
+    totem_step(state, b, reg, DT, "p2", now=10.2)           # "pad" still heard: held
     assert state.driving == "pad" and phase(reg, "XY") == pytest.approx(0.0)
     # "pad"'s device is gone (no `act` steps it any more)
     assert totem.reading(state, now=10.0 + totem.LOST_S + 0.1) is None
     state.seen = time.monotonic() - 1.0        # as the header's clock sees it
     assert ui_pad.totem_word(gamepads.totem_state(reg))[0].endswith("(no pad)")
     state.seen = 10.0
-    totem.step(state, b, reg, DT, "p2", now=10.0 + totem.LOST_S + 0.1)
+    totem_step(state, b, reg, DT, "p2", now=10.0 + totem.LOST_S + 0.1)
     assert state.driving == "p2" and state.note.startswith("reading p2")
     b.frame()
-    totem.step(state, b, reg, DT, "p2")                     # on the clock the header reads
+    totem_step(state, b, reg, DT, "p2")                     # on the clock the header reads
     assert not ui_pad.totem_word(gamepads.totem_state(reg))[0].endswith("(no pad)")
 
     # with no other pad to take over, the pan is given back
@@ -430,14 +431,14 @@ def test_a_pad_gone_quiet_lets_the_totem_go():
     s, c = math.sin(math.radians(30)), math.cos(math.radians(30))
     for k in range(30):
         a.frame()
-        totem.step(state, a, reg, DT, "pad", now=k * DT)
+        totem_step(state, a, reg, DT, "pad", now=k * DT)
     for k in range(30, 150):
         a.frame(accel=(-s, c, 0.0))
-        totem.step(state, a, reg, DT, "pad", now=k * DT)
+        totem_step(state, a, reg, DT, "pad", now=k * DT)
     assert reg["shape.1.position.x"].value > 0.5
     b = FakePad()
     b.on = False                                            # another device, no live pad
-    totem.step(state, b, reg, DT, "p2", now=150 * DT + totem.LOST_S + 0.1)
+    totem_step(state, b, reg, DT, "p2", now=150 * DT + totem.LOST_S + 0.1)
     assert state.driving is None
     assert reg["shape.1.position.x"].value == pytest.approx(0.0, abs=1e-9)
 
@@ -473,7 +474,7 @@ def test_the_buttons_the_totem_uses_are_held_off_that_pads_rows(node_pad):  # no
     pad.buttons_named["LB"] = gamepad.LB
     faces, lines = reg["shape.1.faces"].value, reg["shape.1.lines"].value
     pad.frame(hold=("S", "LB"))
-    router.pad(pad, skip=totem.SKIP)
+    deliver(router, pad, skip=totem.SKIP)
     assert reg["shape.1.faces"].value == faces            # A: the totem's
     assert reg["shape.1.lines"].value != lines            # LB: its row as ever
 
@@ -487,18 +488,18 @@ def test_the_buttons_the_totem_uses_are_held_off_that_pads_rows(node_pad):  # no
     reg["shape.1.orientation.y"].set(0.4)
     pad = FakePad()
     pad.frame(hold=("S",))
-    router.pad(pad, now=0.0)                            # the press: timing starts
+    deliver(router, pad, now=0.0)                            # the press: timing starts
     pad.frame(hold=("S",))
-    router.pad(pad, now=0.1, skip=totem.SKIP)           # the totem takes the pad mid-press
+    deliver(router, pad, now=0.1, skip=totem.SKIP)           # the totem takes the pad mid-press
     pad.frame(hold=("S",))
-    router.pad(pad, now=HOLD_S + 1.0)                   # ...and lets go, A still down
+    deliver(router, pad, now=HOLD_S + 1.0)                   # ...and lets go, A still down
     assert reg["shape.1.orientation.y"].value == pytest.approx(0.4)
     pad.frame()
-    router.pad(pad, now=HOLD_S + 1.1)                   # a fresh press holds as ever
+    deliver(router, pad, now=HOLD_S + 1.1)                   # a fresh press holds as ever
     pad.frame(hold=("S",))
-    router.pad(pad, now=HOLD_S + 1.2)
+    deliver(router, pad, now=HOLD_S + 1.2)
     pad.frame(hold=("S",))
-    router.pad(pad, now=2 * HOLD_S + 1.3)
+    deliver(router, pad, now=2 * HOLD_S + 1.3)
     assert reg["shape.1.orientation.y"].value == pytest.approx(0.0)
 
     # with the totem on, a Joy-Con's stick row is free for a route
@@ -512,7 +513,7 @@ def test_the_buttons_the_totem_uses_are_held_off_that_pads_rows(node_pad):  # no
     q = reg[pid]
     q.set_norm(0.5)
     assert p.pad.quiet_stick(MODELS["joycon-l"], reg, p.one.router) == frozenset()
-    p.pad._totem = lambda _io, _reg: {}             # (no sensors on this stand-in)
+    p.pad._totem = lambda _io, _reg, _hand: {}             # (no sensors on this stand-in)
     for _ in range(3):
         step(p, push(lx=1.0))
     assert q.eff_norm == pytest.approx(1.0, abs=1e-6)
@@ -553,8 +554,8 @@ def test_the_totem_and_the_poi_share_the_pad():
     tipped = (math.sin(0.4), math.cos(0.4), 0.0)       # right side down: tilt-pan would go right
     for _ in range(60):
         pad.frame(gyro=(0.0, 0.0, 90.0), accel=tipped)
-        poi.step(state, pad, reg, DT)
-        totem.step(tstate, pad, reg, DT)
+        poi_step(state, pad, reg, DT)
+        totem_step(tstate, pad, reg, DT)
     assert tstate.pan_out == [0.0, 0.0]
     assert abs(reg["shape.1.phase.XY"].value) > 0.3
     want = state.pan_home[0] + state.offset()[0]        # the poi's, held to the screen

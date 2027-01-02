@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+IDLE_SET = "apc40"        # the light set an idle animation plays with none named (`idle_lights`)
 PORT_MATCH = "APC40"      # what its MIDI port's name holds
 DEVICE_KNOBS = range(0x10, 0x18)
 TRACK_KNOBS = range(0x30, 0x38)
@@ -124,7 +125,7 @@ def control_name(source: str) -> str | None:
 # ---------------------------------------------------------------- the layout
 # Every control the protocol names, where it
 # sits on the device, and a short glyph the panel prints wherever a
-# control is named (the ROUTING rows, Learn, the on-screen desk,
+# control is named (the route rows, Learn, the on-screen desk,
 # ui_desk.py). Akai's names ("track knob 3") stay for the tooltips.
 #
 #   K1–K8   track knobs (top right, two rows of four)

@@ -35,7 +35,7 @@ from fake_hands import hand  # tests/fake_hands.py
 
 from hyperspace.fx import FxState
 from hyperspace.ghost import OneTracker
-from hyperspace.hands import skeleton
+from hyperspace.hands.leapwire import skeleton
 from hyperspace.render import Renderer
 from hyperspace.view import SHAPE, ShapeState, ViewState, orientation_of
 from tools.migration.graphmigrate import wiring_of

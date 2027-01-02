@@ -6,7 +6,7 @@ from support.hands_turn import GRAB, YAW, Run, closing, fist
 from support.hands_turn import app as turn_app  # noqa: F401
 from support.midi import note, push, rig, shift  # noqa: F401
 
-from hyperspace import apc40, routing
+from hyperspace import apc40, apc40wire, routing
 from hyperspace.params import Kind
 from hyperspace.routing import TURN_OP, Binding
 
@@ -18,7 +18,7 @@ def intros(r) -> list[int]:
 def test_open_puts_the_desk_in_alternate_ableton_mode(rig):  # noqa: F811
     first = rig.out.sent[0]
     assert first.type == "sysex" and list(first.data)[:6] == [0x47, 0x7F, 0x73, 0x60, 0, 4]
-    assert list(first.data)[6] == apc40.MODE_LIVE_ALT
+    assert list(first.data)[6] == apc40wire.MODE_LIVE_ALT
 
 
 def test_a_desk_that_fell_back_to_generic_mode_is_put_back_once(rig):  # noqa: F811

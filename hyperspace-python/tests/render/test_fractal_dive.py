@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 from support.analyzer import engine
+from support.presses import hand_on
 
 from hyperspace import app, fractal, geometry, shapeframe
 from hyperspace import world as W
@@ -435,7 +436,7 @@ def test_a_wheel_notch_that_takes_the_view_back_outside_holds_the_middle():
         z0, x0, last = s.zoom, s.pan[0], s.dive.last
         app._zoom_about(reg["shape.1.scale"], reg["shape.1.position.x"], reg["shape.1.position.y"],
                         s,
-                        -0.2, WD / 2, HT / 2, WD, HT)
+                        -0.2, WD / 2, HT / 2, WD, HT, hand=hand_on(reg))
         reg.apply()
         s.integrate(1 / 60)
         app._space(h, reg)
@@ -466,7 +467,7 @@ def test_a_wheel_zoom_at_the_middle_inside_a_dive_is_about_the_middle():
     assert fractal.about_middle(s)
     app._zoom_about(reg["shape.1.scale"], reg["shape.1.position.x"], reg["shape.1.position.y"],
                     s,
-                    -1.0, WD / 2, HT / 2, WD, HT)               # a notch out, at the middle
+                    -1.0, WD / 2, HT / 2, WD, HT, hand=hand_on(reg))               # a notch out, at the middle
     _frame_reg(s, reg, 1 / 60)
     assert s.dive.path == path
     assert np.allclose(s.dive.frame, fr, atol=1e-12)
@@ -479,7 +480,7 @@ def test_a_wheel_zoom_outside_a_fractal_is_about_the_cursor_as_before():
     assert not fractal.about_middle(s)
     app._zoom_about(reg["shape.1.scale"], reg["shape.1.position.x"], reg["shape.1.position.y"],
                     s,
-                    -1.0, WD / 2, HT / 2, WD, HT)
+                    -1.0, WD / 2, HT / 2, WD, HT, hand=hand_on(reg))
     reg.apply()
     f = s.zoom / 1.3
     assert s.pan == pytest.approx([0.2 * f, 0.1 * f])

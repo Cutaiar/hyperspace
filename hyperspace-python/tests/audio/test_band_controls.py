@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 from support import band_presets
 from support.analyzer import engine
+from support.presses import hand_on
 from support.ui_shell import rig as shell_rig  # noqa: F401
 from support.undo import boot
 
@@ -20,7 +21,7 @@ from hyperspace.control import Control
 from hyperspace.deck import Deck
 from hyperspace.library import Library, slug
 from hyperspace.params import build_registry
-from hyperspace.routing import Binding, Bindings, act
+from hyperspace.routing import Binding, Bindings
 from hyperspace.view import ViewState
 
 
@@ -237,5 +238,5 @@ def test_a_key_or_pad_button_moves_a_band_meta_param(shell_rig, row):
     p = shell_rig.reg[row.target]
     was = p.value
     assert Bindings().add(row) is row
-    act(shell_rig.reg, row)
+    hand_on(shell_rig.reg).move(p, row.op, row.value)
     assert p.value != was, row.target

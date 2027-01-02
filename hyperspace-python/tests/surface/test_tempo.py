@@ -1,6 +1,6 @@
 """The one clock through the control API: the reading a client draws the
 tempo block from (directly and in the snapshot), and ``link``, which has the
-clock follow Rekordbox's Link or run free, through `linkfollow`'s own calls,
+clock follow Rekordbox or run free, through `rekordboxlink`'s own calls,
 in the panel's role alone, with no undo step."""
 
 from __future__ import annotations
@@ -8,32 +8,22 @@ from __future__ import annotations
 import pytest
 from support.undo import DT, SETTLE, boot, labels
 
-from hyperspace import idle_lights, linkfollow, surface, undo
+from hyperspace import rekordboxlink, surface, undo
 from hyperspace.surface import Batch, ClientsDevice, Command
 from hyperspace.surface.tempo import reading
 from hyperspace.tempo import GAP, METERS, Clock
 
 
 @pytest.fixture()
-def rig(tmp_path, monkeypatch):
-    made: list[linkfollow.Follower] = []
-    real = linkfollow.Follower
-
-    def follower(*_a, **_k):
-        made.append(real(sockets=(None, None)))
-        return made[-1]
-
-    monkeypatch.setattr(linkfollow, "Follower", follower)
-    monkeypatch.setattr(idle_lights, "AppWatch", lambda names: None)
+def rig(tmp_path):
     r = boot(tmp_path / "home")
     undo.install(r.undo)
-    r.made = made
     r.api = surface.Surface(deck=r.deck)
     r.cd = ClientsDevice(r.api)
     r.panel = r.api.hello("panel", role=surface.PANEL)
     _frame(r, SETTLE)
     yield r
-    linkfollow.disconnect(r.clock)
+    rekordboxlink.disconnect(r.clock)
     undo.install(None)
 
 
@@ -84,15 +74,16 @@ def test_a_client_reads_its_decks_clock_and_the_snapshot_carries_it(rig):
     assert rig.api.snapshot(rig.panel)["tempo"] == got
 
 
-def test_link_follows_rekordbox_and_lets_it_go_through_linkfollow(rig):
+def test_link_follows_rekordbox_and_lets_it_go(rig):
     reply = _land(rig, Command("link", args={"on": True}))
     assert reply.ok and reply.results == [{"verb": "link", "on": True}]
-    assert rig.deck.clock.link is rig.made[0]
-    assert rig.api.tempo(rig.panel)["link"] == {"words": "Listening for Link…", "linked": False}
+    followed = rig.deck.clock.link
+    assert isinstance(followed, rekordboxlink.Session)
+    assert rig.api.tempo(rig.panel)["link"] == {"words": "Reading Rekordbox…", "linked": False}
     assert _land(rig, Command("link", args={"on": True})).ok     # what already is: nothing new
-    assert len(rig.made) == 1
+    assert rig.deck.clock.link is followed
     assert _land(rig, Command("link", args={"on": False})).ok
-    assert rig.deck.clock.link is None and rig.made[0].mcast is None
+    assert rig.deck.clock.link is None
 
 
 def test_link_is_no_undo_step_and_a_dry_one_links_nothing(rig):

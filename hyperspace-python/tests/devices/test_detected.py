@@ -6,8 +6,9 @@ from __future__ import annotations
 
 import pytest
 
-from hyperspace import detected, devices, devicesettings, kinectspec
+from hyperspace import detected, devices, devicesettings, kinectspec, sources
 from hyperspace import devicecatalog as cat
+from hyperspace.channelnative import Standing
 from hyperspace.detected import Detector, DeviceSet
 
 
@@ -21,7 +22,7 @@ ADAPTOR = cat.Found(cat.USB, detected.ADAPTOR, kinectspec.USB_VENDOR, kinectspec
 
 
 def _detector(home=None, **scans) -> Detector:
-    return Detector(home, scans=scans, usb=None, clock=lambda: 0.0)
+    return Detector(home, scans=scans, clock=lambda: 0.0)
 
 
 def _roles(entries) -> dict[str, dict]:
@@ -73,12 +74,15 @@ def test_a_bus_that_cannot_be_looked_at_is_said_once_and_the_rest_are_listed():
     assert d.notes == ["devices: the midi bus could not be looked at (OSError: no MIDI here)"]
 
 
-def test_midi_lists_no_port_of_our_own_nor_a_sinks(monkeypatch):
-    from hyperspace import midiports
-    names = midiports.PortNames(["Akai APC40", "Hyperspace Hands", "IAC Bridge Out"], [])
-    monkeypatch.setattr(midiports, "port_names", lambda *a, **k: names)
-    scan = detected.midi_scan(lambda: ["iac bridge"])
+def test_midi_lists_the_sources_that_are_there_and_no_port_of_our_own_nor_a_sinks():
+    hub = sources.Hub()
+    names = ["Akai APC40", "Hyperspace Hands", "IAC Bridge Out", "Gone"]
+    said = [(n.encode(), Standing(f"midi:{n}", n != "Gone", ())) for n in names]
+    hub.take([*said, (b"p", Standing("pads:Edge", True, ()))], [], None)
+    scan = detected.midi_scan(hub, lambda: ["iac bridge"])
     assert [f.name for f in scan()] == ["Akai APC40"]
+    hub.shut()
+    assert scan() == []
     assert detected.sink_ports([{"kind": "bridge", "out": "IAC Bridge"}, {"kind": "midi", "port": "x"}]) \
         == ["IAC Bridge"]
 
@@ -154,16 +158,18 @@ def test_every_detected_kind_is_one_the_set_takes_from_detection(found, kind):
     assert d.entries[0]["kind"] == kind
 
 
-def test_the_apps_own_are_always_listed_and_this_macs_settings_turn_one_off(tmp_path):
+def test_the_apps_own_are_always_listed_and_settings_turn_any_off_but_what_every_source_comes_by(tmp_path):
     entries, problems, _notes = DeviceSet(_detector(tmp_path), own=detected.OWN).checked()
     got = _roles(entries)
     assert problems == []
-    assert {role: (got[role]["kind"], got[role]["enabled"]) for role, _ in detected.OWN} == {
+    assert {role: (got[role]["kind"], got[role]["enabled"]) for role, *_ in detected.OWN} == {
         "ndi": ("ndi", True), "syphon": ("syphon", True), "camera": ("camera", True),
         "control": ("control", True)}
-    devicesettings.keep(tmp_path, "control", {"enabled": False})
+    for role in ("ndi", "control"):
+        devicesettings.keep(tmp_path, role, {"enabled": False, "extra": 1})
     entries, _p, _n = DeviceSet(_detector(tmp_path), own=detected.OWN).checked()
-    assert _roles(entries)["control"]["enabled"] is False
+    got = _roles(entries)
+    assert got["ndi"]["enabled"] is False and got["control"]["enabled"] is True
 
 
 def test_the_meta_controllers_own_devices_are_listed_from_it():
@@ -200,25 +206,38 @@ def test_an_xbox_one_kinect_is_opened_by_its_serial_and_keeps_its_seat_by_it(tmp
 
 
 def test_an_adaptor_with_no_sensor_behind_it_is_said_once_each_time(tmp_path):
-    seen = [ADAPTOR]
-    d = Detector(tmp_path, usb=lambda: list(seen), start=False)
+    hub = sources.Hub()
+
+    def there(name, is_there=True):
+        hub.take([(name.encode(), Standing(name, is_there, ()))], [], None)
+    t = [0.0]
+    d = Detector(tmp_path, scans={"kinects": detected.kinect_scan(hub)}, clock=lambda: t[0])
     store = DeviceSet(d)
     reg = devices.DeviceRegistry(store.checked()[0], devices.Context(), store=store)
-    d.scan_usb()
-    reg.watch()
-    assert reg.notes.count(detected.ADAPTOR_ALONE) == 1
-    d.scan_usb()
-    reg.watch()
+
+    def look():
+        t[0] += detected.LOOK_S
+        reg.watch()
+    there("kinect2:adaptor")
+    look()
+    look()
     assert reg.notes.count(detected.ADAPTOR_ALONE) == 1, "said once, not every look"
-    seen.append(ONE)                     # the sensor's power back: nothing to say
-    d.scan_usb()
-    reg.watch()
-    seen.remove(ONE)                     # and gone again: said again (the SYSTEM list holds a line once)
-    d.scan_usb()
-    reg.watch()
+    there("kinect2:adaptor", False)      # a sensor behind it, or unplugged: nothing to say
+    look()
+    there("kinect2:adaptor")             # and alone again: said again (the SYSTEM list holds a line once)
+    look()
     assert d.notes.count(detected.ADAPTOR_ALONE) == 2
     assert d.take(d.found()) is False, "the adaptor is no unit"
     reg.close()
+
+
+def test_the_kinects_that_are_listed_are_their_programs_and_which_is_which(tmp_path):
+    hub = sources.Hub()
+    hub.take([(n.encode(), Standing(n, True, ())) for n in ("kinect:0", "kinect:1", "kinect2:0123", "midi:x")], [], None)
+    d = Detector(tmp_path, scans={"kinects": detected.kinect_scan(hub)}, clock=lambda: 0.0)
+    assert d.look()
+    assert [(e["kind"], e.get("index"), e.get("serial")) for e in d.entries] == [
+        ("kinect", 0, None), ("kinect", 1, None), ("kinect2", None, "0123")]
 
 
 def test_a_kinect_one_plugged_back_with_no_serial_yet_waits_for_its_seat(tmp_path):

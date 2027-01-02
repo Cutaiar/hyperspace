@@ -1,5 +1,5 @@
-"""Syphon's servers and one server's reader (`media.syphon.Directory`,
-`SyphonSource`, `media.remote.SyphonFeeds`): with a stand-in for syphon-python,
+"""Syphon's servers and the panel's reader of one (`media.syphonlist.Directory`,
+`media.syphonclient`): with a stand-in for syphon-python,
 the list read without waiting, a server that comes and goes, and a frame read
 as its surface changes; then the real library, with a server in a process of
 its own that is killed."""
@@ -15,11 +15,12 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from support.programs import syphon_kind
 
-from hyperspace.media import remote
-from hyperspace.media import syphon as syphon_mod
+from hyperspace.media import remote, syphonlist
 from hyperspace.media.live import HOLD_S, RETRY_S
-from hyperspace.media.syphon import Directory, SyphonKind, SyphonSource
+from hyperspace.media.syphonclient import SyphonFeeds, SyphonSource
+from hyperspace.media.syphonlist import Directory
 
 
 class _Image:
@@ -97,7 +98,7 @@ class _Mac:
             SyphonOpenGLClient=lambda desc, new_frame_handler: _Client(mac, desc, new_frame_handler)))
         native = SimpleNamespace(sharedDirectory=lambda: SimpleNamespace(servers=servers))
         self.gone: set[str] = set()            # servers whose process was killed: their port is gone
-        monkeypatch.setattr(syphon_mod, "_port_lookup", lambda: lambda uuid: uuid not in mac.gone)
+        monkeypatch.setattr(syphonlist, "_port_lookup", lambda: lambda uuid: uuid not in mac.gone)
         monkeypatch.setitem(sys.modules, "objc", SimpleNamespace(
             lookUpClass=lambda _name: native, autorelease_pool=contextlib.nullcontext))
 
@@ -184,25 +185,19 @@ def test_a_sweep_refuses_each_server_whose_port_went_with_its_process(mac):
     assert not d.sweep()
 
 
-def test_a_server_whose_port_comes_back_is_let_back_and_this_processs_own_never_looked_up(mac, monkeypatch):
-    monkeypatch.setattr(syphon_mod, "OURS", set())
-    syphon_mod.ours("mine")
+def test_a_server_whose_port_comes_back_is_let_back(mac):
     d = Directory()
     mac.announce("blip", "out", "Python")
-    mac.announce("mine", "onair", "Python")
     mac.announce("dead", "preview", "Python")         # another process of the same app name, killed
-    mac.gone |= {"blip", "mine", "dead"}
+    mac.gone |= {"blip", "dead"}
     d.sweep()
-    assert d.sweep() and [s.uuid for s in d.servers()] == ["mine"]
+    assert d.sweep() and d.servers() == ()
     mac.gone.discard("blip")
-    assert d.sweep() and [s.uuid for s in d.servers()] == ["blip", "mine"]
-    syphon_mod.ours("mine", publishing=False)
-    d.sweep()
     assert d.sweep() and [s.uuid for s in d.servers()] == ["blip"]
 
 
 def test_a_directory_with_no_way_to_look_a_port_up_never_sweeps(mac, monkeypatch):
-    monkeypatch.setattr(syphon_mod, "_port_lookup", lambda: None)
+    monkeypatch.setattr(syphonlist, "_port_lookup", lambda: None)
     d = Directory()
     mac.announce("u1")
     mac.gone.add("u1")
@@ -219,14 +214,14 @@ def test_a_closed_directory_hears_nothing_more(mac):
 
 
 def test_a_server_that_is_not_there_yet_is_read_the_frame_after_it_announces(mac):
-    src = remote.SyphonFeeds().open("onair")
+    src = SyphonFeeds().open("onair")
     assert src.gl_poll() is None and mac.clients == []
     mac.announce("u1")
     assert src.gl_poll().texture == 100
 
 
 def test_a_server_that_retires_shows_nothing_and_its_next_life_is_read_at_once(mac):
-    src = remote.SyphonFeeds().open("onair")
+    src = SyphonFeeds().open("onair")
     mac.announce("u1")
     assert src.gl_poll() is not None
     mac.dead.add("u1")
@@ -238,7 +233,7 @@ def test_a_server_that_retires_shows_nothing_and_its_next_life_is_read_at_once(m
 
 
 def test_a_server_that_comes_back_beside_its_killed_self_is_read_instead_of_it(mac):
-    src = remote.SyphonFeeds().open("onair")
+    src = SyphonFeeds().open("onair")
     mac.announce("killed")                      # never retires, and its clients never hear
     assert src.gl_poll() is not None
     mac.announce("back")
@@ -247,7 +242,7 @@ def test_a_server_that_comes_back_beside_its_killed_self_is_read_instead_of_it(m
 
 
 def test_a_dead_server_is_tried_once_and_the_live_one_of_its_name_read(mac):
-    src = remote.SyphonFeeds().open("onair")
+    src = SyphonFeeds().open("onair")
     mac.announce("live")
     mac.announce("dead")
     mac.dead.add("dead")
@@ -259,7 +254,7 @@ def test_a_dead_server_is_tried_once_and_the_live_one_of_its_name_read(mac):
 
 def test_a_still_server_keeps_its_picture_while_it_is_there(mac):
     clock = _Clock()
-    src = remote.SyphonFeeds(clock).open("onair")
+    src = SyphonFeeds(clock).open("onair")
     mac.announce("u1")
     first = src.gl_poll()
     clock.t += 100 * HOLD_S
@@ -267,73 +262,9 @@ def test_a_still_server_keeps_its_picture_while_it_is_there(mac):
 
 
 def test_the_seam_closes_its_directory(mac):
-    feeds = remote.SyphonFeeds()
+    feeds = SyphonFeeds()
     remote.Pictures(feeds.open, done=feeds.close).close()
     assert mac.told == []
-
-
-# ---- the engine's kind
-
-
-def test_a_scanned_source_and_a_named_one_follow_their_server_between_scans(mac):
-    kind = SyphonKind("syphon")
-    kind.open()
-    mac.announce("u1", "out", "Resolume")
-    kind._scan()
-    scanned, named = kind.media_sources()["syphon:Resolume/out"], kind.named("out")
-    for src in (scanned, named):
-        src.open()
-        assert src.gl_poll() is not None
-    mac.announce("u2", "out", "Resolume")       # no scan since
-    for src in (scanned, named):
-        src.gl_poll()
-    assert mac.read == ["u2", "u2"]
-    mac.announce("u3", "out", "VDMX")           # another app's of the same name
-    assert scanned.lookup().uuid == "u2" and named.lookup().uuid == "u3"
-    kind.close()
-    assert mac.read == [] and mac.told == []
-
-
-def test_a_killed_apps_feed_leaves_the_kinds_list_within_a_second_with_no_client_tried(mac, monkeypatch):
-    monkeypatch.setattr(syphon_mod, "ALIVE_S", 0.05)
-    kind = SyphonKind("syphon")
-    kind.open()
-    mac.announce("u1", "out", "Resolume")
-    mac.announce("u2", "onair", "VDMX")
-    kind._scan()
-    assert sorted(kind.media_sources()) == ["syphon:Resolume/out", "syphon:VDMX/onair"]
-    kind._scanned = 0.0
-    mac.gone.add("u1")
-    end = time.monotonic() + 1.0
-    while time.monotonic() < end and kind._scanned is not None:
-        time.sleep(0.01)
-    assert kind._scanned is None                  # the next poll scans
-    kind._scan()
-    assert sorted(kind.media_sources()) == ["syphon:VDMX/onair"] and mac.clients == []
-    kind.close()
-
-
-def test_a_kind_closed_while_its_first_scan_makes_the_directory_keeps_none(mac, monkeypatch):
-    kind = SyphonKind("syphon")
-    kind.open()
-    made = []
-    real = syphon_mod.Directory
-
-    def directory(*a, **kw):
-        kind.close()                              # the close lands while the scan imports
-        made.append(real(*a, **kw))
-        return made[-1]
-
-    monkeypatch.setattr(syphon_mod, "Directory", directory)
-    assert kind.discover() == {} and kind._dir is None
-    assert made[0]._stop is None and mac.told == []    # closed, and no sweeps started
-
-
-def test_a_named_source_reads_nothing_before_the_first_scan(mac):
-    kind = SyphonKind("syphon")
-    src = kind.named("out")
-    src.open()
-    assert src.gl_poll() is None and mac.clients == []
 
 
 # ---- one server's frames
@@ -423,7 +354,7 @@ def test_looking_up_a_server_never_spins_a_run_loop(monkeypatch):
 
     spun = []
     monkeypatch.setattr(syphon.SyphonServerDirectory, "update_run_loop", lambda self: spun.append(self))
-    feeds = remote.SyphonFeeds()
+    feeds = SyphonFeeds()
     try:
         src = feeds.open("hs-no-such-server")
         t = time.perf_counter()
@@ -438,7 +369,7 @@ SERVER = """
 import sys, time
 import glfw, moderngl
 from support.media_live import _gl_context
-from hyperspace.media.publish import SyphonOut
+from hyperspace.media.syphonclient import SyphonOut
 glfw, win, ctx = _gl_context()
 tex = ctx.texture((64, 32), 4)
 fbo = ctx.framebuffer([tex])
@@ -477,7 +408,7 @@ def test_a_killed_server_that_starts_again_is_read_again_with_what_it_drew(gl_wi
         assert p.stdout is not None and p.stdout.readline().strip() == "waiting"
         return p
 
-    feeds = remote.SyphonFeeds()
+    feeds = SyphonFeeds()
     src, mt = feeds.open("hs-killed"), MediaTextures(ctx)
     slowest = 0.0
 
@@ -515,26 +446,23 @@ def test_a_killed_server_that_starts_again_is_read_again_with_what_it_drew(gl_wi
 
 
 @pytest.mark.live
-def test_a_killed_server_leaves_the_engines_feed_list_within_a_second(gl_window_ok):
+def test_a_killed_server_leaves_the_engines_feed_list_within_a_second(gl_window_ok, tmp_path):
     pytest.importorskip("syphon")
-    import glfw
 
     here = Path(__file__).resolve().parents[1]
     p = subprocess.Popen([sys.executable, "-c", SERVER, "hs-gone", "1.0"], cwd=here.parent,
                          env={**os.environ, "PYTHONPATH": f"{here.parent}:{here}"},
                          stdout=subprocess.PIPE, text=True)
-    assert glfw.init()
-    kind = SyphonKind("syphon")
-    kind.open()
+    kinds = syphon_kind(tmp_path)
+    kind = kinds.__enter__()
     try:
         assert p.stdout is not None and p.stdout.readline().strip() == "waiting"
 
         def listed() -> bool:
-            glfw.poll_events()                  # the run loop the announcements arrive on
             kind._scan()
             return any(sid.endswith("/hs-gone") for sid in kind.media_sources())
 
-        end = time.monotonic() + 8.0
+        end = time.monotonic() + 15.0
         while time.monotonic() < end and not listed():
             time.sleep(0.05)
         assert listed()
@@ -543,10 +471,9 @@ def test_a_killed_server_leaves_the_engines_feed_list_within_a_second(gl_window_
         killed = time.monotonic()
         while time.monotonic() < killed + 5.0 and listed():
             time.sleep(0.05)
-        assert not listed() and time.monotonic() - killed < 1.5
+        assert not listed() and time.monotonic() - killed < 1.0
     finally:
         if p.poll() is None:
             p.kill()
             p.wait()
-        kind.close()
-        glfw.terminate()
+        kinds.__exit__(None, None, None)

@@ -210,3 +210,29 @@ def test_an_undo_under_a_running_dive_keeps_the_follow_moves(tmp_path):
     assert reg["shape.1.scale"].base == pytest.approx(base_zoom)
     assert reg["shape.1.position.x"].base == pytest.approx(base_pan, abs=1e-12)
 
+
+
+def test_a_macro_range_turned_and_flipped_undoes_a_step_at_a_time(rig):
+    """A range is the macros' document: its knob and its pair are each a step,
+    and the params follow what an undo puts back."""
+    reg, table = rig.reg, rig.table
+    table.set_macros({"macro.1": {"subs": [{"base": "shape.1.bright", "from": 0.0, "to": 1.0}]}},
+                     reg)
+    settle(rig)
+    rig.undo.clear()
+    bright = reg["shape.1.bright"]
+    was = bright.base
+    reg["macro.1.s1.hi"].set(0.5)
+    settle(rig)
+    turned = bright.base
+    assert turned != was and len(rig.undo.stack) == 1
+    table.set_sub("macro.1", 0, reg, window=True)
+    settle(rig)
+    assert len(rig.undo.stack) == 2
+    assert rig.undo.undo()
+    frames(rig, 5)
+    assert not table.macros["macro.1"].subs[0].window and reg["macro.1.s1.hi"].base == 0.5
+    assert reg["macro.1.s1.hi"].modulatable
+    assert rig.undo.undo()
+    frames(rig, 5)
+    assert reg["macro.1.s1.hi"].base == 1.0 and bright.base == was

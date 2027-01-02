@@ -1,10 +1,11 @@
-"""The audio stack imports nothing of the package but itself, tapers and motion."""
+"""The audio stack imports nothing of the package but itself, tapers and motion,
+and the channel its sound inputs are heard over."""
 
 import pytest
 from walls import family, imports, inside, module_of, shown
 
 FILES = [f for stem in ("audio", "analysis", "analyzer", "bands", "bandshape", "offline", "tones") for f in family(stem)]
-ALLOWED = {module_of(f)[0] for f in FILES} | {"tapers", "motion"}
+ALLOWED = {module_of(f)[0] for f in FILES} | {"tapers", "motion", "soundin", "sources", "channelnative"}
 
 
 @pytest.mark.parametrize("path", FILES, ids=shown)

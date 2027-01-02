@@ -10,7 +10,7 @@
         --findings docs/plans/assets/46-joycon/joycon-findings.json        # a Joy-Con tape
 
 The pad is read by the app's own code: a real `gamepad.Pad` polls the
-reader (`pads.hid.HidPad` live, `pads.hid.TapePad` on a replay), and
+reader (`pads.hid.HidPad` live, `pads.padtape.TapePad` on a replay), and
 `poi.step` runs on the real camera params (`params.build_patch`), so what
 prints here is what the poi's code does. The app itself doesn't run it on a
 Joy-Con (`poi.no_position`); this tool does. Close
@@ -54,7 +54,9 @@ from pathlib import Path
 
 from hyperspace import gamepad, poi
 from hyperspace.pads import gesture, hid, models, nintendo
+from hyperspace.pads import tape as padtape
 from hyperspace.params import build_patch
+from hyperspace.surface.controller import Bare, Hand
 from hyperspace.view import ViewState, shape_of
 
 FRAME_S = 1 / 60          # the longest a replay goes between frames
@@ -69,7 +71,7 @@ class ProbePad(gamepad.Pad):
         super().__init__(tape="probe")
         self.reader = None
 
-    def _hid_reader(self):
+    def _reader(self):
         return self.reader
 
     @property
@@ -95,6 +97,7 @@ class Rig:
         poi.register(self.reg, self.state, dials)
         self.reg["poi.on"].set(True)
         self.pad = ProbePad()
+        self.hand = Hand("pad", bare=Bare(self.reg)).on(None)
 
     @property
     def motion(self) -> gesture.Motion:
@@ -104,7 +107,7 @@ class Rig:
         """One frame as the app makes it: `Pad.poll` on `reader`, `poi.step`."""
         self.pad.reader = reader
         self.pad.poll(dt)
-        poi.step(self.state, self.pad, self.reg, dt, "probe")
+        poi.step(self.state, self.pad, self.reg, dt, "probe", hand=self.hand)
 
     def numbers(self) -> dict:
         st, m = self.state, self.motion
@@ -147,7 +150,7 @@ def live(info: dict, record: Path | None, dials: dict) -> None:
     model = models.by_ids(info["vendor_id"], info["product_id"])
     rec = None
     if record is not None:
-        rec = hid.Recorder(record, model.id, "usb" if hid._on_usb(info) else "bluetooth")
+        rec = padtape.Recorder(record, model.id, "usb" if hid._on_usb(info) else "bluetooth")
     reader = hid.HidPad(info, recorder=rec)
     rig = Rig(**dials)
     notes: list[str] = []
@@ -204,7 +207,7 @@ def live(info: dict, record: Path | None, dials: dict) -> None:
 
 # ---------------------------------------------------------------- replay
 
-def calibration_for(tape: Path, findings: Path | None, reader: hid.TapePad):
+def calibration_for(tape: Path, findings: Path | None, reader: padtape.TapePad):
     """The calibration the live run read: from `findings` if named (it must
     be there), else from beside the tape, else nominal, and said."""
     side = findings or tape.with_suffix(tape.suffix + ".findings.json")
@@ -253,7 +256,7 @@ def frames(tape: Path, findings: Path | None, dials: dict):
     `hid.STALE_S` on none: the reader says the pad is lost."""
     now = [0.0]
     try:
-        reader = hid.TapePad(tape, loop=False, clock=lambda: now[0])
+        reader = padtape.TapePad(tape, loop=False, clock=lambda: now[0])
     except (OSError, ValueError) as e:
         raise SystemExit(f"{tape}: {e}") from None
     reader.calibration = calibration_for(tape, findings, reader)

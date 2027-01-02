@@ -1256,7 +1256,7 @@ class Learn:
         A learned axis drives one param: learning it onto another *moves*
         it (its other performer rows go, whatever their op — `_place`),
         and learning it again onto the same param only refreshes the gate
-        (the row's op and depth, a loadable patch's or one tuned on ROUTING,
+        (the row's op and depth, a loadable patch's or one tuned on a route's row,
         stay). If the param already has a
         different performer the learn is held in `pending` for the panel's
         prompt (`resolve_pending`) — the table untouched until it answers —

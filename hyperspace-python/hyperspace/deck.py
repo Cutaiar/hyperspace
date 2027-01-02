@@ -70,6 +70,7 @@ from .fx import FxState
 from .graph import effect_of, wire_node_kind
 from .learn import Learn
 from .library import DeckMetaState, Marks, MetaMarks
+from .lights import params as light_params
 from .loadable import LoadedPatch
 from .media import channels as media_channels
 from .outputs import Offscreen, OutputDraw, preview_size
@@ -346,6 +347,10 @@ class Deck:
         # deck's acts on the one world, `app._step_world`) — before attach, so
         # "default" holds it off
         grip.register(reg, grip.GripState())
+        # the light groups, a patch's own, and the room's master over them
+        light_params.register(reg)
+        if not beside:
+            light_params.register_room(reg)
         # the render window's placement registers before attach, so "default"
         # includes output.* and reset / the dirty dot see them
         if outputs is not None:
@@ -915,7 +920,7 @@ class MetaController:
         """Player `number` to `duty`, remembered, and everything it holds with
         it. It stays until someone moves it. Each controller lets go of the deck
         it left at its next `act` (`Router.pad_left`, `MidiIO._follow_pointer`,
-        `routing.let_go_lost`); a row on it there goes dormant in that deck's
+        `routing.let_go`); a row on it there goes dormant in that deck's
         next pass. One step on the meta stack."""
         duty = Duty(duty)
         if self.players.get(number).duty != duty:
@@ -1045,7 +1050,7 @@ class MetaController:
         chase let go there (one step on its stack), every player where its duty now
         says, the keys and the mouse with the picture they act on. A press across
         the move ends on the deck it was made on, as any move's does
-        (`routing.let_go_lost`). The panel and the undo it reaches stay, though that
+        (`routing.let_go`). The panel and the undo it reaches stay, though that
         stack latches: what ⌘Z would take back has gone on or off air (`undo.on_air`)."""
         left = self.on_air
         left.chase(False)

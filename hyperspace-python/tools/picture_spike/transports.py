@@ -5,14 +5,14 @@ receives the first two and sends the third.
 
 - ``none``: nothing crosses. The baseline every other option is measured
   against.
-- ``s1``, Syphon: the sending end is the app's own `media.publish.SyphonOut`
+- ``s1``, Syphon: the sending end is the app's own `media.syphonclient.SyphonOut`
   (the texture handed to a Syphon server, copied on the GPU into the server's
-  IOSurface); the receiving end is the app's own `media.syphon.SyphonSource`
+  IOSurface); the receiving end is the app's own `media.syphonclient.SyphonSource`
   (a Syphon client's rectangle texture), which looks at the server's
   surface every reader frame and hands over a new frame when it changed;
   ``--read paced`` (`run`): the signals' times are heard by a
   `media.remote.Pace` as well, which the reader's loop sleeps by. The
-  server is found by name in Syphon's directory (`media.syphon.Directory`)
+  server is found by name in Syphon's directory (`media.syphonlist.Directory`)
   while the processes set up.
 - ``s2``, raw IOSurface: the sending end makes a global IOSurface and sends
   its id; each frame its picture is blitted into the surface, or drawn into
@@ -87,7 +87,7 @@ class NoneIn(In):
 
 class SyphonOut(Out):
     def __init__(self, name, ctx, size, **_):
-        from hyperspace.media.publish import SyphonOut as App
+        from hyperspace.media.syphonclient import SyphonOut as App
 
         self.out = App(name, ctx)
         if str(self.out.status).startswith("error"):
@@ -106,7 +106,7 @@ class SyphonOut(Out):
 def find_syphon(name: str, poll, timeout: float = 10.0):
     """The description of the Syphon server called `name`, found in Syphon's
     directory on this (the main) thread, `poll` spinning its run loop."""
-    from hyperspace.media.syphon import Directory
+    from hyperspace.media.syphonlist import Directory
 
     d = Directory()
     until = time.monotonic() + timeout
@@ -125,7 +125,7 @@ class SyphonIn(In):
     """`pace` (a `media.remote.Pace`) hears each signal's time."""
 
     def __init__(self, desc, ctx, poll=lambda: None, pace=None, **_):
-        from hyperspace.media.syphon import SyphonSource
+        from hyperspace.media.syphonclient import SyphonSource
 
         found = find_syphon(desc["syphon"], poll)
         self.src = SyphonSource(f"syphon:spike/{desc['syphon']}", lambda: found,

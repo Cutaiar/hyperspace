@@ -236,6 +236,11 @@ class Picture:
     def status(self) -> str:
         return str(getattr(self.out, "status", ""))
 
+    @property
+    def missed(self) -> bool:
+        """The publisher has yet to send its last picture (`publish.SyphonOut.missed`)."""
+        return bool(getattr(self.out, "missed", False))
+
     def publish(self, tex: Any, t: float) -> None:
         """Output 1's picture, handed over by the renderer (`Renderer._publish`)."""
         self.out.publish(tex, t)
@@ -456,7 +461,7 @@ class Shared:
             pic.fbo.clear(0.0, 0.0, 0.0, 1.0)
             pic.drawn.clear()
         drawn = self._draw(ctx, pic, src)
-        if pic.frames and not drawn and not pic.status.startswith("error"):
+        if pic.frames and not drawn and not pic.status.startswith("error") and not pic.missed:
             return
         pic.out.publish(pic.tex, now)
         pic.frames += 1
@@ -473,7 +478,7 @@ class Shared:
         tex, uv0, uv1 = got
         mark = src.mark()
         pic = self._pic(key, ctx)
-        if mark is not None and pic.frames and mark == pic.mark:
+        if mark is not None and pic.frames and mark == pic.mark and not pic.missed:
             return
         pic.out.publish(tex, now)
         pic.frames += 1

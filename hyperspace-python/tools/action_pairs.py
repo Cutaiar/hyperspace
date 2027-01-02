@@ -36,7 +36,7 @@ from hyperspace import actionlog
 IDLE_S = 3.0          # a pause this long ends a stretch
 TURN_S = 0.5          # a controller or a key still this long has finished its move
 # verbs whose effect is all in the values they move
-SAID_BY_VALUES = frozenset({"set", "nudge", "ramp", "cancel", "undo", "redo", "select"})
+SAID_BY_VALUES = frozenset({"set", "nudge", "ramp", "cancel", "touch", "undo", "redo", "select"})
 UNDO_KEYS = frozenset({"edit.undo", "edit.redo"})
 # verbs that put another patch on the deck: a stretch of their own
 LOADS = frozenset({"load", "step", "reset", "new", "patch_in"})

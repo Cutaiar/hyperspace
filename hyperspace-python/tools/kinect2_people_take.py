@@ -44,7 +44,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from hyperspace import kinect2, kinect2spec, people, peopletrack
+from hyperspace import kinect2spec, kinect2wire, people, peopletrack
 
 KERNELS = (1, 3, 5)
 WRISTS = (people.P["l_wrist"], people.P["r_wrist"])
@@ -53,7 +53,7 @@ WRISTS = (people.P["l_wrist"], people.P["r_wrist"])
 # ---------------------------------------------------------------- record
 
 def record(out: Path, seconds: float, rate: float, o: kinect2spec.Options) -> None:
-    s = kinect2.Sensor(o)
+    s = kinect2wire.Sensor(o)
     s.open()
     s.ir_wanted = True
     irs, depths, ts = [], [], []

@@ -271,17 +271,21 @@ def _status(panel) -> dict:
 
 # ---- the loud lines ----
 
+def _programs(st: dict) -> list[tuple[str, dict]]:
+    """The programs the engine supervises, each in words and as its watch reads."""
+    pan = st.get("panel")
+    return [*([("panel", pan)] if pan is not None else []), *((w["of"], w) for w in st.get("sources") or ())]
+
+
 def loud_lines(panel, st: dict) -> list[str]:
     """What must not hide in a fold, in this order: the hot reload's error and
-    its restart, the panel process crashed, a shared library missing, the
+    its restart, the panel's or a source's process crashed, a shared library missing, the
     config's error, why the dream worker is off."""
     out: list[str] = []
     rel = st.get("reload")
     if rel is not None:
         out += [s for s in (rel.get("error"), rel.get("restart")) if s]
-    pan = st.get("panel")
-    if pan is not None and pan.get("bad"):
-        out.append(f"panel: {pan.get('line', '')}")
+    out += [f"{what}: {w.get('line', '')}" for what, w in _programs(st) if w.get("bad")]
     out += [text for text, bad in panel.library_lines() if bad]
     if panel.config_error:
         out.append(panel.config_error)
@@ -1213,11 +1217,11 @@ def setup(panel, st: dict) -> None:
     if lines is not None and lines.get("meta"):
         said(lines["meta"], ui.RED)              # the meta controller's save failed
         imgui.text_colored(ui.RED, lines["meta"])
-    pan = st.get("panel")
-    if pan is not None and pan.get("mode") == "process" and not pan.get("bad"):
-        text = f"panel: {pan.get('line', '')}"   # a warning is a loud line instead
-        said(text, ui.SOFT)
-        imgui.text_colored(ui.SOFT, text)
+    for what, w in _programs(st):
+        if w.get("mode") == "process" and not w.get("bad"):
+            text = f"{what}: {w.get('line', '')}"   # a warning is a loud line instead
+            said(text, ui.SOFT)
+            imgui.text_colored(ui.SOFT, text)
     for note in panel.config_notes:
         said(note, ui.SOFT)
         imgui.text_colored(ui.SOFT, note)
@@ -1230,7 +1234,7 @@ def page(panel, dt: float) -> None:
     """The SYSTEM section, top to bottom (see the module)."""
     st = _status(panel)
     loud(panel, st)
-    from . import ui_actions
+    from . import ui_actions, ui_computers
     ui_actions.section(panel)
     imgui.dummy(imgui.ImVec2(0, TIGHT))
     heading("Performance")
@@ -1242,6 +1246,8 @@ def page(panel, dt: float) -> None:
     vision_card(st)
     imgui.dummy(imgui.ImVec2(0, TIGHT))
     devices(st)
+    imgui.dummy(imgui.ImVec2(0, TIGHT))
+    ui_computers.section(panel, st)
     imgui.dummy(imgui.ImVec2(0, TIGHT))
     outputs(panel, st)
     imgui.dummy(imgui.ImVec2(0, TIGHT))

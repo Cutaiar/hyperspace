@@ -9,16 +9,28 @@ attempt runs on a thread; `source.connecting.join()` waits for it.
 from __future__ import annotations
 
 import math
+import os
+import signal
+import subprocess
 import sys
 import threading
+from pathlib import Path
 from types import SimpleNamespace as NS
 
 import pytest
 from fake_hands import hand as full_hand
 from support.hands_leap import Clock, FakeLeap, source
+from support.wire import Engine
 
-from hyperspace.hands import HandSettings, HandsIO
+from devices._12 import until
+from hyperspace import detected, leapsource, sources
+from hyperspace.channelnative import Standing
+from hyperspace.hands import HandSettings, HandsIO, leapwire
 from hyperspace.hands import core as hc
+from hyperspace.handslink import RemoteHands
+from tools.local_source import LocalLink
+
+TESTS = Path(__file__).resolve().parents[1]
 
 
 @pytest.fixture()
@@ -72,7 +84,7 @@ def test_a_tracking_frame_gives_features_and_a_skeleton_per_side_that_go_stale(l
     assert (seq, t) == (1, 1.0) and set(hands) == {"left", "right"}
     feats, conf = hands["right"]
     assert feats["y"] == 200.0 and conf == 1.0 and math.isclose(feats["roll"], 0.0)
-    clock.t = 1.0 + hc.STALE_S + 0.01                # no frame for too long: no hands
+    clock.t = 1.0 + leapwire.STALE_S + 0.01                # no frame for too long: no hands
     assert src.latest() == (1, 1.0, {})
 
     clock = Clock()
@@ -86,7 +98,7 @@ def test_a_tracking_frame_gives_features_and_a_skeleton_per_side_that_go_stale(l
     for side, sk in skel.items():
         assert len(sk["digits"]) == len(hc.DIGITS) == 5
         for digit in sk["digits"]:
-            assert len(digit) == len(hc.BONES) == 4
+            assert len(digit) == len(leapwire.BONES) == 4
             for bone in digit:
                 assert len(bone["prev"]) == len(bone["next"]) == 3 and len(bone["rot"]) == 4
                 assert bone["width"] > 0
@@ -101,7 +113,7 @@ def test_a_tracking_frame_gives_features_and_a_skeleton_per_side_that_go_stale(l
     tip = skel["right"]["digits"][1][3]["next"]
     f = full_hand("right", "fist", (90.0, 210.0, 5.0)).index.distal.next_joint
     assert tip == (f.x, f.y, f.z)
-    clock.t = 1.0 + hc.STALE_S + 0.01                # no frame for too long: no skeleton
+    clock.t = 1.0 + leapwire.STALE_S + 0.01                # no frame for too long: no skeleton
     assert src.skeletons() == (1, 1.0, {})
 
     # two hands of one side: the more confident one, features and skeleton alike
@@ -115,29 +127,73 @@ def test_a_tracking_frame_gives_features_and_a_skeleton_per_side_that_go_stale(l
     assert src.latest()[2]["right"][0]["y"] == 300.0     # the same hand as the features
 
 
-def test_handsio_builds_the_real_source_and_keeps_present_skeletons_only(leap):
-    io = HandsIO(HandSettings.from_config(), {"out": "", "mode": "hmd"}, clock=Clock())
-    assert isinstance(io.source, hc.LeapSource)
-    io.source.connecting.join(5.0)
-    conn = leap.connections[-1]
-    assert conn.mode == "HMD" and io.out is None and io.out_name == ""
-    io.poll(1 / 60)                                  # a frame with nothing seen is fine
-    io.close()
-    assert conn.disconnected
+class Remote:
+    """The tracker's program's own code (`leapsource.TrackerSource`) and the engine's end of it, with
+    no channel between."""
 
-    clock = Clock()
-    io = HandsIO(HandSettings.from_config(), {"out": "", "min_confidence": 0.5}, clock=clock)
-    io.source.connecting.join(5.0)
-    conn = leap.connections[-1]
-    conn.fire("on_tracking_event",
-              NS(hands=[full_hand("right"), full_hand("left", conf=0.2)]))
+    def __init__(self, leap, mode="desktop", clock=None):
+        self.clock = clock or Clock()
+        self.tracker, self.conn = source(leap, clock=self.clock)
+        self.link = LocalLink("leap:0", lambda wire: leapsource.TrackerSource(wire, self.tracker))
+        self.hands = RemoteHands(self.link, mode, self.clock)
+
+
+def test_the_hands_come_from_the_trackers_program_in_the_mode_asked_for(leap):
+    r = Remote(leap, "hmd")
+    io = HandsIO(HandSettings.from_config(), {"out": "", "mode": "hmd"}, source=r.hands, clock=r.clock)
+    r.conn.fire("on_tracking_event", NS(hands=[full_hand("right")]))
+    assert r.tracker.snapshot()[0] == 0, "nothing is read before the engine has asked"
     io.poll(1 / 60)
-    assert set(io.skeleton) == {"right"}             # left is under the floor
-    assert io.skeleton["right"] is io.source.skeletons()[2]["right"]
-    clock.t = hc.STALE_S + 0.01
+    assert r.conn.mode == "HMD" and io.skeleton == {} and io.out_name == ""
+    shown = [full_hand("right", "fist", (90.0, 210.0, 5.0)), hand("left", y=150.0)]
+    r.conn.fire("on_tracking_event", NS(hands=shown))
+    io.poll(1 / 60)
+    assert r.hands.on and io.status == "tracking" and set(io.skeleton) == {"left", "right"}
+    _, _, hands, skel = r.tracker.snapshot()
+    _, _, came, came_skel = r.hands.snapshot()
+    assert came["left"] == hands["left"] and came_skel["left"] == skel["left"], "a palm with no digits"
+    assert _floats(came_skel["right"]) == pytest.approx(_floats(skel["right"]))
+    assert {k: pytest.approx(v) for k, v in hands["right"][0].items()} == came["right"][0]
+    r.clock.t = leapwire.STALE_S + 0.01              # no frame for too long: no hands
     io.poll(1 / 60)
     assert io.skeleton == {}
     io.close()
+    assert not r.tracker.wanted, "let go with the device"
+
+    io = HandsIO(HandSettings.from_config(), {"out": "", "min_confidence": 0.5}, source=r.hands, clock=r.clock)
+    r.hands._met = 0
+    io.poll(1 / 60)
+    r.conn.fire("on_tracking_event", NS(hands=[full_hand("right"), full_hand("left", conf=0.2)]))
+    io.poll(1 / 60)
+    assert set(io.skeleton) == {"right"}             # left is under the floor
+
+
+def test_the_real_program_and_its_death(tmp_path):
+    hub = sources.Hub()
+    e = Engine(tmp_path, patch=None, hub=hub).start(hz=120)
+    hands = RemoteHands(hub.link("leap:0"))
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join(map(str, (TESTS, TESTS.parent)))}
+    p = subprocess.Popen([sys.executable, "-c", "from support import hardware; hardware.hands()", "--dir", str(e.dir),
+                          "--supervised"], stdin=subprocess.PIPE, env=env)
+    try:
+        assert until(lambda: set(hands.snapshot()[2]) == {"left", "right"}, 20), hands.status
+        seq, _, _, skel = hands.snapshot()
+        assert hands.on and len(skel["right"]["digits"]) == 5
+        assert until(lambda: hands.snapshot()[0] > seq + 5)
+        os.kill(p.pid, signal.SIGKILL)
+        assert until(lambda: hands.status == "no tracker", 10) and hands.snapshot()[2] == {}
+    finally:
+        p.kill()
+        p.wait()
+        e.close()
+
+
+def test_a_tracker_is_listed_as_the_leap_while_its_source_is_there():
+    hub = sources.Hub()
+    hub.take([(b"a", Standing("leap:0", True, ()))], [], None)
+    d = detected.Detector()
+    assert d.take(detected.hands_scan(hub)())
+    assert [(e["role"], e["kind"]) for e in d.entries] == [("leap", "hands")]
 
 
 @pytest.mark.parametrize("event, arg", [("on_error", ValueError("bad frame")),

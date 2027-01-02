@@ -172,10 +172,10 @@ def test_devices_run_poll_learn_act_then_feed_then_send_in_list_order():
 
 def test_a_press_that_completed_a_learn_delivers_no_rows_that_frame(monkeypatch):
     calls: list = []
-    pad = SimpleNamespace(poll=lambda: calls.append("poll"), on=True, source="glfw", usb_pad=None)
-    router = SimpleNamespace(pad=lambda p, buttons: calls.append(("rows", p is pad, buttons)))
-    monkeypatch.setattr(gp, "learn_from", lambda p, learn, **kw: calls.append(("learn", learn)) or
-                        learn == "taken")
+    pad = SimpleNamespace(poll=lambda: calls.append("poll"), on=True, source="glfw")
+    router = SimpleNamespace(pad=lambda p, buttons, hand: calls.append(("rows", p is pad, buttons)))
+    monkeypatch.setattr(gp, "learn_from", lambda p, learn, **kw: calls.append(("learn", learn._learn)) or
+                        learn._learn == "taken")
     d = devices.PadDevice("pad", io=pad)
     d.poll(1 / 60, 0.0)
     assert d.learn("taken") is True
@@ -195,8 +195,8 @@ def test_a_press_that_completed_a_learn_delivers_no_rows_that_frame(monkeypatch)
         "LX": 0.5, "LY": 0.5, "RX": 0.5, "RY": 0.5}
     assert all(p.bipolar for p in d.sources if p.group == "sticks")
     pad.on = False
-    pad.usb_pad = SimpleNamespace(note="usb pad: pyusb is not installed")
-    assert d.status == "lost" and d.last == "usb pad: pyusb is not installed"
+    pad.claims = SimpleNamespace(hub=SimpleNamespace(note="360 pad: pyusb is not installed"))
+    assert d.status == "lost" and d.last == "360 pad: pyusb is not installed"
 
 
 def test_each_shim_runs_its_halves_in_their_slots(build):

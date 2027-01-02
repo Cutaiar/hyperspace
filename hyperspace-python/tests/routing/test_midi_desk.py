@@ -9,10 +9,10 @@ from support.midi import FakeIn, FakeOut, rig  # noqa: F401
 
 from hyperspace import apc40, devices, routing, ui_desk
 from hyperspace.learn import blocked
-from hyperspace.midi import MidiIO
 from hyperspace.params import CHASE_PARAM, Registry
 from hyperspace.routing import Binding, Bindings, latch_refusal
 from hyperspace.surface import desks
+from tools.local_desk import desk
 
 SHIFT = apc40.N_SHIFT
 DESK = {"role": "apc40", "kind": "midi", "enabled": True, "port": "APC40", "profile": "apc40"}
@@ -157,7 +157,7 @@ def test_a_note_rows_light_is_one_rule_for_the_device_and_the_screen(target, op,
     b.lit = echo
     table = Bindings([b])
     out = FakeOut()
-    io = MidiIO(reg, table, inp=FakeIn(), out=out)
+    io = desk(reg, table, inp=FakeIn(), out=out)
     io.feedback()
     sent = [m.velocity for m in out.sent if m.type == "note_on" and m.note == b.number]
     assert sent, "the device sent no light"

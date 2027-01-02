@@ -348,16 +348,12 @@ def test_a_canvas_route_is_a_row_of_the_patch_table_and_not_of_the_meta_controll
     assert (table.path.read_bytes() if table.path.exists() else None) == stored
     assert any(r["target"] == p.id for r in rig.lib.loaded_patch.document("Base")["routes"])
     m = table.modifier(answered(panel, ui_graph.add_modifier(panel, "threshold")))
-    drawn, strip = [], []
-    real_row, real_mods = ui_routing._row, ui_routing.modifiers
+    drawn = []
+    real_row = ui_routing._row
     monkeypatch.setattr(ui_routing, "_row", lambda pn, key, k: drawn.append(key)
                         or real_row(pn, key, k))
-    monkeypatch.setattr(ui_routing, "modifiers", lambda pn, r: strip.extend(
-        r.table.modifiers) or real_mods(pn, r))
-    frame(panel, "routing")
-    assert not drawn and not strip                    # ROUTING draws neither
     assert any(x is b for x in table.routes()) and m in table.modifiers
-    # the cable selected on GRAPH: its ROUTING row in the side pane
+    # the cable selected on GRAPH: its route row in the side pane
     frame(panel, "graph")
     st = ui_graph._state(panel)
     cable = next(c for c in st["view"].cables if c.kind == "route" and c.ref.key == row_key(b))
@@ -367,7 +363,7 @@ def test_a_canvas_route_is_a_row_of_the_patch_table_and_not_of_the_meta_controll
     imgui.end()
     imgui.end_frame()
     assert row_key(b) in drawn
-    table.remove(b)                                   # ROUTING's ×
+    table.remove(b)                                   # the row's ×
     frame(panel, "graph")
     view = ui_graph._state(panel)["view"]
     assert not any(c.kind == "route" and c.ref.key == row_key(b) for c in view.cables)
