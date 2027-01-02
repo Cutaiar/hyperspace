@@ -97,8 +97,9 @@ SCHEMA = "hyperspace.panel-reach/2"
 
 LIBS = ("dkit", "imgui_gl", "fonts", "pinch", "multitouch")
 # Leaves the engine and the panel both call, holding no engine object: neither side.
-# Each is held to the standard library (tests/contracts/test_panel_reach.py).
-SHARED = ("machinestore",)
+# Each is held to the standard library, the pure leaves and each other
+# (tests/contracts/test_panel_reach.py).
+SHARED = ("machinestore", "lights.rig")
 # the control API: what the panel is meant to call, so a call into it is no reach
 API = ("surface",)
 # The panel's reaches into the engine the wall allows: (module, function) → (the DEBT
@@ -110,7 +111,8 @@ EXCEPTIONS: dict[tuple[str, str], tuple[str, int]] = {}
 PURE = ("motion", "patterns", "pads.models", "pads.gesture", "pads.lanes", "pads.layout", "duty", "bandshape",
         "bodyspec", "cropquads", "kinectspec", "kinect2spec", "adsr", "apc40spec", "surfaces", "tapers", "field", "groupwords",
         "paramspec", "nodespec", "modspec", "libraryspec", "hands.spec", "media.spec", "graphmodel",
-        "learnspec", "undospec", "routespec", "frametimes", "devicecatalog", "navtable")
+        "learnspec", "undospec", "routespec", "frametimes", "devicecatalog", "navtable",
+        "lights.spec", "lights.params")
 PURE_LIBS = ("numpy",)      # the outside libraries a pure leaf may import: no engine state
 
 
@@ -129,7 +131,7 @@ def is_panel(mod: str) -> bool:
 
 def is_lib(mod: str) -> bool:
     """The panel's own libraries, the control API and the shared leaves: neither side."""
-    return mod.split(".")[0] in LIBS + API + SHARED
+    return mod.split(".")[0] in LIBS + API or mod in SHARED
 
 
 # What a handle the app sets on the panel holds, by the engine area it stands for.

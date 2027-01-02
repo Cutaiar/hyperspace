@@ -16,6 +16,8 @@ import time
 
 REKORDBOX = "hyperspace.rekordboxsource"
 REKORDBOX_NAME = "rekordbox"   # its client's name, which the engine takes a tempo from
+LIGHTS = "hyperspace.lights.source"   # run while this Mac has a lighting rig (`lights.rig`)
+LIGHTS_NAME = "lights"      # its client's name, which the engine keeps on the deck on air
 RETRY_S = 2.0      # the wait before a source that ended is started again
 STOP_S = 3.0       # how long a stop at exit waits before killing
 
