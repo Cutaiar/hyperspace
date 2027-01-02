@@ -103,6 +103,10 @@ class Shown(Feed):
     def _show(self, number: int) -> None:
         self._tell(surface=number, error="")
 
+    def _let_go(self) -> None:
+        super()._let_go()
+        self._now["surface"] = 0        # (another by the time it is asked for again, maybe)
+
 
 class Servers:
     """The servers there are, by app and name."""

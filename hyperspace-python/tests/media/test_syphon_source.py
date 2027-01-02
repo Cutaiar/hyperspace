@@ -232,6 +232,10 @@ def test_a_source_let_go_lets_the_surface_and_the_client_go(rig, mac):
     rig.clock.t += live.RELEASE_S
     rig.frame(2)
     assert src.latest() is None and not mac.held and not mac.textures and all(c.stopped for c in mac.clients)
+    mac.servers[0].resize((320, 200))               # meanwhile
+    del mac.surfaces[min(mac.surfaces)]
+    src.open()
+    assert shown(rig, src, 5).tex_size == (320, 200)
 
 
 def test_a_server_by_its_name_alone_is_whichever_apps_is_there(rig, mac):
