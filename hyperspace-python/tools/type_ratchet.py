@@ -49,7 +49,8 @@ CI_SYNC = {
 # Packages a machine may lack, whose missing import is no complaint. Any other missing import is,
 # a stale `from .routing_old import x` above all: the failure a split makes, only at runtime.
 OPTIONAL = {"AppKit", "AVFoundation", "CoreML", "Foundation", "Metal", "Quartz", "Vision",
-            "leap", "leapc_cffi", "mlx", "objc", "syphon", "torch", "torchvision"}
+            "diffusers", "leap", "leapc_cffi", "mlx", "objc", "safetensors", "syphon", "torch", "torchvision",
+            "transformers"}
 
 Counts = dict[str, dict[str, int]]
 Change = tuple[str, str, int, int]      # file, rule, baseline, now

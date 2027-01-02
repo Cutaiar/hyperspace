@@ -72,7 +72,8 @@ PATCH_MODULES = _mods(
     "patches", "loadable", "nodemode", "graph", "schema", "framewords", "modgraph", "modifiers", "modbank",
     "lfo", "envelope", "adsr", "sequencer", "patterns", "fx", "mandel", "mandelnative", "ghost", "handmesh", "masks", "stack", "view",
     "field", "flight", "sandbox", "geometry", "catalog", "glyphs", "pickpics", "fractal", "fractal_gl", "copystamps", "ladder", "morph", "shapeframe", "shapestore", "glsl", "motion", "tapers", "render", "media_tex",
-    "segment", "dream", "dreamhook", "flowhook", "accumhook", "stylehook", "stylework", "stylenet", "styleweights", "media", "previews", "crops", "cropquads", "paramspec", "nodespec",
+    "segment", "dream", "dreamhook", "flowhook", "accumhook", "pairhook", "stylehook", "stylework", "stylenet", "styleweights",
+    "transferhook", "transferwork", "transfernet", "transferweights", "transferclip", "media", "previews", "crops", "cropquads", "paramspec", "nodespec",
     "filewatch", "gpu", "gpu.fence", "gpu.late", "gpu.upload", "gpu.budget", "gpu.defer", "glguard",
     "modspec", "routespec")
 # what is set for a performance or an install

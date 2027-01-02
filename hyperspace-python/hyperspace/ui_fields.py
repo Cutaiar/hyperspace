@@ -67,6 +67,7 @@ from .surface import Command
 from .surface.schema import BIPOLAR, UNIPOLAR
 from .ui_client import ParamView
 
+TYPED = "_typed_texts"   # the panel's attribute: what is in the text field being typed in, by param
 SELECT_SIZE = "sm"       # 28 tall, as `ui.FIELD_ROW_H`
 BUTTON_SIZE = "sm"
 
@@ -1971,6 +1972,34 @@ def text_field(label: str, hint: str, text: str, flags: int = 0,
                                                  callback=callback)
     ui_kit.end_block((p.x, p.y, w, fh))
     return changed, out
+
+
+def text_row_h() -> float:
+    """The height of `text_row`: its label and its field."""
+    return head_h() + _m("tokens").SPACE[1] + imgui.get_frame_height()
+
+
+def text_row(panel, k, pid: str, rect, label: str | None = None, hint: str = "") -> None:
+    """A TEXT param in `rect` as its label over a field. What is typed is the param's once
+    the field is left or Enter is pressed: a word half written is never sent."""
+    x, y, w, _ = rect
+    a = panel._view(pid)
+    hh = head_h()
+    text(k.dl, x, y, hh, ui.fit_micro(words_of(a, label), w), "micro", ui.FONT_MICRO, ui.DIM)
+    _label_hit(panel, a, x, y, w, hh)
+    typed: dict[str, str] = panel.__dict__.setdefault(TYPED, {})
+    now = str(a.base or "")
+    fh = imgui.get_frame_height()
+    _changed, out = _m("interact").text_input(k, pid, x, y + hh + _m("tokens").SPACE[1], w, typed.get(pid, now),
+                                              h=fh, placeholder=hint)
+    if imgui.is_item_active():
+        typed[pid] = out
+    elif pid in typed:
+        del typed[pid]
+        if out != now:
+            panel._set(a, {"text": out})
+    elif now and imgui.is_item_hovered():
+        ui.tooltip(now)
 
 
 def inline_raw(panel, key: str, value: float, lo: float, hi: float, fmt: str, tip: str,

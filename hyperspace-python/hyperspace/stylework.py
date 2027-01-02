@@ -41,6 +41,7 @@ import numpy as np
 IDLE_S = 60.0       # no picture for this long: the process ends, and its GPU memory with it
 RETRY_S = 15.0      # a process that failed is not started again sooner
 CLOSE_S = 2.0       # close() waits this long for the thread and for the process
+NEEDS = ("torch", "torchvision", "diffusers", "transformers", "safetensors")    # what is installed with it
 SETUP = "run `uv sync`, then launch with `uv run hyperspace`"
 
 
@@ -59,7 +60,7 @@ def open_look(cfg: dict[str, Any], say: Callable[[str], None]) -> tuple[Any, str
 def _why(e: BaseException) -> str:
     if isinstance(e, Said):
         return str(e)
-    if isinstance(e, ModuleNotFoundError) and (e.name or "").split(".")[0] in ("torch", "torchvision"):
+    if isinstance(e, ModuleNotFoundError) and (e.name or "").split(".")[0] in NEEDS:
         return f"{e.name} is not installed: {SETUP}"
     return f"{type(e).__name__}: {e}"[:160]
 
@@ -115,11 +116,14 @@ class StyleWorker:
     """The effect's `stylehook.Source` (the module's words). `make` stands in for
     the network in a test: a function its process can import."""
 
+    NAME = "style"                  # its config section, its thread and its process, and what it calls itself
+    SERVE = staticmethod(serve)     # what its process runs
+
     def __init__(self, cfg: dict[str, Any] | None = None, *, make: Callable[..., tuple[Any, str]] = open_look):
         from . import library
         from .config import DEFAULTS
 
-        c = {**DEFAULTS["style"], **(cfg or {})}
+        c = {**DEFAULTS[self.NAME], **(cfg or {})}
         folder = str(c["weights_dir"] or "")
         self.cfg = {**c, "weights_dir": str(library.home() / Path(folder or "weights").expanduser())}
         self.make = make
@@ -128,6 +132,7 @@ class StyleWorker:
         self.error = ""
         self.said = ""
         self.device = ""
+        self.note = ""          # what the process says beside its rate
         self.starts = 0
         self._cv = threading.Condition()
         self._pending: tuple[bytes, int, dict[str, Any]] | None = None
@@ -138,7 +143,7 @@ class StyleWorker:
         self._process: Any = None
         self._conn: Any = None
         self._shared: SharedMemory | None = None
-        self._thread = threading.Thread(target=self._run, name="style", daemon=True)
+        self._thread = threading.Thread(target=self._run, name=self.NAME, daemon=True)
 
     # ---- the frame thread's ----
 
@@ -174,7 +179,8 @@ class StyleWorker:
         if self.error or self.said:
             return self.error or self.said
         got = list(self._times)
-        return f"{statistics.median(ms for _, ms in got[-30:]):.0f} ms a picture on the {self.device}" if got else ""
+        rate = f"{statistics.median(ms for _, ms in got[-30:]):.0f} ms a picture on the {self.device}" if got else ""
+        return f"{rate} · {self.note}" if self.note else rate
 
     def stats(self) -> dict[str, Any]:
         now = time.perf_counter()
@@ -230,10 +236,11 @@ class StyleWorker:
                 self.said, self.error = rest[0], ""
         except (EOFError, OSError):
             self._end()
-            raise Said("the style's process stopped: starting it again") from None
+            raise Said(f"the {self.NAME}'s process stopped: starting it again") from None
         if kind == "error":
             raise Said(rest[0])
-        ms, self.device = rest
+        ms, self.device = rest[:2]
+        self.note = rest[2] if len(rest) > 2 else ""
         w, h = job["size"]
         out = _bytes(shared, w * h * 4).reshape(h, w, 4).copy()
         self.said = self.error = ""
@@ -247,7 +254,7 @@ class StyleWorker:
             self._end()
             ctx = multiprocessing.get_context("spawn")
             self._conn, child = ctx.Pipe()
-            self._process = ctx.Process(target=serve, args=(child, self.cfg, self.make), name="style", daemon=True)
+            self._process = ctx.Process(target=self.SERVE, args=(child, self.cfg, self.make), name=self.NAME, daemon=True)
             self._process.start()
             child.close()
             self.starts += 1

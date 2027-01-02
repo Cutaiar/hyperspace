@@ -51,6 +51,7 @@ SPAN_FINE = "\nThe triangle: too little to show on the ring or to turn to. Use t
 TILE_W = 80.0               # px: a tile is at least this wide; as many as fit share the row
 TILE_ASPECT = 16.0 / 9.0    # a tile's picture (`pickpics.CELL_W` × `CELL_H`)
 WHITE = imgui.ImVec4(1.0, 1.0, 1.0, 1.0)        # a picture drawn as it is
+TEXT_HINT = "a few words"   # in an empty text field
 REST = "_fx_rest"           # the panel's attribute: the params whose other choices are shown
 REST_WORDS = "{n} in other sets"
 
@@ -175,6 +176,8 @@ def _body(panel, pre: str, spec: dict, rows: list[list], words: dict, rects: dic
                 ui_fields.knob_field(panel, k, pid, rect, word, regions.get(pid))
         elif kind is Kind.TRIGGER:
             ui_fields.button(panel, k, pid, rect, word)
+        elif kind is Kind.TEXT:
+            ui_fields.text_row(panel, k, pid, rect, word, TEXT_HINT)
         elif is_switch(panel, pid):
             ui_fields.switch(panel, k, pid, rect, word)
         else:
@@ -201,6 +204,8 @@ def _height(panel, pid: str, over: bool) -> float:
     kind = panel._view(pid).kind
     if kind is Kind.CONTINUOUS:
         return ui_fields.knob_upright_h() if over else ui_fields.knob_field_h()
+    if kind is Kind.TEXT:
+        return ui_fields.text_row_h()
     return ui.FIELD_ROW_H if is_switch(panel, pid) or kind is Kind.TRIGGER else ui_fields.labelled_h(panel, pid)
 
 

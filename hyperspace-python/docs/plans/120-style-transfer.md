@@ -1,6 +1,6 @@
 # Plan 120: style transfer beside the dream
 
-**A design, nothing built** (2026-12-27). The owner wants a base video restyled by a
+**The diffusion node is built**: the Transfer effect (ARCHITECTURE, ENGINEERING "The Transfer"). The rest is a design (2026-12-27). The owner wants a base video restyled by a
 control video in three modes: **recorded base, live control**; **live, live** at lower
 quality, perhaps only where a mask reveals it; and **baked, baked**, for a slow
 introduction of high-fidelity work. The starting point was an ADR on real-time SD-Turbo

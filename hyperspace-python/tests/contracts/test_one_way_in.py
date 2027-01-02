@@ -136,7 +136,8 @@ ROADS: dict[str, tuple[int, str]] = {}
 
 # libraries that read no live input
 QUIET = {"numpy", "moderngl", "OpenGL", "PIL", "pillow_heif", "fontTools", "soundfile", "orjson",
-         "setproctitle", "torch", "torchvision", "imgui_bundle", "Foundation", "Vision"}
+         "setproctitle", "torch", "torchvision", "diffusers", "safetensors", "transformers",
+         "imgui_bundle", "Foundation", "Vision"}
 # …and those that could, in a file that reads none with them: file → libraries, what for
 LOADS: dict[str, tuple[set[str], str]] = {
     "bodynative.py": ({"ctypes.CDLL"}, "our own compiled code"),
@@ -153,7 +154,7 @@ LOADS: dict[str, tuple[set[str], str]] = {
     "app.py": ({"glfw"}, "the engine's own windows"), "glfwreads.py": ({"ctypes.CDLL"}, "the engine's own windows"),
     "bridge.py": ({"mido"}, "MIDI sent out"), "midiports.py": ({"ctypes.CDLL", "mido"}, "MIDI sent out"),
     "hands/core.py": ({"mido"}, "messages for a DAW, sent out"), "hands/signal.py": ({"mido"}, "messages for a DAW, made"),
-    "media/record.py": ({"av"}, "a recording written"),
+    "media/record.py": ({"av"}, "a recording written"), "transferclip.py": ({"av"}, "a file"),
     "media/live.py": ({"import_module"}, "what `media/publish.py` asks it for"),
     "media/iosurface.py": ({"ctypes.CDLL"}, "a picture in the GPU's memory, found by another program"),
     "media/publish.py": ({"cyndilib", "socket"}, "pictures sent out"),

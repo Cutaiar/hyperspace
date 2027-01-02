@@ -1405,6 +1405,15 @@ def _open_style(cfg: dict) -> object | None:
     return StyleWorker(cfg["style"])
 
 
+def _open_transfer(cfg: dict) -> object | None:
+    """The transfer worker (transferwork.py), or None with transfer.enabled false. As the
+    style's, it costs nothing until a Transfer draws."""
+    if not cfg.get("transfer", {}).get("enabled", False):
+        return None
+    from .transferwork import TransferWorker
+    return TransferWorker(cfg["transfer"])
+
+
 class Awake:
     """The Mac kept out of the screensaver, display sleep and idle system
     sleep while the app runs: macOS's own `caffeinate -d -i`, tied to this
@@ -1785,12 +1794,13 @@ def shown_camera(renderer, view) -> CameraState:
 
 class _DevicesMade(NamedTuple):
     """What `main`'s devices hook made beside the deck: the
-    device registry, the dream and the style worker (or None), the keep-awake and the
+    device registry, the dream, the style and the transfer worker (or None), the keep-awake and the
     segment workers' closer."""
 
     device_reg: devices.DeviceRegistry
     dream_io: object | None
     style_io: object | None
+    transfer_io: object | None
     awake: object
     segmenters: object
 
@@ -1855,6 +1865,7 @@ class Host:
     devices: devices.DeviceRegistry | None = None
     dream_io: object | None = None    # the look-back's worker: not a device
     style_io: object | None = None    # the Style effect's, likewise
+    transfer_io: object | None = None # the Transfer effect's
     learn: object | None = None       # learn.Learn: what MIDI and the hands complete
     media: MediaIO | None = None      # the media folder and channels
     render_watch: RenderWatch | None = None   # the render window's health (watchdog.py)
@@ -1895,8 +1906,8 @@ class Host:
         """What `close_all` closes, in shutdown order: the media channels
         and folder (their sources go before the devices that may
         feed them), the registry (every device, last listed first — the pad
-        included), the dream worker and the style worker."""
-        return (getattr(self, "media", None), self.devices, self.dream_io, self.style_io)
+        included), the dream worker, the style worker and the transfer worker."""
+        return (getattr(self, "media", None), self.devices, self.dream_io, self.style_io, self.transfer_io)
 
     @property
     def pad(self):
@@ -2728,11 +2739,12 @@ def main(argv: list[str] | None = None) -> None:
         if dream_io is not None:            # what the dream effect dreams with
             renderer.fx.dream_source = dream_io
         renderer.fx.style_source = style_io = _open_style(cfg)
+        renderer.fx.transfer_source = transfer_io = _open_transfer(cfg)
         renderer.segment_cfg = cfg.get("segment", {})   # the segment workers' backend
         # …closed with the adapters, at quit and restart — deck 2's too
         segmenters = _Closer(lambda: _close_each([r.close for r in rendering]))
         awake = _open_awake(cfg)               # no screensaver over the show
-        return _DevicesMade(device_reg, dream_io, style_io, awake, segmenters)
+        return _DevicesMade(device_reg, dream_io, style_io, transfer_io, awake, segmenters)
 
     # the meta controller's params, with what any deck's registry reads as it is built
     meta_reg = build_meta(control, audio, stage.restart, media=media.state)
@@ -2743,7 +2755,7 @@ def main(argv: list[str] | None = None) -> None:
                       hands=hands_setup, outputs=outputs_setup, experiments=experiments_setup,
                       devices=devices_setup, made=made, warm=True)
     hand_settings, output = made.hands, made.outputs
-    device_reg, dream_io, style_io, awake, segmenters = made.devices
+    device_reg, dream_io, style_io, transfer_io, awake, segmenters = made.devices
     s, reg, router = deck.view, deck.reg, deck.router
     clock, loaded_patch = deck.clock, deck.loaded_patch
     # deck 2: its own look over the same meta controller, sources and
@@ -2772,7 +2784,8 @@ def main(argv: list[str] | None = None) -> None:
         meta.undo.holds(Kept(surface_list))
     meta.device_undo.audio = audio            # each analyzer device's own undo stack
     meta.device_undo.control = control        # …which puts back the band patch it was on
-    fade = Fade(deck, deck2, mix, ctx, dream=dream_io, style=style_io, pointer=meta.on_air_pointer)
+    fade = Fade(deck, deck2, mix, ctx, dream=dream_io, style=style_io, transfer=transfer_io,
+                pointer=meta.on_air_pointer)
     media.seat(meta)
     fade.said = lambda text: library.say(warning=text)    # a warm draw's failure, at once
     # the patches' thumbnails: a save's picture of its deck, to the file beside the patch
@@ -3006,7 +3019,7 @@ def main(argv: list[str] | None = None) -> None:
                                                  *([surface_list] if surface_list else [])),
                                          save=save_windows, windows=all_windows()),
                 quit=lambda: glfw.set_window_should_close(root_win, True),
-                devices=device_reg, dream_io=dream_io, style_io=style_io, learn=deck.learn, render_watch=render_watch,
+                devices=device_reg, dream_io=dream_io, style_io=style_io, transfer_io=transfer_io, learn=deck.learn, render_watch=render_watch,
                 undo=deck.undo, media=media, recorder=recorder,
                 outputs=_outputs_now(slots), deck=deck,
                 off_air=meta.parked, stacks=(*meta.stacks, meta.device_undo), on_air_pointer=meta.on_air_pointer,

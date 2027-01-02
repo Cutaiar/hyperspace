@@ -125,7 +125,18 @@ from typing import Any, cast
 import moderngl
 import numpy as np
 
-from . import accumhook, dreamhook, filewatch, flowhook, gpu, mandel, stylehook, tapers, writes
+from . import (
+    accumhook,
+    dreamhook,
+    filewatch,
+    flowhook,
+    gpu,
+    mandel,
+    stylehook,
+    tapers,
+    transferhook,
+    writes,
+)
 from .glsl import COMMON_GLSL, QUAD_VS, common, common_mtime, gl_error
 from .ladder import carried_step
 from .lfo import declare_clock, synced_cycles
@@ -171,7 +182,8 @@ FIELD_UNIT = 3                  # its texture unit (0 the input, 1 the aux, 2 a 
 # pre-passes a fragment shader alone cannot hold; the dream (`dreamhook`),
 # whose worker runs on its own thread; the Flow (`flowhook`), which keeps
 # the last frame and runs its estimate's passes.
-HOOKS = {"mandel": mandel, "dream": dreamhook, "flow": flowhook, "accumulate": accumhook, "style": stylehook}
+HOOKS = {"mandel": mandel, "dream": dreamhook, "flow": flowhook, "accumulate": accumhook, "style": stylehook,
+         "transfer": transferhook}
 
 _NAME = re.compile(r"^[a-z][a-z0-9_]*$")
 _DIRECTIVE = re.compile(
@@ -1040,6 +1052,7 @@ class FxState(writes.Observed):
         for p in spec.params:
             x = old.get(p.key, p.default)
             v[p.key] = round(x) if p.integer else float(x)
+        v |= {key: old[key] for key in extras(spec) if key in old}      # what a Python half keeps there itself
         st = self.nodes.get(name)
         if isinstance(st, EffectState):          # (its params are bound to it)
             st.clear()
@@ -1228,7 +1241,7 @@ def declare(r, fx: FxState, names: set[str] | None = None) -> None:
         # what a Python half adds over those: verbs and pickers that write them
         more = getattr(HOOKS.get(spec.hook), "declare", None)
         if more is not None:
-            more(r, name, lb, g)
+            more(r, name, lb, g, v)
         if isinstance(v, EffectState):
             v.base = functools.partial(_base_of, r, pre)
 
@@ -1263,7 +1276,7 @@ def _declare_clock(r, pre: str, lb: str, v: EffectState, g: str) -> None:
 
 def extras(spec: EffectSpec) -> tuple[str, ...]:
     """The keys of the params the file's Python half adds (`EXTRAS`, declared
-    by its `declare`): never saved, they write the file's own."""
+    by its `declare`): one that only writes the file's own is never saved."""
     return tuple(getattr(HOOKS.get(spec.hook), "EXTRAS", ()))
 
 
@@ -1628,8 +1641,11 @@ class FxChain:
         self.dream_source = None
         self.flow = None        # `flowhook.Gl`: the Flow's pyramids and programs
         self.accum = None       # `accumhook.Gl`: what each Accumulate holds
-        self.style = None       # `stylehook.Gl`, and the worker it hands pictures to (app.py; lent by a fade)
-        self.style_source = None
+        # `pairhook.Gl` of each effect that hands pairs of pictures to a worker, and the
+        # worker (app.py; lent by a fade)
+        self.style = self.transfer = None
+        self.style_source = self.transfer_source = None
+        self.clip: dict[str, Any] | None = None     # the file behind this pass's input (`run_one`'s `clip`)
         self.said: dict[str, str] = {}
         self._build_copy()
 
@@ -1650,6 +1666,7 @@ class FxChain:
         flowhook.release(self)
         accumhook.release(self)
         stylehook.release(self)
+        transferhook.release(self)
         self._copy_vao.release()
         self._copy.release()
         self._build_copy()
@@ -1666,6 +1683,7 @@ class FxChain:
         flowhook.tick(self)     # the Flow's objects for gone instances, or a reload
         accumhook.tick(self)    # the Accumulates' held fields, likewise
         stylehook.tick(self)    # a holder that stopped lets the style worker go
+        transferhook.tick(self)
 
     def pool(self, size: tuple[int, int], n: int = 2
              ) -> list[tuple[moderngl.Texture, moderngl.Framebuffer]]:
@@ -1713,6 +1731,7 @@ class FxChain:
         flowhook.release(self)                  # the Flow's
         accumhook.release(self)                 # the Accumulates'
         stylehook.release(self)                 # the Style's
+        transferhook.release(self)              # the Transfer's
         shown = getattr(self, "_show_field", None)
         if shown is not None:
             shown[2].release()
@@ -1785,7 +1804,8 @@ class FxChain:
                 res: tuple[int, int] | None = None,
                 field: moderngl.Texture | None = None,
                 knobs: dict[str, tuple[moderngl.Texture, float]] | None = None,
-                stack: dict | None = None, source: Hashable | None = None, slot: str = "") -> None:
+                stack: dict | None = None, source: Hashable | None = None, slot: str = "",
+                clip: dict[str, Any] | None = None) -> None:
         """One effect's pass (a `graph.Effect` node's): its
         program over `src` into `dst`'s viewport, every uniform set, the
         clocks moved first (once per frame time,
@@ -1817,10 +1837,13 @@ class FxChain:
         share work between two passes over one picture (`flowhook`); None:
         nothing does, and the texture alone is no such name (the pool hands
         one texture to several pictures in a frame). `slot`: which of the node's
-        slots this is, for a hook that keeps something of one picture (`stylehook`)."""
+        slots this is, for a hook that keeps something of one picture (`pairhook`).
+        `clip`: the file a media channel plays straight into the input, and where it is in
+        it (`media.Channels.clip`); None for any other picture."""
         self._clock(t)
         self.fed_by = source
         self.slot = slot or name
+        self.clip = clip
         self.state.advance_to(t, self._frame)
         spec = self.state.specs.get(name)
         given = knobs or {}

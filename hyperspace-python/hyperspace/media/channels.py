@@ -48,7 +48,7 @@ from .. import writes
 from . import adapters, ids, mixer, pool
 from .adapters import MissingSource
 from .frame import MediaFrame
-from .source import FETCHING, MISSING, Source, error
+from .source import FETCHING, MISSING, READY, Source, error
 from .spec import BIN, EMPTY
 from .transport import LOOPS, Transport
 
@@ -641,6 +641,22 @@ class Channels:
         if ch is None or ch.transport is None:
             return None
         return (ch.transport.playhead, ch.transport.duration)
+
+    def clip(self, c: str) -> dict[str, Any] | None:
+        """The file channel `c` plays and where it is in it: its ``path``, the seconds it is
+        ``at``, its ``duration`` in seconds (0 for a still) and the channel's ``fit``. None
+        for a live feed, an empty slot and a file not read yet."""
+        ch = self.channels.get(c)
+        src = None if ch is None else ch.source
+        path = getattr(src, "path", None)
+        if ch is None or src is None or path is None or src.status not in (READY, FETCHING):
+            return None
+        if src.kind == "still":
+            return {"path": str(path), "at": 0.0, "duration": 0.0, "fit": int(ch.fit)}
+        if src.kind != "video" or not src.duration or ch.transport is None:
+            return None
+        return {"path": str(path), "at": float(ch.transport.playhead), "duration": float(src.duration),
+                "fit": int(ch.fit)}
 
     def missing(self) -> list[str]:
         """The ids in any bin the resolver cannot find on this Mac, in bin

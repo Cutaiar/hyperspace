@@ -993,7 +993,8 @@ each node of the file, plus `on mix speed blend` per node; `// @mix
 output lands on its input (`fx.BLENDS`: mix, add, screen, multiply);
 `// @family` its group in the effect picker; `// @takes <port> <type>` and
 `// @makes field` its ports (`fx.ports`); `// @hook <name>` a Python half
-(`fx.HOOKS`: the Mandelbrot, the dream, Flow, Accumulate, the Style); `// @pair` and
+(`fx.HOOKS`: the Mandelbrot, the dream, Flow, Accumulate, the Style, the
+Transfer); `// @pair` and
 `// @volume` two or three params drawn as one pad. There is no bypass or
 mix over every effect. `// @order <n>` is read only by the migration
 (`graphmigrate`), to place an old file's effect; where an effect sits is
@@ -1124,6 +1125,30 @@ says what it is downloading or why it failed, on its strip. The network is the
 authors' own (Ghiasi and others, 2017); `styleweights` downloads their 600 MB
 checkpoint on first use, keeps the 44 MB it needs as `style.npz` in
 `weights_dir`, and needs no TensorFlow. `tools/style_bench.py` times it.
+
+**The Transfer** (`shaders/fx/transfer.glsl`, `// @hook transfer`, `transferhook.py`)
+redraws footage with Stable Diffusion while a patch pushes its light and dark:
+footage into `image`, best a media channel playing a file and wired straight in, and the
+live patch into `aux`. Say what the footage shows in **prompt**, turn **prepare the
+clip** on and let it finish, then play the control. Before that it works too, slower:
+each new frame of footage is prepared as it comes.
+
+| Control | What it does | Prepares again |
+|---|---|---|
+| `amount` (Amount) | from the footage as it is to all of the change | no |
+| `smoothing` | how much of the control's last picture stays | no |
+| `scale` | how large the control lies on the footage: 1 is the whole of it once | no |
+| `detail` | which of the control's shapes act, the broad or the fine | no |
+| `material` | how closely new shapes are made of what the footage shows near them | no |
+| `follow` | how far the control bends along the footage's own light and dark | no |
+| `prompt` | what the footage shows | yes |
+| `freedom` | how much the network may make up | yes |
+| `quality` | its size and passes (`transfernet.AREA`): its rate | yes |
+
+Set the prompt, Freedom and Quality on a paused frame, then prepare: each setting of them is
+a set of prepared frames of its own, and one gone back to is still there. A clip's frames
+are prepared at 8 a second of footage (`transferclip.PER_S`), about 33 MB each (18 at
+fast), in `media-cache/transfer/`. `tools/transfer_bench.py` times both halves.
 
 - **The strip** (`ui_fx.strip`) is a selected effect node's view in
   GRAPH's side pane: every param of that node, with where its path ends
@@ -1320,9 +1345,10 @@ the library root and `Library.machine` the home.
 | `navigation.json` | The panel's navigation rows where they differ from its factory rows (`ui_nav.py`). | `hyperspace.navigation/1` |
 | `trash/<group>/[<folder>/]<slug>.<YYYYMMDD-HHMMSS>.json` | This Mac's trash: copies of library files taken before an overwrite, delete or rename, under the folder each came from (`trash/loadable/party/…`). Never in the shared folder, never watched. | as the original |
 | `stall.log` | The watchdog's log (§15). | text |
-| `weights/` | The dream's and the Style's pretrained network weights, downloaded on first use. | binary |
+| `weights/` | The dream's, the Style's and the Transfer's pretrained network weights, downloaded on first use. | binary |
 | `media/` | This Mac's media files, ids `local:<relative path>` (the shared ones are `<library>/media/`). Subfolders are groups. | any picture or video |
 | `media-cache/thumbs/`, `media-cache/proxies/` | 160 px thumbnails and the MJPEG scrub proxies of clips ≤ 600 s, keyed by id + size + mtime. Never in the shared folder; safe to delete (made again). | PNG, MJPEG |
+| `media-cache/transfer/<clip and settings>/` | A clip's frames as the Transfer's network prepared them, 8 a second, about 33 MB each; the clips least lately used go past `transfer.cache_gb`. Safe to delete (made again). | torch |
 | `shape-cache/shapes.bin` | Every shape's built geometry (`shapestore.py`, §1), about 6 MB, under a key of the code that builds it. Safe to delete (built again, off the engine). | its own (`shapestore.FORMAT`) |
 | `ndi/ndi-config.v1.json` | Written only when the `ndi` device's settings list `extra_ips`; NDI reads it through `NDI_CONFIG_DIR`. | NDI's JSON |
 
@@ -1568,6 +1594,8 @@ app closed. `config.py` still reads an older `config.toml` for
   Apple's, else the CPU (`"cuda"` is AMD's too: ROCm's torch calls it that).
   Its process starts with its first picture, so enabled it costs nothing
   until a Style draws.
+- `transfer`: as `style`'s; `precision` starts at `"fp16"`; `cache_gb` (40) is the
+  most its prepared clips take on disk.
 - `trackpad.multitouch`: every trackpad contact from a private framework,
   so the GRAPH canvas pans and zooms from one gesture; off, the public
   scroll and pinch stand.

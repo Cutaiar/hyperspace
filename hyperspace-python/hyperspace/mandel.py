@@ -1501,7 +1501,7 @@ def _picks(here: str) -> dict[str, dict[str, Any]]:
                       "rest": [i for i in range(1, len(DIVE_POINTS) + 1) if i not in near]}}
 
 
-def declare(r, name: str, label: str, group: str) -> None:
+def declare(r, name: str, label: str, group: str, _values: dict | None = None) -> None:
     """Node `name`'s dive-point picker and its Snap on registry `r`, beside the
     params its file declares. Neither is saved: they write the file's params
     (their bases, so a route on one rides on) and the picker reads back which

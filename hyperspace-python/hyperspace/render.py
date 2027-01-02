@@ -109,7 +109,7 @@ from typing import Any, Self, cast
 import moderngl
 import numpy as np
 
-from . import copystamps, filewatch, fractal_gl, gpu, poi, shapeframe, stylehook
+from . import copystamps, filewatch, fractal_gl, gpu, poi, shapeframe, stylehook, transferhook
 from . import fractal as _fractal
 from .field import (  # noqa: F401 — re-exported: the layouts were render.py's
     LAYOUT_GRID,
@@ -3978,6 +3978,7 @@ class Renderer:
         textures are kept; only what they hold is forgotten."""
         self.__dict__["_delays_reset"] = True
         stylehook.forget(self.fx)           # nor a Style's last look
+        transferhook.forget(self.fx)        # nor a Transfer's
 
     def _turn_delays(self, graph: Graph, t: float | None = None) -> None:
         """Once a frame, before the graph runs: every pair turns (a pair

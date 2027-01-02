@@ -6088,6 +6088,17 @@ class Effect(Node):
             frame.data[key] = tex
         return frame.data[key]
 
+    def _clip(self, frame: Frame) -> dict[str, Any] | None:
+        """The file a media channel plays straight into `image`, a switch or none between
+        (`Channels.clip`); None for any other picture, a keyed channel's among them."""
+        src = self.inputs.get("image")
+        if isinstance(src, SwitchNode):
+            src = src.selected(frame)
+        ask = getattr(getattr(frame.r, "media", None), "clip", None)
+        if ask is None or not isinstance(src, MediaNode) or src.keyed is not None or src.alpha_of is not None:
+            return None
+        return ask(src.channel)
+
     def _one(self, frame: Frame, src: moderngl.Texture, dst: moderngl.Framebuffer) -> None:
         """This effect's pass from texture `src` into `dst`, timed and
         counted; a layer's keeps its see-through ground."""
@@ -6105,6 +6116,7 @@ class Effect(Node):
         spec = frame.r.fx.state.specs.get(self.effect)
         if getattr(spec, "hook", ""):           # a Python half may keep something of each slot's picture
             kw["slot"] = self.name
+            kw["clip"] = self._clip(frame)
         if aux is not None:
             kw["aux"] = aux
         field = _field_of(self.inputs.get(FIELD_PORT), frame)

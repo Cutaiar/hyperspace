@@ -1276,14 +1276,14 @@ def dreams(deck) -> bool:
     return bool(_on(deck, "dream"))
 
 
-def styles(deck) -> bool:
-    """Does this deck's look use the style worker now: a Style in its graph, turned
-    on, above Mix 0 and with a patch wired into its aux?"""
+def styles(deck, file: str = "style") -> bool:
+    """Does this deck's look use the style worker now: a Style (or an effect of `file`) in
+    its graph, turned on, above Mix 0 and with a patch wired into its aux?"""
     spec = deck.graph.spec
     wired = [w.dst for w in (spec.wires if spec is not None else None) or () if w.dst.endswith(".aux")]
     values = deck.renderer.fx.state.values
     return any(float(values[n].get("mix", 1.0)) > 0.0 and any(d.startswith(f"{n}.") for d in wired)
-               for n in _on(deck, "style"))
+               for n in _on(deck, file))
 
 
 def _on(deck, file: str) -> set[str]:
@@ -1300,7 +1300,8 @@ def _on(deck, file: str) -> set[str]:
 
 
 # effect file → whether a deck has use of its one worker now (`Fade.lend`)
-WANTS: dict[str, Callable[[Any], bool]] = {"dream": dreams, "style": styles}
+WANTS: dict[str, Callable[[Any], bool]] = {"dream": dreams, "style": styles,
+                                               "transfer": lambda deck: styles(deck, "transfer")}
 
 
 class Fade:
@@ -1312,12 +1313,12 @@ class Fade:
     let go `REST_FRAMES` after the fade with that deck's other frame-sized targets.
     Which deck is which reads through `pointer`, the meta controller's on air."""
 
-    def __init__(self, on_air: Deck, off_air: Deck, mix: Mix, ctx=None, *, dream=None, style=None,
+    def __init__(self, on_air: Deck, off_air: Deck, mix: Mix, ctx=None, *, dream=None, style=None, transfer=None,
                  make_target: Callable[[Any], Any] = Offscreen, pointer: Pointer | None = None):
         self.decks = (on_air, off_air)
         self.pointer = pointer if pointer is not None else Pointer(on_air)
         self.mix, self.ctx = mix, ctx
-        self.workers = {"dream": dream, "style": style}     # effect file → its one worker
+        self.workers = {"dream": dream, "style": style, "transfer": transfer}     # effect file → its one worker
         self.make_target = make_target
         self.targets: list = []
         self.rest = self.on_air            # the deck the fade left
@@ -1375,7 +1376,7 @@ class Fade:
                 self.off_air.renderer.release_sized()
 
     def lend(self) -> None:
-        """One dream worker and one style worker, each lent alone: at rest the
+        """One dream worker, one style worker and one transfer worker, each lent alone: at rest the
         on-air deck's, and in a fade the deck coming in's while its look has use
         of it (`WANTS`) — from
         `LEND_AT` on and until the fader reaches an end, so a fader nudged or

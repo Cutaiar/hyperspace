@@ -524,6 +524,18 @@ the model; its roundup (`plans/67-roundup.md`) the effects measured against it.
 | **Colour, Light and Reach are done in the shader**, over the picture the answer was drawn from: they act at once whatever the network's rate, and what shows never misregisters | `stylehook`, `shaders/fx/style.glsl` | (rec) |
 | **Two targets: the show Mac and a desktop with a Radeon RX 6900 XT** | `stylenet.load` | owner, 2026-12-31 |
 
+## The Transfer effect (plan 120)
+
+| Decision | Where | Who |
+|---|---|---|
+| **A node of its own, apart from the Style**: footage that is prepared once, a live patch as its control | `shaders/fx/transfer.glsl`, `transferhook` | owner (2026-12) |
+| **The control's brightness is what acts**, evenly and gently over the whole frame; the footage's composition stays, and the larger a shape the less it changes | `transfernet.push_of`, `transfernet.KEPT` | owner (2026-12) |
+| **Nothing is set for a clip or a patch**: a handful of controls is searched live against any footage, and there is no list of kinds of control | `transferhook.SECTIONS` | owner (2026-12) |
+| **The prompt describes the footage alone**; no word of the control goes in | `transferhook.declare` | owner (2026-12) |
+| **Amount 0 is the footage**: what the network does with no control is prepared, and taken away | `transfernet.Prepared.plain` | owner (2026-12) |
+| **Six knobs play without preparing again** (Amount, Smoothing, Scale, Detail, Material, Follow); the prompt, Freedom and Quality prepare the footage again, so they sit under Footage and Setup | `transferhook.SECTIONS`, `transfernet.Net.recipe` | (rec) |
+| **The control is shown once, whole, at Scale 1**; only under 1 do mirrored copies fill the frame | `transfernet._sized` | owner (2026-12) |
+
 ## History and the dream (plan 90)
 
 The owner (2026-11-25/26): the dream subsystem is legacy, "rebuilding a lot of stuff

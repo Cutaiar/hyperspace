@@ -110,6 +110,17 @@ PyTorch's own install page gives, and run `uv run --no-sync` from then on, or
 the next sync puts the other back. The strip says "on the GPU" once it is right,
 and `tools/style_bench.py` how fast.
 
+## The Transfer
+
+The Transfer effect is in the `dream` dependency group too. The first time one
+draws, its network (3.7 GB) is downloaded from Hugging Face into
+`~/Hyperspace/weights/transfer`; its strip says how far it is, and a download that
+stops goes on from there the next time. With no internet, copy another machine's
+`weights/transfer` there. Prepared clips go in `media-cache/transfer`, at most
+`cache_gb` (40). To turn it off: `"transfer": {"enabled": false}` in `machine.json`.
+
+An AMD card needs the PyTorch above. `tools/transfer_bench.py` says how fast it is.
+
 ## The segment
 
 `uv sync` on macOS also installs `pyobjc-framework-vision` (and
