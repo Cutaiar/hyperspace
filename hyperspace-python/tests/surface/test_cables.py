@@ -274,3 +274,16 @@ def test_a_bare_address_is_read_by_the_tables_own_profile_with_no_desk_listed(ri
     rig.table.profile = "ddj-flx4"
     assert desk_profile("cc:6:23", rig.table, None) is ddjflx4
     assert desk_profile("cc@nobody:6:23", rig.table, None) is None
+
+
+def test_a_knob_re_cabled_while_its_desk_is_not_listed_keeps_its_ring(rig):
+    rig.table.midi_roles = ("apc40",)
+    knob = "cc@apc40-2:0:16"        # a second APC40's device knob, saved and not plugged in
+    rig.table.bindings.append(Binding(knob, "shape.1.scale", "abs", layer="preset",
+                                      feedback="ring", ring=2))
+    rig.table.redraw_serial = getattr(rig.table, "redraw_serial", 0) + 1
+    _frame(rig, SETTLE)
+    rig.api.graph(rig.panel)
+    got = _land(rig, _connect(f"out:{knob}", f"base:{BRIGHT}"))
+    assert got.ok, got.refusal
+    assert next(b.feedback for b in rig.table.bindings if b.source == knob and b.target == BRIGHT) == "ring"

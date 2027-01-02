@@ -54,6 +54,7 @@ controller (`players.device`); the Learn and the device registry are duck-typed.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from typing import Any
 
@@ -73,15 +74,16 @@ def desk_profile(source: str, table: Any, regs: Any) -> Any:
     """The profile of the desk control `source` names, asked of the listed desk
     that holds it: the qualifier's role, or for a bare address the table's first
     MIDI role. With no such desk listed, a bare address has the table's profile
-    and a qualified one none (None)."""
+    and a qualified one the profile its role is named for (``apc40-2``, a second
+    unit of a model), else none (None)."""
     qualifier = Binding(source, "").device
     primary = getattr(table, "primary_role", None)
     role = qualifier or (primary() if primary is not None else "")
     get = getattr(regs, "get", None)
     d = get(role) if role and get is not None else None
     name = getattr(d, "profile", None) if getattr(d, "kind", "") == "midi" else None
-    if name is None and not qualifier:
-        name = getattr(table, "profile", "apc40")
+    if name is None:
+        name = re.sub(r"-\d+$", "", qualifier) if qualifier else getattr(table, "profile", "apc40")
     return PROFILES.get(name)
 
 
