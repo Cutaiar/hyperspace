@@ -482,6 +482,7 @@ def test_a_real_syphon_server_is_read_without_upload(gl_window_ok, tmp_path):
         t0 = time.monotonic()
         while src is None and time.monotonic() - t0 < 15.0:
             srv.publish_frame_texture(tex.glo, size=(w, h))
+            glfw.poll_events()            # (the server answers who looks for it on this run loop)
             k.poll(0.016, time.monotonic())
             src = next((s for sid, s in k.media_sources().items()
                         if sid.endswith("/hs-t8-loop")), None)

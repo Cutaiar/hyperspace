@@ -4,6 +4,7 @@ real ones, a server of a process of its own."""
 
 from __future__ import annotations
 
+import contextlib
 import os
 import subprocess
 import sys
@@ -17,7 +18,7 @@ from support.made_up_syphon import Mac
 from support.programs import source_program
 
 from hyperspace import devices, feedsource, sources, syphonsource
-from hyperspace.media import iosurface, live
+from hyperspace.media import iosurface, live, syphonlist
 from hyperspace.media.frame import TEX_RECT
 from hyperspace.media.source import LOST, READY
 from hyperspace.media.syphon import SurfaceSource, SyphonKind
@@ -204,6 +205,30 @@ def test_a_killed_app_leaves_the_list_and_one_started_again_is_read(rig, mac):
     back = mac.server("onair", "VDMX", size=(320, 200))
     assert shown(rig, src).tex_size == (320, 200) and mac.textures[src.gl_poll().texture] == back.surface
     assert [c.server for c in mac.clients if not c.stopped] == [back]
+
+
+def test_a_killed_app_is_seen_to_be_gone_though_a_port_looked_up_is_kept_until_its_pool_is_emptied(rig, mac, monkeypatch):
+    out = mac.server("out", "Resolume")
+    kept: set[str] = set()                  # the ports looked up in the pool there is now
+
+    @contextlib.contextmanager
+    def pool():
+        yield
+        kept.clear()
+
+    def there(uuid):
+        if out.alive:
+            kept.add(uuid)
+        return uuid in kept
+    monkeypatch.setattr(sys.modules["objc"], "autorelease_pool", pool)
+    monkeypatch.setattr(syphonlist, "_port_lookup", lambda: there)
+    rig.frame(3)
+    assert list(rig.kind.media_sources()) == ["syphon:Resolume/out"]
+    out.killed()
+    for _ in range(syphonlist.MISSES + 1):
+        rig.hub.running.looker._next = 0.0
+        rig.frame()
+    assert not rig.kind.media_sources()
 
 
 @pytest.mark.parametrize("how, words", [("gone", "its picture is gone"), ("form", "a form that is not read"),

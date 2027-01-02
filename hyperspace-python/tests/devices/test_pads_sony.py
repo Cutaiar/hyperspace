@@ -11,6 +11,7 @@ from support.pads_sony import CALIBRATION, FIRMWARE, bt_report, usb_report
 
 import hyperspace.gamepad as gp
 from devices._6 import edge_held, edge_motion, edge_windows, joycon_motion
+from hyperspace import detected
 from hyperspace.pads import hid, models, sony
 
 DUALSENSE_BT = {"path": b"ds-1", "vendor_id": 0x054C, "product_id": 0x0CE6,
@@ -234,6 +235,24 @@ def test_hid_reads_the_edge_even_when_glfw_sees_it_too(monkeypatch):
         p.poll(1 / 60)
     assert one.source == "hid" and one.touch_lanes() is not None and one.down(gp.A)
     assert not two.on
+
+
+@pytest.mark.parametrize("how", ["hid off", "pinned"])
+def test_an_entry_that_wants_glfw_has_a_pad_that_hidapi_sees_too_and_no_other_has_it_as_well(monkeypatch, how):
+    Joysticks(monkeypatch, guids={0: EDGE_GUID})
+    plugged = Plugged([EDGE])
+    assert [f.name for f in detected.pad_scan(plugged)()] == ["DualSense Edge"], "one pad, listed once"
+    claims = plugged.claims()
+    one, two = gp.Pad(hid=how != "hid off"), gp.Pad(hid=True)
+    one.attach(claims, "pad", joystick=0 if how == "pinned" else None)
+    two.attach(claims, "p2")
+    for _ in range(3):
+        one.poll(1 / 60)
+        two.poll(1 / 60)
+    assert one.source == "glfw" and one.hid_pad.key == "0" and not two.on
+    one.close()
+    two.poll(1 / 60)
+    assert two.hid_pad.road == "hid", "free again, and read by hidapi"
 
 
 @pytest.mark.parametrize(("pad", "flat"), [("edge", None), ("joycon", "flat")])

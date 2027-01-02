@@ -15,6 +15,7 @@ from .sources import Hub, Link, Said
 
 _PORTS = {**{n: (False, i) for n, i in frames.BUTTONS.items()}, **{n: (True, b) for n, b in frames.DIRECTIONS.items()}}
 _HATS = tuple(HATS.values())
+TWICE = ("hid", "glfw")      # the roads that one pad may be there by at once
 
 
 class RemotePad:
@@ -164,10 +165,24 @@ class PadHub:
         pin = getattr(pad, "joystick", None)
         index = int(r.key) if r.road == "glfw" and r.key.isdigit() else None
         pinned = {p.joystick for p in getattr(getattr(pad, "claims", None), "order", ()) if p is not pad}
-        return (r.link.machine == getattr(pad, "at", "")
+        return (r.link.machine == getattr(pad, "at", "") and self._free(pad, pin, r)
                 and not (r.road == "hid" and not pad.hid) and not (r.road == "usb" and not pad.usb)
                 and (index == pin if pin is not None else index is None or index not in pinned)
                 and models.matches(spec, r.model, r.vid, r.pid))
+
+    def _free(self, pad: Any, pin: int | None, r: RemotePad) -> bool:
+        """Is there one of its kind that no other entry reads? A pad that hidapi and GLFW both see is
+        there twice, and has one seat; it is read by hidapi where an entry does not say otherwise."""
+        if r.vid is None or r.road not in TWICE:
+            return True
+        alike = [x for link in self.hub.units("pad") if link.machine == r.link.machine
+                 and (x := frames.parse(link.unit)) is not None and x[:2] == (r.vid, r.pid)]
+        by = [sum(x[2] == road for x in alike) for road in TWICE]
+        if r.road == "glfw" and by[0] and pad.hid and pin is None:
+            return False
+        held = [o for n, p in self.held.items() if p is not pad and (o := self.readers[n]).alive
+                and o.link.machine == r.link.machine and o.road in TWICE and (o.vid, o.pid) == (r.vid, r.pid)]
+        return len(held) < max(by)
 
     def release(self, pad: Any) -> None:
         for name in [n for n, p in self.held.items() if p is pad]:

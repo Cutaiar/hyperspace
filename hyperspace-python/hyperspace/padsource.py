@@ -171,7 +171,6 @@ class Bus:
 
     def __init__(self) -> None:
         self.units: dict[str, Make] = {}
-        self.hid_ids: set[tuple[int, int]] = set()      # what hidapi reads, so GLFW is not asked for it
         self.error = ""
         self._over = threading.Event()
         self._thread = threading.Thread(target=self._run, name="pads", daemon=True)
@@ -187,21 +186,19 @@ class Bus:
 
     def look(self) -> None:
         units: dict[str, Make] = {}
-        ids: set[tuple[int, int]] = set()
         if hid.available():
             try:
                 for d in hid.pad_devices():
-                    ids.add(_ids(d))
                     units[hid_unit(d)] = lambda d=d: hid.HidPad(d)
                 self.error = ""
             except Exception as e:  # noqa: BLE001 — a look that fails is said, and the next one made
                 self.error = f"hid: {type(e).__name__}: {e}"
-                units, ids = dict(self.units), self.hid_ids
+                units = dict(self.units)
         for dev in usbbus.units():
             if padwire._is_xinput(dev):
                 units[wired_unit(int(dev.idVendor), int(dev.idProduct))] = padwire.WiredPad
                 break                                   # (the reader takes the first it finds)
-        self.units, self.hid_ids = units, ids
+        self.units = units
 
     def close(self) -> None:
         self._over.set()
@@ -209,12 +206,12 @@ class Bus:
 
 
 def offered(bus: Bus, glfw_on: bool) -> dict[str, Make]:
-    """Every pad there now, by its unit's name, and what opens it."""
+    """Every pad there now, by its unit's name, and what opens it. One that hidapi and GLFW both see is
+    there by either road (`padlink` has it read by one)."""
     out = dict(bus.units)
     for j, (name, vid, pid) in (padwire.joysticks() if glfw_on else {}).items():
-        if (vid, pid) not in bus.hid_ids:
-            model = models.by_ids(vid, pid)
-            out[frames.unit(vid, pid, "glfw", j, name or model.name)] = lambda j=j, m=model: padwire.GlfwPad(j, m)
+        model = models.by_ids(vid, pid)
+        out[frames.unit(vid, pid, "glfw", j, name or model.name)] = lambda j=j, m=model: padwire.GlfwPad(j, m)
     return out
 
 

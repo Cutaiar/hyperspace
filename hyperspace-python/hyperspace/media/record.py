@@ -257,12 +257,17 @@ def choice_label(key: str) -> str:
 class _DeviceCapture:
     """An input device heard for a recording, its first two channels at 48 kHz: `hear` opens it by
     name (`soundin.Inputs.open_named`). `drain` is what came since the last drain, None before the
-    first has."""
+    first has. Sound that was lost, and the time its source was not there, are silence of the same
+    length, so what follows is heard where it was made."""
 
-    def __init__(self, hear: Callable[..., Any] | None, name: str):
+    def __init__(self, hear: Callable[..., Any] | None, name: str, clock: Callable[[], float] = time.monotonic):
         # DEBT: record-first-two-channels
         self._sound = None if hear is None else hear(name, 2, AUDIO_RATE, "record")
         self._none = "" if self._sound is not None else f"no input device named {name!r}"
+        self.clock = clock
+        self._at: float | None = None       # when it last had sound, or silence for it
+        self._run = self._missed = 0        # as the capture's then
+        self._gone = False                  # its source went, and nothing came since
 
     @property
     def error(self) -> str:
@@ -271,8 +276,19 @@ class _DeviceCapture:
     def drain(self):
         if self._sound is None:
             return None
-        x = self._sound.drain()
-        return (x, float(AUDIO_RATE)) if self._sound.begun else None
+        s, now = self._sound, self.clock()
+        x = s.drain()
+        if not s.begun:
+            return None
+        lost, self._missed = s.missed - self._missed, s.missed
+        if s.run != self._run:
+            self._run, self._gone = s.run, self._at is not None
+        if self._gone and self._at is not None:
+            lost = max(0, round((now - self._at) * AUDIO_RATE) - len(x))
+            self._gone = s.run == 0 or not len(x)
+        if len(x) or lost:
+            self._at = now
+        return np.concatenate([np.zeros((lost, x.shape[1])), x]) if lost else x, float(AUDIO_RATE)
 
     def close(self) -> None:
         if self._sound is not None:
@@ -775,7 +791,7 @@ class Recorder:
         self.dropped, self.src_size = 0, None
         self._started = self.clock()
         if self.audio.startswith(DEVICE):
-            self._capture = _DeviceCapture(self.hear_input, self.audio[len(DEVICE):])
+            self._capture = _DeviceCapture(self.hear_input, self.audio[len(DEVICE):], self.clock)
         self.on, self.status = True, "recording"
 
     def _stop(self) -> None:

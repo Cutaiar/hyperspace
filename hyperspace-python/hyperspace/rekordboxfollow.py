@@ -68,11 +68,9 @@ class Screen:
     """Rekordbox's decks off its window. Every method may raise `Unreadable`."""
 
     def __init__(self):
-        if sys.platform != "darwin":
-            raise Unreadable(NOT_HERE)
         pid = rbscreen.rekordbox_pid()
         if pid is None:
-            raise Unreadable(NOT_RUNNING)
+            raise Unreadable(NOT_RUNNING if sys.platform == "darwin" else NOT_HERE)
         ax = rbscreen.AX(pid)
         if not ax.trusted:
             raise Unreadable(NOT_ALLOWED)

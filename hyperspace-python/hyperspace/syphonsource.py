@@ -135,11 +135,13 @@ class Servers:
     def turn(self) -> None:
         if self.dir is None:
             return
-        feedsource.run_loop()
-        if time.monotonic() >= self._next:
-            self._next = time.monotonic() + ALIVE_S
-            if self.dir.sweep():
-                self.soon()
+        # (a port looked up is kept, and said to be there, until the pool it was put in is emptied)
+        with need("objc").autorelease_pool():
+            feedsource.run_loop()
+            if time.monotonic() >= self._next:
+                self._next = time.monotonic() + ALIVE_S
+                if self.dir.sweep():
+                    self.soon()
 
     def close(self) -> None:
         d, self.dir = self.dir, None

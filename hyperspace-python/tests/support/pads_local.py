@@ -62,10 +62,8 @@ class Plugged(LocalPads):
         return r
 
     def look(self) -> None:
-        self.bus.units, self.bus.hid_ids = {}, set()
+        self.bus.units = {}
         for d in self.found:
-            ids = d["vendor_id"], d["product_id"]
-            self.bus.hid_ids.add(ids)
             self.bus.units[padsource.hid_unit(d)] = lambda d=d: self._hid(d)
         if self.wired is not None:
             self.bus.units[padsource.wired_unit(0x1BAD, 0xF900)] = lambda: Reader360(self.wired)

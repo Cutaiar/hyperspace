@@ -98,7 +98,7 @@ from .deviceentry import BRIDGE
 from .midiports import RECONNECT_S, Ports, find_port, port_names, retry_after
 from .params import Kind, Registry
 from .pointer import Through
-from .sources import Hub, Link, Said
+from .sources import Hub, Link, Said, unit_name
 
 FULL = 16383                    # 14 bits
 PROFILE = "lanes"               # no device's: every CC arrives as it is
@@ -307,7 +307,7 @@ class Inbound:
             return []
         link = self.link
         if link is None or not link.open:
-            units = {u.unit: u for u in self.hub.units("midi")}
+            units = {unit_name(u.unit, u.machine): u for u in self.hub.units("midi")}     # (this computer's first)
             name = find_port(list(units), self.match)
             if name is None:
                 self.on = False

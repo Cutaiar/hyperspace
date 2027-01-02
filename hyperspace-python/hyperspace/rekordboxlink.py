@@ -6,13 +6,13 @@ Imports `channelnative` and `sources`."""
 
 from __future__ import annotations
 
-import json
 import math
 from collections.abc import Callable
+from types import NoneType
 from typing import Any
 
-from .channelnative import SAID, now
-from .sources import Hub, Link
+from .channelnative import now
+from .sources import Hub, Link, told
 
 BUS = "rekordbox"
 STALE_US = 1_000_000        # a beat last said longer ago than this is no longer followed
@@ -34,13 +34,10 @@ class Heard:
             self.met = link.met
             self.words, self.found, self.linked, self.at = WAITING, False, False, None
         for said in link.take():
-            if said.what != SAID:
-                continue
-            if said.port == "state":
-                m = json.loads(said.value)
+            if said.port == "state" and (m := told(said, words=str, found=bool, linked=bool)) is not None:
                 self.words, self.found, self.linked = m["words"], m["found"], m["linked"]
-            elif said.port == "beat":
-                bpm, beat = json.loads(said.value)
+            elif said.port == "beat" and (m := told(said, bpm=(int, float), beat=(int, float, NoneType))) is not None:
+                bpm, beat = m["bpm"], m["beat"]
                 if 0.0 < bpm <= MAX_BPM and (beat is None or math.isfinite(beat) and abs(beat) <= MAX_BEAT):
                     self.at = bpm, beat, said.at
 

@@ -9,7 +9,7 @@ which declares:
 - ``settings`` (out): JSON, ``{"open"}``: read, or stop. Nothing is read before.
 - ``state``: JSON, ``words`` where it is, for a person, ``found`` whether a Rekordbox is being read,
   and ``linked`` whether a deck is followed.
-- ``beat``: JSON, ``[bpm, beat]``, the followed deck's as it was said, `TOLD_S` apart; a null beat is
+- ``beat``: JSON, ``{"bpm", "beat"}``, the followed deck's as it was said, `TOLD_S` apart; a null beat is
   the tempo alone. The channel carries when that was, on the engine's clock.
 
 Imports nothing of the engine's but `channelnative` and `rekordboxfollow`."""
@@ -52,7 +52,7 @@ class RekordboxSource:
             self._said = now
             self.link.say(self._state, json.dumps(now).encode())
         if got is not None:
-            self.link.say(self._beat, json.dumps(got).encode())
+            self.link.say(self._beat, json.dumps({"bpm": got[0], "beat": got[1]}).encode())
 
     def listen(self) -> None:
         for h in self.link.received():

@@ -77,7 +77,14 @@ def pad_scan(hub: Any) -> Scan:
         vid, pid, road, _, name = frames.parse(link.unit) or (None, None, "", "", link.unit)
         return cat.Found(cat.PAD, name, vid, pid, at=link.machine,
                          traits=frozenset({cat.XINPUT}) if road == "usb" else frozenset())
-    return lambda: [found(link) for link in hub.units(cat.PAD)]
+
+    def scan() -> list[cat.Found]:
+        links = hub.units(cat.PAD)
+        at = [(link.machine, *(frames.parse(link.unit) or (None, None, ""))[:3]) for link in links]
+        by_hid = {(m, v, p) for m, v, p, road in at if road == "hid"}      # (GLFW may see those as well)
+        return [found(link) for link, (m, v, p, road) in zip(links, at, strict=True)
+                if not (road == "glfw" and (m, v, p) in by_hid)]
+    return scan
 
 
 def kinect_scan(hub: Any) -> Scan:

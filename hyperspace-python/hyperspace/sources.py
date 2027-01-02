@@ -18,11 +18,12 @@ Imports `channelnative` alone."""
 
 from __future__ import annotations
 
+import json
 import threading
 from collections.abc import Iterable
 from typing import Any, NamedTuple
 
-from .channelnative import Heard, Port, Standing
+from .channelnative import SAID, Heard, Port, Standing
 
 
 class Said(NamedTuple):
@@ -32,6 +33,16 @@ class Said(NamedTuple):
     what: int
     value: Any
     at: int = 0
+
+
+def told(said: Said, **kinds: type | tuple[type, ...]) -> dict[str, Any] | None:
+    """The JSON object `said` is, where it has each of `kinds` and of that type; None for anything else. A
+    program on another computer may be of another build."""
+    try:
+        m = json.loads(said.value) if said.what == SAID else None
+    except (ValueError, TypeError, RecursionError):
+        return None
+    return m if isinstance(m, dict) and all(isinstance(m.get(k), t) for k, t in kinds.items()) else None
 
 
 def unit_name(name: str, machine: str) -> str:

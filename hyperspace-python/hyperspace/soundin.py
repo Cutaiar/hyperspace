@@ -2,7 +2,7 @@
 another, whose name its own then ends in (``Built-in Microphone@studio``). `Inputs` lists them and opens one; a `Capture` is one being heard, and stands where a
 source's bus does (`audio.Bus`): drained once a frame for all that has come since.
 
-Imports `channelnative` and `sources`."""
+Imports `sources`."""
 
 from __future__ import annotations
 
@@ -11,8 +11,7 @@ from typing import Any
 
 import numpy as np
 
-from .channelnative import SAID
-from .sources import Hub, Link, unit_name
+from .sources import Hub, Link, told, unit_name
 
 BUS = "audio"
 LOOPBACK_NAMES = ("blackhole", "loopback", "soundflower")
@@ -53,6 +52,11 @@ class Capture:
         """It is heard, or will be as soon as its source has opened it."""
         self.ask()
         return not self.error and self._link is not None and self._link.open
+
+    @property
+    def run(self) -> int:
+        """Another number each time its source was found again and asked; 0 while it is not there."""
+        return self._met if self._link is not None and self._link.open and not self.error else 0
 
     def drain(self) -> np.ndarray:
         """All that has come since the last drain, oldest first, `n × channels`."""
@@ -115,8 +119,8 @@ class Inputs:
         """What the sources said of the captures, handed to each."""
         for name in {n for n, _ in self.captures}:
             for said in self.hub.link(f"{BUS}:{name}").take():
-                if said.port == "state" and said.what == SAID:
-                    m = json.loads(said.value)
+                m = told(said, who=str, error=str) if said.port == "state" else None
+                if m is not None:
                     c = self.captures.get((name, m["who"]))
                     if c is not None:
                         c.error = m["error"]
