@@ -251,7 +251,9 @@ def test_every_package_module_but_the_cold_core_is_watched():
     # glguard wraps moderngl's methods on their classes: a reload would wrap the wrappers
     # dkit.dev is the kit's workbench (its tests, gallery, oracles): the app
     # never imports it
-    cold = {"app", "hotreload", "offline", "watchdog", "headless", "pinch", "multitouch",
+    # lights.source and its protocols are the lights program's
+    cold = {"lights.source", "lights.udp", "lights.sacn", "lights.artnet", "lights.usbpro",
+            "app", "hotreload", "offline", "watchdog", "headless", "pinch", "multitouch",
             "segment", "stylework", "stylenet", "styleweights", "bodytrack", "peopletrack", "hwload", "media.record",
             "hot_slots",
             "imgui_gl", "cli", "probe", "probe_sample", "browser", "browser.bridge", "panelmain", "controlwindow", "glguard", "macapp",

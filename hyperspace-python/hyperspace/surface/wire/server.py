@@ -190,6 +190,7 @@ from ...daemon import alive
 from ...devices import Base, Port
 from ...graphmodel import View
 from ...ingest import LANE, MAX_LANES, SCHEME, Lanes, unpublish
+from ...lights import rig as lights
 from ...tempo import Daw
 from ..clients import PANEL, PERFORMER, PLUGIN, ROLES, VERBS_OF
 from ..commands import PROTOCOL, VERBS, Batch, Reply
@@ -768,9 +769,12 @@ class Server:
         if old is not None:
             self._end(old, surface)
         build = msg.get("build")
-        # a panel's session lands through the meta controller's panel pointer; any
-        # other role's through a pointer of its own
-        pointer = getattr(getattr(surface, "meta", None), "panel_pointer", None) if role == PANEL else None
+        # a panel's session lands through the meta controller's panel pointer, the
+        # lights program's through the on-air one, any other's through its own
+        meta = getattr(surface, "meta", None)
+        pointer = getattr(meta, "panel_pointer", None) if role == PANEL else None
+        if msg.get("name") == lights.CLIENT:      # the lights show what is on air, through every crossfade
+            pointer = getattr(meta, "on_air_pointer", None)
         got = surface.hello(msg.get("name", ""), role, pointer=pointer,
                             refuse_questions=msg.get("refuse_questions") is True,
                             build=build if isinstance(build, str) else None)

@@ -20,7 +20,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, NamedTuple
 
-from . import panelwatch
+from . import machinestore, panelwatch
+from .lights import rig
 
 
 class Afar(NamedTuple):
@@ -53,6 +54,9 @@ PROGRAMS = (
     Program("hyperspace.ndisource", "NDI"),
     Program("hyperspace.syphonsource", "Syphon"),
 )
+# a client of the control API and not a source of hardware's: run while this Mac has a lighting rig
+LIGHTS = Program("hyperspace.lights.source", "stage lights")
+RIG_LOOK_S = 1.0           # how often that is asked
 
 
 def command_for(entry: str, folder: Path | str, afar: bool = False) -> list[str]:
@@ -88,11 +92,40 @@ class Watch(panelwatch.Watch):
         super()._say(state, of=self.words, **what)
 
 
-class Watches:
-    """Every program's watch, as one."""
+class LightsWatch(Watch):
+    """`LIGHTS`, running while the machine home `home` has a lighting rig (`lights.rig`)."""
 
-    def __init__(self, programs: tuple[Program, ...] = PROGRAMS, **how: Any):
+    def __init__(self, home: Path, **how: Any):
+        super().__init__(LIGHTS, **how)
+        self.home = home
+        self.looked = -math.inf
+        self.stamp: int | None = None
+        self.wanted = False
+
+    def follow(self, server: Any) -> None:
+        now = self.clock()
+        if now - self.looked >= RIG_LOOK_S:
+            self.looked, was = now, self.stamp
+            self.stamp = machinestore.stamp(self.home)
+            if self.stamp != was:
+                self.wanted = bool(rig.read(self.home))
+        if self.wanted:
+            super().follow(server)
+        elif self.server is not None:
+            self.server = None
+            self._ask("stop")
+
+    def targets(self) -> list[tuple]:
+        return [(self, self.MODULE, "LightsWatch")]
+
+
+class Watches:
+    """Every program's watch, as one; with this Mac's own `home`, its lights' too."""
+
+    def __init__(self, programs: tuple[Program, ...] = PROGRAMS, home: Path | None = None, **how: Any):
         self.all = [Watch(p, **how) for p in programs]
+        if home is not None:
+            self.all.append(LightsWatch(home, **how))
 
     def follow(self, server: Any) -> None:
         for w in self.all:

@@ -42,7 +42,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PKG = ROOT / "hyperspace"
 
 # the programs that read hardware, with what only they and the panel import
-SOURCES = r"\w+source|sourceprogram|media/syphonlist|media/syphonclient|hands/leapwire|pads/hid|usbbus|rbscreen|rbgrid|rekordboxfollow|\w+wire"
+SOURCES = r"\w+source|sourceprogram|media/syphonlist|media/syphonclient|hands/leapwire|pads/hid|usbbus|rbscreen|rbgrid|rekordboxfollow|\w+wire|lights/(source|udp|sacn|artnet|usbpro)"
 # not the engine's process: those, the panel, its own libraries and the browser bridge
 ELSEWHERE = re.compile(rf"(ui(_\w+)?|panelmain|imgui_gl|pinch|multitouch|hands/panel|{SOURCES})\.py|(dkit|browser|fonts)/.*")
 REGISTRY = "params.py"          # what the writes are made of
@@ -76,7 +76,7 @@ OBJECTS = {
     ("rec", "put"), ("self.recorder", "put"), ("self.log", "put"), ("self._queue", "put"),   # the action log's
     ("self._latest", "put"), ("pic", "put"),                         # a picture handed over
     ("gs", "put"), ("marks", "put"), ("self.aside", "put"), ("players", "put"),   # what an undo keeps
-    ("w", "follow"),                                                 # a program's watch
+    ("w", "follow"), ("super()", "follow"),                          # a program's watch
     ("fronting", "restore"),                                         # the window in front
     ("F", "pad"),                                                    # torch, a picture's edges
     ("self.an", "feed"), ("an", "feed"), ("self._mixer()", "feed"), ("self.decoder", "feed"),

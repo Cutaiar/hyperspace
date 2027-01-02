@@ -412,7 +412,7 @@ def test_a_stop_of_the_panel_and_of_every_source_fits_inside_the_engines_hard_de
 
     # (every program is told to go at once)
     assert panelwatch.BYE_S + panelwatch.TERM_S < app.QUIT_HARD_S
-    assert all(sum(p.stop_s) < app.QUIT_HARD_S for p in sourcewatch.PROGRAMS)
+    assert all(sum(p.stop_s) < app.QUIT_HARD_S for p in (*sourcewatch.PROGRAMS, sourcewatch.LIGHTS))
 
 
 def test_a_laptop_engine_starts_its_panel_with_laptop_and_the_panel_leaves_the_kept_place(tmp_path):

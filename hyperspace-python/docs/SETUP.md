@@ -341,6 +341,24 @@ Rekordbox is read on a Mac. One playing on another Mac is followed once that
 computer is paired (`hyperspace sources`): the same button, and the row names
 the computer.
 
+## Stage lights
+
+In the panel, open OUTPUT and scroll to **lights**. Under **rig**, add a link:
+
+- **sACN** or **Art-Net** over the network: pick the universe, and give the
+  node's IP or leave it blank to reach every one.
+- **DMX (USB Pro)**: an Enttec DMX USB Pro or an adapter that speaks its
+  messages; give its device, `/dev/cu.usbserial-…` (`ls /dev/cu.*`).
+
+Then add its fixtures: the kind, the channel its address starts at, and a
+group from 1 to 4. A patch sets the patch colour and each group's brightness;
+a group can take its own colour. Route an LFO, a band or `tempo.clock:beat`
+onto any of them as onto any param. **Master** and **Blackout** hold across
+patches.
+
+A link that **receives** makes its first 32 channels into sources: Learn a
+param, then move a channel on the console.
+
 ## The Ultraleap hands
 
 The Leap is listed while Ultraleap's tracking service sees it. Its
