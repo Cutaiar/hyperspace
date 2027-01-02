@@ -333,3 +333,17 @@ def test_a_synced_decks_tempo_is_found_and_stays_its_own():
     assert layout.paired and len(layout.decks) == 2
     assert (one["bpm"], one["tempo_pct"]) == (124.0, None)
     assert (two["bpm"], two["tempo_pct"]) == (124.0, 1.5)
+
+
+@pytest.mark.parametrize("artist", ["Artist ± Guest", "±6", "WIDE"])
+def test_track_info_that_reads_like_a_tempo_range_is_no_tempo_block(artist):
+    """Two decks, each crediting an artist spelled like a range."""
+    def deck(at):
+        rows = [(n.role, n.value, n.help, n.size) for n in _nodes()]
+        rows.insert(1, ("AXStaticText", artist, None, (200, 12)))
+        return [rbscreen.Node(at + i, (at + i,), role, None, value, hlp, size)
+                for i, (role, value, hlp, size) in enumerate(rows)]
+
+    layout = rbscreen.build_layout(deck(0) + deck(20))
+    assert layout.paired and len(layout.decks) == 2
+    assert [d["bpm"].value for d in layout.decks] == ["124.00", "124.00"]
