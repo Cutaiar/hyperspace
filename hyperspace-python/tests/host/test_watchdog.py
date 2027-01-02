@@ -30,7 +30,7 @@ from support.app_boundary import (
 
 from hyperspace import app
 from hyperspace.overlay import GlfwBackend
-from hyperspace.watchdog import RenderWatch, Watchdog
+from hyperspace.watchdog import RETAKES, RenderWatch, Watchdog
 
 
 class Clock:
@@ -231,6 +231,56 @@ def test_sigusr1_while_entries_are_written_breaks_none_and_each_dump_lands_whole
     entries = _whole(text)
     assert len(entries) == i and wd.counts() == {"warning": i, "raw dump": 15}
     assert list(tmp_path.iterdir()) == [wd.path]               # its side files gone with it
+
+
+CUT_DUMP = ('Thread 0x0002 [worker] (most recent call first):\n  File "b.py", line 2 in ending\n'
+            '\n<freed thread state>\n')
+WHOLE_DUMP = ('Thread 0x0003 [worker] (most recent call first):\n  File "c.py", line 3 in waiting\n'
+              '\nCurrent thread 0x0001 [main] (most recent call first):\n  File "a.py", line 1 in kept\n')
+
+
+def _collected(wd: Watchdog, dumps: str) -> str:
+    """The log after `dumps` land in the SIGUSR1 side file and the watchdog moves them."""
+    assert wd.open()
+    side = wd._side_file("usr1")
+    side.write(dumps.encode())
+    side.flush()
+    wd._collect(last=True)
+    return wd.path.read_text()
+
+
+def test_a_dump_cut_by_an_ending_thread_is_replaced_by_a_whole_one_and_the_others_kept(tmp_path):
+    wd = Watchdog(tmp_path / "stall.log")
+    try:
+        text = _collected(wd, WHOLE_DUMP + CUT_DUMP + CUT_DUMP + WHOLE_DUMP)
+        assert "<freed thread state>" not in text and "in ending" not in text
+        assert text.startswith(WHOLE_DUMP) and text.endswith(WHOLE_DUMP)
+        assert wd.counts() == {"raw dump": 4} and wd.error == ""
+        assert text.count("test_a_dump_cut_by_an_ending_thread") == 2
+        wd._collect(last=True)
+        assert wd.path.read_text() == text, "each dump is moved once"
+    finally:
+        wd.close()
+
+
+@pytest.mark.parametrize("cuts", [1, 10_000], ids=["then whole", "every time"])
+def test_a_replacement_that_is_cut_is_taken_again_and_the_tries_end(tmp_path, monkeypatch, cuts):
+    wd = Watchdog(tmp_path / "stall.log")
+    taken = []
+
+    def stacks():
+        taken.append(1)
+        return (CUT_DUMP if len(taken) <= cuts else WHOLE_DUMP).encode()
+
+    monkeypatch.setattr(wd, "_stacks", stacks)
+    try:
+        text = _collected(wd, CUT_DUMP)
+        if cuts == 1:
+            assert text == WHOLE_DUMP and len(taken) == 2
+        else:
+            assert text == CUT_DUMP and len(taken) == RETAKES
+    finally:
+        wd.close()
 
 
 def test_a_dump_a_killed_process_left_unmoved_is_moved_by_the_next_and_its_file_removed(tmp_path):
