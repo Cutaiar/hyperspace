@@ -122,7 +122,7 @@ from hyperspace.fx import FxState
 from hyperspace.ghost import GhostState, OneTracker
 from hyperspace.graph import read_graph
 from hyperspace.hands import HandSettings, HandsIO
-from hyperspace.hands.core import features, skeleton
+from hyperspace.hands.leapwire import features, skeleton
 from hyperspace.headless import ANALYZER
 from hyperspace.library import Library
 from hyperspace.loadable import LoadedPatch

@@ -414,17 +414,6 @@ class Engine:
         except zmq.Again:
             pass                             # the next message carries this lane too
 
-    def tempo(self, said: dict[str, Any]) -> None:
-        """A tempo reading (`tempo.Said`) on the ingest socket, which the engine
-        takes from its Rekordbox source alone; never waits."""
-        if self.ingest_sock is None:
-            raise EngineError("role", f"a {self.role} client may not ingest")
-        try:
-            self.ingest_sock.send(self.ingest_key + json.dumps({"tempo": said, "lanes": self.lanes}).encode(),
-                                  zmq.NOBLOCK)
-        except zmq.Again:
-            pass
-
     def keys(self, keys: dict[str, Any]) -> None:
         """A panel's keys this frame (``keys``: what its window holds down,
         what went down since the last, its typing and menu flags, what ⌘Z

@@ -98,7 +98,7 @@ def test_the_launch_warms_only_what_is_installed(monkeypatch):
     monkeypatch.setattr(live, "warm", warmed.append)
     live.prewarm(("json", "hs_no_such_library")).join(5)
     assert warmed == ["json"]
-    assert set(live.WARMED) == {"av", "AVFoundation", "cyndilib"}
+    assert set(live.WARMED) == {"av", "cyndilib"}
 
 
 def test_an_ndi_publisher_made_on_the_frame_thread_imports_nothing_there(monkeypatch):

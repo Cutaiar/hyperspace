@@ -78,10 +78,10 @@ PATCH_MODULES = _mods(
 # what is set for a performance or an install
 META_MODULES = _mods(
     "deck", "patchthumb", "playlist", "players", "duty", "pointer", "app", "devices", "devicecatalog", "devicesettings", "deviceentry", "groupmeta", "detected", "interface_map", "filework", "displays", "surfaces", "surfacelist", "hotplug", "control", "config", "placement", "machinestore", "metastore",
-    "hotreload", "watchdog", "daemon", "panelwatch", "navtable", "cli", "probe", "probe_sample", "controlwindow", "macapp", "glfwreads", "frametimes", "midiports", "midi", "actionlog", "apc40spec", "apc40", "generic", "desk_heard", "idle_effects", "idle_lights", "gamepad", "pads", "hands", "bridge",
-    "osc", "ingest", "jointfeed", "kinect", "kinectspec", "kinect2", "kinect2spec", "skeleton", "bodynative", "bodyspec", "bodytrack", "people", "peopletrack", "hwload", "totem", "poi", "poi_guide", "overlay", "audio", "analysis", "analyzer", "analyzer_pool", "tones", "bands", "bandshape",
-    "tempo", "linkfollow", "sourcewatch", "lights", "lights.spec", "lights.rig", "lights.params",
-    "ui_lights", "lights.source", "lights.udp", "lights.sacn", "lights.artnet", "lights.usbpro", "rbscreen", "rbgrid", "rekordboxfollow", "rekordboxsource", "seq_page", "node_desk", "replay", "imgui_gl", "pinch", "multitouch", "pacing", "world", "grip",
+    "hotreload", "watchdog", "daemon", "panelwatch", "sourcewatch", "sources", "computers", "midisource", "apc40wire", "sourceprogram", "usbbus", "soundin", "audiosource", "kinectsource", "kinectlink", "kinectwire", "kinect2wire", "oscsource", "oscin", "leapsource", "handslink", "padsource", "padwire", "padlink", "navtable", "cli", "probe", "probe_sample", "controlwindow", "macapp", "glfwreads", "frametimes", "midiports", "midi", "actionlog", "apc40spec", "apc40", "generic", "desk_heard", "idle_effects", "idle_lights", "gamepad", "pads", "hands", "bridge",
+    "osc", "ingest", "channelnative", "jointfeed", "kinect", "kinectspec", "kinect2", "kinect2spec", "skeleton", "bodynative", "bodyspec", "bodytrack", "people", "peopletrack", "hwload", "totem", "poi", "poi_guide", "overlay", "audio", "analysis", "analyzer", "analyzer_pool", "tones", "bands", "bandshape",
+    "tempo", "rbscreen", "rbgrid", "rekordboxfollow", "rekordboxsource", "rekordboxlink", "feedsource", "camerasource", "ndisource", "syphonsource", "lights", "lights.spec", "lights.rig", "lights.params",
+    "ui_lights", "lights.source", "lights.udp", "lights.sacn", "lights.artnet", "lights.usbpro", "seq_page", "node_desk", "replay", "imgui_gl", "pinch", "multitouch", "pacing", "world", "grip",
     "interfaces", "bandrig")
 # one module holding both layers' classes, which an import cannot tell apart. `META_NAMES`
 # below stands guard over what a patch module takes from them. DEBT: both-layers-modules
@@ -100,12 +100,16 @@ ABOVE = _mods("ui", "graphview", "graphmodel", "headless", "offline", "dkit", "s
 # here, in review's sight
 SURFACE = {
     ("nodemode", "players"): ({"NUMBERS"}, "a patch names a player, never a device (the glossary)"),
-    ("ghost", "hands.core"): ({"SIDES", "PALM_W", "default_range"},
+    ("ghost", "hands.core"): ({"SIDES", "default_range"},
                               "the shape of a hand: constants, read while drawing one"),
+    ("ghost", "hands.spec"): ({"PALM_W"}, "likewise"),
     ("loadable", "apc40"): ({"*"}, "an old file's desk rows, spelled as the factory's (`_cc`)"),
     ("dream", "config"): ({"DEFAULTS"}, "the dream's model paths; lazily, on its worker"),
     ("stylework", "config"): ({"DEFAULTS"}, "the style's model paths; lazily, as its worker is made"),
     ("media.live", "devices"): ({"*"}, "a live source is a device kind (`Port`)"),
+    ("media.feeds", "sources"): ({"*"}, "a live feed is a source of the channel's"),
+    ("media.feeds", "channelnative"): ({"SAID"}, "likewise"),
+    ("media.syphon", "sources"): ({"Link"}, "likewise"), ("media.syphon", "channelnative"): ({"SAID"}, "likewise"),
     ("media.record", "machinestore"): ({"*"}, "this Mac's preset and sound: the store's `record`"),
     ("media.publish", "machinestore"): ({"*"}, ("this Mac's NDI and Syphon choices per output: "
                                                  "the store's `publish` and `output.syphon_chosen`")),

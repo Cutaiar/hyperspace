@@ -10,10 +10,10 @@ from hyperspace import hands, lfo, routing, tempo, undo
 from hyperspace.control import Control
 from hyperspace.deck import Deck, Mix, meta_stack, register_xfade
 from hyperspace.library import Library
-from hyperspace.midi import MidiIO
 from hyperspace.overlay import Output
 from hyperspace.routing import Bindings, bindings_path
 from support.analyzer import engine, feed
+from tools.local_desk import desk
 
 DT = 1 / 60
 
@@ -59,7 +59,7 @@ def boot(home, *, fx=None, sources=None, lfos=None):
         return table
 
     def devices_setup(reg, router, learn, **made):
-        r.midi = MidiIO(reg, router.table, inp=inp, out=out, learner=learn)
+        r.midi = desk(reg, router.table, inp=inp, out=out, learner=learn)
         return r.midi
 
     deck = Deck.build(library=lib, control=control, audio=audio, table=load_table,

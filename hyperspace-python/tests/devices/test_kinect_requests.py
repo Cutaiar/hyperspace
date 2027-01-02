@@ -21,20 +21,20 @@ from devices._12 import (
     sink_row,
     until,
 )
-from hyperspace import kinect
+from hyperspace import kinect, kinectspec, kinectwire
 
 
 @pytest.fixture()
 def lib(monkeypatch):
     lib = Lib()
-    monkeypatch.setattr(kinect, "_load", lambda: lib)
-    monkeypatch.setattr(kinect, "usb_cameras", lambda: [267])
+    monkeypatch.setattr(kinectwire, "_load", lambda: lib)
+    monkeypatch.setattr(kinectwire, "usb_cameras", lambda: [267])
     return lib
 
 
 def test_nothing_is_sent_that_was_not_asked(lib):
     # opening reads the motor and the camera and moves nothing
-    s = kinect.Sensor(O())
+    s = kinectwire.Sensor(O())
     s.open()
     assert lib.named(*MOVES) == []
     assert lib.subs == 0x03                       # camera and motor; never the audio (0x04)
@@ -74,8 +74,8 @@ def test_the_motor_is_only_a_1414s_and_only_read_slowly(monkeypatch, lib):
     # claim the audio interface to move the motor, and the audio is never opened
     for bcd, subs, why in ((267, 0x03, ""), (272, 0x02, "audio interface"), (None, 0x02, "could not be read")):
         lib.calls.clear()
-        monkeypatch.setattr(kinect, "usb_cameras", lambda bcd=bcd: [] if bcd is None else [bcd])
-        s = kinect.Sensor(O())
+        monkeypatch.setattr(kinectwire, "usb_cameras", lambda bcd=bcd: [] if bcd is None else [bcd])
+        s = kinectwire.Sensor(O())
         s.open()
         assert [c[2] for c in lib.named("select_subdevices")] == [subs], bcd
         assert (why in s.motor_why) if why else s.motor_why == "", (bcd, s.motor_why)
@@ -84,17 +84,17 @@ def test_the_motor_is_only_a_1414s_and_only_read_slowly(monkeypatch, lib):
 
     # the motor is polled slowly and only read
     lib.calls.clear()
-    monkeypatch.setattr(kinect, "usb_cameras", lambda: [267])
-    s = kinect.Sensor(O())
+    monkeypatch.setattr(kinectwire, "usb_cameras", lambda: [267])
+    s = kinectwire.Sensor(O())
     s.open()
     n = len(lib.named("update_tilt_state"))
     t = time.monotonic()
     s.poll(t + 0.01)                              # too soon
     assert len(lib.named("update_tilt_state")) == n
-    s.poll(t + kinect.TILT_POLL_S + 0.01)
+    s.poll(t + kinectwire.TILT_POLL_S + 0.01)
     assert len(lib.named("update_tilt_state")) == n + 1
     lib.status, lib.tilt = 4, 12.0
-    s.poll(t + 2 * kinect.TILT_POLL_S + 0.1)
+    s.poll(t + 2 * kinectwire.TILT_POLL_S + 0.1)
     assert s.info()["tilt_status"] == "moving" and s.info()["tilt"] == 12.0
     assert lib.named(*MOVES) == []
 
@@ -127,7 +127,7 @@ def test_a_request_is_checked_and_clamped_before_it_is_queued(lib):
         assert kinect.check(kind, value) == (got, ""), (kind, value)
 
     # a tilt is clamped and sent only when asked
-    s = kinect.Sensor(O())
+    s = kinectwire.Sensor(O())
     s.open()
     assert s.apply("tilt", 99) == ""
     assert lib.named("set_tilt_degs")[-1][2] == 31.0 and s.info()["target"] == 31.0
@@ -142,7 +142,7 @@ def test_a_request_is_checked_and_clamped_before_it_is_queued(lib):
     # the LED has six colours and five is not one
     lib._set_tilt_degs = lambda dev, deg: 0
     sent = []
-    for name, code in kinect.LEDS:
+    for name, code in kinectspec.LEDS:
         assert s.apply("led", code) == ""
         sent.append((s.info()["led"], lib.named("set_led")[-1][2]))
     assert sent == [("off", 0), ("green", 1), ("red", 2), ("yellow", 3), ("blink green", 4),
@@ -225,7 +225,7 @@ def test_waiting_requests_are_dropped_when_the_sensor_goes_or_the_device_closes(
 def test_a_motor_or_call_that_is_missing_costs_the_camera_nothing(lib):
     # a libfreenect without a call disables that control only
     lib.missing = {"set_ir_brightness", "get_ir_brightness"}
-    s = kinect.Sensor(O())
+    s = kinectwire.Sensor(O())
     s.open()
     assert "no freenect_set_ir_brightness" in s.can()["ir"] and s.can()["tilt"] == ""
     assert s.ir is None
@@ -234,7 +234,7 @@ def test_a_motor_or_call_that_is_missing_costs_the_camera_nothing(lib):
 
     # a motor that will not open costs the camera nothing
     lib.motor_opens = False
-    s = kinect.Sensor(O())
+    s = kinectwire.Sensor(O())
     s.open()
     i = s.info()
     assert "motor would not open" in i["motor_why"] and "camera runs without it" in i["motor_why"]
@@ -251,11 +251,11 @@ def test_a_motor_or_call_that_is_missing_costs_the_camera_nothing(lib):
     # a camera that will not open is still the camera's fault
     lib._open_device = lambda ctx, dev, i: -1
     with pytest.raises(kinect.Fault, match="would not open"):
-        kinect.Sensor(O()).open()
+        kinectwire.Sensor(O()).open()
 
 
 def test_exposure_waits_for_colour_with_auto_exposure_off(lib):
-    s = kinect.Sensor(O())
+    s = kinectwire.Sensor(O())
     s.open()
     assert "colour stream" in s.apply("exposure", 5000)
     assert "colour stream" in s.apply("auto_exposure", False)
@@ -271,7 +271,7 @@ def test_exposure_waits_for_colour_with_auto_exposure_off(lib):
 
 
 def test_a_video_mode_change_stops_and_starts_the_streams_and_the_pictures_follow(lib):
-    s = kinect.Sensor(O())
+    s = kinectwire.Sensor(O())
     s.open()
     assert s.apply("video", "color") == ""
     names = [c[0] for c in lib.calls]

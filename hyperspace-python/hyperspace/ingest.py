@@ -174,7 +174,7 @@ class Lanes:
     def learn(self, learn: Any) -> None:
         """An armed Learn a lane may complete: one a value moved
         `LEARN_TRAVEL` from where it was when the arm began (a lane made
-        since: from its first value) lands a route on it (`learn_source`).
+        since: from its first value) lands a route on it (`surface.controller.Door.land_lane`).
         Arming again, another param or the same, reads the lanes afresh. A lane
         let go is where it was for none: its next value is its first."""
         if learn is None or getattr(learn, "learning", None) is None:
@@ -195,6 +195,6 @@ class Lanes:
             if math.isnan(was.get(full, 0.0)):
                 was[full] = v
             if abs(v - was.setdefault(full, v)) >= LEARN_TRAVEL and learn.accepts(source):
-                learn.learn_source(source, fader=any(full in self.owned.get(o, {}).values()
-                                                     for o in self.faders))
+                learn.land_lane(source, fader=any(full in self.owned.get(o, {}).values()
+                                                  for o in self.faders))
                 return

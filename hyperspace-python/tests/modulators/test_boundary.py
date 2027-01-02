@@ -11,11 +11,9 @@ PKG = Path(__file__).resolve().parents[2] / "hyperspace"
 LEAVES = {
     "modbank": set(),
     "tempo": {"modspec"},
-    "linkfollow": set(),
     "rbscreen": set(),
     "rbgrid": set(),
     "rekordboxfollow": {"rbgrid", "rbscreen"},
-    "sourcewatch": set(),
     "lfo": {"modbank", "modspec", "writes"},
     "adsr": set(),
     "envelope": {"adsr", "modbank", "modspec", "writes"},

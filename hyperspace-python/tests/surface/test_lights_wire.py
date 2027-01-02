@@ -12,10 +12,10 @@ from types import SimpleNamespace
 import pytest
 from support.wire import Engine as Rig
 
+from hyperspace import sourcewatch
 from hyperspace.lights import params as light_params
 from hyperspace.lights import rig as lights_rig
 from hyperspace.lights import sacn, source, spec
-from hyperspace.surface.wire import server as wire_server
 from hyperspace.surface.wire.client import Engine
 
 
@@ -134,32 +134,42 @@ def test_the_lights_show_the_deck_on_air_through_a_crossfade(tmp_path):
         r.close()
 
 
-class _Process:
-    def __init__(self, command, **kw):
-        self.command, self.stdin, self.gone = command, SimpleNamespace(close=self._close), False
+def test_the_program_runs_only_while_there_is_a_rig(tmp_path):
+    t, procs = [0.0], []
 
-    def _close(self):
-        self.gone = True
+    class Process:
+        def __init__(self, command, **_):
+            self.command, self.pid, self.returncode, self.stdin = command, len(procs) + 1, None, self
+            procs.append(self)
 
-    def poll(self):
-        return 0 if self.gone else None
+        def close(self):
+            self.returncode = 0
 
-    def wait(self, timeout=None):
-        return 0
+        def poll(self):
+            return self.returncode
 
+        def wait(self, timeout=None):
+            return self.returncode
 
-def test_the_program_runs_only_while_there_is_a_rig(tmp_path, monkeypatch):
-    started = []
-    real = wire_server.Source
-    monkeypatch.setattr(wire_server, "Source", lambda module, folder: real(
-        module, folder, popen=lambda *a, **kw: started.append(_Process(*a, **kw)) or started[-1]))
-    device = wire_server.ControlDevice("control", {}, SimpleNamespace(home=tmp_path))
-    io = SimpleNamespace(folder=tmp_path)
-    device._run_lights(io, 0.0)
-    assert not started
-    lights_rig.write(tmp_path, {"front": spec.Link().doc()})
-    device._run_lights(io, 10.0)
-    assert "hyperspace.lights.source" in started[0].command
-    lights_rig.write(tmp_path, {})
-    device._run_lights(io, 20.0)
-    assert started[0].gone
+    w = sourcewatch.Watches((), home=tmp_path, spawn=Process, clock=lambda: t[0]).all[0]
+    w.thread = SimpleNamespace(join=lambda timeout: None)        # the test makes each look itself
+    server = SimpleNamespace(folder=tmp_path)
+
+    def look():
+        t[0] += sourcewatch.RIG_LOOK_S
+        w.follow(server)
+        w.step()
+
+    look()
+    assert not procs
+    for n in (1, 2):
+        lights_rig.write(tmp_path, {"front": spec.Link().doc()})
+        look()
+        look()
+        assert len(procs) == n and procs[-1].command[2] == "hyperspace.lights.source" and procs[-1].poll() is None
+        lights_rig.write(tmp_path, {})
+        look()
+        look()
+        assert len(procs) == n and procs[-1].poll() == 0
+        assert w.read()["state"] == "off" and not w.read()["bad"]
+    assert not any(isinstance(w, sourcewatch.LightsWatch) for w in sourcewatch.Watches().all)

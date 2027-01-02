@@ -27,7 +27,7 @@ started again (``restarted``) after `BACKOFF_S` (the longer the more it
 has crashed lately). A panel that crashes `CAP` times within `CAP_S` is
 not started again, and says so (``given_up``); `restart` starts it.
 
-**The threads.** The thread ``panel-watch`` starts the process, looks at
+**The threads.** The thread ``panel-watch`` (``<what>-watch``) starts the process, looks at
 it every `LOOK_S` (`Popen.poll`, which never waits), starts it again and
 stops it. The frame never waits on any of it: `tick`, once a frame, moves
 what the thread saw onto the surface's event feed (`read.Watch.say`) and
@@ -136,10 +136,15 @@ class Watch:
     (`subprocess.Popen`'s signature), `kill` signals it (`os.kill`'s) and
     `clock` is the monotonic clock: seams for the tests."""
 
+    WHAT = "panel"              # what the process is, in its events
+    words = "panel"             # …and in words
+    CLOSES = True               # exit 0 is a person closing it, and no crash
+    MODULE = "panelwatch"       # where the class is, for the hot reloader
+
     def __init__(self, mode: str = PROCESS, command: list[str] | None = None, *,
                  env: dict[str, str] | None = None, spawn: Callable[..., Any] = subprocess.Popen,
                  kill: Callable[[int, int], None] = os.kill, clock: Callable[[], float] = time.monotonic,
-                 backoff: tuple[float, ...] = BACKOFF_S, cap: tuple[int, float] = (CAP, CAP_S),
+                 backoff: tuple[float, ...] = BACKOFF_S, cap: tuple[float, float] = (CAP, CAP_S),
                  stop_s: tuple[float, float, float] = (BYE_S, TERM_S, KILL_S)):
         if mode not in MODES:
             raise ValueError(f"panel = {mode!r}: one of {', '.join(MODES)}")
@@ -160,7 +165,7 @@ class Watch:
         self.due = 0.0             # when a start waited for is due
         self.last = ""             # how the last process ended, in words
         self.why = ""              # what `read` says besides: a start that failed, the cap
-        self.asked: list[str] = []          # "restart", "front": asked of the thread
+        self.asked: list[str] = []          # "restart", "stop", "front": asked of the thread
         self.restarts_asked = 0    # restarts asked for (`restart`), every one
         self.restarts_done = 0     # …of them, carried out: the panel started again for them
         self.error = ""            # what the thread's last look raised, if it raised
@@ -176,7 +181,7 @@ class Watch:
         if self.mode == PROCESS and self.thread is None and self.state == OFF:
             self._spawn(STARTED)
             if thread:
-                self.thread = threading.Thread(target=self._run, name="panel-watch", daemon=True)
+                self.thread = threading.Thread(target=self._run, name=f"{self.WHAT}-watch", daemon=True)
                 self.thread.start()
         return self
 
@@ -223,7 +228,7 @@ class Watch:
             e = events.popleft()
             if say is not None:
                 say(e)
-            out(f"panel: {e['line']}")
+            out(f"{self.words}: {e['line']}")
 
     def read(self) -> dict[str, Any]:
         """Where the panel is and how it is: ``mode``; ``state`` (``off``,
@@ -241,7 +246,7 @@ class Watch:
 
     def _line(self) -> str:
         if self.error:
-            return f"the watch on the panel failed: {self.error}; it looks again every {LOOK_S} s"
+            return f"the watch on the {self.words} failed: {self.error}; it looks again every {LOOK_S} s"
         if self.mode == NONE:
             return NONE_WORDS
         again = f", started again {self.restarts} time{'s' if self.restarts != 1 else ''}" \
@@ -262,12 +267,16 @@ class Watch:
             return "stopped with the engine"
         return f"not started{f': {self.why}' if self.why else ''}"
 
-    def close(self) -> None:
-        """At the engine's quit: the panel stopped (its pipe closed, then a
-        signal only if it does not go) and the thread ended; waits for both."""
+    def going(self) -> None:
+        """The process told to go, not waited for: `close` is to follow."""
         with self.lock:
             self.closing = True
         self.wake.set()
+
+    def close(self) -> None:
+        """At the engine's quit: the panel stopped (its pipe closed, then a
+        signal only if it does not go) and the thread ended; waits for both."""
+        self.going()
         thread = self.thread
         if thread is not None and thread is not threading.current_thread():
             thread.join(timeout=sum(self.stop_s) + 1.0)
@@ -276,7 +285,7 @@ class Watch:
 
     def targets(self) -> list[tuple]:
         """The hot reloader's swap target: this watch."""
-        return [(self, "panelwatch", "Watch")]
+        return [(self, self.MODULE, "Watch")]
 
     # ---- the thread ----
 
@@ -313,6 +322,11 @@ class Watch:
                 self._spawn(STARTED)
                 with self.lock:
                     self.restarts_done = asked
+            elif what == "stop":
+                self._stop(OFF)
+                with self.lock:
+                    self.crashes.clear()
+                    self.why = ""
             elif what == "front" and self.proc is not None and FRONT_SIGNAL is not None:
                 with contextlib.suppress(OSError):
                     self.kill(self.proc.pid, FRONT_SIGNAL)
@@ -351,7 +365,7 @@ class Watch:
         with self.lock:
             self.proc, self.pid = None, None
             self.last = exit_words(code)
-        if code == 0:
+        if code == 0 and self.CLOSES:
             with self.lock:
                 self.state = CLOSED
             self._say(CLOSED, pid=proc.pid, code=0)
@@ -405,9 +419,10 @@ class Watch:
                     RESTARTED: f"started again, pid {what.get('pid')} (the last ended by {self.last})",
                     EXITED: f"pid {what.get('pid')} crashed ({self.last})",
                     CLOSED: f"pid {what.get('pid')} closed at the panel; not started again",
+                    OFF: f"pid {what.get('pid')} stopped ({self.last})",
                     STOPPED: f"pid {what.get('pid')} stopped with the engine ({self.last})",
                     }.get(state) or self._line()
-        self.events.append({"kind": "panel", "state": state, **what, "line": line})
+        self.events.append({"kind": self.WHAT, "state": state, **what, "line": line})
 
 
 def _waited(proc: Any, within: float) -> bool:

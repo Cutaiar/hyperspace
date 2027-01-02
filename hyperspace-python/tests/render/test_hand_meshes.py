@@ -11,7 +11,7 @@ from fake_hands import hand
 
 from hyperspace import ghost as G
 from hyperspace import handmesh as HM
-from hyperspace.hands import skeleton
+from hyperspace.hands.leapwire import skeleton
 
 FIXTURES = Path(__file__).parent.parent / "fixtures"
 

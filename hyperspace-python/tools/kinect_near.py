@@ -31,7 +31,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from hyperspace import kinect
+from hyperspace import kinect, kinectwire
 
 IR, FAR = 0x15, 0x2EF
 MODES = {"off": (0x1E, 0x190), "ir": (0x07, 0x190), "2ef": (0x1E, 0x000), "both": (0x07, 0x000)}
@@ -45,7 +45,7 @@ def main() -> None:
     ap.add_argument("--seconds", type=float, default=16.0, help="per mode: longer than one 14 s blank cycle")
     ap.add_argument("--out", type=Path, help="save each mode's median depth picture here")
     a = ap.parse_args()
-    s = kinect.Sensor(kinect.Options())
+    s = kinectwire.Sensor(kinect.Options())
     frames: dict[str, list[np.ndarray]] = {m: [] for m in MODES}
     blanks = dict.fromkeys(MODES, 0)
     before = None

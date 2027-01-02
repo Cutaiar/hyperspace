@@ -22,6 +22,7 @@ Nothing in the engine's process imports this.
 from __future__ import annotations
 
 import contextlib
+import sys
 import threading
 import time
 from dataclasses import dataclass
@@ -41,6 +42,7 @@ FIELDS = ["title", "elapsed", "elapsed_tenths", "remaining", "remaining_tenths",
 FAST_FIELDS = ("elapsed", "elapsed_tenths")
 NOT_LOADED = "Not Loaded."
 
+NOT_HERE = "Rekordbox is read on a Mac"
 NOT_RUNNING = "Rekordbox isn't running"
 NOT_ALLOWED = "Allow Accessibility access"
 UNREADABLE = "Can't read Rekordbox"
@@ -68,7 +70,7 @@ class Screen:
     def __init__(self):
         pid = rbscreen.rekordbox_pid()
         if pid is None:
-            raise Unreadable(NOT_RUNNING)
+            raise Unreadable(NOT_RUNNING if sys.platform == "darwin" else NOT_HERE)
         ax = rbscreen.AX(pid)
         if not ax.trusted:
             raise Unreadable(NOT_ALLOWED)
@@ -279,6 +281,11 @@ class Follower:
         return bpm, None if beat is None else beat + ago * bpm / 60.0
 
     # ---- in words ----
+
+    @property
+    def found(self) -> bool:
+        """Is a Rekordbox being read?"""
+        return self.screen is not None
 
     @property
     def linked(self) -> bool:

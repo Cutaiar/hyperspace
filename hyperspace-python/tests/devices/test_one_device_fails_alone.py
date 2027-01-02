@@ -10,11 +10,10 @@ import pytest
 from support.device_inputs import APC, build, entries, frame  # noqa: F401
 from support.midi import cc
 from support.pads_hid import EDGE
+from support.pads_local import Plugged
 
-import hyperspace.gamepad as gp
-from hyperspace import apc40, devices
+from hyperspace import apc40, devices, midiports
 from hyperspace.hands import HandSettings
-from hyperspace.pads import hid
 from hyperspace.surface import status
 
 
@@ -165,22 +164,15 @@ def _bad_osc(entry, why):
     rig.close()
 
 
-def _refused_hid_open(monkeypatch):
-    monkeypatch.setattr(gp.glfw, "joystick_present", lambda j: False)
-
+def _refused_hid_open():
     def refuse(info):
         raise OSError("open failed")
-    claims = gp.Claims()
-    claims.hub = hid.HidHub(start=False, enumerate_=lambda v, p: [EDGE], opener=refuse,
-                            start_readers=False)
-    claims.hub.scan()
-    r = next(iter(claims.hub.readers.values()))
-    r._run()                                              # the open fails, the reader dies
-    claims.hub.scan()
-    dev = devices.PadDevice("pad", {"controller": "edge"})
-    dev.io = gp.Pad(hid=True, controller="edge")
-    dev.io.attach(claims, "pad")
-    dev.io.poll(1 / 60)
+    plugged = Plugged([EDGE], opener=refuse)
+    dev = devices.PadDevice("pad", {"controller": "edge", "hid": True}, devices.Context(sources=plugged))
+    dev.open()
+    dev.poll(1 / 60, 0.0)
+    plugged.readers[0]._run()                             # the open fails, the reader dies
+    dev.poll(1 / 60, 0.0)
     assert "open failed" in dev.last
 
 
@@ -197,11 +189,10 @@ def test_a_bad_entry_or_refused_open_of_any_kind_is_its_error_line(
     elif case[0] == "osc":
         _bad_osc(case[1], case[2])
     else:
-        _refused_hid_open(monkeypatch)
+        _refused_hid_open()
 
 
 def test_a_failed_open_is_said_once_and_retried_on_the_ports_schedule():
-    from hyperspace import midi
 
     log: list[str] = []
     notes: list[str] = []
@@ -236,10 +227,10 @@ def test_a_failed_open_is_said_once_and_retried_on_the_ports_schedule():
     reg.poll(1 / 60, 0.0, router=object())
     assert d.status == "connected" and seen == [2, 2]       # the listener re-points
     assert log[-5:] == ["a.open", "a.poll", "a.act", "b.poll", "b.act"]   # …runs this very frame
-    # the schedule is midi.Ports'
+    # the schedule is midiports.Ports'
     assert (devices.RETRY_S, devices.RETRY_FAST, devices.RETRY_SLOW_S) == (
-        midi.RECONNECT_S, midi.RECONNECT_FAST, midi.RECONNECT_SLOW_S)
-    assert [devices.retry_after(n) for n in range(9)] == [midi.retry_after(n) for n in range(9)]
+        midiports.RECONNECT_S, midiports.RECONNECT_FAST, midiports.RECONNECT_SLOW_S)
+    assert [devices.retry_after(n) for n in range(9)] == [midiports.retry_after(n) for n in range(9)]
 
 
 def test_a_desk_missing_at_launch_is_lost_its_rows_wait_and_it_comes_up_with_its_lights(build):
@@ -252,7 +243,7 @@ def test_a_desk_missing_at_launch_is_lost_its_rows_wait_and_it_comes_up_with_its
     frame(r)
     io = apc.io
     port = r.bus.plug(APC)
-    io.ports._next_try = 0.0                          # its retry is due
+    io.link.desk.ports._next_try = 0.0                          # its retry is due
     frame(r)
     assert apc.status == "connected" and apc.io is io and len(io.bindings) == n
     assert port.sent[0].type == "sysex"               # the power-up, then the lights

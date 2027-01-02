@@ -2,6 +2,7 @@
 
 import glfw
 import pytest
+from support.presses import hand_on, press_keys
 from support.routing import rig
 
 from hyperspace import library, params, routing
@@ -63,7 +64,7 @@ def test_a_key_fires_only_its_own_chord(tmp_path, keys, expected):
     for pid in ("edit.undo", "edit.redo"):
         assert not r.reg[pid].modulatable and r.reg[pid].group == "ui"
     faces = shape_of(r.view).faces
-    router.keys(keys)
+    press_keys(router, keys)
     if shape_of(r.view).faces != faces:
         fired.append("shape.1.faces")
     assert sorted(fired) == sorted(expected)
@@ -76,45 +77,51 @@ def test_the_key_adapter_fires_step_and_toggle_rows_and_skips_dormant_ones(tmp_p
     keys = Keys()
     shape_of(r.view).form = 3
     keys.hits = {glfw.KEY_RIGHT}
-    router.keys(keys)
+    press_keys(router, keys)
     assert shape_of(r.view).form == 4
     keys.hits = {glfw.KEY_LEFT, glfw.KEY_COMMA, glfw.KEY_F}
     p0 = r.reg["shape.1.speed"].position()
-    router.keys(keys)
+    press_keys(router, keys)
     assert shape_of(r.view).form == 3 and r.reg["shape.1.speed"].position() == p0 - 4
     assert shape_of(r.view).faces
     keys.hits = set()
-    router.keys(keys)
+    press_keys(router, keys)
     assert shape_of(r.view).form == 3
     # a row to a param that isn't there, and a key GLFW doesn't know: dormant
     router.table.add(Binding("key:NOPE", "shape.1.faces", "toggle"))
     router.table.add(Binding("key:F", "gone.param", "toggle"))
     keys.hits = {glfw.KEY_F}
-    router.keys(keys)
+    press_keys(router, keys)
     assert not shape_of(r.view).faces
     router.table.add(Binding("key:F", "shape.1.lines", "toggle", enabled=False))
-    router.keys(keys)
+    press_keys(router, keys)
     assert shape_of(r.view).faces and shape_of(r.view).lines
 
 
-def test_act_does_its_op_by_the_params_kind():
+def _act(reg, b):
+    p = reg.get(b.target)
+    if p is not None:
+        hand_on(reg).move(p, b.op, b.value)
+
+
+def test_a_row_does_its_op_by_the_params_kind():
     r = rig()
     reg, view = r.reg, r.view
-    routing.act(reg, Binding("key:X", "shape.1.form", "set", 7))
+    _act(reg, Binding("key:X", "shape.1.form", "set", 7))
     assert shape_of(view).form == 7
-    routing.act(reg, Binding("key:X", "shape.1.form", "toggle"))       # enum: next choice
+    _act(reg, Binding("key:X", "shape.1.form", "toggle"))       # enum: next choice
     assert shape_of(view).form == 8
-    routing.act(reg, Binding("key:X", "shape.1.bright", "set", 0.25))    # continuous: a norm
+    _act(reg, Binding("key:X", "shape.1.bright", "set", 0.25))    # continuous: a norm
     assert reg["shape.1.bright"].norm == pytest.approx(0.25, abs=1 / reg["shape.1.bright"].steps)
-    routing.act(reg, Binding("key:X", "shape.1.faces", "set", 1))
+    _act(reg, Binding("key:X", "shape.1.faces", "set", 1))
     assert shape_of(view).faces
     shape_of(view).orientation = [0.0, 2.0, 0.0]
-    routing.act(reg, Binding("key:X", "shape.1.reset", "fire"))
+    _act(reg, Binding("key:X", "shape.1.reset", "fire"))
     assert shape_of(view).orientation[1] == 0.0
-    routing.act(reg, Binding("key:X", "nope", "fire"))                # unknown: no-op
+    _act(reg, Binding("key:X", "nope", "fire"))                # unknown: no-op
     # a trigger fires whatever its modulatable flag: a person's press
     fired = []
     p = reg.trigger("band.poke", "Poke", lambda: fired.append(1), group="band")
     assert not p.modulatable
-    routing.act(reg, Binding("pad:S", p.id, "fire"))
+    _act(reg, Binding("pad:S", p.id, "fire"))
     assert fired == [1]

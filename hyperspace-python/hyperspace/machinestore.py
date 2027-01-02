@@ -56,10 +56,11 @@ SCHEMA = "hyperspace.machine/1"
 LIBRARY, PANEL, WINDOWS, META, DEVICES = "library", "panel", "windows", "meta", "devices"
 # this Mac's config sections (`config.SECTIONS`, the library's `path` in `LIBRARY`)
 OUTPUT, RECORD = "output", "record"
+COMPUTERS = "computers"     # the other computers paired with this one (`computers`)
 PUBLISH = "publish"     # each output's NDI sender as this Mac last chose it (`media.publish`)
 LIGHTS = "lights"       # the lighting rig wired to this Mac (`lights.rig`)
 CONFIG = (OUTPUT, RECORD, "dream", "style", "trackpad", "totem", "segment", "poi")
-OWNERS = (LIBRARY, PANEL, WINDOWS, META, DEVICES, PUBLISH, LIGHTS, *CONFIG)
+OWNERS = (LIBRARY, PANEL, WINDOWS, META, DEVICES, COMPUTERS, PUBLISH, LIGHTS, *CONFIG)
 MIGRATE = "tools/migrate_library.py"
 
 # kept across a hot reload, which re-executes this module over the same globals: one

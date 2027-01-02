@@ -45,7 +45,6 @@ from .core import (
     FEATURES,
     GROUP,
     PAIR,
-    PALM_W,
     PINCHES,
     SIDES,
     AxisSettings,
@@ -58,24 +57,22 @@ from .core import (
     conflicts,
     curls,
     default_addresses,
-    features,
     fist,
     grab_name,
     mirror,
     pair_addresses,
     pinch_name,
-    pinches,
     register,
-    skeleton,
     spread,
 )
 from .room import ROOM
+from .spec import PALM_W
 
 # what the host, the panel, the tools and the tests reach for; everything
 # else (calibration files, the tracking source, the constants) is core's
 __all__ = [
     "DANCE", "DEFAULTS", "FEATURES", "GROUP", "PAIR", "PALM_W", "PINCHES", "ROOM", "SIDES",
     "AxisSettings", "Dance", "Gate", "HandSettings", "HandsIO", "Layout", "addresses",
-    "conflicts", "curls", "default_addresses", "features", "fist", "grab_name", "mirror",
-    "pair_addresses", "pinch_name", "pinches", "register", "skeleton", "spread",
+    "conflicts", "curls", "default_addresses", "fist", "grab_name", "mirror",
+    "pair_addresses", "pinch_name", "register", "spread",
 ]

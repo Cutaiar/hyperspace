@@ -11,11 +11,13 @@ from support.pad_learn import rig as learn_rig  # noqa: F401
 from support.paired_axes import ScriptedPad as PairPad
 from support.paired_axes import clear_pad_rows
 from support.paired_axes import rig as pair_rig  # noqa: F401
+from support.presses import deliver, learn_from
 from support.routing import rig as registry_rig
 
 import hyperspace.gamepad as gp
 from hyperspace import devices, osc, routing, totem
 from hyperspace.bands import CEIL
+from hyperspace.pads import lanes
 from hyperspace.pads.models import MODELS
 from hyperspace.params import CHASE_LABEL, CHASE_PARAM
 from hyperspace.players import Duty
@@ -59,16 +61,16 @@ def test_pad_buttons_and_hat_fire_their_factory_targets(tmp_path):
     pad = FakePad()
     shape_of(r.view).form = 5
     pad.hits = {gp.RB, gp.Y}
-    pad.hat = gp.HAT_UP | gp.HAT_LEFT
+    pad.hat = lanes.HAT_UP | lanes.HAT_LEFT
     p0, s0 = r.reg["shape.1.bright"].position(), r.reg["shape.1.speed"].position()
     lines = shape_of(r.view).lines
-    router.pad(pad)
+    deliver(router, pad)
     assert shape_of(r.view).form == 6 and shape_of(r.view).lines is not lines
     assert r.reg["shape.1.bright"].position() == p0 + 3
     assert r.reg["shape.1.speed"].position() == s0      # ← walks the list, held only
     shape_of(r.view).orientation = [0.0, 1.0, 0.0]
     pad.hits, pad.hat = {gp.LSTICK}, 0
-    router.pad(pad)
+    deliver(router, pad)
     assert shape_of(r.view).orientation[1] == 0.0
 
 
@@ -83,11 +85,11 @@ def _a_toggle_row(learn_rig):
 
     def hold():
         pad.frame(held={gp.GUIDE})
-        r.pad(pad)
+        deliver(r, pad)
 
     def release():
         pad.frame()
-        r.pad(pad)
+        deliver(r, pad)
 
     return NS(hold=hold, release=release, on=lambda: bool(faces.value), lose=None)
 
@@ -98,11 +100,11 @@ def _the_chase_on_back(learn_rig):
 
     def hold():
         pad.frame(held={gp.VIEW})
-        r.pad(pad, now=next(clock) * 0.25)      # past HOLD_S held
+        deliver(r, pad, now=next(clock) * 0.25)      # past HOLD_S held
 
     def release():
         pad.frame()
-        r.pad(pad, now=next(clock) * 0.25)      # past HOLD_S held
+        deliver(r, pad, now=next(clock) * 0.25)      # past HOLD_S held
 
     return NS(hold=hold, release=release, on=lambda: learn_rig.reg.chasing, lose=None)
 
@@ -117,11 +119,11 @@ def _a_joycon_shoulder_on_the_chase(model, button):
 
         def hold():
             pad.frame(hold=(button,))
-            router.pad(pad, buttons=True)
+            deliver(router, pad, buttons=True)
 
         def release():
             pad.frame()
-            router.pad(pad, buttons=True)
+            deliver(router, pad, buttons=True)
 
         return NS(hold=hold, release=release, on=lambda: chase.value is True,
                   lose=router.pad_lost)         # unplugged under a held shoulder
@@ -134,15 +136,15 @@ def _a_layout_row(_):
 
     def hold():
         pad.frame(hold=("LB",))
-        router.pad(pad, buttons=True)
+        deliver(router, pad, buttons=True)
 
     def release():
         pad.frame()
-        router.pad(pad, buttons=True)
+        deliver(router, pad, buttons=True)
 
     def lose():
         pad.on = False                                      # the pad gone: it lets go
-        router.pad(pad, buttons=True)
+        deliver(router, pad, buttons=True)
 
     return NS(hold=hold, release=release, on=lambda: reg["shape.1.points"].value is True, lose=lose)
 
@@ -182,27 +184,27 @@ def _a_lost_pad_lets_go_of_a_learned_button(rig):
     assert [b.op for b in row] == ["momentary"]
     pad = ChasePad()
     pad.is_down = True
-    rig.router.pad(pad, now=0.0)
+    deliver(rig.router, pad, now=0.0)
     assert rig.reg.chasing
     pad.was_down = True
-    rig.router.pad(pad, now=0.1)
+    deliver(rig.router, pad, now=0.1)
     assert rig.reg.chasing, "still held"
     pad.on = False                             # asleep, or unplugged, with the button down
-    rig.router.pad(pad, now=0.2)
+    deliver(rig.router, pad, now=0.2)
     assert not rig.reg.chasing
     # …and the totem taking the button has the same hole
     pad.on, pad.was_down = True, False
-    rig.router.pad(pad, now=0.3)
+    deliver(rig.router, pad, now=0.3)
     assert rig.reg.chasing
     pad.was_down = True
-    rig.router.pad(pad, now=0.4, skip=frozenset({"pad:N"}))
+    deliver(rig.router, pad, now=0.4, skip=frozenset({"pad:N"}))
     assert not rig.reg.chasing
     # a release as ever
     pad.was_down = False
-    rig.router.pad(pad, now=0.5)
+    deliver(rig.router, pad, now=0.5)
     assert rig.reg.chasing
     pad.was_down, pad.is_down = True, False
-    rig.router.pad(pad, now=0.6)
+    deliver(rig.router, pad, now=0.6)
     assert not rig.reg.chasing
 
 
@@ -210,17 +212,17 @@ def _a_lost_pad_leaves_a_toggle_it_did_not_hold(rig):
     rig.reg[CHASE_PARAM].set(True)             # held from elsewhere
     pad = ChasePad()
     pad.on = False
-    rig.router.pad(pad, now=0.0)
+    deliver(rig.router, pad, now=0.0)
     assert rig.reg.chasing
 
 
 def _a_sleeping_pad_lets_go_of_back(rig):
     pad, r = ScriptedPad(), rig.router
     pad.frame(held={gp.VIEW})
-    r.pad(pad, now=0.0)
+    deliver(r, pad, now=0.0)
     assert rig.reg.chasing
     pad.source = None                           # asleep with the button down
-    r.pad(pad, now=0.1)
+    deliver(r, pad, now=0.1)
     assert not rig.reg.chasing
 
 
@@ -260,12 +262,12 @@ def _a_desk_button_and_a_pad_button(rig):
     rig.midi.poll()
     assert rig.reg.chasing
     pad.is_down = True
-    rig.router.pad(pad, now=0.0)                # BACK down
+    deliver(rig.router, pad, now=0.0)                # BACK down
     pad.was_down, pad.is_down = True, False
-    rig.router.pad(pad, now=0.1)                # …and up: a brush
+    deliver(rig.router, pad, now=0.1)                # …and up: a brush
     assert rig.reg.chasing, "the APC's button still holds it"
     pad.was_down, pad.is_down = False, True
-    rig.router.pad(pad, now=0.2)
+    deliver(rig.router, pad, now=0.2)
     rig.inp.queue.append(note(False))
     rig.midi.poll()
     assert rig.reg.chasing, "the pad's button still holds it"
@@ -274,7 +276,7 @@ def _a_desk_button_and_a_pad_button(rig):
     rig.midi._let_go_held()                     # the cable went
     assert rig.reg.chasing, "the pad's button still holds it"
     pad.was_down, pad.is_down = True, False
-    rig.router.pad(pad, now=0.3)
+    deliver(rig.router, pad, now=0.3)
     assert not rig.reg.chasing
 
 
@@ -282,14 +284,14 @@ def _two_buttons_on_the_chase(rig):
     rig.table.add(Binding("pad:N", CHASE_PARAM, "momentary"))
     pad, r = ScriptedPad(), rig.router
     pad.frame(held={gp.VIEW})
-    r.pad(pad, now=0.0)
+    deliver(r, pad, now=0.0)
     pad.frame(held={gp.VIEW, gp.Y})
-    r.pad(pad, now=0.1)
+    deliver(r, pad, now=0.1)
     pad.frame(held={gp.VIEW})                   # a brush of Y
-    r.pad(pad, now=0.2)
+    deliver(r, pad, now=0.2)
     assert rig.reg.chasing
     pad.frame()
-    r.pad(pad, now=0.3)
+    deliver(r, pad, now=0.3)
     assert not rig.reg.chasing
 
 
@@ -302,7 +304,7 @@ def _a_hidden_table_row_on_the_same_param(_):
     reg["shape.1.points"].set(False)
     for _ in range(3):
         pad.frame(hold=("LB",))
-        router.pad(pad, buttons=True)
+        deliver(router, pad, buttons=True)
         assert reg["shape.1.points"].value is True
 
 
@@ -322,7 +324,7 @@ def _skip_holds_a_layout_row_off_too(_):
     reg, _, router, pad = layout_rig()
     start = reg["shape.1.form"].base
     pad.frame(hold=("RP",))
-    router.pad(pad, buttons=True, skip=frozenset({"pad:RP"}))
+    deliver(router, pad, buttons=True, skip=frozenset({"pad:RP"}))
     assert reg["shape.1.form"].base == start
 
 
@@ -331,17 +333,17 @@ def _the_totem_skipping_a_learned_row(rig):
     pad, r = ScriptedPad(), rig.router
     for now in (0.0, 0.1):
         pad.frame(held={gp.VIEW})
-        r.pad(pad, now=now, skip=totem.SKIP)
+        deliver(r, pad, now=now, skip=totem.SKIP)
         assert rig.reg.chasing, "BACK held under a skip on another row"
     pad.frame()
-    r.pad(pad, now=0.2, skip=totem.SKIP)
+    deliver(r, pad, now=0.2, skip=totem.SKIP)
     assert not rig.reg.chasing
     # and A's own press, taken by the skip when it starts, is let go
     pad.frame(held={gp.A})
-    r.pad(pad, now=0.3)
+    deliver(r, pad, now=0.3)
     assert rig.reg.chasing
     pad.frame(held={gp.A})
-    r.pad(pad, now=0.4, skip=totem.SKIP)
+    deliver(r, pad, now=0.4, skip=totem.SKIP)
     assert not rig.reg.chasing
 
 
@@ -357,11 +359,11 @@ def test_removing_a_row_under_a_held_button_lets_go(learn_rig):
     rig = learn_rig
     pad, r = ScriptedPad(), rig.router
     pad.frame(held={gp.VIEW})
-    r.pad(pad, now=0.0)
+    deliver(r, pad, now=0.0)
     assert rig.reg.chasing
     rig.table.remove(next(b for b in rig.table.bindings if b.source == "pad:VIEW"))
     pad.frame(held={gp.VIEW})
-    r.pad(pad, now=0.1)
+    deliver(r, pad, now=0.1)
     assert not rig.reg.chasing
 
 
@@ -373,22 +375,22 @@ def _hold_fires_once_after_hold_s(rig):
     fired = []
     rig.reg["shape.1.reset"].fire = lambda: fired.append(1)
     rig.table.add(Binding("hat:E", "shape.1.reset", "hold"))
-    pad.frame(hat=gp.HAT_RIGHT)
-    r.pad(pad, now=10.0)
-    pad.frame(hat=gp.HAT_RIGHT)
-    r.pad(pad, now=10.0 + routing.HOLD_S / 2)
+    pad.frame(hat=lanes.HAT_RIGHT)
+    deliver(r, pad, now=10.0)
+    pad.frame(hat=lanes.HAT_RIGHT)
+    deliver(r, pad, now=10.0 + routing.HOLD_S / 2)
     assert not fired
-    pad.frame(hat=gp.HAT_RIGHT)
-    r.pad(pad, now=10.0 + routing.HOLD_S)
-    pad.frame(hat=gp.HAT_RIGHT)
-    r.pad(pad, now=11.0 + routing.HOLD_S)
+    pad.frame(hat=lanes.HAT_RIGHT)
+    deliver(r, pad, now=10.0 + routing.HOLD_S)
+    pad.frame(hat=lanes.HAT_RIGHT)
+    deliver(r, pad, now=11.0 + routing.HOLD_S)
     assert fired == [1]                 # once per press
     pad.frame()
-    r.pad(pad, now=12.0)
-    pad.frame(hat=gp.HAT_RIGHT)         # a short tap: nothing
-    r.pad(pad, now=13.0)
+    deliver(r, pad, now=12.0)
+    pad.frame(hat=lanes.HAT_RIGHT)         # a short tap: nothing
+    deliver(r, pad, now=13.0)
     pad.frame()
-    r.pad(pad, now=13.1)
+    deliver(r, pad, now=13.1)
     assert fired == [1]
 
 
@@ -402,18 +404,18 @@ def _each_pad_times_its_own_holds(tmp_path):
     router = Router(r.reg, table)
     one, two = TwoPadsPad(), TwoPadsPad()
     one.hits = {gp.MENU}
-    router.pad(one, now=0.0)
-    router.pad(two, now=0.0, role="p2")
+    deliver(router, one, now=0.0)
+    deliver(router, two, now=0.0, role="p2")
     one.prev = {gp.MENU}
     two.hits = {gp.MENU}                                  # p2 pressed later
-    router.pad(one, now=0.3)
-    router.pad(two, now=0.3, role="p2")
+    deliver(router, one, now=0.3)
+    deliver(router, two, now=0.3, role="p2")
     two.prev = {gp.MENU}
-    router.pad(one, now=routing.HOLD_S + 0.01)
-    router.pad(two, now=routing.HOLD_S + 0.01, role="p2")
+    deliver(router, one, now=routing.HOLD_S + 0.01)
+    deliver(router, two, now=routing.HOLD_S + 0.01, role="p2")
     assert fired == ["one"]                               # p2's press did not reset pad's
-    router.pad(one, now=0.3 + routing.HOLD_S + 0.01)
-    router.pad(two, now=0.3 + routing.HOLD_S + 0.01, role="p2")
+    deliver(router, one, now=0.3 + routing.HOLD_S + 0.01)
+    deliver(router, two, now=0.3 + routing.HOLD_S + 0.01, role="p2")
     assert fired == ["one", "two"]
 
 
@@ -461,9 +463,9 @@ def _an_edge_entry_keeps_hold_to_save_on_a_qualified_row_alone(edge_is_primary):
         def held(role, base):
             pad = ScriptedPad()
             pad.frame(held={gp.MENU})
-            r.pad(pad, now=base, role=role)
+            deliver(r, pad, now=base, role=role)
             pad.frame(held={gp.MENU})
-            r.pad(pad, now=base + routing.HOLD_S, role=role)
+            deliver(r, pad, now=base + routing.HOLD_S, role=role)
         held(other_role, 1.0)
         assert fired == []
         held(edge_role, 3.0)
@@ -501,17 +503,17 @@ def test_the_edges_back_and_fn_buttons_hold_the_chase_and_on_no_other_pad():
     reg, _, router, pad = layout_rig(EDGE)
     for held, on in ((("LP",), True), (("LP", "RFN"), True), (("RFN",), True), ((), False)):
         pad.frame(hold=held)
-        router.pad(pad, buttons=True)
+        deliver(router, pad, buttons=True)
         assert reg[CHASE_PARAM].value is on, held
 
 
 def hold_create(router, pad, seconds, start=100.0):
     pad.frame(hold=("VIEW",))
-    router.pad(pad, now=start, buttons=True)
+    deliver(router, pad, now=start, buttons=True)
     pad.frame(hold=("VIEW",))
-    router.pad(pad, now=start + seconds, buttons=True)
+    deliver(router, pad, now=start + seconds, buttons=True)
     pad.frame()
-    router.pad(pad, now=start + seconds + 0.01, buttons=True)
+    deliver(router, pad, now=start + seconds + 0.01, buttons=True)
 
 
 def recording(reg):
@@ -531,19 +533,19 @@ def test_create_held_starts_the_recording_and_a_press_stops_it_on_a_sony_pad(mod
     hold_create(router, pad, routing.HOLD_S + 0.1, start=200.0)
     assert rec.on is True
     pad.frame(hold=("VIEW",))                               # recording: the press stops it
-    router.pad(pad, now=300.0, buttons=True)
+    deliver(router, pad, now=300.0, buttons=True)
     assert rec.on is False
     pad.frame(hold=("VIEW",))                               # and held on, starts nothing
-    router.pad(pad, now=305.0, buttons=True)
+    deliver(router, pad, now=305.0, buttons=True)
     assert rec.on is False
     pad.frame()
-    router.pad(pad, now=306.0, buttons=True)
+    deliver(router, pad, now=306.0, buttons=True)
     pad.frame(hold=("VIEW",))                               # started, and held on: once per press
-    router.pad(pad, now=400.0, buttons=True)
+    deliver(router, pad, now=400.0, buttons=True)
     pad.frame(hold=("VIEW",))
-    router.pad(pad, now=401.0, buttons=True)
+    deliver(router, pad, now=401.0, buttons=True)
     assert rec.on is True
-    router.pad(pad, now=410.0, buttons=True)
+    deliver(router, pad, now=410.0, buttons=True)
     assert rec.on is True
     # Create is the layout's alone: no table row on it is heard
     assert reg[CHASE_PARAM].value is False
@@ -554,9 +556,9 @@ def test_back_held_records_nothing_on_a_pad_that_is_not_sonys():
                                      [routing.Binding("pad:VIEW", CHASE_PARAM, "momentary")])
     rec = recording(reg)
     pad.frame(hold=("VIEW",))
-    router.pad(pad, now=100.0, buttons=True)
+    deliver(router, pad, now=100.0, buttons=True)
     pad.frame(hold=("VIEW",))
-    router.pad(pad, now=100.0 + routing.HOLD_S + 0.1, buttons=True)
+    deliver(router, pad, now=100.0 + routing.HOLD_S + 0.1, buttons=True)
     assert rec.on is False and reg[CHASE_PARAM].value is True
 
 
@@ -581,10 +583,10 @@ def test_a_second_pads_layout_is_under_its_own_role():
     chase = reg[CHASE_PARAM]
     for _ in range(3):
         pad.frame(hold=("LB",))
-        router.pad(pad, buttons=True, role="p2")
+        deliver(router, pad, buttons=True, role="p2")
         assert chase.value is True
     pad.frame()
-    router.pad(pad, buttons=True, role="p2")
+    deliver(router, pad, buttons=True, role="p2")
     assert chase.value is False
 
 
@@ -597,8 +599,8 @@ def _the_learning_press_does_not_fire_the_old_row(rig):
     lrn.arm("shape.1.points", "pad")
     pad.frame()
     pad.frame(held={gp.A})              # pad:S is view.faces's in the factory table
-    learned = gp.learn_from(pad, lrn)
-    rig.router.pad(pad, buttons=not learned)
+    learned = learn_from(pad, lrn)
+    deliver(rig.router, pad, buttons=not learned)
     assert rig.reg["shape.1.faces"].value == faces
 
 
@@ -606,9 +608,9 @@ def _a_release_this_pad_did_not_press_touches_nothing(rig):
     rig.reg[CHASE_PARAM].set(True)
     pad, r = ScriptedPad(), rig.router
     pad.frame(held={gp.VIEW})
-    r.pad(pad, now=0.0, buttons=False)
+    deliver(r, pad, now=0.0, buttons=False)
     pad.frame()
-    r.pad(pad, now=0.1)
+    deliver(r, pad, now=0.1)
     assert rig.reg.chasing
     rig.reg[CHASE_PARAM].set(False)
 
@@ -619,10 +621,10 @@ def _a_learn_press_lets_a_step_row_be(rig):
     rig.table.add(Binding("pair:hat.N/hat.S", p.id, "step", 1.0))
     pad = PairPad()
     pad.frame()
-    rig.router.pad(pad, 0.0)
+    deliver(rig.router, pad, 0.0)
     was = p.position()
-    pad.frame(hat=gp.HAT_UP)
-    rig.router.pad(pad, 0.1, buttons=False)
+    pad.frame(hat=lanes.HAT_UP)
+    deliver(rig.router, pad, 0.1, buttons=False)
     assert p.position() == was
 
 
@@ -646,8 +648,8 @@ def _the_router_keeps_two_pads_apart(tmp_path):
     one, two = TwoPadsPad(), TwoPadsPad()
     faces, points = r.reg["shape.1.faces"].value, r.reg["shape.1.points"].value
     two.hits = {gp.A}
-    router.pad(one, now=0.0)
-    router.pad(two, now=0.0, role="p2")
+    deliver(router, one, now=0.0)
+    deliver(router, two, now=0.0, role="p2")
     assert r.reg["shape.1.faces"].value == faces and r.reg["shape.1.points"].value != points
     assert router.labels["axis@p2"] == list(gp.LANE_LABELS) and "axis" in router.labels
     assert float(router.feeds["axis@p2"][5]) == 1.0
@@ -655,11 +657,11 @@ def _the_router_keeps_two_pads_apart(tmp_path):
     points = r.reg["shape.1.points"].value
     one.hits = {gp.A}
     two.prev = {gp.A}
-    router.pad(one, now=0.1)
-    router.pad(two, now=0.1, role="p2")
+    deliver(router, one, now=0.1)
+    deliver(router, two, now=0.1, role="p2")
     assert r.reg["shape.1.faces"].value != faces and r.reg["shape.1.points"].value == points
     two.on = False
-    router.pad(two, now=0.2, role="p2")
+    deliver(router, two, now=0.2, role="p2")
     assert router.feeds["axis@p2"] is None and router.feeds["axis"] is not None
     # the pad's feel is one set, applied to every pad
     assert router.source_feel("axis@p2") == router.source_feel("axis")
@@ -677,16 +679,16 @@ def _two_pads_drive_their_own_routes(rig):
     amp, rate = rig.reg["instances.1.amplitude"], rig.reg["shape.1.rate.XY"]
     one.frame()
     two.frame(axes=[0, 0, 0, 0, -1, 1.0])               # p2's right trigger, all the way
-    r.pad(one)
-    r.pad(two, role="p2")
+    deliver(r, one)
+    deliver(r, two, role="p2")
     r.modulate()
     rig.reg.apply()
     assert amp.value == pytest.approx(amp.hi) and rate.value < rate.hi
     assert r.claimed("axis") == {gp.AX_RT} and r.claimed("axis@p2") == {gp.AX_RT}
     one.frame(axes=[0, 0, 0, 0, -1, 1.0])
     two.frame()
-    r.pad(one)
-    r.pad(two, role="p2")
+    deliver(r, one)
+    deliver(r, two, role="p2")
     r.modulate()
     rig.reg.apply()
     assert rate.value == pytest.approx(rate.hi) and amp.value < amp.hi
@@ -698,7 +700,7 @@ def _a_routed_axis_drives_its_param_and_is_claimed(rig):
     gp.publish(r)                       # the pad names its axes, not the router
     assert r.claimed("axis") == {gp.AX_RT}
     pad.frame(axes=[0, 0, 0, 0, -1, 1.0])
-    r.pad(pad)
+    deliver(r, pad)
     assert list(r.feeds["axis"][:6]) == [0.5, 0.5, 0.5, 0.5, 0.0, 1.0]
     assert r.describe(rig.table.owner("instances.1.amplitude")).startswith("right trigger")
     r.modulate()
@@ -706,7 +708,7 @@ def _a_routed_axis_drives_its_param_and_is_claimed(rig):
     amp = rig.reg["instances.1.amplitude"]
     assert amp.value == pytest.approx(amp.hi)
     pad.source = None                   # unplugged: the lanes go dark
-    r.pad(pad)
+    deliver(r, pad)
     assert r.feeds["axis"] is None
 
 
@@ -899,7 +901,7 @@ def test_a_route_gated_on_a_pad_button_acts_only_while_it_is_held(tmp_path):
     rest = zoom.value
 
     def frame():
-        router.pad(pad, buttons=False)
+        deliver(router, pad, buttons=False)
         router.modulate(DT, 0.0)
         r.reg.apply()
 
@@ -957,7 +959,7 @@ def test_the_chase_commits_the_pads_rows_and_a_modulators_only_behind_a_button(t
     r.chain.out[:] = CEIL
 
     def frame():
-        router.pad(pad, buttons=False)
+        deliver(router, pad, buttons=False)
         feed(router, r.chain)
         router.modulate(DT, 0.0)
         r.reg.apply()

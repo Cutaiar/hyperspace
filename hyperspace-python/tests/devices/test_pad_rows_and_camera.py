@@ -13,6 +13,8 @@ import hyperspace.gamepad as gp
 from devices._7 import EDGE, driven, lane, learn_rig, stick_rig
 from hyperspace import devices
 from hyperspace.routing import Binding
+from hyperspace.surface.clients import CONTROLLER
+from hyperspace.surface.engine import Surface
 
 
 def test_the_pad_feeds_its_lanes_fires_its_rows_and_its_unrouted_stick_turns_the_target(build, tmp_path):
@@ -117,3 +119,28 @@ def test_a_real_joycon_stick_turns_the_target_with_the_totem_off():
     pad.frame()
     dev.act(router)
     assert math.isnan(lane(router))
+
+
+def test_all_a_pad_writes_is_a_controllers_commands(build, monkeypatch):
+    r = build(entries(launch=False, apc=False) + [{"role": "pad", "kind": "gamepad", "enabled": True}], plug=())
+    d = r.devices.get("pad")
+    sent: list = []
+    real = Surface.land
+
+    def land(self, batch, by):
+        sent.append((by.role, [(c.verb, c.id) for c in batch.commands]))
+        return real(self, batch, by)
+    monkeypatch.setattr(Surface, "land", land)
+    d.io.frame(held={gp.A}, axes=[1.0, 0.0, 0.0, -1.0, -1.0, -1.0])
+    was = {i: r.reg[i].base for i in ("shape.1.faces", "shape.1.orientation.y", "shape.1.scale")}
+    frame(r)
+    assert {i for i, v in was.items() if r.reg[i].base != v} == set(was)
+    assert {role for role, _ in sent} == {CONTROLLER}
+    assert ("set", "shape.1.faces") in sent[0][1]
+    assert sent[-1][1][-1] == ("nudge", "shape.1.scale") and len(sent[-1][1]) > 1, "a frame of the sticks is one batch"
+    sent.clear()
+    r.learn.arm("shape.1.points", "pad")
+    d.io.frame()
+    d.io.frame(held={gp.B})
+    frame(r)
+    assert any(c == ("complete", "") for _, cs in sent for c in cs) and not r.learn.learning

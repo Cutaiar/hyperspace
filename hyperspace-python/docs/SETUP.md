@@ -326,7 +326,7 @@ adds a name and an input count that the check holds the taps to.
 
 ## Rekordbox's tempo
 
-Press **Link to Rekordbox** under the tempo block. On macOS, Hyperspace reads
+Press **Link to Rekordbox** under the tempo block. Hyperspace reads
 the tempo and the playing time off Rekordbox's window, so Rekordbox needs no
 setting, but macOS must allow it: System Settings ▸ Privacy & Security ▸
 Accessibility, then turn on Hyperspace (or the terminal that started it). The
@@ -336,6 +336,10 @@ place bar 1.
 
 Use a 2-deck layout. Keep Rekordbox's window open. If the row says it can't read Rekordbox, close
 any dialog or menu there.
+
+Rekordbox is read on a Mac. One playing on another Mac is followed once that
+computer is paired (`hyperspace sources`): the same button, and the row names
+the computer.
 
 ## Stage lights
 
@@ -357,12 +361,10 @@ param, then move a channel on the console.
 
 ## The Ultraleap hands
 
-**The Leap is not listed yet**: the catalog has no record for it, so it is
-never detected and the hands do not run (DEBT `leap-not-listed`). Its
-options and its calibration are already this Mac's device settings,
-`devices.leap` in `machine.json`, and the steps below set it up for the
-day it is listed. `tools/hands_probe.py` reads the Leap without the app
-today.
+The Leap is listed while Ultraleap's tracking service sees it. Its
+options and its calibration are this Mac's device settings,
+`devices.leap` in `machine.json`. `tools/hands_probe.py` reads it without the
+app.
 
 1. Install **Ultraleap Hand Tracking** for macOS and check its control
    panel sees the camera. The `leap` wrapper loads its library from

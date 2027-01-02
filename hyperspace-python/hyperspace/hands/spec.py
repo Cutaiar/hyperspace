@@ -35,8 +35,13 @@ FEATURES: dict[str, tuple[str, float, float]] = {
 
 ROOM = ("roll", "pitch", "yaw")     # each hand's room lanes, in this order (`room`)
 
-# the skeleton's digits, in the bindings' attribute names and order
+# the skeleton's digits and each one's bones, in the bindings' attribute names and order
 DIGITS = ("thumb", "index", "middle", "ring", "pinky")
+BONES = ("metacarpal", "proximal", "intermediate", "distal")
+PINCHES = ("index", "middle", "ring", "pinky")      # the fingers that pinch the thumb
+PALM_W = 85.0         # mm, the fallback when the SDK reports no palm width
+# a mode's name here → the bindings'
+TRACKING_MODES = {"desktop": "Desktop", "screentop": "ScreenTop", "hmd": "HMD"}
 
 # a fist closes at GRAB_CLOSE and lets go only under GRAB_OPEN (`core`)
 GRAB_CLOSE = 0.65

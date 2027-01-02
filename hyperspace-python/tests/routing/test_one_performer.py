@@ -5,12 +5,13 @@ import math
 
 import pytest
 from support.paired_axes import ScriptedPad, rig  # noqa: F401
+from support.presses import deliver
 from support.routing import legacy6_routes
 from support.routing import rig as registry_rig
 
-import hyperspace.gamepad as gp
 from hyperspace import loadable, routing
 from hyperspace.loadable import LoadedPatch
+from hyperspace.pads import lanes
 from hyperspace.routing import Binding, Bindings, Owned, Router
 from hyperspace.view import shape_of
 
@@ -139,12 +140,12 @@ def test_a_file_load_keeps_pole_rows_and_a_pair_route_both_acting(rig, tmp_path)
     bright, speed = rig.reg["shape.1.bright"], rig.reg[TARGET]
     pad = ScriptedPad()
     pad.frame()
-    rig.router.pad(pad, 0.0)
+    deliver(rig.router, pad, 0.0)
     rig.router.modulate(dt=1 / 60)
     rig.reg.apply()
     bright0, speed0 = bright.position(), speed.value
-    pad.frame(hat=gp.HAT_UP)
-    rig.router.pad(pad, 0.1)
+    pad.frame(hat=lanes.HAT_UP)
+    deliver(rig.router, pad, 0.1)
     rig.router.modulate(dt=1 / 60)
     rig.reg.apply()
     assert bright.position() != bright0

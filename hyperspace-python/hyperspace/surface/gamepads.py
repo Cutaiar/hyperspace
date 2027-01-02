@@ -355,7 +355,7 @@ def reading(pad: Any) -> dict[str, Any] | None:
         "link": str(getattr(pad, "link", "") or ""),
         "source": getattr(pad, "source", None),
         "name": str(getattr(getattr(pad, "model", None), "name", "") or ""),
-        "usb_note": str(getattr(getattr(pad, "usb_pad", None), "note", "") or ""),
+        "note": str(getattr(getattr(getattr(pad, "claims", None), "hub", None), "note", "") or ""),
         "raw_sensors": ([list(report.gyro), list(report.accel)]
                         if full and report is not None else None),
         **(_calibration(pad, report, model) if on else _calibration(None, None, None)),

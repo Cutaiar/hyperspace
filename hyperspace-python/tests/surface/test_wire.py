@@ -24,7 +24,7 @@ import pytest
 import zmq
 from support.wire import Engine as Rig
 
-from hyperspace import surface, tempo
+from hyperspace import surface
 from hyperspace.learn import centred_target
 from hyperspace.media import shared
 from hyperspace.params import part_of
@@ -390,16 +390,10 @@ def _session(rig, eng):
     return next(s for s in rig.control.io.sessions.values() if s.client.id == eng.id)
 
 
-def _joined(rig, eng, joined: bool, wait: float = 30.0) -> None:
-    """Once the server has seen `eng`'s feed subscriber join (or leave);
-    `wait` only bounds one it never sees."""
-    end = time.monotonic() + wait
-    while True:
-        with rig.held():
-            if _session(rig, eng).joined is joined:
-                return
-        assert time.monotonic() < end, f"the server never saw the subscriber {'join' if joined else 'leave'}"
-        time.sleep(0.001)
+def _leave(eng) -> None:
+    """`eng`'s feed subscriber leaves its topic, and the server has had time to see it go."""
+    eng.feed_sock.setsockopt(zmq.UNSUBSCRIBE, eng.topic)
+    time.sleep(0.1)
 
 
 def test_the_fast_feed_holds_the_newest_of_each_watched_id(rig, eng):
@@ -418,14 +412,12 @@ def test_a_feed_is_held_until_its_subscriber_joins_and_then_sent_whole(rig, eng)
     waits for its subscriber, and a subscriber that leaves and comes back
     is told it whole again."""
     topic = eng.topic
-    _joined(rig, eng, True)
-    eng.feed_sock.setsockopt(zmq.UNSUBSCRIBE, topic)
-    _joined(rig, eng, False)
+    _leave(eng)
     eng.subscribe(["shape.1.bright"])
     rig.frames(5)
     with rig.held():
-        s = _session(rig, eng)
-        assert s.feed and not s.told            # read, and held
+        assert _session(rig, eng).feed          # read,
+    assert not eng.feed_sock.poll(50)           # and held
     eng.feed_sock.setsockopt(zmq.SUBSCRIBE, topic)
     feed = _fed(eng, lambda f: "shape.1.bright" in f)
     assert feed["shape.1.bright"]["norm"] == pytest.approx(0.736, abs=1e-3)
@@ -463,8 +455,7 @@ def test_a_feed_that_lands_before_the_subscribe_answer_is_kept(rig, eng):
 def test_a_subscriber_that_stopped_reading_is_told_the_last_values_once_it_reads_again(rig, eng):
     """Its pipe full, the feed is held, not dropped unsaid: a value that then
     stays as it is would never be said again."""
-    eng.feed_sock.setsockopt(zmq.UNSUBSCRIBE, eng.topic)
-    _joined(rig, eng, False)
+    _leave(eng)
     with rig.held() as r:
         ids = [p.id for p in r.reg]
     eng.subscribe(ids)
@@ -474,7 +465,7 @@ def test_a_subscriber_that_stopped_reading_is_told_the_last_values_once_it_reads
         sub.setsockopt(zmq.RCVHWM, 1)
         sub.connect(eng.welcome["feed"])
         sub.setsockopt(zmq.SUBSCRIBE, eng.topic)
-        _joined(rig, eng, True)
+        assert sub.poll(10_000)                         # joined: it is told where things are
         with rig.held() as r:
             p, sent = r.reg["shape.1.bright"], 0
             rig.frame()
@@ -886,12 +877,11 @@ def _lanes(r):
 
 
 def _arrived(rig, wait: float = 5.0) -> None:
-    """Until the server's ingest socket holds a message, the frames held
-    meanwhile, so the next frame reads it."""
-    sock = rig.control.io.pull
+    """Until a message fed waits for the frame, the frames held meanwhile, so
+    the next frame reads it."""
     end = time.monotonic() + wait
-    while time.monotonic() < end and not sock.poll(10):
-        pass
+    while time.monotonic() < end and not rig.control.io.intake.waiting()[1]:
+        time.sleep(0.001)
 
 
 def _pusher(rig):
@@ -1448,37 +1438,21 @@ def test_a_session_gone_mid_frame_keeps_what_the_other_lanes_did_this_frame(rig,
         assert lanes.moved == {lanes.names["daw.b"]} == {0}
 
 
-def test_a_server_from_a_build_without_ingest_serves_on_after_a_reload(rig, eng):
-    """A live `Server` re-classed by a hot reload keeps its own fields and
-    lacks the new ones: it reads the class's, takes no ingest, and serves."""
-    with rig.held():
-        io = rig.control.io
-        for name in ("pull", "keys", "lanes", "ingested", "ingest_cost", "unkeyed", "unread"):
-            io.__dict__.pop(name)
-        for s in io.sessions.values():
-            del s.key, s.prefix
-    eng.ingest("x", 0.5)
-    rig.frames(3)
-    assert eng.set("shape.1.bright", value=2.0).ok
-    with Engine.connect(rig.dir, name="later") as later:
-        assert "ingest_key" not in later.welcome
-    eng.close()
-    with rig.held() as r:
-        assert _lanes(r) == {} and not rig.errors and list(rig.api.clients) == []
-
-
 def test_an_osc_device_whose_role_is_client_keeps_its_scheme_and_its_rows(tmp_path):
     """The lanes clients feed are under the control entry's own role, so a
     device another entry names (an OSC role ``client``, ``host``) opens as
     it always did and a row saved on its scheme reads it, not an ingest lane."""
     from pythonosc.udp_client import SimpleUDPClient
 
+    from hyperspace import oscin, oscsource
     from hyperspace.routing import Binding
+    from tools.local_source import LocalHub
 
     osc = {"role": "client", "kind": "osc", "enabled": True, "host": "127.0.0.1", "port": 0, "axes": ["/x"]}
-    rig = Rig(tmp_path / "home", more=[osc]).start()
+    rig = Rig(tmp_path / "home", more=[osc], hub=LocalHub(oscin.IN, oscsource.OscSource)).start()
     try:
         phone = rig.devices.get("client")
+        rig.frames(2)                       # (the program says which port it took)
         assert phone.error == "" and phone.io is not None and phone.feeds == ("client",)
         assert rig.control.feeds == ("control",)
         with rig.held() as r:
@@ -1686,54 +1660,3 @@ def test_two_outside_clients_drive_the_engine_while_the_panel_reads_their_writes
         writers = {e.get("by") for e in rig.api.watched.log if e.get("kind") == "written"}
         assert {"telephone", "daw"} <= writers, writers
     assert not rig.errors
-
-
-# ---- the Rekordbox source ----
-
-
-def _frames_until(rig, want, wait: float = 20.0):
-    end = time.monotonic() + wait
-    while time.monotonic() < end:
-        rig.frames(1)
-        with rig.held() as r:
-            if want(r.deck.clock):
-                return
-        time.sleep(0.02)
-    raise AssertionError("never")
-
-
-def test_a_linked_clock_starts_the_source_and_reads_what_it_says(rig):
-    with rig.held() as r:
-        r.deck.clock.link = tempo.Linked("Rekordbox")
-    # the real program, which finds no Rekordbox here
-    _frames_until(rig, lambda c: c.link.words() == "Rekordbox isn't running")
-    source = rig.control.__dict__["_source"]
-    proc = source.proc
-    with rig.held() as r:
-        r.deck.clock.link = None
-    rig.frames(2)
-    assert source.proc is None and proc.wait(timeout=10) == 0
-
-
-def test_a_linked_clock_takes_a_tempo_from_the_source_alone(rig, monkeypatch):
-    monkeypatch.setattr(wire_server, "Source", lambda *a: SimpleNamespace(tick=lambda w: None, close=lambda: None))
-    with rig.held() as r:
-        r.deck.clock.link = tempo.Linked("Rekordbox")
-    said = {"bpm": 141.0, "beat": None, "words": "Deck 1 · 141.00"}
-    other = Engine.connect(rig.dir, name="telephone")
-    mine = Engine.connect(rig.dir, name="rekordbox")
-    try:
-        for _ in range(5):
-            other.tempo({**said, "bpm": 99.0, "at": time.monotonic()})
-            rig.frames(2)
-        with rig.held() as r:
-            assert r.deck.clock.bpm != 99.0
-
-        def heard(clock):
-            mine.tempo({**said, "at": time.monotonic()})
-            return clock.bpm == 141.0
-
-        _frames_until(rig, heard)
-    finally:
-        other.close()
-        mine.close()

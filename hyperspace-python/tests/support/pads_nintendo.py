@@ -4,7 +4,9 @@ through hid and gamepad.Pad."""
 import struct
 
 import hyperspace.gamepad as gp
+from hyperspace import padsource
 from hyperspace.pads import hid, nintendo
+from tools.local_pads import LocalPads
 
 JOYCON_L = {"path": b"jc-l", "vendor_id": 0x057E, "product_id": 0x2006, "serial_number": "aa",
             "usage_page": 1, "usage": 5, "bus_type": 2}
@@ -101,8 +103,7 @@ def joycon_pad(reports=None) -> tuple[gp.Pad, hid.HidPad]:
     dev = FakeJoyCon(reports=reports if reports is not None else [full_report()] * 40)
     reader = stepped(JOYCON_L, dev)
     pad = gp.Pad(hid=True, controller="joycon-l")
-    pad.claims = gp.Claims()
-    pad.claims.hub = hid.HidHub(start=False, enumerate_=lambda v, p: [], start_readers=False)
-    pad.claims.hub.readers[JOYCON_L["path"]] = reader
-    pad.attach(pad.claims, role="joy")
+    plugged = LocalPads()
+    plugged.plug(padsource.hid_unit(JOYCON_L), lambda: reader)
+    pad.attach(plugged.claims(), role="joy")
     return pad, reader

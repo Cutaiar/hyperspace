@@ -8,8 +8,9 @@ from types import SimpleNamespace as NS
 import pytest
 
 import hyperspace.gamepad as gp
-from hyperspace import devices, hands, lfo, midi, tempo
+from hyperspace import devices, hands, lfo, midiports, padwire, tempo
 from hyperspace.control import Control
+from hyperspace.hands import leapwire
 from hyperspace.learn import Learn
 from hyperspace.library import Library
 from hyperspace.loadable import LoadedPatch
@@ -18,6 +19,7 @@ from hyperspace.params import build_registry, declare_nodes
 from hyperspace.routing import Bindings, Router, bindings_path
 from hyperspace.view import ViewState
 from support.analyzer import engine
+from tools.local_desk import LocalHub
 
 APC, LAUNCH = "Akai APC40", "Launch Control XL"
 
@@ -47,7 +49,7 @@ class Bus:
 
     def __init__(self, monkeypatch):
         self.ports: dict[str, Port] = {}
-        m = midi.mido
+        m = midiports.mido
         monkeypatch.setattr(m, "get_input_names", lambda: list(self.ports))
         monkeypatch.setattr(m, "get_output_names", lambda: list(self.ports))
         monkeypatch.setattr(m, "open_input", lambda name: self.ports[name])
@@ -61,7 +63,7 @@ class Bus:
 class ScriptedPad(gp.Pad):
     """A real Pad whose frames are scripted; `poll` reads nothing (no GLFW)."""
 
-    def __init__(self, usb: bool = False):
+    def __init__(self, **_how):
         super().__init__(usb=False)
         self.source = "usb"
 
@@ -70,7 +72,7 @@ class ScriptedPad(gp.Pad):
 
     def frame(self, held=(), hat=0, axes=None) -> None:
         self.prev_buttons, self.prev_hat = self.buttons, self.hat
-        self.buttons = [1 if i in held else 0 for i in range(gp.N_BUTTONS)]
+        self.buttons = [1 if i in held else 0 for i in range(padwire.N_BUTTONS)]
         self.hat = hat
         self.axes = list(axes) if axes is not None else [0.0, 0.0, 0.0, 0.0, -1.0, -1.0]
 
@@ -91,7 +93,7 @@ class HandSource:
                palm=NS(position=palm, normal=NS(x=0.0, y=-1.0, z=0.0),
                        direction=NS(x=0.0, y=0.0, z=-1.0), width=90.0))
         self.n += 1
-        return self.n, 0.0, {"right": (hands.features(h), 1.0)}
+        return self.n, 0.0, {"right": (leapwire.features(h), 1.0)}
 
 
 def entries(*extra: dict, apc: bool = True, launch: bool = True) -> list[dict]:
@@ -115,7 +117,7 @@ def build(tmp_path, monkeypatch):
     monkeypatch.setattr(gp, "Pad", ScriptedPad)
     real_io = hands.HandsIO
     tracker = HandSource()
-    monkeypatch.setattr(hands, "HandsIO", lambda settings, cfg, cal_path=None: real_io(
+    monkeypatch.setattr(hands, "HandsIO", lambda settings, cfg, cal_path=None, **_: real_io(
         settings, {**cfg, "out": ""}, source=tracker, out=None))
 
     def make(ents, plug=(APC, LAUNCH), bindings: str | None = None):
@@ -142,7 +144,7 @@ def build(tmp_path, monkeypatch):
         learn = Learn(reg, table, lane=router.lane)
         notes: list[str] = []
         rig = devices.DeviceRegistry(ents, devices.Context(
-            reg=reg, table=table, learn=learn, audio=audio, hand_settings=settings, notes=notes))
+            reg=reg, table=table, learn=learn, audio=audio, hand_settings=settings, notes=notes, sources=LocalHub()))
         router.use(rig)
         learn.devices = rig
         rig.open_all()

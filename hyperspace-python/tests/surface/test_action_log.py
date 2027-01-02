@@ -14,11 +14,13 @@ from types import SimpleNamespace
 
 import glfw
 import pytest
+from support.presses import press_keys
 from support.undo import boot, labels
 
 from hyperspace import actionlog, devices, surface, ui_client, undo, writes
 from hyperspace.surface import Batch, Command
 from hyperspace.surface import actions as action_log
+from hyperspace.surface.clients import CONTROLLER
 from tools import action_pairs, action_review
 
 SPEED, BRIGHT, FORM = "shape.1.speed", "shape.1.bright", "shape.1.form"
@@ -162,7 +164,7 @@ def _keys(rig, code):
     edges = SimpleNamespace(pressed=lambda c: c == code)
     watch = action_log.watcher(rig.api)
     with watch("key", "keys", rig.router):
-        rig.router.keys(edges)
+        press_keys(rig.router, edges)
 
 
 def test_a_key_that_writes_and_a_button_that_fires_are_logged(rig):
@@ -194,6 +196,31 @@ def test_what_a_controller_writes_in_its_turn_is_logged_and_still_one_move(rig):
     assert {i for d in dos(records) for i in d["changes"]} == {BRIGHT}
     (unit,) = action_pairs.units(records)
     assert action_pairs.net([unit])[BRIGHT][0][0] == pytest.approx(was, abs=1e-5)
+
+
+def test_a_desks_commands_are_logged_once_as_the_controllers_and_not_by_the_tap_too(rig):
+    desk = rig.api.hello("apc40", CONTROLLER)
+
+    class Desk(devices.Base):
+        kind = "midi"
+
+        def poll(self, dt, now):
+            for verb, pid, args in self.entry["does"].pop(0):
+                assert land(rig, (verb, pid, args), by=desk).ok
+
+    does = [[("set", BRIGHT, {"norm": 0.2})], [("set", BRIGHT, {"norm": 0.2})],
+            [("set", BRIGHT, {"norm": 0.6}), ("press", "shape.1.reset", {})]]
+    devs = devices.DeviceRegistry(devices=[Desk("apc40", {"does": does}, io=SimpleNamespace())])
+    start(rig)
+    for k in range(3):
+        devs.poll(1 / 60, k / 60, router=rig.router, watch=action_log.watcher(rig.api))
+    assert not devs.error and writes.tap is None
+    first, second, press = dos(logged(rig)[1])                  # (what moved nothing is no action)
+    assert [r["seq"] for r in (first, second, press)] == [1, 2, 3]
+    assert {r["via"] for r in (first, second, press)} == {"device"}
+    assert first["commands"] == [{"verb": "set", "id": BRIGHT, "args": {"norm": 0.2}}]
+    assert first["gesture"] == second["gesture"] == "device:apc40" and press["gesture"] is None
+    assert list(second["changes"]) == [BRIGHT] and press["commands"][0]["verb"] == "press"
 
 
 def test_a_log_that_raises_stops_and_neither_key_nor_batch_does(rig):

@@ -7,12 +7,13 @@ from __future__ import annotations
 
 import pytest
 from support.midi import note, push, rig, shift  # noqa: F401
+from support.presses import press_momentary
 
 from devices._4 import STOP, bar_rig, chase, note_msg  # noqa: F401
 from hyperspace import apc40, midi
 from hyperspace.library import LOADABLE
 from hyperspace.params import CHASE_PARAM
-from hyperspace.routing import SAVE_PARAM, Binding, press_momentary
+from hyperspace.routing import SAVE_PARAM, Binding
 
 H = midi.HOLD_S
 
@@ -144,10 +145,9 @@ def test_a_reconnect_or_the_cable_going_lets_go_of_save_and_every_press(chase, l
     else:
         # a note-off that is never coming: let go at once, not at the reconnect,
         # and once: a desk that stays away does not hold the verb off for others
-        m.ports.inp = m.ports.out = None
-        m.ports.retry = lambda: False             # (no looking for a real desk)
-        assert not m.on
+        m.link.desk.ports.close()
         m.poll()
+        assert not m.on
         assert not reg.chasing and not reg[SAVE_PARAM].value
         reg[CHASE_PARAM].set(True)
         m.poll()

@@ -17,7 +17,7 @@ from hyperspace.media import live
 from hyperspace.media import remote as R
 from hyperspace.media import shared as S
 from hyperspace.media.panel import PanelSource
-from hyperspace.media.syphon import SyphonSource
+from hyperspace.media.syphonclient import SyphonSource
 from hyperspace.surface import pictures as P
 from hyperspace.surface.refusal import Refusal
 
@@ -582,19 +582,6 @@ def test_the_remote_canvas_is_opened_by_the_channels_first_hold_and_closed_by_it
     assert held == ["open", "open"]
     reads.close()
     assert held == ["open", "open", "close"]
-
-
-def test_a_named_syphon_source_is_one_per_server_and_outlives_the_scans():
-    from hyperspace.media.syphon import SyphonKind
-
-    kind = SyphonKind("syphon")
-    src = kind.named("hyperspace panel graph")
-    assert kind.named("hyperspace panel graph") is src
-    kind._on = True
-    kind.poll(0.0, 0.0)
-    assert kind._sources["syphon:hyperspace panel graph"] is src
-    src.open()
-    assert src.running
 
 
 # ---- pacing: how the panel's loop meets the display and the engine

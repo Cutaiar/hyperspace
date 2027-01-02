@@ -9,7 +9,7 @@ from types import SimpleNamespace
 from imgui_bundle import imgui
 from support.ui_shell import deck_of, frame
 
-from hyperspace import devices, gamepad, node_desk, ui_pad
+from hyperspace import devices, gamepad, node_desk, padwire, ui_pad
 
 ROLE = "pad"
 AT_REST = (0.0, 0.0, 0.0, 0.0, -1.0, -1.0)
@@ -46,7 +46,7 @@ class StandIn(gamepad.Pad):
 
     def frame(self, axes=AT_REST, held=(), hat=0):
         self.prev_buttons, self.prev_hat = self.buttons, self.hat
-        self.buttons = [1 if i in held else 0 for i in range(gamepad.N_BUTTONS)]
+        self.buttons = [1 if i in held else 0 for i in range(padwire.N_BUTTONS)]
         self.hat = hat
         self.axes = list(axes)
 

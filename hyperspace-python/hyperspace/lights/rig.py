@@ -17,6 +17,7 @@ from .. import machinestore
 from . import spec
 
 STATUS = "lights.status.json"
+CLIENT = "lights"       # the lights program's name as a client, which the engine keeps on the deck on air
 
 
 def read(machine: Path) -> dict[str, dict[str, Any]]:

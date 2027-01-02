@@ -74,7 +74,7 @@ def main(argv=None) -> int:
         print("Syphon needs macOS", file=sys.stderr)
         return 2
     from hyperspace.media.remote import PACINGS, Pace, Pacing, Seen
-    from hyperspace.media.syphon import SyphonSource
+    from hyperspace.media.syphonclient import SyphonSource
     from hyperspace.media_tex import MediaTextures
     from hyperspace.surface.wire.client import Engine
 

@@ -63,10 +63,10 @@ red banner), and the next device runs.
 
 **Coming and going — whose job reconnect is.** The registry retries a
 device whose `open()` *raised*: `error: …`, said once (stderr and the
-config notes), opened again on the `Ports` schedule (midi.py: every 2 s
+config notes), opened again on the `Ports` schedule (midiports.py: every 2 s
 five times, then every 10 s). A device whose `open()` returned but whose
 hardware is not there reports `lost` and **reconnects itself** on its own
-schedule — today's adapters do (`midi.Ports.retry`, the pad's GLFW poll
+schedule — today's adapters do (`midiports.Ports.retry`, the pad's GLFW poll
 and USB rescan, the hands' Leap thread and DAW port), and any new
 device must too; the registry never closes or reopens a `lost` device
 (a `Ports` of its own inside `poll` is the pattern). The registry asks the list
@@ -109,7 +109,7 @@ from .people import Person
 from .people import first as first_person
 from .players import THERE, UNLISTED, UNPLUGGED
 
-# the open-retry schedule — midi.Ports' (RECONNECT_S, RECONNECT_FAST,
+# the open-retry schedule — midiports.Ports' (RECONNECT_S, RECONNECT_FAST,
 # RECONNECT_SLOW_S), restated here because midi is imported only behind
 # a device's entry; tests/devices/test_one_device_fails_alone.py holds the two equal
 RETRY_S = 2.0
@@ -139,7 +139,7 @@ SCHEME_ROLE = {"hand": "leap", "hands": "leap", "axis": "pad", "pair": "pad", "p
 
 def retry_after(misses: int) -> float:
     """Seconds until the next try to open a device, after `misses` tries
-    in a row that failed — midi.retry_after's schedule."""
+    in a row that failed — midiports.retry_after's schedule."""
     return RETRY_S if misses <= RETRY_FAST else RETRY_SLOW_S
 
 
@@ -187,7 +187,7 @@ class Device(Protocol):
     `hat` rows; MIDI feeds nothing); `status` one of `connected`, `lost`,
     `off` or ``error: <why>``; `last` the last thing seen, for the status
     line. Reconnecting is the device's own job once `open` returned: a
-    `lost` device looks for its hardware itself (as `midi.Ports` does);
+    `lost` device looks for its hardware itself (as `midiports.Ports` does);
     the registry retries only an `open` that raised. `poll` reads the
     hardware and, for a scene-setting device, applies its rows; `learn`
     offers a moved axis or a pressed button to an armed Learn and says
@@ -258,6 +258,9 @@ class Context:
     # joystick each reads, the pinned indices, the one USB reader's owner.
     # Made by the first pad that opens
     pads: object | None = None
+    # the programs that read hardware (`sources.Hub`), which the control server
+    # fills: a MIDI desk is one's; None: none is ever there
+    sources: Any = None
     # who holds which controller (players.Players), which names a pad's
     # rows; None: every pad is its kind's primary or its role
     players: object | None = None
@@ -292,6 +295,7 @@ class Base:
     # which deck this controller is on (`pointer.Pointer`); None,
     # no meta controller yet: `ctx`'s registry and table, and the frame's router
     pointer = None
+    panel_pointer = None        # …and the panel's, whose deck an armed Learn is on
 
     def __init__(self, role: str, entry: dict | None = None, ctx: Context | None = None, *,
                  io=None):
@@ -304,7 +308,7 @@ class Base:
     def point(self, pointer, panel=None) -> None:
         """This controller's own pointer, and the panel's for what follows
         the panel (the learn); handed on to an adapter that reads a deck."""
-        self.pointer = pointer
+        self.pointer, self.panel_pointer = pointer, panel
         # a device that is its own adapter (a live media kind once open:
         # `LiveKind.open` sets io to self) has nothing to hand on to —
         # calling its own point again would recurse without end
@@ -323,6 +327,27 @@ class Base:
         """The binding table of the deck this controller is on."""
         p = self.pointer
         return p.deck.table if p is not None else self.ctx.table
+
+    @property
+    def deck(self):
+        """The deck this controller is on, None with no meta controller."""
+        return self.pointer.deck if self.pointer is not None else None
+
+    @property
+    def hand(self):
+        """What this controller's writes go by, each a command (`surface.controller.Hand`)."""
+        got = self.__dict__.get("_hand")
+        if got is None:
+            from .surface.controller import Bare, Hand
+            got = self._hand = Hand(
+                self.role, lambda: getattr(getattr(self.ctx.devices, "clients", None), "surface", None),
+                Bare(lambda: self.reg, lambda: self.table, lambda: self.ctx.learn))
+        return got
+
+    def door(self, learn):
+        """An armed Learn, as this controller completes it (`surface.controller.Door`)."""
+        from .surface.controller import Door
+        return Door(self.hand, learn, self.panel_pointer.deck if self.panel_pointer is not None else None)
 
     @property
     def status(self) -> str:
@@ -364,6 +389,9 @@ class Base:
         io, self.io = self.io, None
         if io is not None and hasattr(io, "close"):
             io.close()
+        hand = self.__dict__.pop("_hand", None)
+        if hand is not None:
+            hand.bye()
 
     def targets(self) -> list[tuple]:
         return []
@@ -484,22 +512,21 @@ class RefusedDevice(Base):
 # ---- today's inputs as devices ----
 
 MIDI_PROFILES = ("apc40", "generic")    # midi.PROFILES' names (midi is imported lazily)
-# `idle = true` animates the profile's own light set (idle_lights.SETS); a generic
-# desk knows no lights, so its entry names a set (`idle = "ddj-flx4"`)
-_IDLE_SETS = {"apc40": "apc40"}
 
 
 class MidiDevice(Base):
-    """One MIDI controller: a `midi.MidiIO` with the entry's
-    `port` and `profile` (`apc40`, or `generic`: plain CC / note / pitch,
+    """One MIDI controller: a `midi.MidiIO` over the source that reads it
+    (`sources.Link`, named ``midi:<port>`` for the entry's `port`; `midisource`
+    is the program) with the entry's
+    `profile` (`apc40`, or `generic`: plain CC / note / pitch,
     no feedback) under this entry's role. Several may be listed: the first
     MIDI role's rows are unqualified,
     any other's carry its role (``cc@launch:0:7``) — `MidiIO.qualifier` —
     and each role has its own layer; the first role's desk has two, the
     patch layer and SHIFT's global one (`desk.shift`). Its rows are
     applied inside `poll` (a scene-setter), an armed desk Learn completed
-    there too. A desk that is not plugged in is `lost` and reconnects
-    itself (`midi.Ports.retry`), redrawing every light when it comes."""
+    there too. A desk that is not plugged in, or whose source is not running, is
+    `lost`; every light is redrawn when it comes."""
 
     kind = "midi"
     kind_words = "MIDI desk"
@@ -515,21 +542,23 @@ class MidiDevice(Base):
         if self.profile not in MIDI_PROFILES:
             raise ValueError(f"no MIDI profile {self.profile!r}; one of "
                              f"{', '.join(MIDI_PROFILES)}")
-        from . import idle_lights, midi
+        from . import idle_lights, midi, sources
         e, c = self.entry, self.ctx
-        # a bad `idle` is this entry's error line, before any port opens
-        idle = idle_lights.from_entry(e.get("idle"), default_set=_IDLE_SETS.get(self.profile))
-        try:
-            self.io = midi.MidiIO(self.reg, self.table, port=e.get("port"),
-                                  profile=self.profile, learner=c.learn, role=self.role)
-        except Exception:
-            if idle is not None:
-                idle.close()        # its app watch's thread goes with it
-            raise
-        self.io.idle = idle
+        # its source plays the animation; a bad `idle` is this entry's error line all the same
+        idle = idle_lights.from_entry(e.get("idle"), default_set=midi.PROFILES[self.profile].IDLE_SET,
+                                      start_watch=False)
+        if idle is not None:
+            idle.close()
+        port = str(e.get("port") or midi.PROFILES[self.profile].PORT_MATCH or "")
+        if not port:
+            raise ValueError(f"the {self.profile} profile matches no port by itself — give the entry a `port`")
+        hub = c.sources if c.sources is not None else sources.Hub()
+        self.io = midi.MidiIO(self.reg, self.table, link=hub.link(f"midi:{port}"), profile=self.profile,
+                              settings={"idle": e.get("idle")}, learner=c.learn, role=self.role,
+                              surface=lambda: getattr(getattr(c.devices, "clients", None), "surface", None))
         if not hasattr(self.io.profile, "degrees_of_freedom"):
             from .desk_heard import HeardControls
-            self.io.heard = HeardControls(e.get("port") or self.io.port_match, c.home)
+            self.io.heard = HeardControls(port, c.home)
 
     def _primary(self) -> bool:
         table = self.table
@@ -600,15 +629,7 @@ class MidiDevice(Base):
         io = self.io
         if io is None:
             return []
-        out: list[tuple] = [(io, "midi", "MidiIO")]
-        idle = getattr(io, "idle", None)            # its idle animation and app watch, too
-        if idle is not None:
-            out.append((idle, "idle_lights", "IdleLights"))
-            if idle.effect is not None:
-                out.append((idle.effect, "idle_effects", type(idle.effect).__name__))
-            if idle.watch is not None:
-                out.append((idle.watch, "idle_lights", "AppWatch"))
-        return out
+        return [(io, "midi", "MidiIO"), (io.link, "sources", "Link")]
 
 
 class PadDevice(Base):
@@ -628,10 +649,8 @@ class PadDevice(Base):
     sticks' steering job its alone; each later pad publishes under its
     role (``pad@p2:S``, ``axis@p2:LX``) and starts with no rows. Each
     reads its own controller (`gamepad.Pad.attach` on the registry's
-    shared `Context.pads`): the next free GLFW joystick in list order, or
-    the entry's ``joystick = n``; the one libusb reader is lent, not
-    owned (`gamepad.Claims.lend`): to the pad holding it while it has no
-    GLFW joystick, else to the first ``usb = true`` pad with none. A
+    shared `Context.pads`): the next free one in list order
+    (`padlink.PadHub`), or GLFW's ``joystick = n``. A
     second pad also arms a Learn by its role (`wants_for`).
 
     **Any controller, any role.** The entry's ``controller =``
@@ -702,7 +721,8 @@ class PadDevice(Base):
 
     def open(self) -> None:
         from .gamepad import Claims, Pad
-        self.io = Pad(usb=bool(self.entry.get("usb", True)))
+        from .padlink import PadHub
+        self.io = Pad(usb=bool(self.entry.get("usb", True)), at=str(self.entry.get("at", "")))
         # which controllers it may take, the hid road, a tape
         tape = self.entry.get("tape")
         self.io.hid = bool(self.entry.get("hid", True))
@@ -711,6 +731,8 @@ class PadDevice(Base):
         claims = getattr(self.ctx, "pads", None)
         if claims is None:
             claims = self.ctx.pads = Claims()
+        if claims.hub is None:
+            claims.hub = PadHub(self.ctx.sources)
         if hasattr(self.io, "attach"):
             self.io.attach(claims, self.role, self.joystick)
         self.io.open()
@@ -726,16 +748,13 @@ class PadDevice(Base):
     def last(self) -> str:
         """Where the pad reads from — ``glfw 1`` (the GLFW joystick index,
         so two pads are told apart) or ``usb: <name>`` — and,
-        while lost, why: a pinned index waited for, the USB reader's note,
-        or that another pad owns the USB reader."""
+        while lost, why: a pinned index waited for, or the program's note."""
         io = self.io
         if io is None:
             return ""
-        own = getattr(io, "usb_note", "") or ""
+        reader = getattr(io, "hid_pad", None)
         if io.on:
-            usb = getattr(io, "usb_pad", None)
-            name = getattr(usb, "name", "") if io.source == "usb" else ""
-            jid = getattr(io, "jid", None) if io.source == "glfw" else None
+            name, key = getattr(reader, "name", ""), getattr(reader, "key", "")
             if io.source in ("hid", "tape"):
                 # which pad, how it is linked, its battery
                 model = getattr(getattr(io, "model", None), "name", "") or "pad"
@@ -745,17 +764,15 @@ class PadDevice(Base):
                 if isinstance(bat, int) and bat >= 0:
                     head += f"  ·  battery {min(100, bat * 10)} %"
             else:
-                head = (f"{io.source}: {name}" if name else
-                        f"{io.source} {jid}" if jid is not None else str(io.source))
-            return f"{head}  ·  {own}" if own else head
+                head = " ".join(w for w in (str(io.source), key) if w) + (f": {name}" if name else "")
+            return head
         pin = getattr(io, "joystick", None)
         why = [f"waiting for joystick {pin}"] if pin is not None else []
         spec = getattr(io, "controller", "any") or "any"
         if spec != "any":
             why.append(f"waiting for {spec}")
         hub = getattr(getattr(io, "claims", None), "hub", None)
-        why += [n for n in (getattr(getattr(io, "usb_pad", None), "note", "") or "", own,
-                            getattr(io, "tape_note", "") or "",
+        why += [n for n in (getattr(io, "tape_note", "") or "",
                             getattr(hub, "note", "") or "") if n]
         return "  ·  ".join(why)
 
@@ -898,6 +915,7 @@ class PadDevice(Base):
         # the buttons the totem holds while it reads this pad learn nothing
         # either (as their rows do not fire: `act`'s skip) — asked only
         # while a learn is armed
+        learn = self.door(learn)
         skip = (self._totem_skip(self.reg if self.reg is not None
                                  else getattr(learn, "reg", None), self.io)
                 if getattr(learn, "learning", None) is not None else frozenset())
@@ -928,18 +946,20 @@ class PadDevice(Base):
         # (gamepad.dialed); asked only while the pad is there, once a frame
         claimed = getattr(router, "claimed", None)     # duck-typed: a shim may have none
         reg = self.reg if self.reg is not None else getattr(router, "reg", None)
-        skip = self._totem(io, reg)
+        hand = self.hand.on(self._deck_of(router, reg))
+        skip = self._totem(io, reg, hand)
         model = getattr(io, "model", None)
         quiet = self.quiet_stick(model, reg, router)
         if quiet:
             skip = {**skip, "quiet": quiet}
+        skip = {**skip, "hand": hand}
         if q:
             router.pad(io, buttons=not self._taken, role=q, **skip)
         else:
             router.pad(io, buttons=not self._taken, **skip)
         state = totem.state_of(reg)
         if totem.drives(state, self.role):
-            totem.keep_turn(state, reg)
+            totem.keep_turn(state, reg, hand)
         if io.on:
             axis = f"axis@{q}" if q else "axis"
             routed = (claimed(axis) or ()) if claimed is not None else ()
@@ -948,11 +968,18 @@ class PadDevice(Base):
                 got = getattr(reg, "get", None)
                 chosen = getattr(got("world.sticks_target") if callable(got) else None,
                                  "value", None)
-                gamepad.steer(io, router, reg, self.__dict__.get("_dt", 0.0),
+                gamepad.steer(io, router, reg, hand, self.__dict__.get("_dt", 0.0),
                               routed={*(set(routed) - quiet), *self._no_steering_job(model, reg)},
                               scheme=axis,
                               target=chosen if isinstance(chosen, str) and chosen
                               else gamepad.TARGET)
+
+    def _deck_of(self, router, reg):
+        """Where its writes land: the deck it is on (None: the surface's own), else what `router` has."""
+        if self.deck is not None or self.reg is not None:
+            return self.deck
+        from .surface.controller import Bare
+        return Bare(reg, getattr(router, "table", None))
 
     def steers(self, router) -> bool:
         """Is the steering job this pad's: the first pad listed on the deck it is on?
@@ -982,7 +1009,7 @@ class PadDevice(Base):
         if io is not None:
             self._feed_extras(sources, io, self.qualifier)
 
-    def _totem(self, io, reg) -> dict:
+    def _totem(self, io, reg, hand) -> dict:
         """The totem and the poi experiments (totem.py, poi.py):
         while `totem.on` the first pad with motion sensors turns the shape,
         while `poi.on` it swings the shape as a poi's weight; the buttons
@@ -998,11 +1025,11 @@ class PadDevice(Base):
         dt = self.__dict__.get("_dt", 0.0)
         skip: frozenset = frozenset()
         if swing is not None and swing.on:
-            poi.step(swing, io, reg, dt, self.role)
+            poi.step(swing, io, reg, dt, self.role, hand=hand)
             if poi.drives(swing, self.role):
                 skip |= poi.SKIP
         if state is not None and state.on:
-            totem.step(state, io, reg, dt, self.role)
+            totem.step(state, io, reg, dt, self.role, hand=hand)
             if totem.drives(state, self.role):
                 skip |= totem.skip_of(io)
         return {"skip": skip} if skip else {}
@@ -1215,7 +1242,7 @@ class BridgeDevice(Base):
 
     def open(self) -> None:
         from . import bridge
-        self.io = bridge.Bridge(self.reg, self.entry)
+        self.io = bridge.Bridge(self.reg, self.entry, hub=self.ctx.sources)
 
     @property
     def status(self) -> str:
@@ -1292,7 +1319,7 @@ class MidiOutDevice(Base):
     """A MIDI output as a sink (`kind = "midi-out"`): a port
     found by `port` (a substring of an existing one, else a virtual port
     of that name unless ``virtual = false``; `bridge.OutPort`, looked for
-    again on midi.Ports' schedule when it goes), carrying
+    again on midiports.Ports' schedule when it goes), carrying
 
       * the DAW messages of the hands device whose role `carries` names —
         what `HandsIO.carry` sends: the
@@ -1776,13 +1803,11 @@ class CloudDevice(Base):
         super().close()
 
 
-def find_role(role: str) -> dict | None:
-    """The first input device whose device catalog role is `role`
-    (`devicecatalog.recognise`, `role_of`), as `audio.input_devices` lists it;
-    None when none is plugged in."""
-    from . import audio
+def find_role(role: str, inputs: list[dict]) -> dict | None:
+    """The first of `inputs` (`soundin.Inputs.listed`) whose device catalog role is
+    `role` (`devicecatalog.recognise`, `role_of`); None when none is plugged in."""
     from . import devicecatalog as cat
-    for d in audio.input_devices():
+    for d in inputs:
         found = cat.Found(cat.AUDIO, str(d["name"]), inputs=int(d.get("channels") or 0))
         model = cat.recognise(found)
         if model is not None and cat.role_of(model, found) == role:
@@ -1793,16 +1818,16 @@ def find_role(role: str) -> dict | None:
 class AudioInDevice(Base):
     """An audio interface as a source (`kind = "audio-in"`): the input
     device whose name holds `device` (``"Scarlett 18i20"``, ``"BlackHole
-    16ch"``), every channel it has (or the first `channels` of them) on one
-    stream at `rate` (0: the engine's capture rate), pushed whole into a
-    bus (`audio.Bus`) the engine lists under the role (`AudioEngine.attach_bus`).
+    16ch"``), every channel it has (or the first `channels` of them) at `rate`
+    (0: the engine's capture rate), captured by its program and heard over the
+    channel (`soundin.Capture`, which is the bus) the engine lists under the role (`AudioEngine.attach_bus`).
     With ``catalog`` true, `device` is the interface's device catalog role
     (``scarlett-18i20``), and the input whose role it is is opened
     (`find_role`): what a meta controller's analyzer names as its source.
     Its channels are ``<role>:1`` … ``<role>:<C>`` (`channel_names`).
 
     It feeds the Router nothing: it is what analyzers listen to. An
-    interface that is not plugged in, or that stops under us (its stream no
+    interface that is not plugged in, or that stops under us (its capture no
     longer `active`), is `lost`, and the device looks for it again itself,
     on the registry's retry schedule (`retry_after`); its bus leaves the
     engine while it is gone. A role that is an internal source's name (mic,
@@ -1817,7 +1842,7 @@ class AudioInDevice(Base):
     def __init__(self, role: str, entry: dict | None = None, ctx: Context | None = None, *,
                  io=None):
         super().__init__(role, entry, ctx, io=io)
-        self.bus = None          # audio.Bus while the stream runs
+        self.bus = None          # soundin.Capture while it is heard
         self.info: dict | None = None
         self._misses = 0
         self._retry_at = 0.0
@@ -1844,24 +1869,24 @@ class AudioInDevice(Base):
         self._connect()
 
     def _connect(self) -> bool:
-        """Open the stream if the device is there; False (and `lost`) if not."""
-        from . import audio
-        info = (find_role(self.device) if self.entry.get("catalog")
-                else audio.find_input(self.device))
-        if info is None:
+        """Have it captured if the device is there; False (and `lost`) if not."""
+        engine = self.ctx.audio
+        inputs = getattr(engine, "inputs", None)
+        info = None if inputs is None else (
+            find_role(self.device, inputs.listed()) if self.entry.get("catalog") else inputs.find(self.device))
+        if inputs is None or info is None:
             self._why = f"waiting for {self.device}"
             return False
         channels = int(info["channels"])
         cap = int(self.entry.get("channels") or 0)
         if cap > 0:
             channels = min(channels, cap)
-        engine = self.ctx.audio
         rate = float(self.entry.get("rate") or 0) or float(getattr(engine, "sr", 48_000.0))
-        bus = audio.Bus(channels, rate)
-        stream = audio.sd.InputStream(device=info["index"], channels=channels, samplerate=rate,
-                                      callback=lambda indata, *_: bus.push(indata))
-        stream.start()
-        self.io, self.bus, self.info, self._why = stream, bus, info, ""
+        bus = inputs.open(info["name"], channels, rate, self.role)
+        if bus.error:
+            raise RuntimeError(bus.error)
+        self.io = self.bus = bus
+        self.info, self._why = info, ""
         self._misses = 0
         attach = getattr(engine, "attach_bus", None)
         if attach is not None:
@@ -1869,24 +1894,21 @@ class AudioInDevice(Base):
         return True
 
     def _drop(self) -> None:
-        io, bus = self.io, self.bus
+        bus = self.bus
         self.io = self.bus = None
         detach = getattr(self.ctx.audio, "detach_bus", None)
         if detach is not None:
             detach(self.role, bus)
-        if io is not None:
-            try:
-                io.stop()
-                io.close()
-            except Exception as e:  # noqa: BLE001 — a stream gone with its device
-                self._why = f"{self.device}: {e}"
+        if bus is not None:
+            bus.close()
 
     def poll(self, dt: float, now: float) -> None:
         if self.io is not None:
-            if getattr(self.io, "active", True):
+            if self.io.active:
                 return
-            self._drop()                       # unplugged, or stopped under us
-            self._why = f"{self.device} went away"
+            said = self.io.error
+            self._drop()                       # unplugged, or it would not open
+            self._why = said or f"{self.device} went away"
             self._retry_at = now + retry_after(self._misses)
             return
         if now < self._retry_at:
@@ -2024,7 +2046,7 @@ def kinds() -> dict[str, type[Base]]:
     from .media.ndi import NdiKind
     from .media.syphon import SyphonKind
     from .osc import OscDevice  # (osc.py imports pythonosc only when a server opens)
-    from .surface.wire.server import ControlDevice  # (imports zmq only when it opens)
+    from .surface.wire.server import ControlDevice  # (opens its sockets only when it opens)
     return {
         "midi": MidiDevice,
         "gamepad": PadDevice,
@@ -2199,7 +2221,7 @@ class DeviceRegistry:
     list (reverse order). `entries` are checked entries (`deviceentry.checked`);
     `devices` may be given ready-made (tests, the frame-order stubs).
     `store` is the list it watches and `relist`s from (`detected.DeviceSet`); with none, the list is the one given. `clock` is the retry clock
-    (monotonic, as midi.Ports'). `listeners` are called after any open
+    (monotonic, as midiports.Ports'). `listeners` are called after any open
     or close, so the host can re-point what holds an adapter (the panel,
     the ghost renderer).
 
@@ -2629,10 +2651,7 @@ class DeviceRegistry:
             self._close(d)
         pads = getattr(self.ctx, "pads", None)
         if pads is not None:
-            pads.close()                    # the hid hub's scan thread, joined
-        store = self.__dict__.get("store")
-        if store is not None:
-            store.close()
+            pads.close()
 
     # ---- the frame ----
 
@@ -2764,8 +2783,8 @@ class DeviceRegistry:
         if c is not None:
             self._guard(c, lambda: c.poll(dt, now))
         # after every device's poll, what changed is said; a
-        # hardware that came back inside its adapter (midi.Ports.retry →
-        # MidiIO._connected, which relit the desk already) tells the
+        # hardware that came back inside its adapter (a desk's
+        # source found it, and it was relit already) tells the
         # listeners here, once — or not again, when an open that succeeded
         # above has told them this frame
         if self._statuses() and not told:

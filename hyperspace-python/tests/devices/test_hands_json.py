@@ -11,6 +11,7 @@ from support.hands_room import FPS, _rx, _ry, lane, play, pose, write_tape
 
 from hyperspace import hands
 from hyperspace.hands import core as hc
+from hyperspace.hands import leapwire
 from hyperspace.hands import room as R
 
 CAL3 = "hyperspace.hands/3"
@@ -300,8 +301,8 @@ def _two_hands(tmp_path):
     tape = json.loads(path.read_text())
     other = hand("left", pos=(-40.0, 200.0, 0.0), normal=pose(roll=70.0)[0], direction=UP_AWAY[1])
     for f in tape["frames"][40:60]:
-        f["hands"]["left"] = {"features": hc.features(other), "confidence": 1.0,
-                              "skeleton": hc.skeleton(other)}
+        f["hands"]["left"] = {"features": leapwire.features(other), "confidence": 1.0,
+                              "skeleton": leapwire.skeleton(other)}
     path.write_text(json.dumps(tape))
     return path, "two hands"
 

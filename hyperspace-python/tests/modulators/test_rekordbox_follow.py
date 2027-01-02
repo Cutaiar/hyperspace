@@ -1,14 +1,13 @@
 """Following Rekordbox off its window: the layout, the grid, the followed deck
-and what the clock takes from it."""
+and the tempo the clock takes from it with no beat."""
 
-import io
 import struct
 import threading
 import time
 
 import pytest
 
-from hyperspace import rbgrid, rbscreen, rekordboxfollow, rekordboxsource, sourcewatch, tempo
+from hyperspace import rbgrid, rbscreen, rekordboxfollow, tempo
 from hyperspace.rekordboxfollow import Deck, Follower, Unreadable
 
 
@@ -155,91 +154,6 @@ def test_the_library_is_closed_on_the_thread_that_opened_it():
     assert closed.is_set() and threads["closed"] is threads["opened"]
 
 
-def test_a_source_says_what_the_follower_reads():
-    said, stop = [], threading.Event()
-
-    class Engine:
-        def tempo(self, reading):
-            said.append(reading)
-
-        def poll(self):
-            stop.set()
-
-    class Reading:
-        def poll(self, t):
-            return 128.0, 4.5
-
-        def words(self):
-            return "Deck 1 · 128.00"
-
-    rekordboxsource.run(Engine(), Reading(), stop)
-    assert [(r["bpm"], r["beat"], r["words"]) for r in said] == [(128.0, 4.5, "Deck 1 · 128.00")]
-
-
-def test_a_linked_clock_follows_what_the_source_says_until_it_goes_quiet():
-    now = Time()
-    clock = tempo.Clock(120.0, now=now)
-    link = clock.link = tempo.Linked("Rekordbox")
-    assert link.words() == "Reading Rekordbox…" and link.poll(now.t) is None
-    link.said = said = tempo.Said(now=now)
-    assert said.hear({"bpm": 128.0, "beat": 4.25, "at": now.t, "words": "Deck 2 · 128.00"}, b"a")
-    now.t += 0.5
-    assert link.poll(now.t) == (128.0, pytest.approx(4.25 + 0.5 * 128 / 60))
-    assert link.linked and link.words() == "Deck 2 · 128.00"
-    now.t += tempo.Said.STALE
-    assert link.poll(now.t) is None and not link.linked
-
-
-@pytest.mark.parametrize("reading", [None, {}, {"bpm": 0.0, "beat": None, "at": 1.0},
-                                     {"bpm": "fast", "beat": None, "at": 1.0},
-                                     {"bpm": 120.0, "beat": float("nan"), "at": 1.0}])
-def test_a_reading_that_is_not_one_is_refused(reading):
-    assert not tempo.Said().hear(reading)
-
-
-def test_a_reading_with_nothing_to_follow_still_says_why():
-    said = tempo.Said()
-    link = tempo.Linked("Rekordbox")
-    link.said = said
-    assert said.hear({"bpm": None, "beat": None, "at": time.perf_counter(), "words": "Play a deck"})
-    assert link.words() == "Play a deck" and not link.linked and link.poll(0.0) is None
-
-
-class Proc:
-    def __init__(self, *a, **kw):
-        self.stdin, self.code, self.waited = io.BytesIO(), None, False
-
-    def poll(self):
-        return self.code
-
-    def wait(self, timeout=None):
-        self.waited = True
-
-    def kill(self):
-        pass
-
-
-def test_a_source_runs_while_it_is_wanted_and_is_started_again_if_it_ends():
-    now, made = Time(), []
-    source = sourcewatch.Source("m", "/d", popen=lambda *a, **kw: made.append(Proc()) or made[-1], now=now)
-    source.tick(False)
-    assert not made
-    source.tick(True)
-    source.tick(True)
-    assert len(made) == 1
-    made[0].code = 1
-    source.tick(True)
-    assert len(made) == 1
-    now.t += sourcewatch.RETRY_S
-    source.tick(True)
-    assert len(made) == 2
-    source.tick(False)
-    assert made[1].stdin.closed and not made[1].waited
-    source.tick(True)
-    source.close()
-    assert made[2].stdin.closed and made[2].waited
-
-
 def test_the_clock_takes_a_tempo_with_no_beat_and_keeps_its_phase():
     now = Time()
     clock = tempo.Clock(120.0, now=now)
@@ -333,6 +247,20 @@ def test_a_synced_decks_tempo_is_found_and_stays_its_own():
     assert layout.paired and len(layout.decks) == 2
     assert (one["bpm"], one["tempo_pct"]) == (124.0, None)
     assert (two["bpm"], two["tempo_pct"]) == (124.0, 1.5)
+
+
+@pytest.mark.parametrize("title", ["WIDE", "±", "%", "Plus ± Minus"])
+def test_a_track_called_what_a_tempo_range_is_called_is_a_track(title):
+    def deck(at):
+        return [rbscreen.Node(at + n.index, (at + n.index,), n.role, n.title,
+                              title if n.value == "My Track" else n.value, n.help, n.size) for n in _nodes()]
+    layout = rbscreen.build_layout(deck(0) + deck(len(_nodes())))
+    vals = {(d, name): n.value for d, name, n in layout.poll_set()}
+    assert layout.paired and [rbscreen.deck_state(vals, d)["title"] for d in range(len(layout.decks))] == [title] * 2
+    assert [rbscreen.deck_state(vals, d)["tempo_pct"] for d in (0, 1)] == [1.5, 1.5]
+    bare = [n for n in deck(0) + deck(len(_nodes())) if n.index != len(_nodes()) - 1]      # the first shows no range
+    assert rbscreen.build_layout([rbscreen.Node(i, (i,), n.role, n.title, n.value, n.help, n.size)
+                                  for i, n in enumerate(bare)]).paired
 
 
 @pytest.mark.parametrize("artist", ["Artist ± Guest", "±6", "WIDE"])

@@ -10,8 +10,9 @@ from support.hands import DT, hand, make_app, rig, run
 
 from devices._8 import FakeRouter, ax, tilt
 from hyperspace import hands
-from hyperspace.hands import HandSettings, features
+from hyperspace.hands import HandSettings
 from hyperspace.hands import signal as hs
+from hyperspace.hands.leapwire import features
 from hyperspace.params import Registry
 
 

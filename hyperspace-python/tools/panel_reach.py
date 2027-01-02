@@ -201,7 +201,7 @@ MODULE_CLASS = {
     "analyzer": "stats/meters/lanes", "analyzer_pool": "stats/meters/lanes",
     "bands": "stats/meters/lanes", "watchdog": "stats/meters/lanes",
     "pacing": "stats/meters/lanes", "hotreload": "stats/meters/lanes",
-    "tempo": "clock/tempo", "linkfollow": "clock/tempo",
+    "tempo": "clock/tempo", "rekordboxlink": "clock/tempo",
     "deck": "deck/crossfade", "players": "deck/crossfade", "pointer": "deck/crossfade",
 }
 HANDLE_CLASS = {h: MODULE_CLASS.get(m, "param") for h, m in HANDLES.items()}

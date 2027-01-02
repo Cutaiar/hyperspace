@@ -11,15 +11,15 @@ load, an undo, a macro: `INTERNAL`). The scan below finds them in the source, by
 - a **feed** into the lanes routes read, or one of the router's own entrances (`ENTRANCES`);
 - a **Learn** completed (`LEARNS`);
 - a call to a module's function that does one of these, so a new caller of
-  `routing.act` counts as much as a new `p.fire()` does;
+  such a function counts as much as a new `p.fire()` does;
 - an import of a **library** that is not known to read no live input (`QUIET`), a library
   loaded by path, or a socket;
 - a **class for one kind of device** (`devices.kinds`).
 
 It refuses by default: a site in a function no list names fails, and so does a library
-nothing here has judged. `ROADS`, `LIBRARIES` and `KINDS` are the exceptions
-(DEBT ``roads-round-the-channel``). Their counts may fall, never rise, and one that fell
-fails until its number here is lowered.
+nothing here has judged. `ROADS` and `LIBRARIES` are empty; `KINDS` is the exception
+(DEBT ``a-device-class-for-each-controller``). None may grow, and one that fell fails until it is
+lowered here.
 
 What it cannot see: an attribute of an engine object written directly where a param reads
 it, a param reached by `getattr` with a computed name, and what a device class publishes for
@@ -41,12 +41,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 PKG = ROOT / "hyperspace"
 
-# not the engine's process: the panel, its own libraries, the browser bridge, and a
-# source's program (`SOURCES`, which no module of the engine may import)
-SOURCES = ("rbscreen", "rbgrid", "rekordboxfollow", "rekordboxsource",
-           "lights/source", "lights/udp", "lights/sacn", "lights/artnet", "lights/usbpro")
-ELSEWHERE = re.compile(r"(ui(_\w+)?|panelmain|imgui_gl|pinch|multitouch|hands/panel|" + "|".join(SOURCES)
-                       + r")\.py|(dkit|browser|fonts)/.*")
+# the programs that read hardware, with what only they and the panel import
+SOURCES = r"\w+source|sourceprogram|media/syphonlist|media/syphonclient|hands/leapwire|pads/hid|usbbus|rbscreen|rbgrid|rekordboxfollow|\w+wire|lights/(source|udp|sacn|artnet|usbpro)"
+# not the engine's process: those, the panel, its own libraries and the browser bridge
+ELSEWHERE = re.compile(rf"(ui(_\w+)?|panelmain|imgui_gl|pinch|multitouch|hands/panel|{SOURCES})\.py|(dkit|browser|fonts)/.*")
 REGISTRY = "params.py"          # what the writes are made of
 
 # `Param`'s writers, with how many arguments each takes
@@ -68,17 +66,19 @@ OBJECTS = {
     ("bank", "set"), ("self.banks()[scheme]", "set"),                # which modulators a patch has
     ("audio", "step"), ("chain", "step"), ("playing", "step"),
     ("self.surface", "step"), ("g", "step"),
+    ("hand", "nudge"),                                               # a controller's command
     ("env", "fire"), ("clock", "nudge"),                             # a param's own declaration
     ("k", "held"),                                                   # a key source's clock
     ("self._q", "put"), ("self.asks", "put"), ("closer", "put"), ("self._closer()", "put"),
     ("self._jobs", "put"), ("w.jobs", "put"), ("self.free", "put"), ("self._free", "put"),
     ("self._requests", "put"),                                       # queues between threads
-    ("self._latest", "put"), ("pic", "put"),                         # a picture handed over
     ("self.table.inputs", "put"), ("self.inputs", "put"),            # which lane each named input is
     ("rec", "put"), ("self.recorder", "put"), ("self.log", "put"), ("self._queue", "put"),   # the action log's
+    ("self._latest", "put"), ("pic", "put"),                         # a picture handed over
     ("gs", "put"), ("marks", "put"), ("self.aside", "put"), ("players", "put"),   # what an undo keeps
-    ("F", "pad"),                                                    # torch's, a picture's edges
+    ("w", "follow"), ("super()", "follow"),                          # a program's watch
     ("fronting", "restore"),                                         # the window in front
+    ("F", "pad"),                                                    # torch, a picture's edges
     ("self.an", "feed"), ("an", "feed"), ("self._mixer()", "feed"), ("self.decoder", "feed"),
 }
 
@@ -88,7 +88,8 @@ OBJECTS = {
 # the engine changing its own state, and the channel landing a command: function → what it is
 INTERNAL: dict[str, str] = {
     "surface/engine.py:Surface._check": "a client's command", "surface/engine.py:Surface._glide": "a client's command",
-    "surface/engine.py:_set": "a client's command", "surface/engine.py:_nudge": "a client's command",
+    "surface/engine.py:_set": "a client's command", "surface/engine.py:_keep_live": "a client's command",
+    "surface/engine.py:_nudge": "a client's command",
     "surface/glide.py:Glide.step": "a client's ramp", "surface/learns.py:check": "a client's command",
     "undo.py:Undo._restore": "an undo", "deck.py:LayoutMarks.before": "an undo",
     "library.py:Library.restore": "a load", "library.py:MetaState._apply": "a load",
@@ -111,78 +112,27 @@ INTERNAL: dict[str, str] = {
     "fractal.py:go_outside": "a dive's own flight", "fractal.py:step": "a dive's own flight",
     "routing.py:Router.follow_macros": "a macro", "routing.py:Router._turn": "a route",
     "routing.py:Router.feed": "the lanes' store", "modbank.py:Bank.publish": "a modulator's lanes",
-    "tempo.py:Clock.publish": "the clock's lanes",
     "sequencer.py:Sequencer.publish": "the sequencer's lanes", "grip.py:publish": "the grip's lanes",
+    "tempo.py:Clock.publish": "the clock's lanes",
+    "audio.py:AudioEngine.publish": "a source's lanes", "devices.py:DeviceRegistry.feed": "a source's lanes",
+    "devices.py:PadDevice._feed_extras": "a source's lanes", "gamepad.py:Pad.publish": "a source's lanes",
+    "gamepad.py:publish": "a source's lanes", "hands/core.py:HandsIO._publish": "a source's lanes",
+    "hands/core.py:HandsIO.poll": "a source's lanes", "kinect2.py:Kinect2Device.feed": "a source's lanes",
+    "osc.py:OscDevice.feed": "a source's lanes", "routing.py:Router.pad": "a source's lanes",
+    "routing.py:Router.pad_lost": "a source's lanes",
+    "surface/learns.py:_lane": "a client's command",
+    "bridge.py:Bridge.publish": "a source's lanes", "bridge.py:Bridge.receive": "a source's lanes",
+    "ingest.py:Lanes.publish": "a client's lanes", "surface/wire/server.py:Server._put": "a client's lanes",
+    "surface/wire/server.py:Server._handle": "a client's message",
+    "devices.py:PadDevice.act": "a source's lanes, and its rows by its hand",
+    "app.py:frame": "the lanes' feed, and the windows' keys by their hand",
+    "totem.py:register": "a param that writes others", "totem.py:reset": "a param that writes others",
+    "poi.py:register": "a param that writes others",
     "world.py:turn_params": "how a turn is put on three params: its callers count",
 }
 
 # the roads round the channel: function → how many sites, whose input it is
-ROADS: dict[str, tuple[int, str]] = {
-    "app.py:Mouse.poll": (4, "the output windows"),
-    "app.py:_ride_depth": (1, "the output windows"),
-    "app.py:_zoom_about": (3, "the output windows"),
-    "app.py:frame": (3, "the output windows"),
-    "audio.py:AudioEngine.publish": (3, "sound"),
-    "bridge.py:Bridge.publish": (2, "a MIDI bridge"),
-    "bridge.py:Bridge.receive": (2, "a MIDI bridge"),
-    "devices.py:DeviceRegistry.feed": (1, "every device"),
-    "devices.py:PadDevice._feed_extras": (4, "a pad"),
-    "devices.py:PadDevice._totem": (2, "a pad"),
-    "devices.py:PadDevice.act": (4, "a pad"),
-    "devices.py:PadDevice.learn": (2, "a pad"),
-    "gamepad.py:Pad.publish": (1, "a pad"),
-    "gamepad.py:learn_from": (5, "a pad"),
-    "gamepad.py:publish": (6, "a pad"),
-    "gamepad.py:ride_depth": (1, "a pad"),
-    "gamepad.py:steer": (4, "a pad"),
-    "hands/core.py:HandsIO._learn": (1, "the hands"),
-    "hands/core.py:HandsIO._publish": (4, "the hands"),
-    "hands/core.py:HandsIO.poll": (2, "the hands"),
-    "ingest.py:Lanes.learn": (1, "the DAW plugin"),
-    "ingest.py:Lanes.publish": (4, "the DAW plugin"),
-    "kinect2.py:Kinect2Device.feed": (4, "a Kinect"),
-    "midi.py:MidiIO._apply": (11, "a MIDI desk"),
-    "midi.py:MidiIO._fine_move": (2, "a MIDI desk"),
-    "midi.py:MidiIO._fine_press": (2, "a MIDI desk"),
-    "midi.py:MidiIO._fire_holds": (2, "a MIDI desk"),
-    "midi.py:MidiIO._glide": (1, "a MIDI desk"),
-    "midi.py:MidiIO._handle": (1, "a MIDI desk"),
-    "midi.py:MidiIO._learned": (1, "a MIDI desk"),
-    "midi.py:MidiIO._let_go_held": (2, "a MIDI desk"),
-    "midi.py:MidiIO._rest": (2, "a MIDI desk"),
-    "midi.py:MidiIO._save_tap": (1, "a MIDI desk"),
-    "midi.py:MidiIO._settle_heard": (1, "a MIDI desk"),
-    "osc.py:OscDevice._let_go": (1, "OSC"),
-    "osc.py:OscDevice.act": (1, "OSC"),
-    "osc.py:OscDevice.feed": (6, "OSC"),
-    "osc.py:OscDevice.learn": (2, "OSC"),
-    "osc.py:fire": (5, "OSC"),
-    "poi.py:_buttons": (1, "the poi"),
-    "poi.py:_release": (2, "the poi"),
-    "poi.py:_write": (3, "the poi"),
-    "poi.py:register": (2, "the poi"),
-    "poi.py:step": (4, "the poi"),
-    "routing.py:Router._let_go_pad": (1, "keys and pads"),
-    "routing.py:Router._pair_step": (1, "keys and pads"),
-    "routing.py:Router.keys": (1, "keys and pads"),
-    "routing.py:Router.pad": (9, "keys and pads"),
-    "routing.py:Router.pad_left": (1, "keys and pads"),
-    "routing.py:Router.pad_lost": (3, "keys and pads"),
-    "routing.py:act": (5, "keys and pads"),
-    "routing.py:land": (4, "keys and pads"),
-    "routing.py:let_go_lost": (1, "keys and pads"),
-    "routing.py:press_momentary": (2, "keys and pads"),
-    "surface/wire/server.py:Server._handle": (1, "a panel's keys, a plugin's lanes"),
-    "surface/wire/server.py:Server._put": (1, "a panel's keys, a plugin's lanes"),
-    "totem.py:_buttons": (2, "the totem"),
-    "totem.py:_give_back_pan": (1, "the totem"),
-    "totem.py:_pan": (1, "the totem"),
-    "totem.py:_set": (1, "the totem"),
-    "totem.py:keep_turn": (1, "the totem"),
-    "totem.py:register": (3, "the totem"),
-    "totem.py:reset": (3, "the totem"),
-    "totem.py:step": (6, "the totem"),
-}
+ROADS: dict[str, tuple[int, str]] = {}
 
 # libraries that read no live input
 QUIET = {"numpy", "moderngl", "OpenGL", "PIL", "pillow_heif", "fontTools", "soundfile", "orjson",
@@ -199,35 +149,19 @@ LOADS: dict[str, tuple[set[str], str]] = {
     "routing_sources.py": ({"glfw"}, "the keys' names"),
     "media/proxy.py": ({"av"}, "a file"), "media/thumbs.py": ({"av"}, "a file"),
     "media/video.py": ({"av"}, "a file"), "media/mixer.py": ({"sounddevice"}, "sound out"),
+    "audio.py": ({"sounddevice"}, "a file's sound out"),
+    "app.py": ({"glfw"}, "the engine's own windows"), "glfwreads.py": ({"ctypes.CDLL"}, "the engine's own windows"),
+    "bridge.py": ({"mido"}, "MIDI sent out"), "midiports.py": ({"ctypes.CDLL", "mido"}, "MIDI sent out"),
+    "hands/core.py": ({"mido"}, "messages for a DAW, sent out"), "hands/signal.py": ({"mido"}, "messages for a DAW, made"),
     "media/record.py": ({"av"}, "a recording written"),
+    "media/live.py": ({"import_module"}, "what `media/publish.py` asks it for"),
+    "media/iosurface.py": ({"ctypes.CDLL"}, "a picture in the GPU's memory, found by another program"),
     "media/publish.py": ({"cyndilib", "objc", "socket", "syphon"}, "pictures sent out"),
-    "surface/wire/server.py": ({"zmq"}, "the channel"), "surface/wire/client.py": ({"zmq"}, "the channel"),
+    "channelnative.py": ({"ctypes.CDLL"}, "the channel"), "surface/wire/client.py": ({"zmq"}, "the channel"),
     "surface/wire/remote.py": ({"zmq"}, "the channel"),
 }
 # the engine's own readers of live input: file → libraries, whose input it is
-LIBRARIES: dict[str, tuple[set[str], str]] = {
-    "apc40.py": ({"mido"}, "a MIDI desk"),
-    "app.py": ({"glfw"}, "the output windows"),
-    "audio.py": ({"sounddevice"}, "sound"),
-    "bridge.py": ({"mido"}, "a MIDI bridge"),
-    "detected.py": ({"glfw", "libusb_package", "usb"}, "what is plugged in"),
-    "gamepad.py": ({"glfw", "libusb_package", "usb"}, "a pad"),
-    "glfwreads.py": ({"ctypes.CDLL"}, "the output windows"),
-    "hands/core.py": ({"leap", "mido"}, "the hands"),
-    "hands/signal.py": ({"mido"}, "the hands over MIDI"),
-    "kinect.py": ({"ctypes.CDLL"}, "a Kinect"),
-    "kinect2.py": ({"ctypes.CDLL"}, "a Kinect"),
-    "linkfollow.py": ({"socket"}, "Link's tempo"),
-    "media/camera.py": ({"AVFoundation", "av", "objc"}, "cameras"),
-    "media/live.py": ({"import_module"}, "cameras, NDI and Syphon"),
-    "media/ndi.py": ({"cyndilib"}, "NDI"),
-    "media/record.py": ({"sounddevice"}, "a sound input recorded"),
-    "media/syphon.py": ({"CoreFoundation", "objc", "syphon"}, "Syphon"),
-    "midi.py": ({"mido"}, "a MIDI desk"),
-    "midiports.py": ({"ctypes.CDLL", "mido"}, "MIDI ports"),
-    "osc.py": ({"pythonosc", "socket"}, "OSC"),
-    "pads/hid.py": ({"ctypes.CDLL", "hid"}, "a pad"),
-}
+LIBRARIES: dict[str, tuple[set[str], str]] = {}
 
 # the device classes in the engine, by kind
 KINDS = {"midi", "gamepad", "hands", "bridge", "midi-out", "osc", "cloud", "kinect", "kinect2", "ndi",
@@ -297,6 +231,8 @@ def _write(n: ast.AST, called: set[int]) -> bool:
         lo, hi = WRITES.get(attr, (1, 0))
         plain = not n.keywords or attr == "restore"
         return lo <= len(n.args) <= hi and plain and not mine
+    if isinstance(n, ast.Compare) and isinstance(n.ops[0], (ast.Is, ast.IsNot)):
+        called.add(id(n.left))                                   # (is there one at all)
     if isinstance(n, ast.Attribute) and isinstance(n.ctx, ast.Load) and n.attr in HANDED_ON:
         return (id(n) not in called and not (isinstance(n.value, ast.Name) and n.value.id == "self")
                 and (ast.unparse(n.value), n.attr) not in OBJECTS)
@@ -395,8 +331,8 @@ def test_nothing_new_reads_hardware_in_the_engine():
 
 
 def test_the_engine_imports_no_sources_program():
-    theirs = {f"{s}.py" for s in SOURCES}
-    got = {rel: sorted(theirs & {*(f for f, _ in names.values()), *mods.values()})
+    theirs = re.compile(rf"({SOURCES})\.py")
+    got = {rel: sorted(f for f in {*(f for f, _ in names.values()), *mods.values()} if theirs.fullmatch(f))
            for rel, tree in files().items() for names, mods in [imported(rel, tree)]}
     assert not {rel: g for rel, g in got.items() if g}
 
@@ -423,9 +359,8 @@ def test_what_is_named_internal_is_there():
     assert not INTERNAL.keys() & ROADS.keys()
 
 
-def test_the_roads_wait_on_a_debt_entry():
-    debt = (ROOT / "docs" / "DEBT.md").read_text(encoding="utf-8")
-    assert "### roads-round-the-channel\n" in debt or not (ROADS or LIBRARIES)
+def test_no_input_goes_round_the_channel():
+    assert not ROADS and not LIBRARIES, "an input is a source (`sources`), whatever it is"
 
 
 # ---- the scan itself: each way round is seen, and what is not one is not ----
@@ -457,7 +392,7 @@ def test_the_scan_follows_a_call_into_another_module():
 
 def test_the_scan_passes_what_is_no_write():
     for line in ("stop.set()", "self.set(v)", "reg.toggle('a', 'A', get, put, group=g)", "x = spec.scale",
-                 "d.keys()", "lfo.step(dt, t)"):
+                 "d.keys()", "lfo.step(dt, t)", "x = p.touched is not None"):
         assert not _scan(f"class D:\n    def poll(self):\n        {line}\n"), line
 
 

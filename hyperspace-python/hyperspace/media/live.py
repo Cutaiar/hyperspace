@@ -7,8 +7,8 @@ its kind and publishes them as sources, `media_sources()`: source id →
 `LiveSource`, which the registry gathers (`DeviceRegistry.media_feeds`)
 and the app's media resolver answers `live(sid)` from. It feeds the
 Router nothing (`feeds` stays ``()``: that is the Router's tuple of fed
-schemes, not this) and makes no rows. Finding feeds can block — an NDI
-finder, AVFoundation listing cameras, a library's first import — so `poll` never does it: every `SCAN_S` it hands the
+schemes, not this) and makes no rows. They are found and read by programs of
+their own (`media.feeds`). Finding feeds can block, so `poll` never does it: every `SCAN_S` it hands the
 scan to the media pool, and the frame thread only reads the dict the last
 scan published (one reference swap, as `source.Latest`).
 
@@ -31,7 +31,7 @@ Each adapter library is imported inside the scan or the reader's `open`
 that is not installed is the kind's ``error: <lib> not installed``.
 
 **A first import holds the whole process.** Loading a library's native code
-(FFmpeg's for ``av``, pyobjc's frameworks for ``AVFoundation``) and
+(FFmpeg's for ``av``, a framework's through pyobjc) and
 compiling its modules happen with the GIL held, and on a Mac's first launch
 after an install (each new file checked by the system, no bytecode cached)
 that takes tens of seconds, during which no other thread of the process runs,
@@ -51,6 +51,7 @@ import subprocess
 import sys
 import threading
 import time
+from typing import Any
 
 import numpy as np
 
@@ -67,7 +68,7 @@ RETRY_S = 2.0      # a reader that failed is opened again after this long
 IDLE_S = 1 / 120   # a reader with nothing new is asked again after this long
 JOIN_S = 1.0       # app exit: how long a kind waits for its sources' threads, together
 WARM_S = 90.0      # the longest a child process importing a library is waited for (`warm`)
-WARMED = ("av", "AVFoundation", "cyndilib")   # what the launch warms (`prewarm`): the cameras' and NDI's
+WARMED = ("av", "cyndilib")   # what the launch warms (`prewarm`): what reads and records video, and sends NDI
 
 
 class Fault(Exception):
@@ -271,7 +272,7 @@ class LiveSource(SharedSource):
     thread; the last `close` only notes the time, and the kind's `poll`
     lets the thread go after `RELEASE_S` (`release`)."""
 
-    inline = False     # True: `release`'s work runs on the frame thread (Syphon's GL client)
+    inline = False     # True: `release`'s work runs on the frame thread (a surface's texture)
 
     def __init__(self, sid: str, reader=None, *, kind: str = "live", clock=time.monotonic,
                  cap: tuple[int, int] = CAP_LIVE):
@@ -280,7 +281,7 @@ class LiveSource(SharedSource):
         self.cap = cap
         self._n = 0
         self._released = 0.0
-        self._thread: threading.Thread | None = None
+        self._thread: Any = None        # a thread, or the source itself where the frame thread reads it
         self._stop = threading.Event()
 
     def _opened(self) -> None:
@@ -446,10 +447,7 @@ class LiveKind(devices.Base):
         waits."""
         if not self._on:
             return
-        if (self._job is None or self._job.done()) and (
-                self._scanned is None or now - self._scanned >= SCAN_S):
-            self._scanned = now
-            self._job = pool.submit(self._scan)
+        self._look(now)
         t = self.clock()
         with self._lock:
             kept = list(self._sources.items())
@@ -460,11 +458,17 @@ class LiveKind(devices.Base):
                     _quiet(work)
                 else:
                     pool.submit(work)
-            if (sid not in self._handles and sid not in getattr(self, "_named", ())
-                    and not src.held and not src.running):
+            if sid not in self._handles and not src.held and not src.running:
                 with self._lock:
                     if self._sources.get(sid) is src:
                         del self._sources[sid]
+
+    def _look(self, now: float) -> None:
+        """Have the next scan made when it is due."""
+        if (self._job is None or self._job.done()) and (
+                self._scanned is None or now - self._scanned >= SCAN_S):
+            self._scanned = now
+            self._job = pool.submit(self._scan)
 
     def close(self) -> None:
         """Every source shut, their threads joined within `JOIN_S`

@@ -8,6 +8,7 @@ from types import SimpleNamespace as NS
 import pytest
 from support.analyzer import engine
 from support.pad_learn import ScriptedPad, rig  # noqa: F401 — the fixture, re-exported
+from support.presses import deliver
 from support.undo import boot
 
 import hyperspace.gamepad as gp
@@ -241,9 +242,9 @@ def test_each_deck_has_its_own_dial_readings_and_swap_trades_them(rig, tmp_path)
     assert row is not None and row in t.two.table.bindings
     pad = ScriptedPad()
     pad.frame()
-    t.two.router.pad(pad)
+    deliver(t.two.router, pad)
     pad.frame(held={gp.VIEW})
-    t.two.router.pad(pad)
+    deliver(t.two.router, pad)
     assert t.two.reg.dial_modes == {"L": "blend", "R": "petal"}
     assert t.one.reg.dial_modes == gp.DIAL_DEFAULT
 

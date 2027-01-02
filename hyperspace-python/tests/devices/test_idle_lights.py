@@ -7,10 +7,9 @@ import mido
 import pytest
 from support.midi import FakeIn, FakeOut, cc, leds, note, rig  # noqa: F401
 
-from hyperspace import apc40, idle_effects, idle_lights
-from hyperspace.devices import MidiDevice
+from hyperspace import apc40, idle_lights
 from hyperspace.idle_lights import AppWatch, IdleLights, Light, from_entry
-from hyperspace.midi import MidiIO
+from tools.local_desk import desk
 
 
 class Clock:
@@ -33,7 +32,7 @@ def _desk(rig, profile, after=1.0, never=()):  # noqa: F811
     inp, out = FakeIn(), FakeOut()
     if profile == "generic":
         rig.midi.table.midi_roles = ("apc40", "flx4")
-        io = MidiIO(rig.reg, rig.midi.table, port="DDJ-FLX4", profile="generic", inp=inp,
+        io = desk(rig.reg, rig.midi.table, port="DDJ-FLX4", profile="generic", inp=inp,
                     out=out, learner=rig.midi.learner, role="flx4")
         name = "ddj-flx4"
     else:
@@ -41,8 +40,8 @@ def _desk(rig, profile, after=1.0, never=()):  # noqa: F811
     entry = {"lights": name, "after": after, "yield_to": []}
     if never:
         entry["never"] = list(never)
-    io.idle = from_entry(entry, clock=clock)
-    return NS(io=io, inp=inp, out=out, clock=clock)
+    io.link.desk.idle = from_entry(entry, clock=clock)
+    return NS(io=io, desk=io.link.desk, inp=inp, out=out, clock=clock)
 
 
 def _lights(msgs):
@@ -75,12 +74,12 @@ def test_idle_starts_only_after_after_seconds_untouched(rig):  # noqa: F811
     d.clock.t = 1.0
     d.io.poll()
     first = list(d.out.sent)
-    assert first and d.io.idle.running
+    assert first and d.desk.idle.running
     assert all(m.type in ("note_on", "control_change") for m in first)
     d.out.sent.clear()
     d.inp.queue.append(note(0, 127, channel=7))     # a pad press
     d.io.poll()
-    assert not d.io.idle.running
+    assert not d.desk.idle.running
     dark = _lights(d.out.sent)
     lit = {k for k, v in _lights(first).items() if v}
     assert lit and lit <= set(dark) and set(dark.values()) == {0}
@@ -132,7 +131,7 @@ def _a_sysex_answer_is_a_touch(rig):  # noqa: F811
     d.io.poll()
     d.inp.queue.append(mido.Message("sysex", data=[0x00, 0x40, 0x05]))
     d.io.poll()
-    assert not d.io.idle.running
+    assert not d.desk.idle.running
 
 
 def _a_jog_spin_is_a_touch_by_its_rate(_):
@@ -151,7 +150,7 @@ def _a_clock_tick_is_no_touch(rig):  # noqa: F811
     d.inp.queue.append(mido.Message("clock"))
     d.clock.t = 2.0
     d.io.poll()
-    assert d.io.idle.running
+    assert d.desk.idle.running
 
 
 def _a_twitching_crossfader_is_no_touch(rig):  # noqa: F811
@@ -163,10 +162,10 @@ def _a_twitching_crossfader_is_no_touch(rig):  # noqa: F811
         d.clock.t = 1.0 + k * 0.22
         d.inp.queue.extend(msgs[k:k + 2])               # each pair in one poll
         d.io.poll()
-    assert d.io.idle.running
+    assert d.desk.idle.running
     d.inp.queue.append(note(0, 127, channel=7))
     d.io.poll()
-    assert not d.io.idle.running
+    assert not d.desk.idle.running
 
 
 @pytest.mark.parametrize("scenario", [
@@ -284,21 +283,21 @@ def test_the_apc40_holds_its_feedback_while_idle_and_redraws_it_after(rig):  # n
     d = _desk(rig, "apc40", never=[f"note:{ch}:{n}"])
     d.io.poll()
     assert leds(rig, n, ch) == [0]                       # its own light, as the desk draws it
-    drawn = {lt.key for lt in d.io.idle.lights}
+    drawn = {lt.key for lt in d.desk.idle.lights}
     own = {("note", m.channel, m.note): m.velocity for m in rig.out.sent if m.type == "note_on"}
     own = {k: v for k, v in own.items() if v and k in drawn}
     assert own                                           # lit by the desk, drawn by the animation
     d.clock.t = 1.0
     d.io.poll()
-    assert d.io.idle.running
+    assert d.desk.idle.running
     since = len(rig.out.sent)
     param = rig.reg["shape.1.plane.ZW"]
     param.set(not param.value)                           # the pad's param moves while idle
     d.io.poll()
-    assert d.io.idle.running and leds(rig, n, ch, since=since) == []
+    assert d.desk.idle.running and leds(rig, n, ch, since=since) == []
     d.inp.queue.extend([cc(0x30, 64), cc(0x30, 70)])     # a track knob turned
     d.io.poll()
-    assert not d.io.idle.running
+    assert not d.desk.idle.running
     assert leds(rig, n, ch, since=since) == [pad.on]     # redrawn, in the new state
     for (_, c, k), v in own.items():                     # each ends in its own state again
         assert leds(rig, k, c, since=since)[-1:] == [v], (c, k)
@@ -382,17 +381,3 @@ def test_all_is_every_pattern_and_a_spell_makes_its_effect_afresh():
     clock.t = 1.0
     one.tick()
     assert one._effect is not None and made is not None and one._effect[2] is not made[2]
-
-
-def test_a_hot_reload_reaches_the_effect_that_is_playing():
-    """The desk hands the reloader its running effect under the class's own name,
-    for every effect, and none between spells."""
-    for name in idle_effects.EFFECTS:
-        a = from_entry({"lights": "apc40", "pattern": name, "after": 0, "yield_to": []},
-                       start_watch=False, clock=Clock())
-        assert a is not None
-        desk = MidiDevice("apc40", io=NS(idle=a))
-        assert not [t for t in desk.targets() if t[1] == "idle_effects"]
-        a.tick()
-        (obj, _mod, cls), = [t for t in desk.targets() if t[1] == "idle_effects"]
-        assert obj is a.effect and getattr(idle_effects, cls) is type(obj)

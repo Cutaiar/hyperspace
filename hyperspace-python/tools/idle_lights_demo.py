@@ -27,7 +27,7 @@ from pathlib import Path
 import mido
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from hyperspace import apc40, idle_lights
+from hyperspace import apc40, apc40wire, idle_lights
 
 PORTS = {"apc40": "Akai APC40", "ddj-flx4": "DDJ-FLX4"}
 
@@ -69,7 +69,7 @@ def send(out, msgs) -> None:
 
 
 def is_touch(idle: idle_lights.IdleLights, m) -> bool:
-    """`MidiIO._is_touch`, for a port of our own."""
+    """`midisource.DeskSource._is_touch`, for a port of our own."""
     if m.type in ("clock", "active_sensing"):
         return False
     if m.type == "control_change":
@@ -103,7 +103,7 @@ def main() -> None:
     out, inp = mido.open_output(port), mido.open_input(port)
     apc = a.lights == "apc40"
     if apc:
-        for m in apc40.enter():
+        for m in apc40wire.enter():
             out.send(m)
         time.sleep(0.3)
     try:
@@ -134,7 +134,7 @@ def main() -> None:
     finally:
         send(out, idle.end_now())
         if apc:
-            for m in apc40.leave():
+            for m in apc40wire.leave():
                 out.send(m)
 
 

@@ -9,7 +9,7 @@ from support.hands import DT, hand, rig, run
 
 from devices._8 import BOX, SkelSource, ax, boxed, pct, same, sweep, tilt, tri, wide
 from hyperspace import hands
-from hyperspace.hands import features
+from hyperspace.hands.leapwire import features
 
 
 def test_a_hand_outside_the_box_reads_absent_everywhere():

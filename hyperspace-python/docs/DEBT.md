@@ -30,9 +30,9 @@ fix deletes the entry and its pointers.
 ### action-log-taps-param-writes
 
 - **Where:** `hyperspace/writes.py:tap`, told by `hyperspace/params.py:Param.set` and `Registry.trigger`; `hyperspace/surface/actions.py:watcher`, `Heard`; the ``watch`` argument of `hyperspace/devices.py:DeviceRegistry.poll`
-- **What it does now:** keys and controllers write params without a command (DECISIONS, "Everything live enters the engine by one channel"), so the action log hears them by being told of every write and trigger made during the keys' and each controller's turn.
+- **What it does now:** keys and every controller but a MIDI desk write params without a command (DECISIONS, "Everything live enters the engine by one channel"), so the action log hears them by being told of every write and trigger made during the keys' and each controller's turn.
 - **The proper fix:** as each input comes to send commands, `Surface.land` logs it as it logs a panel's batches; with the last one, delete the tap, the watcher and the ``watch`` argument.
-- **Cost while it stays:** the log takes a controller's move from its effect, not from what was asked, and every `Param.set` looks for a tap.
+- **Cost while it stays:** the log takes such a controller's move from its effect, not from what was asked, and every `Param.set` looks for a tap.
 
 ### config-toml-reader
 
@@ -68,13 +68,6 @@ fix deletes the entry and its pointers.
 - **What it does now:** the config's keys (`output`, `record`'s folder, `dream`, `trackpad`, `totem`, `segment`, `poi`, `library.path`) are set by a hand edit of `machine.json` with the app closed; the SYSTEM page shows the config's notes and error but edits none of the keys.
 - **The proper fix:** a SYSTEM page section per namespace that edits its keys through `machinestore.write`, checked as `config.load` checks them, each saying whether it applies now or at the next launch.
 - **Cost while it stays:** changing a config key means quitting the app and editing JSON by hand.
-
-### leap-not-listed
-
-- **Where:** `hyperspace/detected.py:DeviceSet`, `hyperspace/devicecatalog.py:MODELS`
-- **What it does now:** the registry lists detected hardware, the app's own devices and the meta controller's; the Leap is none of these (the catalog has no USB ids for it), so it is never listed and the hands do not run.
-- **The proper fix:** the Leap's USB ids in the catalog, read off the unit, so detection lists it as it lists the Kinects; its options and calibration are already `devices.leap` in `machine.json`.
-- **Cost while it stays:** no hands.
 
 ### clouds-in-the-meta-controller
 
@@ -159,13 +152,6 @@ fix deletes the entry and its pointers.
 - **What it does now:** a whole-number param's base is a detent, so a commit of the base chase leaves the part of the played offset between that detent and where the push stood in the trim. The trim can then be larger than the played offset, or of the other sign, and `_came_home` takes that part off at the first landing after the release: the look's target moves by less than one step with the played source held still. Alone the detent's hysteresis hides it; beside a modulator the swing can cross a step one frame early or late.
 - **The proper fix:** keep the remainder apart from the trim (its own number on the param, emptied wherever the base is replaced, carried by `Registry.take_running` and an undo's state as the trim is), so the trim is always between zero and the played offset.
 - **Cost while it stays:** `tests/registry/test_base_chase.py::test_letting_go_beside_a_modulator_jumps_nothing` leaves whole-number params out; a freeze on a stepped continuous param with an LFO on it can show a one-step difference for a frame after the release.
-
-### pad-press-between-polls
-
-- **Where:** `hyperspace/gamepad.py:Pad.poll`, `Pad.pressed` (`hyperspace/pads/hid.py:HidPad.latest`)
-- **What it does now:** a pad's buttons are read once a frame as the newest report's state, and a press is this frame's state against the last frame's. A button that goes down and up between two polls is in no report the frame loop sees, so no row hears it: a tap on the base chase shorter than a frame commits nothing.
-- **The proper fix:** the hid reader notes each button's presses per report on its own thread, as it sums the gyro (`hid.Turn`), and `Pad.poll` takes them, so a press seen by any report is a press for one frame.
-- **Cost while it stays:** at 60 frames a second a tap under about 17 ms is lost, and one under a slow frame's length when the app stutters; the performer taps again. GLFW pads have the same limit and no reader thread to fix it on.
 
 ### bridge-session-polls
 
@@ -286,12 +272,40 @@ fix deletes the entry and its pointers.
 - **The proper fix:** send a spectrum as the columns written since the client's last (a ring delta) or pooled, in a binary frame, encoded off the frame thread, and publish only the ids that changed.
 - **Cost while it stays:** a remote client watching a spectrum costs the engine's frame several milliseconds, so none should until a remote panel needs one.
 
-### roads-round-the-channel
+### syphon-published-from-the-engine
 
-- **Where:** `tests/contracts/test_one_way_in.py` (`ROADS`, `LIBRARIES`, `KINDS`: every site, by function)
-- **What it does now:** the pads, the desks, the hands, the Kinects, OSC, the MIDI bridge, the totem, the poi, the cameras, sound, Link and the output windows' mouse and keys are read in the engine's process and write params, fire triggers, feed lanes and complete a Learn there directly, each by its own code. The panel's keys and the plugin's lanes come over the control API but by messages of their own (``keys``, the ingest).
-- **The proper fix:** each becomes a source, a client of the one channel that declares ports, and its entries go from the lists; the output windows' own input stays in the engine's process and goes into the same intake (DECISIONS, "The control API").
-- **Cost while it stays:** a controller works only on the engine's own computer, and every new kind of input needs engine code.
+- **Where:** `hyperspace/media/publish.py` (`SyphonOut`)
+- **What it does now:** what the engine sends out over Syphon (an output published to other apps, and the pictures a panel process reads) is published by Syphon's server code in the engine's own process, which copies each picture into the server's surface on the GPU. What comes in over Syphon is a program's (`syphonsource`).
+- **The proper fix:** the engine draws into a surface it made, and a program publishes that surface, its server made to take a surface it is given, so no copy is added. Syphon's server classes make their own surface, so this needs a subclass of `SyphonServerBase`, tried on a Mac.
+- **Cost while it stays:** a crash in Syphon's server code ends the engine; the engine's supervisor starts it again, with the picture gone meanwhile.
+
+### a-device-class-for-each-controller
+
+- **Where:** `hyperspace/devices.py` (`kinds`), `tests/contracts/test_one_way_in.py` (`KINDS`)
+- **What it does now:** what a controller says comes over the channel, by port, but what it means is a device class of its own in the engine, whose rows have a scheme of their own (`cc:`, `pad:`, `hand:`).
+- **The proper fix:** rows that name any source's ports alike, so a new controller is a program and its rows.
+- **Cost while it stays:** every new kind of controller needs engine code.
+
+### new-input-while-another-is-heard
+
+- **Where:** `hyperspace/audiosource.py:main`
+- **What it does now:** PortAudio reads the list of inputs once, as it starts, and starting it again ends every stream, so the program looks again only while it captures nothing. An interface plugged in while another is heard is not listed until that one is let go.
+- **The proper fix:** hear of a new device from the system (CoreAudio's device-list listener), and capture each input in a process or a PortAudio of its own, or through CoreAudio directly.
+- **Cost while it stays:** in a show that listens to one interface, a second one plugged in is not seen until the first is unplugged or its analyzers are taken out.
+
+### no-build-check-between-computers
+
+- **Where:** `native/hs_channel/src/wire.rs` (the hello), `hyperspace/computers.py`
+- **What it does now:** a computer that plays another's engine has to run the same build of Hyperspace; nothing checks it. Messages of another build are passed over where they do not read.
+- **The proper fix:** the channel's version in a source's hello, an engine that refuses another and says so on the computer's card on SYSTEM.
+- **Cost while it stays:** after a pull on one of the two, a controller over there may be silent, or its pictures not come, with nothing that says why.
+
+### a-moved-unit-takes-a-new-seat
+
+- **Where:** `hyperspace/detected.py:Detector.take`
+- **What it does now:** a seat is a unit's at its computer, for the run. A controller unplugged here and plugged into a paired computer while the engine runs is a second one (`apc40-2`), since its own seat is kept for it here.
+- **The proper fix:** a seat whose unit is gone is given to one of the same model that arrives at another computer.
+- **Cost while it stays:** the rows of `apc40` wait until it is plugged in where it was, or the engine starts again.
 
 ### ingest-lanes-by-session-id
 
@@ -693,7 +707,7 @@ fix deletes the entry and its pointers.
 
 ### record-first-two-channels
 
-- **Where:** `hyperspace/media/record.py:_Writer._sound`, `hyperspace/media/record.py:_DeviceCapture.open`
+- **Where:** `hyperspace/media/record.py:_Writer._sound`, `hyperspace/media/record.py:_DeviceCapture`
 - **What it does now:** a recording's sound source with more than two channels (an audio interface, an `audio-in` bus) gives the file its first two; a device captured for the recording opens at most two channels.
 - **The proper fix:** a channel pair (or a mixdown) chosen beside the sound on the OUTPUT page, kept in `machine.json`'s `record` namespace, and the device's stream opened at the channels the pair needs.
 - **Cost while it stays:** an interface whose show mix is not on inputs 1–2 records the wrong channels; the workaround is a loopback device (BlackHole) carrying the mix.

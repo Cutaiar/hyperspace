@@ -104,7 +104,7 @@ def test_a_shipped_patch_draws_a_moving_picture(ctx, path):
 def test_the_hold_pad_holds_flows_hold_at_1_while_its_control_is_down(shell_rig):  # noqa: F811
     """`mosh-hold-pad`: its desk row's note held presses its envelope's gate, and
     the envelope pushes the Flow's Hold to 1; let go, Hold is its base again."""
-    from hyperspace.routing import press_momentary
+    from support.presses import press_momentary
 
     path = ROOT / "mosh" / "mosh-hold-pad.json"
     (shell_rig.lib.home / PATCHES).mkdir(exist_ok=True)

@@ -41,7 +41,7 @@ from hyperspace import outputs as O
 from hyperspace.fx import FxState
 from hyperspace.ghost import OneTracker, _font
 from hyperspace.graph import read_graph
-from hyperspace.hands import skeleton
+from hyperspace.hands.leapwire import skeleton
 from hyperspace.render import Renderer
 from hyperspace.view import PATTERN, SHAPE, PatternState, ShapeState, ViewState
 from tools.migration import graphmigrate as M

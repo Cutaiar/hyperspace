@@ -59,7 +59,7 @@ class Night:
         self.reg = build_registry(ViewState(), Control(self.eng), self.eng, self.lib.meta_state)
         self.lib.attach(self.reg)
         self.sources = Sources()
-        self.store = DeviceSet(Detector(None, usb=None, start=False),
+        self.store = DeviceSet(Detector(None),
                                analyzers=lambda: self.lib.meta_state.analyzers)
         self.devices = devices.DeviceRegistry(self.store.checked()[0],
                                               devices.Context(audio=self.eng), store=self.store)

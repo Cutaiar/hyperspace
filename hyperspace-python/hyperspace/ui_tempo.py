@@ -30,8 +30,8 @@ narrow for every card (`ui_graph.head_bars`):
   downbeat is now, and every synced LFO and the sequencer's grid land on
   it;
 - the **link** (`link_row`), under both: "Link to Rekordbox" until it is
-  pressed (``link``), then what the link hears (`linkfollow.Follower.words`): whether
-  Rekordbox runs, whether its LINK is on, and linked, how many Link peers.
+  pressed (``link``), then what the link reads (`rekordboxlink.Session.words`): whether
+  Rekordbox runs and may be read, and linked, the deck followed and its tempo.
   Pressed again it lets go and the clock runs free from where it was.
   Linked, the pad says LINK where it said TAP: the tempo and the beat are
   the DJ's, and a tap, a step or a typed tempo holds for a frame; **one**
@@ -154,8 +154,8 @@ DAW_WORDS = "Following the DAW"
 DAW_TIP = ("The DAW's plugin drives the tempo, and the bar while it plays; its Send tempo "
            "switch stops it. Click to follow Rekordbox instead.")
 LINK_TIP = ("Follow Rekordbox's tempo and beat, read off its window: allow Accessibility "
-            "access in System Settings. Away from macOS it follows Rekordbox over Link "
-            "instead (LINK on, globally and on the deck). Nothing here changes Rekordbox. "
+            "access in System Settings. Rekordbox is read on a Mac: this one, or another "
+            "that sends its inputs here. Nothing here changes Rekordbox. "
             "Linked, one still says which beat is bar 1.")
 LINKED_TIP = ("{words}. Rekordbox drives the clock; one puts bar 1 on the nearest beat, "
               "nudge shifts the grid against it. Click to unlink: the clock runs free "
@@ -171,7 +171,7 @@ def link_words(t: dict[str, Any]) -> str:
 
 
 def linked(t: dict[str, Any]) -> bool:
-    """Does the clock read as `t` follow a Link session that is linked?"""
+    """Does the clock read as `t` follow a link that is linked?"""
     link = t["link"]
     return link is not None and bool(link["linked"])
 

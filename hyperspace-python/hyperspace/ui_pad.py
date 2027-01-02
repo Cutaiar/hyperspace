@@ -652,7 +652,7 @@ def state(panel) -> tuple[str, str]:
         return word, (f"{model} over {link}{battery} — read over hidapi (pads/hid.py): the "
                       "touchpad, the motion sensors and, on an Edge, the back and Fn buttons"
                       + (", played from a recording" if source == "tape" else "") + ".")
-    note = pad["usb_note"]
+    note = pad["note"]
     return "no pad", f"{read} None is connected" + (f" — {note}." if note else ".")
 
 

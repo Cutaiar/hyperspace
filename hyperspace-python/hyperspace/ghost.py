@@ -468,7 +468,7 @@ class HandPose:
 
 def pose(side: str, skel: dict, m: np.ndarray, fade: float = 1.0) -> HandPose:
     """A `hands.core.skeleton` dict as a `HandPose` through basis `m`."""
-    from .hands.core import PALM_W  # lazily: see box_of
+    from .hands.spec import PALM_W  # lazily: see box_of
 
     v = lambda p: m @ np.asarray(p, dtype=np.float64)
     digits = skel.get("digits") or []

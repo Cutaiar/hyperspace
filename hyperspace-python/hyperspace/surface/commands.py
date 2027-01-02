@@ -16,15 +16,22 @@ The verbs and their arguments (`VERBS`):
 
 - ``set``: one of ``norm`` (0–1 along the taper), ``value`` (the param's own
   units, clamped or wrapped and snapped), ``choice`` (an enum's choice by
-  name), ``on`` (a toggle) or ``text`` (a text param's words, the ``panel``
-  role's alone); ``if``, a norm, is compare-and-set: the batch is refused
-  when the base has moved more than a detent from it.
+  name), ``at`` (its place among them, from 0), ``on`` (a toggle) or ``text``
+  (a text param's words, the ``panel`` role's alone); ``if``, a norm, is
+  compare-and-set: the batch is refused when the base has moved more than a
+  detent from it. ``between`` true lands a norm where it is, between detents.
 - ``nudge``: ``norm`` or ``value``, added to a continuous param's base
   unsnapped, as the mouse's moves are.
 - ``press``: a trigger fired.
+- ``touch``: a fader on `id` is at ``norm``, whether or not that writes it;
+  the result's ``taken`` true says the param wants no write of it
+  (`Param.touched`: a timed fade the hand has not moved yet).
+- ``keep_live``: what is live kept in choice ``at`` of `id`, a bank's slot,
+  when it is empty (`Param.held`), or with ``over`` whatever is in it
+  (`Param.save_into`); the result's ``done`` false says nothing was kept.
 - ``ramp``: what ``set`` takes, reached over ``over`` (a number above 0) in
   ``unit``: ``s`` (the default), ``beats`` or ``bars`` on the one clock, which
-  follows Link. The engine glides the base once a frame; a choice or a toggle
+  follows Rekordbox. The engine glides the base once a frame; a choice or a toggle
   switches at the end. The glide ends early when anyone else writes the
   param, on ``cancel``, or when the param goes. Its batch is one undo step,
   complete when it lands, holding the before and the target: an undo while
@@ -47,8 +54,10 @@ The verbs and their arguments (`VERBS`):
   ``port``; ``map``: the picked desk control put on `id`; ``pick``, named
   by no id: desk control ``source`` picked, or with none the picked one let
   go (``idle``: after that many seconds with no click); ``complete``, named
-  by no id: desk control ``source`` completes the armed learn. Learn's verbs
-  (`learns`), each a batch of its own, in the ``panel`` role alone.
+  by no id: desk control ``source`` completes the armed learn, on a desk of
+  ``profile`` (the APC40's, left out), heard as ``op`` where the desk's profile
+  can't say. Learn's verbs (`learns`), each a batch of its own, in the
+  ``panel`` role; ``complete`` is a desk's too.
 - ``request``: Kinect `id` (a device's role) asked for ``kind`` with
   ``value`` where it takes one; ``place``: its ``near``, ``far``,
   ``centre``, ``step`` or ``mirror`` for this run; ``fit``: its body fit's
@@ -88,7 +97,7 @@ The verbs and their arguments (`VERBS`):
   ``band_patch``: band patch ``patch`` opened on analyzer `id`. The meta
   controller's analyzer edits (`analyzers`), each a batch of its own, in the
   ``panel`` role alone.
-- ``link``, named by no id: the one clock follows Rekordbox's Link (``on``
+- ``link``, named by no id: the one clock follows Rekordbox (``on``
   true) or runs free from where it is (``on`` false) (`tempo`). A batch of
   its own, no undo step, in the ``panel`` role alone.
 - ``add_band``: a band after analyzer `id`'s last; ``remove_band``: its
@@ -223,7 +232,9 @@ The verbs and their arguments (`VERBS`):
   NDI senders; ``send_ndi`` (``on``): output `id` sends over NDI;
   ``send_syphon`` (``on``): output `id` publishes as a Syphon server;
   ``record_as`` (``preset``, ``audio``), named by no id: the next
-  recording's. The media verbs (`media`, which says what each does), the
+  recording's. ``computers`` (``do``: ``pair`` shows a code for another computer,
+  ``stop`` takes it back, ``forget`` lets the one with ``key`` in no more: `computers`).
+  The media verbs (`media`, which says what each does), the
   ``panel`` role's alone.
 - ``add_voice``: an extra envelope in the bank `id` names (``env``);
   ``remove_voice``: the extra envelope `id` names (``env.7``). The envelope
@@ -277,9 +288,11 @@ PROTOCOL = "hyperspace.control/1"
 
 # verb → the arguments it takes, exactly one of the first group when there is one
 VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
-    "set": (("norm", "value", "choice", "on", "text"), ("if",)),
+    "set": (("norm", "value", "choice", "at", "on", "text"), ("if", "between")),
     "nudge": (("norm", "value"), ()),
     "press": ((), ()),
+    "touch": (("norm",), ()),
+    "keep_live": (("at",), ("over",)),
     "ramp": (("norm", "value", "choice", "on"), ("if", "over", "unit")),
     "cancel": ((), ()),
     "undo": ((), ("stack",)),
@@ -315,7 +328,7 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "sink": (("port",), ()),
     "map": ((), ()),
     "pick": ((), ("source", "idle")),
-    "complete": ((), ("source",)),
+    "complete": ((), ("source", "op", "profile", "how", "when", "centred", "depth", "fader")),
     "request": ((), ("kind", "value")),
     "place": ((), ("near", "far", "centre", "step", "mirror")),
     "fit": ((), ("weights", "iterations", "height", "reseed")),
@@ -401,6 +414,7 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "patch_out": ((), ()),
     "patch_in": ((), ("patch", "air")),
     "actions": ((), ("do",)),
+    "computers": (("do",), ("key",)),
 }
 # Learn's verbs (`learns`)
 LEARN_VERBS = ("arm", "disarm", "unbind", "bind", "sink", "map", "pick", "complete")
@@ -429,12 +443,12 @@ NODE_MODE_VERBS = ("enter_node_mode", "leave_node_mode")
 BLOB_VERBS = ("patch_out", "patch_in")
 NO_ID = ("undo", "redo", "select", "disarm", "dismiss", "link", "find_ndi", "record_as",
          "empty_trash", "pick", "complete", "group", "leave", "crossfade", "copy_on_air",
-         "keep_layout", "actions", "rematch",
+         "keep_layout", "actions", "computers", "rematch",
          *SOURCE_VERBS, *BLOB_VERBS)
 ALONE = ("undo", "redo", "answer", "link", *LEARN_VERBS, *KINECT_VERBS, *PLAYER_VERBS,
          *DEVICE_VERBS, *DISPLAY_VERBS,
          "copy_shared", "find_ndi", "send_ndi", "send_syphon", "record_as", *HANDS_VERBS, *SOURCE_VERBS,
-         *DECK_VERBS, *NODE_MODE_VERBS, *BLOB_VERBS)
+         *DECK_VERBS, *NODE_MODE_VERBS, *BLOB_VERBS, "computers")
 # a node added, a render node's setting (`nodes`)
 NODE_VERBS = ("add_node", "set_node")
 # the loaded patch's groups (`graphview.group_verb`)

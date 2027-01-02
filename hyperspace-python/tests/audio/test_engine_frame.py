@@ -61,21 +61,20 @@ def test_the_analyser_keeps_the_most_recent_fft_size_samples():
 
 def test_callbacks_only_fill_the_ring_and_the_frame_step_runs_the_analyzer(fake_sd, monkeypatch):
     a, lst = engine()
-    assert a.start_mic(2)
+    assert a.start_mic(1)
     stream = FakeStream.opened[-1]
     assert stream.running and stream.device == 2 and stream.samplerate == 48_000.0 and stream.channels == 2
     assert a.on and a.mode == "mic" and a.label == "System · BlackHole 2ch" and a.rate == 48_000.0
     n = 4800
     tone = np.sin(2 * np.pi * 1000 * np.arange(n) / 48_000.0)
-    stream.push(tone)                         # the callback only copies into the ring
-    assert a._bus.avail == n
+    stream.push(tone)                         # the callback only hands it on
     fed = []
     monkeypatch.setattr(Analyser, "feed", lambda self, x: fed.append(len(x)))
     stepped = []
     a.pool.step = lambda members, power, rows, scales, dt: stepped.extend(
         dt for m in members if m is lst.chain)
     a.step(1 / 60)
-    assert fed == [n] and a._bus.avail == 0   # the frame loop drains the ring…
+    assert fed == [n]                         # the frame loop takes all that came…
     assert stepped == [1 / 60]                # …and runs the analyzer, once per frame
     a.step(1 / 60)
     assert fed == [n] and stepped == [1 / 60] * 2, "an empty ring still steps the analyzer"

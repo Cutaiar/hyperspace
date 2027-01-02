@@ -143,7 +143,7 @@ def test_a_connect_or_loss_is_said_once_with_its_controls_and_the_listeners_told
     assert told == [] and said_words == []
     io = apc.io
     r.bus.plug(APC)
-    io.ports._next_try = 0.0                          # its retry is due
+    io.link.desk.ports._next_try = 0.0                          # its retry is due
     frame(r)
     assert apc.status == "connected" and apc.io is io
     for _ in range(5):
@@ -260,7 +260,7 @@ def test_the_system_page_has_one_line_per_device_and_a_raising_status_is_a_line(
     assert status.device_lines(reg) == ["a  ·  fake  ·  connected  ·  0 sources",
                                     "b  ·  hands  ·  off  ·  0 sources"]
     pad = devices.PadDevice("pad", io=SimpleNamespace(on=True, source="usb",
-                                                       usb_pad=SimpleNamespace(name="AX.1")))
+                                                       hid_pad=SimpleNamespace(name="AX.1")))
     assert status.device_lines(devices.DeviceRegistry(devices=[pad])) == [
         "pad  ·  gamepad  ·  connected  ·  27 sources  ·  usb: AX.1"]
     # a status that raises is a line, not a page that will not draw

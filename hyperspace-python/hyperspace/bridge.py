@@ -51,11 +51,13 @@ this end's ``ext:i`` read the same u and a route keeps its depth when
 it moves across. Pairs: each half is latched and the lane reads
 ``(msb << 7) | lsb`` after either — a pair in either order, or an MSB
 alone from a 7-bit sender, lands the same (MIDI 1.0's "MSB zeroes the
-LSB" is deliberately not applied). A poll drains the whole pending queue
+LSB" is deliberately not applied). Everything that has come is taken
 before the router reads the vector, so it never sees half a pair unless
 the halves straddle a frame; then for one frame, off by < 1/128. The
 vector is `in_lanes` long, not a source until the first message arrives,
-and let go (``feed("ext", None)``) when the port vanishes.
+and let go (``feed("ext", None)``) when the port vanishes. The port is read by the
+program that holds this computer's MIDI inputs, or another's (`midisource`): the bridge
+asks for the first whose name holds `in` (`Inbound`).
 
 Don't open `in` on the bus `out` sends to: IAC echoes, and the lanes
 would come straight back as ext lanes. Use two buses.
@@ -84,19 +86,22 @@ open itself.
 
 from __future__ import annotations
 
+import json
 import sys
 import time
 
 import mido
 import numpy as np
 
+from .channelnative import MOVED, SAID, STANDS
 from .deviceentry import BRIDGE
-from .midi import RECONNECT_S, Ports, retry_after
-from .midiports import port_names
+from .midiports import RECONNECT_S, Ports, find_port, port_names, retry_after
 from .params import Kind, Registry
 from .pointer import Through
+from .sources import Hub, Link, Said, unit_name
 
 FULL = 16383                    # 14 bits
+PROFILE = "lanes"               # no device's: every CC arrives as it is
 ENCODINGS = ("pitch", "cc14")
 LSB_OFFSET = 32                 # MIDI 1.0: CC n's LSB is CC n + 32, n in 0–31
 
@@ -211,7 +216,7 @@ def _close_port(port) -> None:
 class OutPort:
     """One MIDI output found by name — an existing port by substring, else
     a virtual port of that name (`virtual`) — and looked for again on
-    midi.Ports' schedule when it fails (`retry_after`: RECONNECT_S for
+    midiports.Ports' schedule when it fails (`retry_after`: RECONNECT_S for
     RECONNECT_FAST looks, then RECONNECT_SLOW_S; back to the start once it
     opens). After a loss only a port that is back is joined — or, when the
     first open had to make a virtual one, a new virtual one. It is the `midi-out`
@@ -287,8 +292,48 @@ class OutPort:
         self.out = None
 
 
+class Inbound:
+    """The MIDI input whose name holds `match`, of those whose sources are at `hub`."""
+
+    def __init__(self, hub: Hub, match: str):
+        self.hub, self.match = hub, match
+        self.link: Link | None = None
+        self.on, self.name, self.error = False, "", ""
+        self._met = 0
+
+    def take(self) -> list[Said]:
+        """What it has said since; nothing where there is none."""
+        if not self.match:
+            return []
+        link = self.link
+        if link is None or not link.open:
+            units = {unit_name(u.unit, u.machine): u for u in self.hub.units("midi")}     # (this computer's first)
+            name = find_port(list(units), self.match)
+            if name is None:
+                self.on = False
+                return []
+            link, self.on, self._met = units[name], False, 0
+            self.link = link
+        if link.met != self._met and link.say("settings", json.dumps({"open": True, "profile": PROFILE}).encode()):
+            self._met = link.met
+        out = []
+        for said in link.take():
+            if said.port == "state" and said.what == SAID:
+                m = json.loads(said.value)
+                self.on, self.name, self.error = m["on"], m["name"], m["error"]
+            else:
+                out.append(said)
+        return out
+
+    def close(self) -> None:
+        if self.link is not None:
+            self.link.say("settings", b'{"open": false}')
+            self.link.take()
+        self.link, self.on = None, False
+
+
 class Decoder:
-    """The 14-bit registers behind the ext vector, fed one message at a time."""
+    """The 14-bit registers behind the ext vector, fed one thing said at a time."""
 
     def __init__(self, n: int, channel: int, cc: int):
         self.n, self.channel, self.cc = n, channel, cc
@@ -297,23 +342,31 @@ class Decoder:
         self.values = np.zeros(n)
         self.live = False       # a message has arrived: the vector is a source
 
-    def feed(self, msg) -> int | None:
-        """Take one message; the lane it landed on, or None."""
-        t = msg.type
-        if t == "pitchwheel":
-            i = msg.channel - self.channel
+    def hear(self, said: Said) -> int | None:
+        """What a MIDI input's source said (`midisource.DeskSource`): the lane it landed on, or None."""
+        kind, _, which = said.port.partition(":")
+        channel, _, number = which.partition(":")
+        if kind == "pitch" and said.what in (MOVED, STANDS):
+            return self.feed(kind, int(channel), 0, round(said.value[0]))
+        if kind == "cc" and said.what == SAID:
+            return self.feed(kind, int(channel), int(number), said.value[0])
+        return None
+
+    def feed(self, kind: str, channel: int, n: int, v: int) -> int | None:
+        """Pitch bend (``pitch``: `v` its 14 bits) or CC `n` (``cc``: 7) on `channel`; the lane it landed
+        on, or None."""
+        if kind == "pitch":
+            i = channel - self.channel
             if not 0 <= i < self.n:
                 return None
-            v = msg.pitch + 8192
             self.msb[i], self.lsb[i] = v >> 7, v & 0x7F
-        elif t == "control_change" and msg.channel == self.channel:
-            n = msg.control
+        elif channel == self.channel:
             i = n - self.cc
             if 0 <= i < self.n and n < LSB_OFFSET:
-                self.msb[i] = msg.value
+                self.msb[i] = v
             elif 0 <= i - LSB_OFFSET < self.n and n >= LSB_OFFSET:
                 i -= LSB_OFFSET
-                self.lsb[i] = msg.value
+                self.lsb[i] = v
             else:
                 return None
         else:
@@ -329,16 +382,16 @@ class Bridge:
     """Lanes out and ext lanes in over one pair of virtual ports.
 
     `cfg` is the bridge's entry (the bridge's defaults in config.py fill
-    what it leaves out). `inp`/`out` may be injected (tests: fakes with
-    iter_pending() and send()); otherwise the ports are found by name and
-    reopened on their own (midi.Ports). `reg` reads through its pointer
+    what it leaves out). What comes in is read at `hub` (`Inbound`; None: nothing does).
+    `out` may be injected (a fake with send()); otherwise the port is found by name and
+    reopened on its own (midiports.Ports). `reg` reads through its pointer
     once it has one (`point`).
     """
 
     reg = Through("reg")
 
     def __init__(self, registry: Registry, cfg: dict | None = None, *,
-                 inp=None, out=None, clock=time.monotonic):
+                 hub: Hub | None = None, out=None, clock=time.monotonic):
         self.reg = registry
         c = {**BRIDGE, **(cfg or {})}
         self.sender = Sender.of(c, clock)        # the outbound gate (raises on a bad encoding)
@@ -347,7 +400,8 @@ class Bridge:
         self.rate = self.sender.rate
         self.send_spec = [str(s) for s in c["send"]]
         self.clock = clock
-        self.ports = Ports(c["in"] or None, c["out"] or None, inp=inp, out=out, clock=clock)
+        self.ports = Ports(None, c["out"] or None, out=out, clock=clock)
+        self.inbound = Inbound(hub if hub is not None else Hub(), str(c["in"] or ""))
         self.decoder = Decoder(int(c["in_lanes"]), self.channel, self.cc)
         self._fed = False                        # the router holds our vector
         self.sent = 0                            # messages out — counted; no panel shows it yet
@@ -358,15 +412,15 @@ class Bridge:
 
     @property
     def on(self) -> bool:
-        return self.ports.on
+        return self.ports.on or self.inbound.on
 
     @property
     def name(self) -> str:
-        return self.ports.name
+        return self.ports.name or self.inbound.name
 
     @property
     def error(self) -> str:
-        return self.ports.error
+        return self.ports.error or self.inbound.error
 
     @property
     def room(self) -> int:
@@ -380,13 +434,12 @@ class Bridge:
 
     def _connected(self) -> None:
         self.sender.reset()                         # the far end starts blank: resend all
-        sides = [f"{k} {n}" for k, n in (("out", self.ports.out_name), ("in", self.ports.in_name))
-                 if n]
-        print(f"bridge: {', '.join(sides)} ({self.encoding}, {self.room} lanes)",
+        print(f"bridge: out {self.ports.out_name} ({self.encoding}, {self.room} lanes)",
               file=sys.stderr)
 
     def close(self) -> None:
         self.ports.close()
+        self.inbound.close()
 
     # ---- per frame ----
 
@@ -425,14 +478,15 @@ class Bridge:
             router.rests["ext"] = [0.0] * self.decoder.n
 
     def receive(self, router) -> None:
-        """Inbound messages → the ext vector, held live between messages."""
-        if self.ports.inp is None:
+        """What came in → the ext vector, held live between messages."""
+        heard = self.inbound.take()
+        if not self.inbound.on:
             if self._fed:
                 router.feed("ext", None)
                 self._fed = False
             return
-        for msg in self.ports.recv():
-            self.decoder.feed(msg)
+        for said in heard:
+            self.decoder.hear(said)
         if self.decoder.live:
             router.feed("ext", self.decoder.values)
             self._fed = True

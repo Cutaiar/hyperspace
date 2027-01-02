@@ -9,16 +9,17 @@ from support.loadable import boot as loadable_boot
 from support.midi import FakeIn, FakeOut
 from support.pad_learn import ScriptedPad
 from support.pad_learn import rig as pad_rig  # noqa: F401 — the fixture
+from support.presses import learn_from
 from support.undo import boot
 
 from hyperspace import apc40, gamepad, ui_routing
 from hyperspace.control import Control
 from hyperspace.learn import PAIR_SPRING_WANT, Learn
 from hyperspace.library import Library
-from hyperspace.midi import MidiIO
 from hyperspace.params import CHASE_PARAM, build_registry, declare_nodes
 from hyperspace.render import ViewState
 from hyperspace.routing import Bindings
+from tools.local_desk import desk
 
 WORDS = "band.analyzer.gain is the meta controller's"
 
@@ -47,7 +48,7 @@ def desk_rig(home):
     table.write()
     r.learn = Learn(r.reg, table)
     r.inp, r.out = FakeIn(), FakeOut()
-    r.midi = MidiIO(r.reg, table, inp=r.inp, out=r.out, learner=r.learn)
+    r.midi = desk(r.reg, table, inp=r.inp, out=r.out, learner=r.learn)
     r.path = table.path
     r.on_disk = (table.path.read_text(), table.path.stat().st_mtime_ns)
     return r
@@ -199,8 +200,8 @@ def test_stick_drift_never_ends_a_pad_learn_a_button_can_land(
     pad.frame()
     lrn.arm(pid, "pad")
     pad.frame(axes=STICK)
-    assert gamepad.learn_from(pad, lrn) is False
+    assert learn_from(pad, lrn) is False
     assert lrn.learning == pid and not lrn.refused and table.owner(pid) is None
     pad.frame(held={button}, axes=axes)
-    assert gamepad.learn_from(pad, lrn) is True
+    assert learn_from(pad, lrn) is True
     assert any(b.source == source and b.target == pid for b in lrn.table.bindings)

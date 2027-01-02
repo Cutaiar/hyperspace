@@ -16,7 +16,7 @@ checked by hand.
 import os
 import sys
 
-from hyperspace import devices, gamepad, nodemode, ui_pad
+from hyperspace import devices, gamepad, nodemode, padwire, ui_pad
 from hyperspace.pads.models import MODELS
 from hyperspace.routing import Binding
 
@@ -40,7 +40,7 @@ class StandIn(gamepad.Pad):
         super().__init__()
         self.source, self.model = "usb", MODEL
         self.axes = list(AT_REST)
-        self.buttons = [0] * gamepad.N_BUTTONS
+        self.buttons = [0] * padwire.N_BUTTONS
 
     def poll(self, dt=0.0):
         self.prev_buttons, self.prev_hat = self.buttons, self.hat

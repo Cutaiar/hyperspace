@@ -2,7 +2,7 @@
 
     uv run python tools/pad_tape_excerpt.py joycon-check.jsonl tests/fixtures/pads/joycon-bt-excerpt.jsonl
 
-The probe's ``--record`` tape (`pads.hid.Recorder`) is every report the pad
+The probe's ``--record`` tape (`pads.padtape.Recorder`) is every report the pad
 sent, with a note line at the start of each guided step. A test wants the
 steps, not the minutes: this keeps the header, every note, and the first
 `--seconds` (0.5) of reports after each note — the Edge's excerpt was cut

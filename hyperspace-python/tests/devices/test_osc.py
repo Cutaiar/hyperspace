@@ -22,10 +22,12 @@ from types import SimpleNamespace as NS
 import pytest
 from conftest import boot_home
 from pythonosc.udp_client import SimpleUDPClient
+from support.presses import press_momentary
 
-from hyperspace import deviceentry, devices, learn, osc, routing, tempo
-from hyperspace.routing import Binding, press_momentary
+from hyperspace import deviceentry, devices, learn, osc, oscin, oscsource, routing, tempo
+from hyperspace.routing import Binding
 from hyperspace.surface import status
+from tools.local_source import LocalHub
 
 FIXTURE = Path(__file__).resolve().parent.parent / "fixtures" / "osc" / "phone-routes.json"
 
@@ -49,7 +51,8 @@ def _show(tmp_path, entry: dict = PHONE, *, loadable: bool = True):
     rig = devices.DeviceRegistry(
         entries,
         devices.Context(reg=app.reg, table=app.router.table, learn=lrn, home=home,
-                        notes=cfg.setdefault("notes", [])))
+                        notes=cfg.setdefault("notes", []),
+                        sources=LocalHub(oscin.IN, oscsource.OscSource)))
     app.router.use(rig)
     lrn.devices = rig
     rig.open_all()
@@ -60,7 +63,9 @@ def _show(tmp_path, entry: dict = PHONE, *, loadable: bool = True):
 
 
 def _client(s, role: str = "phone") -> SimpleUDPClient:
-    return SimpleUDPClient("127.0.0.1", s.rig.get(role).io.port)
+    d = s.rig.get(role)
+    d.poll(0.0, 0.0)                    # (the program says which port it took)
+    return SimpleUDPClient("127.0.0.1", d.io.port)
 
 
 def _frame(s, dt: float = 1 / 60) -> None:
@@ -148,8 +153,8 @@ def test_an_axis_is_the_first_number_mapped_from_range_and_clamped():
     lay = osc.Layout({"axes": ["/acc"], "range": [-10, 10], "rest": {"/acc": 0.5}})
     assert lay.rests == [0.5] and lay.names == ["acc"]
     assert [lay.norm(v) for v in (-10, 0, 10, 99)] == [0.0, 0.5, 1.0, 1.0]
-    assert osc._number(["a", True, 3, 0.5]) == 3.0 and osc._number(["a"]) is None
-    assert osc._number([float("nan"), 0.25]) == 0.25
+    assert oscin.number(["a", True, 3, 0.5]) == 3.0 and oscin.number(["a"]) is None
+    assert oscin.number([float("nan"), 0.25]) == 0.25
 
 
 def test_connected_within_timeout_and_held_while_silent_unless_hold_false(tmp_path):
@@ -271,27 +276,23 @@ def test_a_momentary_hit_holds_until_0_silence_the_row_going_or_close(tmp_path):
     assert not s.app.reg.chasing
 
 
-def test_a_busy_udp_port_is_an_error_retried_on_schedule(tmp_path):
-    """Another program on the port: `error: OSError: …`, one note, retried
-    on the registry's schedule — and up, with no relaunch, once it frees.
-    The port is one this test holds itself (ephemeral), so nothing else on
+def test_a_busy_udp_port_is_the_devices_error_until_it_frees(tmp_path, monkeypatch):
+    """The port is one this test holds itself (ephemeral), so nothing else on
     the machine can make the test pass or fail."""
+    monkeypatch.setattr(oscsource, "AGAIN_S", 0.0)
     blocker = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     blocker.bind(("127.0.0.1", 0))
     port = blocker.getsockname()[1]
     try:
-        clock = [0.0]
-        notes: list[str] = []
         entry = {"role": "phone", "kind": "osc", "enabled": True, "host": "127.0.0.1",
                  "port": port, "axes": ["/x"]}
-        rig = devices.DeviceRegistry([entry], clock=lambda: clock[0], notes=notes)
+        rig = devices.DeviceRegistry([entry], devices.Context(sources=LocalHub(oscin.IN, oscsource.OscSource)))
         rig.open_all()
         d = rig.get("phone")
-        assert d.status.startswith("error: OSError: ") and f":{port}" in d.status
-        assert len(notes) == 1 and notes[0].startswith("osc: ")
+        rig.poll(1 / 60, 0.0)
+        assert d.status.startswith("error: UDP ") and f":{port}" in d.status
     finally:
         blocker.close()
-    clock[0] = devices.RETRY_S
     rig.poll(1 / 60, 0.0)
     assert d.status == "lost" and d.io.port == port
     rig.close()

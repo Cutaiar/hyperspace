@@ -47,3 +47,9 @@ runs:
       shell: bash
       working-directory: hyperspace-python
       run: tools/build_body.sh
+
+    - name: Compiled channel
+      # fetches its crates and compiles ZeroMQ: about 20 s
+      shell: bash
+      working-directory: hyperspace-python
+      run: tools/build_channel.sh

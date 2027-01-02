@@ -39,6 +39,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tools"))
 
 from hyperspace import devices, hands
+from hyperspace.hands import leapwire
 from hyperspace.routing import Binding
 from hyperspace.ui import PAGE_KEYS
 
@@ -83,7 +84,7 @@ class SynthHands:
             pinch_strength=0.0, grab_angle=0.0, pinch_distance=80.0,
             palm=pal(120, 150 + 150 * (0.5 + 0.5 * np.sin(t * 0.5)), -30,
                      (0, -1, 0), (0, np.sin(a), -np.cos(a))))
-        hs = {h.type.name.lower(): (hands.features(h), 1.0)
+        hs = {h.type.name.lower(): (leapwire.features(h), 1.0)
               for h in (digits(left, 0.0), digits(right, 2.2))}
         return self.seq, t, hs
 
@@ -160,7 +161,7 @@ def move_hands(e):
     axis = io.axis("right.pitch")
     a = settings.axes[axis]
     a.curve, a.deadzone, a.attack, a.decay = 0.5, 0.08, 0.05, 0.3
-    # the registry lists no Leap (DEBT leap-not-listed): the synthetic tracker
+    # with no Leap there the registry lists no hands: the synthetic tracker
     # is listed as its hands device, never opened by it, and polled here
     held = next((d for d in devs.devices if d.kind == "hands"), None)
     if held is None:

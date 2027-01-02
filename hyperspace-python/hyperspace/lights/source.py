@@ -13,7 +13,7 @@ The rig is `rig.read`, looked at again every `RIG_S`; a link that changed is
 closed and opened again. A link that will not open or send says why in the
 status and is tried again every `RETRY_S`.
 
-The engine starts it while a rig exists (`sourcewatch.Source`) and holds its
+The engine starts it while a rig exists (`sourcewatch.LightsWatch`) and holds its
 stdin: it goes at end of file.
 
     python -m hyperspace.lights.source --dir <the engine's control folder>
@@ -30,7 +30,6 @@ from pathlib import Path
 from typing import Any
 
 from ..library import home as machine_home
-from ..sourcewatch import LIGHTS_NAME
 from ..surface.wire.client import Engine, EngineError
 from . import artnet, rig, sacn, spec, usbpro
 
@@ -208,6 +207,7 @@ def run(engine: Any, lights: Rig, stop: threading.Event) -> None:
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description="Send and hear stage lighting for the engine.")
     ap.add_argument("--dir", required=True, help="the engine's control folder")
+    ap.add_argument("--supervised", action="store_true", help="go when stdin ends, as it does with the engine")
     args = ap.parse_args(argv)
     stop = threading.Event()
 
@@ -215,8 +215,9 @@ def main(argv: list[str] | None = None) -> None:
         sys.stdin.buffer.read()
         stop.set()
 
-    threading.Thread(target=until_eof, name="engine-pipe", daemon=True).start()
-    engine = Engine.connect(args.dir, name=LIGHTS_NAME, read=False)
+    if args.supervised:
+        threading.Thread(target=until_eof, name="engine-pipe", daemon=True).start()
+    engine = Engine.connect(args.dir, name=rig.CLIENT, read=False)
     lights = Rig(machine_home(), lambda name: Engine.connect(args.dir, name="dmx", instance=name, read=False))
     try:
         run(engine, lights, stop)

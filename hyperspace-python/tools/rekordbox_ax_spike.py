@@ -24,7 +24,7 @@ Commands:
     cost       time single reads, a full poll, polling at set rates; CPU of both sides
     watch      poll for N seconds, log every change, AX notifications beside polling
     phase      predict the playing deck's beats from text + beatgrid, score them
-               against kick onsets on an audio input and/or a Link session
+               against kick onsets on an audio input
     grid       resolve a track (title -> library -> ANLZ) and parse its beatgrid offline
     simulate   the phase pipeline on a modelled display, scored against the true beats
     inputs     listen briefly to each audio input and report its level
@@ -271,34 +271,6 @@ class AudioRef:
                  "clock_offset_drift_ms": round((self.offset_end - self.offset) * 1e3, 3),
                  "input_latency_s": self.stream.latency}
         return out, facts
-
-
-class LinkRef:
-    """An Ableton Link session's beat, heard by `hyperspace.linkfollow.Follower`."""
-
-    def __init__(self):
-        from hyperspace.linkfollow import Follower
-        self.f = Follower(time.perf_counter)
-        self.snaps: list = []
-
-    def sample(self):
-        tl, off = self.f.timeline(), self.f.offset_us
-        if tl is not None and off is not None:
-            self.snaps.append((time.perf_counter(), tl, off))
-
-    def beat_at(self, t: float):
-        """(bpm, beat) at perf_counter time t from the snapshot nearest before it."""
-        best = None
-        for s in self.snaps:
-            if s[0] <= t + 0.05:
-                best = s
-        if best is None:
-            return None
-        _, tl, off = best
-        return tl.bpm, tl.beat_at(t * 1e6 + off)
-
-    def close(self):
-        self.f.close()
 
 
 # ---------------------------------------------------------------- output
@@ -818,7 +790,6 @@ def cmd_phase(args):
     reader = fast
     lib = Library()
     audio = AudioRef(args.input) if args.input else None
-    link = LinkRef() if args.link else None
     fits = {}
     prev_pos: dict = {}
     prev_t = time.perf_counter()
@@ -836,8 +807,7 @@ def cmd_phase(args):
     t0 = time.perf_counter()
     nxt, t_end = t0, t0 + args.seconds
     print(f"phase: {args.seconds:g} s at {args.rate:g} Hz; reference "
-          f"{'audio ' + audio.name if audio else ''}{' + ' if audio and link else ''}{'Link' if link else ''}"
-          f"{'none' if not audio and not link else ''}")
+          f"{'audio ' + audio.name if audio else 'none'}")
     cpu.start()
     live: dict = {}                  # deck → (fitted playhead s, grid)
     live_at = 0.0
@@ -849,8 +819,6 @@ def cmd_phase(args):
         vals.update(fast.read())
         t1 = time.perf_counter()
         poll_s.append(t1 - t)
-        if link:
-            link.sample()
         for dk in range(len(reader.layout.decks)):
             if deck_choice is not None and dk != deck_choice:
                 continue
@@ -924,37 +892,21 @@ def cmd_phase(args):
         for dk in decks_seen:
             res["audio"][f"deck{dk}"] = score([p for p in preds if p["deck"] == dk], onsets, "audio")
         _write_times(d / "onsets.csv", [(o - t0,) for o in onsets], ["t"])
-    if link:
-        res["link"] = {"snapshots": len(link.snaps)}
-        for dk in decks_seen:
-            errs = []
-            mine = [p for p in preds if p["deck"] == dk]
-            for p in mine:
-                b = link.beat_at(p["t"])
-                if b is None:
-                    continue
-                bpm, beat = b
-                ph = beat - round(beat)
-                errs.append((p["t"], ph * 60.0 / bpm))
-                p["link_err_ms"] = round(ph * 60e3 / bpm, 2)
-            res["link"][f"deck{dk}"] = _err_stats(errs, len(mine))
-        link.close()
     lib.close()
     _write_times(d / "predicted.csv",
                  [(p["t"] - t0, p["deck"], p["beat"], p["beat_in_bar"], round(p["lead_ms"], 2),
-                   round(p["rate"], 6), round(p["fit_rms_ms"], 2), p.get("audio_err_ms", ""),
-                   p.get("link_err_ms", "")) for p in preds],
+                   round(p["rate"], 6), round(p["fit_rms_ms"], 2), p.get("audio_err_ms", "")) for p in preds],
                  ["t", "deck", "beat", "beat_in_bar", "lead_ms", "rate", "fit_rms_ms",
-                  "audio_err_ms", "link_err_ms"])
+                  "audio_err_ms"])
     _write_times(d / "fit.csv", fit_log,
                  ["t", "deck", "pos_s", "rate_used", "rate_free", "fit_rms_ms", "tempo_pct", "bpm"])
     write_json(d, "phase.json", res)
     print(f"predicted {len(preds)} beats; lead {res['lead_ms'].get('median')} ms; "
           f"fit rms {res['fit_rms_ms'].get('median')} ms")
-    for ref, dk in ((ref, dk) for ref in ("audio", "link") if ref in res for dk in decks_seen):
-        r = res[ref].get(f"deck{dk}")
+    for dk in decks_seen if audio else ():
+        r = res["audio"].get(f"deck{dk}")
         if r:
-            print(f"  deck {dk} vs {ref}: matched {r.get('matched')}/{r.get('predicted')}, "
+            print(f"  deck {dk} vs audio: matched {r.get('matched')}/{r.get('predicted')}, "
                   f"bias {r.get('bias_ms')} ms, |err − bias| p50 {r.get('jitter_ms', {}).get('median')} "
                   f"p95 {r.get('jitter_ms', {}).get('p95')} ms, drift {r.get('drift_ms_per_min')} ms/min")
     print(f"-> {d}")
@@ -1226,7 +1178,6 @@ def main(argv=None):
                     help="read title, BPM, tempo and remaining once every N polls")
     sp.add_argument("--lead", type=float, default=0.5, help="predict beats up to this far ahead (s)")
     sp.add_argument("--input", help="audio input to hear kicks on (name substring or index)")
-    sp.add_argument("--link", action="store_true", help="score against the Link session too")
     sp.add_argument("--live", action="store_true",
                     help="redraw one status line in place: BPM, tempo, playhead, bar.beat, a beat block")
     sp = add("simulate", cmd_simulate, help="the phase pipeline on a modelled display")

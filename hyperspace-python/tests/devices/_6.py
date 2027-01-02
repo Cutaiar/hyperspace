@@ -9,7 +9,8 @@ from support.pads_joycon_real import calibration as joycon_calibration
 from support.pads_joycon_real import windows as joycon_windows
 from support.pads_sony import usb_report
 
-from hyperspace.pads import gesture, hid, models, nintendo, sony
+from hyperspace.pads import gesture, models, nintendo, sony
+from hyperspace.pads import tape as padtape
 
 EDGE_TAPE = Path(__file__).resolve().parent.parent / "fixtures" / "pads" / "edge-bt-excerpt.jsonl"
 NAMES = {i: n for n, i in models.CANON.items()}
@@ -61,7 +62,7 @@ def joycon_motion(name: str) -> dict[str, float]:
 def tape(tmp_path, times, gyro_z=2000):
     """A DualSense USB tape: one report at each of `times`, the gyro's z
     at `gyro_z` raw."""
-    lines = [json.dumps({"tape": hid.TAPE_SCHEMA, "model": "dualsense", "transport": "usb"})]
+    lines = [json.dumps({"tape": padtape.TAPE_SCHEMA, "model": "dualsense", "transport": "usb"})]
     for t in times:
         rep = usb_report()
         struct.pack_into("<3h", rep, 1 + 15, 0, 0, gyro_z)

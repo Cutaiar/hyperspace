@@ -26,16 +26,17 @@ from hyperspace import (
     graphview,
     node_desk,
     nodemode,
+    padwire,
     ui_client,
     ui_graph,
     ui_menu,
     undo,
 )
 from hyperspace.bands import CEIL
-from hyperspace.midi import MidiIO
 from hyperspace.routing import Binding
 from hyperspace.surface import Reply
 from hyperspace.surface.refusal import REFUSED, Refusal
+from tools.local_desk import desk
 
 DT = 1 / 60
 AT_REST = (0.0, 0.0, 0.0, 0.0, -1.0, -1.0)
@@ -71,7 +72,7 @@ def cases(*fns):
 
 def generic_above(rig):
     t = rig.one.table
-    io = MidiIO(rig.one.reg, t, inp=FakeIn(), out=FakeOut(), learner=rig.one.learn,
+    io = desk(rig.one.reg, t, inp=FakeIn(), out=FakeOut(), learner=rig.one.learn,
                 role="box", profile="generic")
     box = devices.MidiDevice("box", {"profile": "generic"},
                              devices.Context(reg=rig.one.reg, table=t), io=io)
@@ -221,7 +222,7 @@ class StandIn(gamepad.Pad):
 
     def frame(self, axes=AT_REST, held=(), hat=0):
         self.prev_buttons, self.prev_hat = self.buttons, self.hat
-        self.buttons = [1 if i in held else 0 for i in range(gamepad.N_BUTTONS)]
+        self.buttons = [1 if i in held else 0 for i in range(padwire.N_BUTTONS)]
         self.hat = hat
         self.axes = list(axes)
 

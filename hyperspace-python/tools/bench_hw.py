@@ -252,8 +252,13 @@ class Works:
             self.timed("record", record.Recorder, "publish")
 
     def _watch_camera(self) -> None:
-        """The camera's reads that gave a frame: one between frames gives none."""
+        """The camera's reads that gave a frame: one between frames gives none. In a build whose cameras
+        are a program's, what a frame costs here once it has come."""
         from hyperspace.media import camera
+        if not hasattr(camera, "CameraReader"):
+            from hyperspace.media import feeds
+            self.timed("camera", feeds.LinkReader, "keep")
+            return
         read = camera.CameraReader.read
 
         def timed_read(this: Any) -> Any:

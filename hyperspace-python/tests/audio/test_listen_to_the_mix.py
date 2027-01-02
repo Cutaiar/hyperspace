@@ -138,7 +138,7 @@ def test_switching_away_from_the_mix_releases_only_this_engines_tap():
     assert m.mixer.tap is None and a.mode == "mic" and lst.chain.gain == 1.6
     m.poll(DT, 0.0)
     opened(m, f).pull()
-    assert a._bus.avail == 0, "the mix no longer reaches the analyzer"
+    assert len(a._bus.drain()) == 0, "the mix no longer reaches the analyzer"
     mic = FakeStream.opened[-1]
     a.start_mix(m.mixer)                      # mic → mix: the mic's stream closes
     assert mic.closed and m.mixer.tap is a._bus and lst.chain.gain == 1.6

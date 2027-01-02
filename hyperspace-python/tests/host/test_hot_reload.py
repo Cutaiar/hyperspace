@@ -241,7 +241,8 @@ def test_every_package_module_but_the_cold_core_is_watched():
     # their threads outlive a reload; stylenet and styleweights run in stylework's process alone
     # hot_slots is what a hot class's slots stand on across a reload
     # imgui_gl holds the control window's backend: one live object, made at launch
-    # cli, probe and probe_sample are the command line's process, never the running app's
+    # cli, probe and probe_sample are the command line's process, never the running app's;
+    # the *source programs, and what only they import, are the hardware's
     # browser is the browser bridge, a process of its own the app never imports
     # panelmain is the panel process's cold core (`hyperspace panel`), as app is
     # the engine's; surface.wire.remote, that process's side of the wire, is
@@ -250,13 +251,14 @@ def test_every_package_module_but_the_cold_core_is_watched():
     # glguard wraps moderngl's methods on their classes: a reload would wrap the wrappers
     # dkit.dev is the kit's workbench (its tests, gallery, oracles): the app
     # never imports it
-    # rbscreen, rbgrid, rekordboxfollow and rekordboxsource are a source's own process
-        # lights.source and its protocols are the lights program's
-    cold = {"rbscreen", "rbgrid", "rekordboxfollow", "rekordboxsource",
-                "lights.source", "lights.udp", "lights.sacn", "lights.artnet", "lights.usbpro", "app", "hotreload", "offline", "watchdog", "headless", "pinch", "multitouch",
+    # lights.source and its protocols are the lights program's
+    cold = {"lights.source", "lights.udp", "lights.sacn", "lights.artnet", "lights.usbpro",
+            "app", "hotreload", "offline", "watchdog", "headless", "pinch", "multitouch",
             "segment", "stylework", "stylenet", "styleweights", "bodytrack", "peopletrack", "hwload", "media.record",
             "hot_slots",
-            "imgui_gl", "cli", "probe", "probe_sample", "browser", "browser.bridge", "panelmain", "controlwindow", "glguard", "macapp"}
+            "imgui_gl", "cli", "probe", "probe_sample", "browser", "browser.bridge", "panelmain", "controlwindow", "glguard", "macapp",
+            "midisource", "apc40wire", "kinectsource", "kinectwire", "kinect2wire", "audiosource", "sourceprogram",
+            "oscsource", "leapsource", "hands.leapwire", "padsource", "padwire", "pads.hid", "usbbus", "rekordboxsource", "rekordboxfollow", "rbscreen", "rbgrid", "feedsource", "camerasource", "ndisource", "syphonsource"}
     names = {n for n in names if n != "dkit.dev" and not n.startswith("dkit.dev.")}
     assert names - cold == set(MODULES), sorted((names - cold) ^ set(MODULES))
 

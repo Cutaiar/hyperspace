@@ -965,33 +965,30 @@ def keys_fire(table_rows: Iterable[Binding], name: str, held: Iterable[str],
     return any(b.enabled for b in chord_rows(on_key, held, beside))
 
 
-def act(reg: Registry, b: Binding) -> None:
-    """A discrete row fires: keys, pad buttons and MIDI buttons share this.
-    A `hold` row does nothing here: only midi.py times a press."""
-    p = reg.get(b.target)
-    if p is None or not b.enabled:
-        return
-    op = b.op
-    if op == "step":
-        p.step(int(b.value))
-    elif op == "toggle":
-        p.cycle(1) if p.kind is Kind.ENUM else p.toggle()
-    elif op == "fire":
-        p.fire()
-    elif op == "set":
-        land(p, b.value)
-
-
-def land(p: Param, value: float) -> None:
-    """`set` by kind: a fader's norm, a toggle's state, an enum's choice."""
-    if p.kind is Kind.CONTINUOUS:
-        p.set_norm(float(value))
-    elif p.kind is Kind.TOGGLE:
-        p.set(bool(value))
-    elif p.kind is Kind.ENUM:
-        p.set(int(value))
-    else:
-        p.fire()
+def move(p: Param, op: str, value: float = 1) -> tuple[str, dict[str, Any]] | None:
+    """What a button's `op` does to `p`, as the control API's command: its verb and
+    arguments, by where `p` is now. A `hold` row does nothing here, as who times the press fires it. None: it does nothing."""
+    if p.kind is Kind.TEXT:
+        return None
+    if op == "step" and p.kind is Kind.CONTINUOUS:
+        n = int(value)
+        if p.wrap and p.taper is None:
+            return "set", {"value": float(p.base or 0.0) + n * (p.hi - p.lo) / p.steps}
+        return "set", {"norm": min(max(p.position() + n, 0), p.steps) / p.steps}
+    if op == "step" and p.kind is Kind.TOGGLE and not int(value):
+        return None
+    if p.kind is Kind.TRIGGER:
+        return "press", {}
+    if op == "set":
+        if p.kind is Kind.CONTINUOUS:
+            return "set", {"norm": min(max(float(value), 0.0), 1.0)}
+        return "set", {"on": bool(value)} if p.kind is Kind.TOGGLE else {"at": int(value)}
+    if p.kind is Kind.TOGGLE:
+        return ("set", {"on": not p.base}) if op in ("step", "toggle") else None
+    if p.kind is Kind.ENUM and op in ("step", "toggle"):
+        at = p.moved_to(int(value) if op == "step" else 1, wrap=op == "toggle")
+        return None if at is None else ("set", {"at": at})
+    return None
 
 
 # --------------------------------------------------------------- the table
@@ -1227,37 +1224,36 @@ def flight_rows(camera: str, role: str = "") -> list[Binding]:
     return [Binding(f"{axis}:{a}", f"{camera}.fly.{key}", "push", depth) for a, key, depth in rows]
 
 
-def press_momentary(p: Param, source: str, down: bool) -> None:
-    """A `momentary` row's press or release on a toggle, whichever road it came
-    by (`Router.pad`, `MidiIO._apply`, osc): the toggle stays on while any
-    source holds it, so brushing BACK does not end a chase the APC's button is
-    still holding, or the other way about. `source` is the row's, which names
-    its device. Kept on the param, the one thing the roads share. A road that
-    records a press owes `let_go_lost` when its source can no longer release."""
+def held_by(p: Param, source: str, down: bool) -> bool | None:
+    """A `momentary` row's press or release on a toggle, whichever road it came by (a pad, a desk,
+    OSC): what the toggle is to be now, or None, as it is. It stays on while any source holds it, so
+    brushing BACK does not end a chase the APC's button is still holding, or the other way about.
+    `source` is the row's, which names its device. Kept on the param, the one thing the roads
+    share. Who records a press owes `let_go` when its source can no longer release."""
     by = p.__dict__.setdefault("_pressed_by", set())
     if down:
         by.add(source)
-        p.set(True)
-    else:
-        by.discard(source)
-        if not by:
-            p.set(False)
+        return True
+    by.discard(source)
+    return None if by else False
 
 
-def let_go_lost(reg, lost) -> None:
+def let_go(reg, lost) -> list[Param]:
     """The one door for a source that will never release (a pad gone, a desk's
     cable, an OSC sender silent): every press whose source `lost(source)` says so
-    is forgotten, and a toggle nothing holds any more goes off. A stale press
+    is forgotten; the toggles nothing holds any more, which are to go off. A stale press
     would otherwise keep the toggle up against every later release, and a base
     chase left on goes on writing into the bases. Walks the registry, so a road
     calls it when something is lost, never once a frame."""
+    out = []
     for p in reg:
         by = p.__dict__.get("_pressed_by")
         if by:
             gone = {s for s in by if lost(s)}
             by -= gone
             if gone and not by:
-                p.set(False)
+                out.append(p)
+    return out
 
 
 def latch_refusal(b: Binding) -> str | None:
@@ -3745,8 +3741,8 @@ class Router:
 
     # ---- discrete adapters ----
 
-    def keys(self, keys, beside: Iterable[tuple[str, frozenset[str]]] = ()) -> None:
-        """One frame of keyboard rows; `keys` is anything with
+    def keys(self, keys, beside: Iterable[tuple[str, frozenset[str]]] = (), *, hand: Any) -> None:
+        """One frame of keyboard rows, by `hand` (`surface.controller.On`, this deck); `keys` is anything with
         pressed(glfw_key) — an edge, asked once per key — and shift() /
         super() / control() for the modifier state (app.Keys; a keys
         object without one of them reads as "not held").
@@ -3777,15 +3773,18 @@ class Router:
                 held = frozenset(m for m in MODIFIERS
                                  if getattr(keys, m.lower(), bool)())
             for b in chord_rows(rows, held, others.get(rows[0].key_name.upper(), ())):
-                act(self.reg, b)
+                p = self.reg.get(b.target) if b.enabled else None
+                if p is not None:
+                    hand.move(p, b.op, b.value)
 
     def pad(self, pad, now: float | None = None, *, buttons: bool = True,
-            role: str = "", skip=frozenset(), quiet=frozenset()) -> None:
+            role: str = "", skip=frozenset(), quiet=frozenset(), hand: Any) -> None:
         """One frame of the gamepad (`pad` a gamepad.Pad): its axes fed as
         the `axis` lanes (None while no pad is on, so their routes let go),
         then its pad / hat rows — unless `buttons` is False (the frame's
-        press completed a learn). A press acts as a note-on does
-        (`act`); a `momentary` row lets its toggle go on the release; a
+        press completed a learn), by `hand` (`surface.controller.On`, this
+        deck). A press acts as a note-on does
+        (`move`); a `momentary` row lets its toggle go on the release; a
         `hold` row fires once its button has been down HOLD_S (`now`, a
         monotonic clock; a shorter press does nothing). On a toggle the
         hold turns it on, and once it is on a press turns it off at once. The axes' names,
@@ -3811,6 +3810,7 @@ class Router:
 
         `quiet`: the `axis` lanes that read NaN this frame, so their routes
         let go (a Joy-Con's stick while the totem is off: it orbits then)."""
+        self.__dict__.setdefault("_pad_hands", {})[role] = hand       # (what lets go when it leaves)
         axis = qualified("axis", role)
         publish = getattr(pad, "publish", None)
         if publish is not None:
@@ -3840,7 +3840,7 @@ class Router:
         if buttons:
             for b in self.table.of(PAIR_SCHEME):
                 if b.op == "step" and b.enabled and self.table.pad_serves(role, b):
-                    self._pair_step(pad, b, skip)
+                    self._pair_step(pad, b, skip, hand)
         layout = layout_of(getattr(pad, "model", None), role)
         # node mode's buttons, each cycling a dropdown, beside the table's
         node = getattr(self.table, "node_buttons", None)    # (a `Router` may be handed a shim)
@@ -3849,7 +3849,7 @@ class Router:
         rows = (*table_rows, *layout.rows)
         if down_now:                         # a row gone or off under a held button
             for key in down_now - {(b.source, b.target) for b in rows if b.enabled}:
-                self._let_go_pad(down_now, key)
+                self._let_go_pad(down_now, key, hand)
         for i, b in enumerate(rows):
             code = self._code(b)
             if code is None or not b.enabled or not self.table.pad_serves(role, b):
@@ -3860,7 +3860,7 @@ class Router:
                 if b.op == "hold":
                     holds.pop((b.source, b.target), None)
                 elif (b.source, b.target) in down_now:
-                    self._let_go_pad(down_now, (b.source, b.target))
+                    self._let_go_pad(down_now, (b.source, b.target), hand)
                 continue
             hat = b.scheme == "hat"
             down = bool(pad.hat & code) if hat else pad.down(code)
@@ -3871,7 +3871,7 @@ class Router:
                 if pressed and buttons:
                     p = self.reg.get(b.target)
                     if p is not None and p.kind is Kind.TOGGLE and p.base:
-                        p.set(False)             # on: the press itself turns it off
+                        hand.do("set", p.id, on=False)       # on: the press itself turns it off
                         holds.pop(key, None)
                     else:
                         holds[key] = now
@@ -3881,23 +3881,25 @@ class Router:
                     holds[key] = None            # once per press
                     p = self.reg.get(b.target)
                     if p is not None:
-                        p.toggle() if p.kind is Kind.TOGGLE else p.fire()
+                        hand.move(p, "toggle" if p.kind is Kind.TOGGLE else "fire")
                 continue
             if b.op == "momentary":
                 p = self.reg.get(b.target)
                 if p is None:
                     continue
                 if p.kind is not Kind.TOGGLE:
-                    if pressed and buttons:
-                        p.toggle()
+                    if pressed and buttons and p.kind is Kind.TRIGGER:
+                        hand.move(p, "fire")
                 elif pressed and buttons:
-                    press_momentary(p, b.source, True)
+                    hand.press(p, b.source, True)
                     down_now.add((b.source, b.target))
                 elif released and (b.source, b.target) in down_now:
-                    self._let_go_pad(down_now, (b.source, b.target))
+                    self._let_go_pad(down_now, (b.source, b.target), hand)
                 continue
             if pressed and buttons:
-                act(self.reg, b)
+                p = self.reg.get(b.target)
+                if p is not None:
+                    hand.move(p, b.op, b.value)
         if buttons:
             self._heard_pad(pad, role, skip)
 
@@ -3916,9 +3918,9 @@ class Router:
                 if pad.hat_pressed(code) if scheme == "hat" else pad.pressed(code):
                     heard(f"{qualified(scheme, role)}:{name}", None)
 
-    def _pair_step(self, pad, b: Binding, skip) -> None:
+    def _pair_step(self, pad, b: Binding, skip, hand: Any) -> None:
         """A `step` row on a pair: each pole's press moves its way,
-        as a row on that pole alone would (`act`), + pole first."""
+        as a row on that pole alone would (`move`), + pole first."""
         poles = pair_poles(":".join(b.parts))
         p = self.reg.get(b.target)
         if poles is None or p is None:
@@ -3926,7 +3928,7 @@ class Router:
         for pole, sign in zip(poles, (1, -1), strict=True):
             if pole_free(pad, pole, skip) and (
                     pad.hat_pressed(pole.code) if pole.hat else pad.pressed(pole.code)):
-                p.step(sign * int(b.value))
+                hand.move(p, "step", sign * int(b.value))
 
     def _pad_timing(self, role: str) -> dict:
         """(source, target) → press time (None once fired), one dict per pad."""
@@ -3959,15 +3961,15 @@ class Router:
         if down:
             gone = {source for source, _target in down}
             down.clear()
-            let_go_lost(self.reg, gone.__contains__)
+            self.__dict__["_pad_hands"][role].let_go(self.reg, gone.__contains__)
         self.felt(qualified("axis", role), None, 0.0)
 
-    def _let_go_pad(self, down: set, key: tuple[str, str]) -> None:
+    def _let_go_pad(self, down: set, key: tuple[str, str], hand: Any) -> None:
         """One momentary row's button up, or its release lost."""
         down.discard(key)
         p = self.reg.get(key[1])
         if p is not None:
-            press_momentary(p, key[0], False)
+            hand.press(p, key[0], False)
 
     def claimed(self, scheme: str) -> set[int]:
         """The lanes of `scheme` an enabled route reads — a pad axis with

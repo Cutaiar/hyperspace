@@ -8,14 +8,16 @@ from types import SimpleNamespace as NS
 
 from hyperspace import hands
 from hyperspace.control import Control
-from hyperspace.hands import HandSettings, HandsIO, features
+from hyperspace.hands import HandSettings, HandsIO
+from hyperspace.hands.leapwire import features
 from hyperspace.learn import Learn
 from hyperspace.library import Library
-from hyperspace.midi import MidiIO
 from hyperspace.params import build_registry, declare_nodes
 from hyperspace.routing import Bindings, Router
+from hyperspace.surface.controller import Bare, Door, Hand
 from hyperspace.view import ViewState
 from support.analyzer import engine
+from tools.local_desk import desk
 
 DT = 1 / 60
 
@@ -91,6 +93,11 @@ def rig(tmp_path=None, **cfg):
     return NS(io=io, src=src, clock=clock, s=settings)
 
 
+def door(learn):
+    """The Learn as a device on no meta controller is handed it (`devices.Base.door`)."""
+    return Door(Hand("leap", None, Bare(learn.reg, learn.table, learn)), learn)
+
+
 def run(r, frames=1, *hs_, learn=None, router=None, fresh=True):
     """`frames` render frames; a new tracking frame on each when `fresh`."""
     out = []
@@ -98,7 +105,7 @@ def run(r, frames=1, *hs_, learn=None, router=None, fresh=True):
         r.clock.t += DT
         if fresh:
             r.src.put(*hs_)
-        out += r.io.poll(DT, learn, router)
+        out += r.io.poll(DT, door(learn) if isinstance(learn, Learn) else learn, router)
     return out
 
 
@@ -118,7 +125,7 @@ def make_app(tmp_path):
 
     router = Router(reg, table)
     learn = Learn(reg, table, lane=router.lane)          # as app.main builds it
-    midi = MidiIO(reg, table, inp=Quiet(), out=FakeOut(), learner=learn)
+    midi = desk(reg, table, inp=Quiet(), out=FakeOut(), learner=learn)
     return NS(reg=reg, view=view, learn=learn, midi=midi, router=router, table=table)
 
 

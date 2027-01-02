@@ -2,11 +2,12 @@
 marks and stops it, and what it takes from each landing (`actionlog` says
 the records).
 
-What is logged is what the person did: a ``panel`` session's batches as they
-land (never a refused or a dry one, nor a read), and what the keys and the
-controllers (a desk, a pad) write and fire, which pass no batch: the frame
-enters `watcher` around each, and `params` tells it of every write through
-`Param.set` and every trigger (`writes.tap`). Another client's writes show
+What is logged is what the person did: a ``panel`` session's batches and a
+``controller``'s (a MIDI desk's) as they land (never a refused or a dry one,
+nor a read), and what the keys and the controllers that send no command (a
+pad) write and fire: the frame enters `watcher` around each, and `params`
+tells it of every write through `Param.set` and every trigger (`writes.tap`),
+but those of a landing logged already. Another client's writes show
 only as the values the next change starts from.
 
 With no log running, a landing costs one look for it (`of`). With one, a
@@ -28,20 +29,20 @@ from typing import Any
 
 from .. import actionlog, writes
 from ..params import Kind
-from .clients import PANEL
+from .clients import CONTROLLER, PANEL
 from .commands import Batch, Command
 from .read import decks_of, real
 from .refusal import BAD_VALUE, NOTHING, Refusal
 
 DO = ("start", "mark", "stop", "read")       # (read: the person has read why the last one failed)
 # verbs whose params are the ones they name
-VALUE = frozenset({"set", "nudge", "ramp", "cancel"})
+VALUE = frozenset({"set", "nudge", "ramp", "cancel", "touch"})
 # verbs that may move any param: every one is read before and after
-WIDE = frozenset({"press", "undo", "redo", "load", "step", "reset", "new", "patch_in", "spawn",
+WIDE = frozenset({"press", "keep_live", "undo", "redo", "load", "step", "reset", "new", "patch_in", "spawn",
                   "answer", "remove_voice", "enter_node_mode", "leave_node_mode"})
 # verbs a panel sends by itself, or that change nothing the person made
-SILENT = frozenset({"actions", "light", "claim", "keep_layout", "dismiss", "surface_editor", "pick",
-                    "retake", "find_ndi"})
+SILENT = frozenset({"actions", "complete", "light", "claim", "keep_layout", "dismiss", "surface_editor", "pick",
+                    "retake", "find_ndi", "computers"})
 
 
 def of(surface: Any) -> Recorder | None:
@@ -179,12 +180,15 @@ class Take:
                  ids: list[str], wide: bool):
         self.recorder, self.surface, self.deck = recorder, surface, deck
         self.record, self.wide = record, wide
+        self.tap = None
         self.mark = _marks(surface)
         self.before = (_values(deck) if wide
                        else {p.id: _value(p) for i in ids if (p := _real(deck, i)) is not None
                              and p.kind is not Kind.TRIGGER})
+        self.tap, writes.tap = writes.tap, None      # its writes are this record's alone
 
     def done(self, failed: bool = False) -> None:
+        writes.tap = self.tap
         deck = self.deck
         after = (_values(deck) if self.wide
                  else {i: _value(deck.reg[i]) for i in self.before if deck.reg.get(i) is not None})
@@ -196,6 +200,10 @@ class Take:
                                   if i in after and after[i] != was}
         self.record["reshaped"] = _marks(self.surface) != self.mark
         self.record["failed"] = failed
+        if (self.record["via"] == "device" and not self.wide and not self.record["changes"]
+                and not self.record["reshaped"]):
+            return                  # a fader's jitter
+        self.record["seq"] = self.recorder._next()
         self.recorder.put(self.record)
 
 
@@ -247,20 +255,25 @@ class Recorder:
                   "routes": [b.to_json() for b in table.routes()] if table is not None else [],
                   "values": _values(deck), "params": params})
 
-    def take(self, surface: Any, deck: Any, batch: Batch, role: str) -> Take | None:
+    def take(self, surface: Any, deck: Any, batch: Batch, role: str, who: str = "") -> Take | None:
         """The landing of `batch`, to be `done` after its writes; None when
-        there is nothing of the person's to log."""
+        there is nothing of the person's to log. `who`: the session, which
+        names a controller."""
         commands = [c for c in batch.commands if c.verb not in SILENT]
-        if role != PANEL or not commands:
+        if role not in (PANEL, CONTROLLER) or not commands:
             return None
+        hand = role == CONTROLLER
+        wide = any(c.verb in WIDE for c in commands)
         self.context(surface, deck)
-        record = {"t": "do", "seq": self._next(), "via": "panel", "deck": surface.words(deck),
+        record = {"t": "do", "seq": 0, "via": "device" if hand else "panel", "deck": surface.words(deck),
                   "deck_n": _number(surface, deck),
-                  "gesture": batch.gesture, "label": batch.label,
+                  # a knob turning is one gesture while it goes on
+                  "gesture": (None if wide else f"device:{who}") if hand else batch.gesture,
+                  "label": who if hand else batch.label,
                   "commands": [{"verb": c.verb, "id": c.id, "args": dict(c.args)} for c in commands]}
         return Take(self, surface, deck, record,
                     [c.id for c in commands if c.verb in VALUE],
-                    any(c.verb in WIDE for c in commands))
+                    wide)
 
     def _next(self) -> int:
         self.seq += 1

@@ -19,9 +19,9 @@ import mido
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from drive_node_mode import ROLE, In, Out, _wait
+from local_desk import desk
 
 from hyperspace import devices
-from hyperspace.midi import MidiIO
 
 NODE = "render:shape.1"
 BRIGHT, SPEED = "shape.1.bright", "shape.1.speed"
@@ -39,7 +39,7 @@ def begin(e):
     inp, out = In(), Out()
     for d in meta.decks:
         d.table.midi_roles = (ROLE,)
-    midi = devices.MidiDevice(ROLE, {"profile": "apc40"}, reg_.ctx, io=MidiIO(
+    midi = devices.MidiDevice(ROLE, {"profile": "apc40"}, reg_.ctx, io=desk(
         deck.reg, deck.table, inp=inp, out=out, learner=deck.learn, role=ROLE))
     reg_.devices.append(midi)
     reg_._opened.add(ROLE)              # (open already: its ports are these)

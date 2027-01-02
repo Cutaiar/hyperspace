@@ -75,7 +75,7 @@ draws the canvas at the frame's end, and the newest grab is published under
 the name the answer gave; once not wanted the publisher is closed.
 
 **Platforms** (`for_this_mac`). On macOS the servers are Syphon's, read with
-`media.syphon.SyphonSource` and published with `media.publish.SyphonOut`.
+the panel's `media.syphonclient.SyphonFeeds` and published with `media.publish.SyphonOut`.
 Elsewhere a stand-in (`Loopback`): a server published in this process is
 read as it is (the tests run engine and panel in one process); one from
 another process reads as a test pattern at the answer's size, so every part
@@ -849,31 +849,7 @@ class Loopback:
         return LoopIn(self, name, pace)
 
 
-# ---- macOS: Syphon
-
-
-class SyphonFeeds:
-    """Syphon servers read by name in this process (`open`): one
-    `media.syphon.Directory`, made as the panel starts, and a
-    `media.syphon.SyphonSource` per server, heard by its `Pace`, which finds
-    its server in the directory every frame: a look that waits for nothing."""
-
-    def __init__(self, clock: Callable[[], float] = time.monotonic):
-        from .syphon import Directory
-
-        self.clock = clock
-        self.dir = Directory()
-
-    def open(self, server: str, pace: Pace | None = None) -> Any:
-        from .syphon import SyphonSource
-
-        src = SyphonSource(f"syphon:{server}", lambda: self.dir.named(server), clock=self.clock, still=True,
-                           heard=pace.signal if pace is not None else None, refuse=self.dir.refuse)
-        src._opened()
-        return src
-
-    def close(self) -> None:
-        self.dir.close()
+# ---- this computer's
 
 
 def engine_shared(clock: Callable[[], float] = time.monotonic) -> Any:
@@ -891,14 +867,13 @@ def engine_shared(clock: Callable[[], float] = time.monotonic) -> Any:
 
 
 def for_this_mac(ctx: Any, *, tap: Any = None, clock: Callable[[], float] = time.monotonic,
-                 loop: Loopback | None = None) -> Pictures:
+                 loop: Loopback | None = None, feeds: Any = None) -> Pictures:
     """The seam a panel process hands its client (see the module's
-    platforms): Syphon on macOS, else the stand-in; with `tap` (the canvas's
+    platforms): `feeds` (Syphon's, on macOS), else the stand-in; with `tap` (the canvas's
     `outputs.CanvasTap`) its GRAPH canvas published as ``panel:graph``."""
-    if sys.platform == "darwin" and loop is None:
+    if feeds is not None:
         from .publish import SyphonOut
 
-        feeds = SyphonFeeds(clock)
         graph = GraphOut(tap, SyphonOut) if tap is not None else None
         return Pictures(feeds.open, ctx=ctx, graph=graph, clock=clock, done=feeds.close)
     loop = loop if loop is not None else Loopback(clock)    # DEBT: panel-pictures-off-macos

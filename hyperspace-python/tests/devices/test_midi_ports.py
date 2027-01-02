@@ -14,9 +14,8 @@ from types import SimpleNamespace as NS
 import mido
 import pytest
 
-from hyperspace import bridge, midi, midiports
-from hyperspace.midi import Ports, find_port
-from hyperspace.midiports import LOOK_S, REFUSED_RETRY_S, port_names
+from hyperspace import bridge, midiports
+from hyperspace.midiports import LOOK_S, REFUSED_RETRY_S, Ports, find_port, port_names
 
 HERE = Path(__file__).resolve().parents[2] / "hyperspace"
 REFUSED = -10844            # kMIDIServerStartErr, as one such answer
@@ -84,7 +83,7 @@ def test_a_coremidi_refusal_is_words_with_no_names_and_rtmidi_untouched(refused,
     assert seen.inputs == [] and seen.outputs == []
     assert seen.why == f"CoreMIDI refused a client ({REFUSED})"
     # ports open nothing while CoreMIDI refuses, and say why
-    p = midi.Ports("desk", "desk", clock=Clock())
+    p = midiports.Ports("desk", "desk", clock=Clock())
     assert not p.connect() and not p.on
     assert p.error == f"CoreMIDI refused a client ({REFUSED})"
     # the bridge's out port opens nothing and makes no virtual port
@@ -121,7 +120,7 @@ def test_a_refusal_is_asked_again_slowly_and_clears_when_coremidi_comes_back(ref
     clock = Clock()
     status = [REFUSED]
     monkeypatch.setattr(midiports, "_create_client", lambda: status[0])
-    p = midi.Ports("desk", "desk", clock=clock)
+    p = midiports.Ports("desk", "desk", clock=clock)
     assert not p.connect() and p.error.startswith("CoreMIDI refused")
     status[0] = 0
     midiports._gate.next_ask = float("-inf")
@@ -162,9 +161,9 @@ def test_a_broken_backend_list_stops_only_who_needs_it(monkeypatch):
     monkeypatch.setattr(mido, "get_input_names", no_inputs)
     monkeypatch.setattr(mido, "get_output_names", lambda: ["bus"])
     monkeypatch.setattr(mido, "open_output", lambda name, virtual=False: out)
-    bridge_side = midi.Ports(None, "bus", clock=Clock())
+    bridge_side = midiports.Ports(None, "bus", clock=Clock())
     assert bridge_side.connect() and bridge_side.out is out and bridge_side.error == ""
-    desk = midi.Ports("bus", "bus", clock=Clock())
+    desk = midiports.Ports("bus", "bus", clock=Clock())
     assert not desk.connect() and not desk.on and desk.error == "RuntimeError: no inputs"
     assert bridge._open_out("bus") == (out, "", False)
 
@@ -213,7 +212,7 @@ def test_only_midiports_lists_ports():
         if re.search(r"\bmido\.open_\w+\(", text):
             opens.add(name)
     assert lists == {"midiports.py"}
-    assert opens == {"midi.py", "bridge.py"}
+    assert opens == {"midiports.py", "bridge.py"}
 
 
 def test_a_port_is_found_by_exact_name_before_substring(monkeypatch):
@@ -272,9 +271,9 @@ def test_a_dead_port_drops_both_sides_and_is_looked_for_again_at_one_pace(monkey
         clk.t += 0.1
         p.retry()
     gaps = [round(b - a, 1) for a, b in itertools.pairwise(looks)]
-    assert gaps and all(midi.RECONNECT_S <= g <= midi.RECONNECT_S + 0.2 for g in gaps), gaps
+    assert gaps and all(midiports.RECONNECT_S <= g <= midiports.RECONNECT_S + 0.2 for g in gaps), gaps
     assert 28 <= len(looks) <= 31
     # plugged in, a minute late: found at the next look
     names.append("The Desk")
-    clk.t += midi.RECONNECT_S
+    clk.t += midiports.RECONNECT_S
     assert p.retry() and p.on

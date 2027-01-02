@@ -12,6 +12,7 @@ import pytest
 from support.analyzer import engine
 from support.device_inputs import LAUNCH, ScriptedPad, build, entries, frame  # noqa: F401
 from support.midi import cc
+from support.pads_local import Joysticks, Plugged
 
 import hyperspace.gamepad as gp
 from hyperspace import apc40, detected, devices, osc, routing
@@ -70,7 +71,7 @@ def test_a_role_listed_twice_or_a_second_feeder_of_a_scheme_is_refused_naming_bo
     assert p2.joystick == 1 and p2.qualifier == "p2"
     p2.open()
     try:
-        assert p2.io.joystick == 1 and p2.io.claims.pinned == {1: p2.io}
+        assert p2.io.joystick == 1
         assert p2.last == "waiting for joystick 1"
     finally:
         p2.close()
@@ -139,6 +140,7 @@ def test_two_desks_open_each_with_its_profile_and_its_own_rows(build):
     r = build(entries())
     apc, launch = r.devices.get("apc40"), r.devices.get("launch")
     assert r.table.midi_roles == ("apc40", "launch")
+    frame(r)
     assert apc.status == "connected" and launch.status == "connected"
     assert apc.io.profile is apc40 and launch.io.profile.__name__ == "hyperspace.generic"
     assert apc.io.qualifier == "" and launch.io.qualifier == "launch"
@@ -193,19 +195,16 @@ def test_a_second_pad_publishes_under_its_qualifier_instead_of_colliding(monkeyp
                                "touch": "pad", "motion": "pad"}
     assert table.primaries == reg.primaries()               # the table is told
     # two joysticks: each pad reads its own, and its line says which
-    present = {0, 1}
-    monkeypatch.setattr(gp.glfw, "joystick_present", lambda j: j in present)
-    monkeypatch.setattr(gp.glfw, "get_joystick_buttons", lambda j: ([0] * 16, 16))
-    monkeypatch.setattr(gp.glfw, "get_joystick_hats", lambda j: ([0], 1))
-    monkeypatch.setattr(gp.glfw, "get_joystick_axes",
-                        lambda j: ([0.0, 0.0, 0.0, 0.0, -1.0, -1.0], 6))
+    sticks = Joysticks(monkeypatch, 0, 1)
+    plugged = reg.ctx.sources = Plugged()
     reg.open_all()
     reg.poll(1 / 60, 0.0)
     assert status.device_lines(reg) == [
-        "pad  ·  gamepad  ·  connected  ·  27 sources  ·  glfw 0",
-        "p2  ·  gamepad  ·  connected  ·  27 sources  ·  glfw 1"]
-    assert one.io.claims is two.io.claims                   # one shared set of taken joysticks
-    present.discard(0)
+        "pad  ·  gamepad  ·  connected  ·  27 sources  ·  glfw 0: stick 0",
+        "p2  ·  gamepad  ·  connected  ·  27 sources  ·  glfw 1: stick 1"]
+    assert one.io.claims is two.io.claims                   # who has which pad, shared
+    del sticks.at[0]
+    plugged.look()
     reg.poll(1 / 60, 0.0)
     assert [st for _, _, st, _, _ in reg.lines()] == ["lost", "connected"]
     # the first pad leaves: p2 is the primary now, its rows bare

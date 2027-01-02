@@ -26,7 +26,7 @@ made-up value — so nothing on screen moves until the phone does.
 **Hits** are triggers (decision 13: values and triggers stay two kinds):
 each ``/hit`` that arrives is delivered as rows through the table, like a
 pad button's press — a row on ``phone:hit`` with op `fire`, `toggle`,
-`step` or `set` acts when the velocity is above 0 (`routing.act`), `abs`
+`step` or `set` acts when the velocity is above 0 (`routing.move`), `abs`
 lands the velocity itself on the param (a trigger fires), `momentary`
 holds a toggle while the velocity is above 0 and lets go at 0. The
 velocity is the message's first number clamped to 0–1 (`range` is the
@@ -43,84 +43,32 @@ only on change: a fader left alone must not snap back); ``hold = false``
 lets their routes go instead. A port another program holds is ``error:
 …`` and the registry tries it again on its schedule.
 
-The socket is read without a thread, non-blocking, each frame in the
-device's `poll` (at most `MAX_DATAGRAMS`); `pythonosc` parses each
-datagram, a bundle's messages in order. `pythonosc` is imported only when
-an entry opens a server, so importing `app` imports neither this module
-nor the library (tests/host/test_boundary.py).
+The port is held by a program of its own (`oscsource`), which parses each
+datagram, a bundle's messages in order; `poll` takes what it has said
+(`oscin.Listener`). What a hit or a Learn writes is a command
+(`surface.controller.Hand`).
 """
 
 from __future__ import annotations
 
 import math
-import socket
+from typing import Any
 
 import numpy as np
 
 from .devicecatalog import CONTROL
 from .devices import BUILTIN_SCHEMES, CLOCK_SCHEME, CLOUD_SCHEME, Base, Context, Port
+from .oscin import Listener, number
+from .sources import Hub
 
 DEFAULT_HOST = "0.0.0.0"     # every interface: a phone on the LAN reaches it
 DEFAULT_PORT = 9000
 TIMEOUT_S = 5.0              # silence after which the device reads `lost`
 LEARN_TRAVEL = 0.25          # an axis this far from its rest completes a Learn
-MAX_DATAGRAMS = 512          # read per frame at most, so a flood cannot stall the frame
-
-
-def _number(args) -> float | None:
-    """The first number among a message's arguments (a bool is not one), or None."""
-    for a in args:
-        if isinstance(a, bool):
-            continue
-        if isinstance(a, int | float) and math.isfinite(float(a)):
-            return float(a)
-    return None
 
 
 def _clamp(u: float) -> float:
     return 0.0 if u < 0.0 else min(u, 1.0)
-
-
-class Server:
-    """A UDP socket on `host:port`, read non-blocking each frame. `port` 0
-    takes any free port (the tests); `port` is then the one bound."""
-
-    def __init__(self, host: str = DEFAULT_HOST, port: int = DEFAULT_PORT):
-        from pythonosc import osc_packet  # noqa: F401 — the library is there, or say so now
-
-        family = socket.AF_INET6 if ":" in host else socket.AF_INET
-        sock = socket.socket(family, socket.SOCK_DGRAM)
-        try:
-            sock.bind((host, port))
-            sock.setblocking(False)
-        except OSError as e:
-            sock.close()
-            raise OSError(e.errno, f"UDP {host}:{port} — {e.strerror or e}") from e
-        self.sock = sock
-        self.host = host
-        self.port = int(sock.getsockname()[1])
-        self.bad = 0                    # datagrams that were not OSC
-
-    def read(self, limit: int = MAX_DATAGRAMS) -> list[tuple[str, list]]:
-        """Every message waiting, in arrival order: (address, arguments)."""
-        from pythonosc.osc_packet import OscPacket
-
-        out: list[tuple[str, list]] = []
-        for _ in range(limit):
-            try:
-                data = self.sock.recv(65536)
-            except (BlockingIOError, InterruptedError):
-                break
-            try:
-                packet = OscPacket(data)
-            except Exception:  # noqa: BLE001 — a stray datagram is counted, never a crash
-                self.bad += 1
-                continue
-            out.extend((m.message.address, list(m.message.params)) for m in packet.messages)
-        return out
-
-    def close(self) -> None:
-        self.sock.close()
 
 
 class Layout:
@@ -192,7 +140,7 @@ class OscDevice(Base):
         self.layout: Layout | None = None
         self.message = ""                   # the last message, for the status line
         self._pressed: set[str] = set()     # the momentary rows' sources this sender holds
-        self._pressed_on = None             # the registry they are held on
+        self._pressed_on: tuple[Any, Any] = (None, None)             # the registry and the deck they are held on
         self._reset()
 
     @classmethod
@@ -251,7 +199,8 @@ class OscDevice(Base):
         t = self.entry.get("timeout", TIMEOUT_S)
         if isinstance(t, bool) or not isinstance(t, int | float) or not (math.isfinite(t) and t > 0):
             raise ValueError(f"timeout = {t!r} is not a positive number of seconds")
-        self.io = Server(host, port)
+        hub = getattr(self.ctx, "sources", None)
+        self.io = Listener(hub if hub is not None else Hub(), role, host, port, layout.axes)
         self.layout = layout
         self.message = ""
         self._reset()
@@ -275,6 +224,8 @@ class OscDevice(Base):
     def status(self) -> str:
         if self.error or self.io is None:
             return super().status
+        if self.io.error:
+            return f"error: {self.io.error}"
         heard = self.heard
         return "connected" if heard is not None and self.now - heard <= self.timeout else "lost"
 
@@ -312,19 +263,21 @@ class OscDevice(Base):
         io, layout = self.io, self.layout
         if io is None or layout is None:
             return
-        for address, args in io.read():
+        messages, came = io.read()
+        if came:
             self.heard = now
+        for address, args in messages:
             self.message = _say(address, args)
             i = layout.index.get(address)
             if i is not None:
-                v = _number(args)
+                v = number(args)
                 if v is not None:
                     self.values[i] = layout.norm(v)
                     self.moved.append(i)
                 continue
             name = layout.hit_names.get(address)
             if name is not None:
-                v = _number(args)
+                v = number(args)
                 self.hits.append((name, 1.0 if v is None else _clamp(v)))
 
     def learn(self, learn) -> bool:
@@ -334,10 +287,11 @@ class OscDevice(Base):
         `LEARN_TRAVEL` from its rest lands a route (`learn_source`)."""
         if learn is None or getattr(learn, "learning", None) is None or self.layout is None:
             return False
+        learn = self.door(learn)
         for name, vel in self.hits:
             source = f"{self.role}:{name}"
             if vel > 0 and learn.accepts(source):
-                learn.learn_pad_button(source)
+                learn.land_button(source)
                 self._taken = True
                 return True
         target = learn.target_for(learn.learning)
@@ -347,7 +301,7 @@ class OscDevice(Base):
             rest = self.layout.rests[i]
             source = f"{self.role}:{self.layout.names[i]}"
             if abs(self.values[i] - rest) >= LEARN_TRAVEL and learn.accepts(source):
-                learn.learn_source(source, centred=0.0 < rest < 1.0)
+                learn.land_lane(source, centred=0.0 < rest < 1.0)
                 return False
         return False
 
@@ -358,7 +312,7 @@ class OscDevice(Base):
         from .routing import MOD_OPS
 
         if self._pressed:
-            if self._pressed_on is not router.reg or self.status == "lost":     # moved to another deck
+            if self._pressed_on[0] is not router.reg or self.status != "connected":     # moved to another deck
                 self._let_go(lambda _source: True)
             else:
                 live = {b.source for b in router.table.of(self.role) if b.enabled}
@@ -369,19 +323,37 @@ class OscDevice(Base):
         for name, vel in self.hits:
             for b in rows:
                 if ":".join(b.parts) == name:
-                    fire(router.reg, b, vel)
+                    self._fire(router.reg, b, vel)
                     if b.op == "momentary":
                         (self._pressed.add if vel > 0.0 else self._pressed.discard)(b.source)
-                        self._pressed_on = router.reg
+                        self._pressed_on = router.reg, self.deck
+
+    def _fire(self, reg, b, velocity: float) -> None:
+        """One hit on one row (module docstring): `abs` lands the velocity,
+        `momentary` holds a toggle while it is above 0, `hold` does nothing (no
+        OSC hit has a duration), any other op acts when it is above 0."""
+        from .params import Kind
+
+        p = reg.get(b.target)
+        if p is None or not b.enabled:
+            return
+        pressed, deck = velocity > 0.0, self.deck
+        if b.op == "momentary" and p.kind is Kind.TOGGLE:
+            self.hand.press(p, b.source, pressed, deck)
+        elif b.op == "abs" and (pressed or p.kind is not Kind.TRIGGER):
+            self.hand.move(p, "set", velocity, deck)
+        elif b.op == "momentary" and pressed and p.kind is Kind.TRIGGER:
+            self.hand.move(p, "fire", 1, deck)
+        elif pressed and b.op not in ("abs", "hold", "momentary"):
+            self.hand.move(p, b.op, b.value, deck)
 
     def _let_go(self, lost) -> None:
-        """The presses `lost` names, through the one door (`routing.let_go_lost`)."""
-        from .routing import let_go_lost
-
+        """The presses `lost` names, let go (`Hand.let_go`)."""
         gone = {s for s in self._pressed if lost(s)}
         if gone:
             self._pressed -= gone
-            let_go_lost(self._pressed_on, gone.__contains__)
+            reg, deck = self._pressed_on
+            self.hand.let_go(reg, gone.__contains__, deck)
 
     def feed(self, router) -> None:
         """The axes under the role: their names, labels and rests published
@@ -405,32 +377,4 @@ class OscDevice(Base):
         router.feed(role, self.values.copy())
 
     def targets(self) -> list[tuple]:
-        return [(self.io, "osc", "Server")] if self.io is not None else []
-
-
-def fire(reg, b, velocity: float) -> None:
-    """One hit on one row (module docstring): `abs` lands the velocity,
-    `momentary` holds a toggle while it is above 0, `hold` does nothing (no
-    OSC hit has a duration), any other op acts when it is above 0."""
-    from .params import Kind
-    from .routing import act, land, press_momentary
-
-    p = reg.get(b.target)
-    if p is None or not b.enabled:
-        return
-    pressed = velocity > 0.0
-    if b.op == "abs":
-        if p.kind is Kind.TRIGGER:
-            if pressed:
-                p.fire()
-        else:
-            land(p, velocity)
-    elif b.op == "momentary":
-        if p.kind is Kind.TOGGLE:
-            press_momentary(p, b.source, pressed)
-        elif pressed:
-            p.toggle()
-    elif b.op == "hold":
-        return
-    elif pressed:
-        act(reg, b)
+        return [(self.io, "oscin", "Listener"), (self.hand, "surface.controller", "Hand")] if self.io is not None else []

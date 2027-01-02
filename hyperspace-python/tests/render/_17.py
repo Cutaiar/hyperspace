@@ -17,7 +17,8 @@ from hyperspace import graph as rgraph
 from hyperspace import outputs as O
 from hyperspace.fx import FxState
 from hyperspace.ghost import OneTracker
-from hyperspace.hands import HandSettings, HandsIO, features, skeleton
+from hyperspace.hands import HandSettings, HandsIO
+from hyperspace.hands.leapwire import features, skeleton
 from hyperspace.render import Renderer
 from hyperspace.view import (
     SHAPE,

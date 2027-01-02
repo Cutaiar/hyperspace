@@ -105,6 +105,8 @@ from . import (
     poi,
     sandbox,
     shapeframe,
+    sources,
+    sourcewatch,
     surfaces,
     tempo,
     totem,
@@ -116,6 +118,7 @@ from . import undo as undos
 from . import world as worlds
 from .audio import AudioEngine
 from .bands import CEIL
+from .computers import Computers
 from .control import Control
 from .controlwindow import CONTROL_SIZE, TITLE, Front
 from .deck import KEYS, MOUSE, Deck, DeckHooksMade, Fade, MetaController, Mix, register_xfade
@@ -166,8 +169,10 @@ from .players import Players
 from .pointer import Pointer, Through
 from .render import Renderer
 from .routing import SLEW_DEFAULT_S, Bindings, Router, bindings_path, register_desk
+from .soundin import Inputs
 from .surface import actions as action_log
 from .surface import keys as panel_keys
+from .surface.controller import Bare, Hand, On
 from .surfacelist import Kept, SurfaceList
 from .surfaces import Surface
 from .view import DEFAULT_CAMERA, SHAPE, SHAPE_KIND, CameraState, ViewState, shape_of
@@ -369,6 +374,9 @@ def close_all(audio, *adapters) -> None:
     what is left of it at most."""
     _quiet(media_pool.begin_exit)
     try:
+        for a in adapters:               # a process takes its time to go: they are told all at once
+            if isinstance(a, (panelwatch.Watch, sourcewatch.Watches)):
+                _quiet(a.going)
         for a in adapters:
             if a is not None:
                 _quiet(a.close)
@@ -1323,7 +1331,7 @@ def _hand_settings(reg: Registry, home: Path | None = None):
     tracker is on, so a loadable patch carries it either way: the Leap's
     options on this Mac (`devicesettings.settings`, ``devices.leap``) over the
     hands' defaults (`hands.core.filled_config`).
-    hands/core.py imports the SDK only inside LeapSource, so this costs nothing."""
+    The tracker's SDK is its program's (`leapsource`), so this costs nothing."""
     try:
         from . import hands
         mine = devicesettings.settings(home, devicesettings.LEAP)
@@ -1342,12 +1350,11 @@ def _open_devices(cfg: dict, ctx: devices.Context, store: detected.DeviceSet,
     plugged in, the app's own and the meta controller's — from the first
     frame, every device opened behind its own entry, and watching the store
     for units arriving and the meta controller's devices changing. One that
-    would not open (no `leap` package, a hands device's `tape` that is
+    would not open (a hands device's `tape` that is
     missing) is said on stderr and in `cfg["notes"]`, which the SYSTEM page
     lists and the HANDS page shows in place of "tracker off", and is tried
     again on the Ports schedule. The first look for MIDI ports is made here,
     before any frame, as it takes up to a second."""
-    store.detector.scan_usb()
     store.detector.look()
     entries, problems, said = store.checked()
     cfg.setdefault("notes", []).extend([*problems, *said])
@@ -1596,8 +1603,9 @@ class Mouse:
 
     def __init__(self, win, reg: Registry, view: ViewState, switches=None,
                  pointer: Pointer | None = None, surface: Callable[[], Surface] | None = None,
-                 target: str = SHAPE):
+                 target: str = SHAPE, hand: Hand | None = None):
         self.win = win
+        self.hand = hand if hand is not None else Hand("window")       # whose commands its moves are
         self.target = target
         # output 1's switches: on a flipped output the cursor
         # is mirrored before use, so a drag and the wheel follow the picture
@@ -1633,7 +1641,7 @@ class Mouse:
         ids = worlds.pose_ids(self.target) or {}
         got = {k: reg.get(pid) for k, pid in ids.items()}
         turn = [got.get(k) for k in worlds.TURN_KEYS]
-        self.turn = turn if all(p is not None for p in turn) else None
+        self.turn = [p for p in turn if p is not None] if all(p is not None for p in turn) else None
         self.zoom, self.pan_x, self.pan_y = got.get("scale"), got.get("x"), got.get("y")
 
     def _on_scroll(self, _win, _dx: float, dy: float) -> None:
@@ -1657,6 +1665,7 @@ class Mouse:
         # by an undo declares new param objects under the same ids
         self.use(self.reg, self.view)
         win, s, drag = self.win, self.view, self.drag
+        hand = self.hand.on(self.pointer.deck if self.pointer is not None else Bare(self.reg))
         turn, zoom, pan_x, pan_y = self.turn, self.zoom, self.pan_x, self.pan_y
         # this frame's wheel, taken whatever happens: one queued while nothing
         # could take it never moves the next target
@@ -1682,18 +1691,19 @@ class Mouse:
             # up, a drag down about its right, composed onto its orientation
             dx, dy = (x - drag["x"]) * TURN_PER_PX, (y - drag["y"]) * TURN_PER_PX
             if dx or dy:
-                worlds.turn_params(turn, (dy, dx, 0.0))
+                was = [float(p.base or 0.0) for p in turn]
+                now = worlds.turned_vector(was, (dy, dx, 0.0))
+                hand.nudge(*zip(turn, (b - a for a, b in zip(was, now, strict=True)), strict=True))
             drag.update(x=x, y=y)
         elif btn == "pan":
             # the pan is in world units: the shape's centre
             # follows the cursor
             unit = _px_per_unit(self.camera(), w, h)
-            pan_x.nudge((x - drag["x"]) / unit)
-            pan_y.nudge((y - drag["y"]) / unit)
+            hand.nudge((pan_x, (x - drag["x"]) / unit), (pan_y, (y - drag["y"]) / unit))
             drag.update(x=x, y=y)
         if wheel:
             _zoom_about(zoom, pan_x, pan_y, s.nodes.get(self.target),
-                        wheel, x, y, w, h, self.camera())
+                        wheel, x, y, w, h, self.camera(), hand=hand)
 
 
 def surfaced(surface: Surface | None, x: float, y: float, w: float,
@@ -1718,12 +1728,12 @@ def flipped(switches, x: float, y: float, w: float, h: float) -> tuple[float, fl
 
 
 # ---- relative writers: the mouse, the sticks and ↑/↓ move a param by a
-# delta each frame, through Param.nudge / Param.scale — on the base, so a
+# delta each frame, as a controller's commands (surface/controller.py) — on the base, so a
 # performer's offset rides on the move. The two helpers below are the moves with geometry of
 # their own; they take Params and a view, so they run without a window.
 
 def _zoom_about(zoom, pan_x, pan_y, placed, wheel: float, x: float, y: float,
-                w: float, h: float, camera: CameraState | None = None) -> None:
+                w: float, h: float, camera: CameraState | None = None, *, hand: On) -> None:
     """Wheel zoom about the cursor: keep the point under it fixed.
 
     The picture moves by the *effective* ratio, not the base's — a
@@ -1741,7 +1751,9 @@ def _zoom_about(zoom, pan_x, pan_y, placed, wheel: float, x: float, y: float,
         return
     shape = placed
     eff = min(max(shape.zoom, zoom.lo), zoom.hi)     # apply()'s clamp, to the last bit
-    ratio = zoom.scale(2.0 ** (wheel * 0.15))
+    was = float(zoom.base)
+    hand.nudge((zoom, was * (2.0 ** (wheel * 0.15) - 1.0)))
+    ratio = float(zoom.base) / was
     factor = min(max(eff * ratio, zoom.lo), zoom.hi) / eff
     # the zoom scales the shape about the world origin and the
     # pan is in world units, so the point under the cursor is held in the
@@ -1753,8 +1765,7 @@ def _zoom_about(zoom, pan_x, pan_y, placed, wheel: float, x: float, y: float,
         # screen itself (`fractal.centre`): the wheel adds only the
         # move from the middle to the cursor, or the two pivots stack
         cx = cy = 0.0
-    pan_x.nudge((cx - (x - w / 2) / unit) * (factor - 1))
-    pan_y.nudge((cy - (y - h / 2) / unit) * (factor - 1))
+    hand.nudge((pan_x, (cx - (x - w / 2) / unit) * (factor - 1)), (pan_y, (cy - (y - h / 2) / unit) * (factor - 1)))
 
 
 def _px_per_unit(camera: CameraState | None, w: float, h: float) -> float:
@@ -1770,12 +1781,6 @@ def shown_camera(renderer, view) -> CameraState:
     (`graph.shown_camera`, in the graph it last built), in `view`'s store;
     the default camera with no renderer or none built yet."""
     return rgraph.shown_camera(getattr(renderer, "_graph", None), view)
-
-
-def _ride_depth(p, octaves: float) -> None:
-    """Move 4D depth by a number of octaves of (depth − 1) — the taper's
-    own space (gamepad.ride_depth: the triggers ride it the same way)."""
-    gamepad.ride_depth(p, octaves)
 
 
 class _DevicesMade(NamedTuple):
@@ -1843,6 +1848,8 @@ class Host:
     draw_render: Callable[[float], None]
     restart: Callable[[], None]
     quit: Callable[[], None]
+    # whose commands the output windows' keys are (the mouse has its own way to it)
+    hand: Hand = field(default_factory=lambda: Hand("window"))
     # the device registry (devices.py): the pad, MIDI, the
     # hands, the bridge — every input and output the config lists
     devices: devices.DeviceRegistry | None = None
@@ -2169,8 +2176,9 @@ def frame(h: Host, now: float, dt: float) -> bool:
     # started since no longer holds stops nothing
     api = getattr(getattr(h.devices, "clients", None), "surface", None)
     watch = action_log.watcher(api) if api is not None else None
+    hand = h.hand.on(h.keys_pointer.deck if h.keys_pointer is not None else Bare(on_keys.reg, on_keys.router.table))
     with watch("key", "keys", on_keys.router) if watch is not None else nullcontext():
-        on_keys.router.keys(keys, beside=getattr(keys, "panel_chords", ()) or h.stage.nav_chords)
+        on_keys.router.keys(keys, beside=getattr(keys, "panel_chords", ()) or h.stage.nav_chords, hand=hand)
     # ↑/↓ ride depth4 toward its range limit, accelerating with hold
     for key, sgn in ((glfw.KEY_UP, 1.0), (glfw.KEY_DOWN, -1.0)):
         hold = keys.held(key, now)
@@ -2178,7 +2186,8 @@ def frame(h: Host, now: float, dt: float) -> bool:
             ramp = min(hold / D4_RAMP, 1.0)
             rate = D4_RATE0 + (D4_RATE1 - D4_RATE0) * ramp * ramp
             with watch("key", "keys", on_keys.router) if watch is not None else nullcontext():
-                _ride_depth(on_keys.reg["shape.1.depth4"], sgn * rate * dt)
+                p = on_keys.reg["shape.1.depth4"]
+                hand.nudge((p, gamepad.depth_ride(p, sgn * rate * dt)))
 
     # ---- the devices, polled (devices.py): the pad (a second
     # hand on the same controls — imgui never claims it, so it works even
@@ -2525,13 +2534,14 @@ def main(argv: list[str] | None = None) -> None:
     # here on, before the control server says the engine is up; stalls looked for from `start`
     loaded: list[Callable[[], str | None]] = [lambda: None]   # what names the loaded patch, once there is one
     watchdog = Watchdog(home / LOG_NAME, loadable=lambda: loaded[0]()).listen()
-    media_live.prewarm()                  # the cameras' and NDI's libraries, in a child: off this GIL
+    media_live.prewarm()                  # video's and NDI's libraries, in a child: off this GIL
     # what is plugged in is listed (`detected.py`), beside the meta controller's own devices
-    scans = {"pads": detected.glfw_scan}
-    scans["midi"] = detected.midi_scan(lambda: detected.sink_ports(_meta_devices(library)))
+    hub = sources.Hub()                     # the programs that read hardware, once they are there
+    scans = {"pads": detected.pad_scan(hub), "kinects": detected.kinect_scan(hub), "hands": detected.hands_scan(hub),
+             "midi": detected.midi_scan(hub, lambda: detected.sink_ports(_meta_devices(library)))}
     # the app's own: the engine's control server on, with an owner token, for this run
     # (the engine's owner token is also what its panel process says hello with)
-    own = tuple((*o, daemon.control()) if args.engine and o[1] == "control" else o for o in detected.OWN)
+    own = tuple((*o[:2], daemon.control()) if args.engine and o[1] == "control" else o for o in detected.OWN)
     device_set = detected.DeviceSet(detected.Detector(home, scans=scans),
                                     analyzers=lambda: library.meta_state.analyzers, own=own,
                                     outputs=lambda: library.meta_state.device_entries())
@@ -2583,8 +2593,7 @@ def main(argv: list[str] | None = None) -> None:
         publish.apply_syphon(slots, publish.load_syphon(home))
     _open_publishers(slots, ctx, cfg.setdefault("notes", []))
 
-    audio = AudioEngine()
-    audio.rescan()                         # the one PortAudio scan, here at startup — never mid-set on a first read
+    audio = AudioEngine(inputs=Inputs(hub))
     control = Control(audio)
     # loadable patches and the patches: in the home, or in
     # the folder the library path names — the machine files
@@ -2616,7 +2625,8 @@ def main(argv: list[str] | None = None) -> None:
     # made in the home, moved into the folder (the library's with none named) once whole
     shared_lib = lib_root if lib_root != home and not unknown else None
     recorder = Recorder(ctx, record_folder(cfg, home, shared_lib), None if args.laptop else home,
-                        make_tap=Offscreen, say=library.say, work=home / MADE_IN)
+                        make_tap=Offscreen, say=library.say, work=home / MADE_IN,
+                        hear_input=audio.inputs.open_named)
     recorder.notes = cfg.setdefault("notes", [])
     rendering = [renderer]    # the renderers whose segment workers an exit closes
 
@@ -2691,7 +2701,7 @@ def main(argv: list[str] | None = None) -> None:
         device_reg = _open_devices(cfg, devices.Context(reg=reg, table=router.table, learn=learn,
                                                  audio=audio, hand_settings=hand_settings,
                                                  notes=cfg.setdefault("notes", []), home=home,
-                                                 players=players,
+                                                 players=players, sources=hub,
                                                  quit=lambda: glfw.set_window_should_close(root_win, True)),
                             device_set)
 
@@ -2788,7 +2798,7 @@ def main(argv: list[str] | None = None) -> None:
     # the pictures a client in another process asks for: published over Syphon on
     # this Mac, kept by a stand-in elsewhere (`media.remote.engine_shared`)
     api.shared = remote_pictures.engine_shared()
-    # `panel:graph` is the canvas a panel process publishes, read over Syphon
+    # `panel:graph` is the canvas a panel process publishes, a Syphon server's picture as any other
     syphon = device_reg.first("syphon")
     api.panel_graph = PanelSource(None, remote=syphon.named(api.shared.server(shared_pictures.GRAPH))
                                   if hasattr(syphon, "named") else None)
@@ -2808,11 +2818,19 @@ def main(argv: list[str] | None = None) -> None:
     panel_watch = panelwatch.Watch(panel_mode, panelwatch.command_for(served.folder, laptop=args.laptop)
                                   if served is not None else [])
     api.panels = panel_watch
+    # what reads this Mac's controllers, Kinects and sound inputs, each in a process of its own (`sourcewatch`); started
+    # here, so they are there as the frames begin
+    source_watch = sourcewatch.Watches(home=library.machine)
+    source_watch.follow(served)
+    api.source_watch = source_watch
+    api.computers = Computers(library.machine)     # other computers' sources, let in once paired
     file_watch = filewatch.start()      # what stats the files hot reload watches, off the frame
     # the live objects that get re-classed on a hot reload; re-evaluated
     # each swap so recreated ones (an analyzer's trackers at a new rate) count
     reloader = HotReloader(targets=lambda: [
         *panel_watch.targets(),
+        *source_watch.targets(),
+        *api.computers.targets(),
         (file_watch, "filewatch", "Watch"),
         # the deck's objects (deck.py): the renderer and its
         # parts, the view state, the registry and every param, the marks,
@@ -2893,10 +2911,11 @@ def main(argv: list[str] | None = None) -> None:
     # (pyGLFW's stub types the callback (window, int, str); it is called (window, paths))
     if render_win is not None:              # (no display shows output 1)
         glfw.set_drop_callback(render_win, on_drop)  # pyright: ignore[reportArgumentType]
+    windows_hand = Hand("window", lambda: api)     # the output windows' mouse and keys
     mouse = Mouse(render_win, reg, s, slots[0].switches,          # the mouse: output 1 only
                   pointer=meta.pointer(MOUSE),
                   surface=(None if surface_list is None else
-                           lambda: surface_list.get(slots[0].display)))
+                           lambda: surface_list.get(slots[0].display)), hand=windows_hand)
 
     def draw_render(dt: float) -> None:
         # every render output: drawn on the root's context, presented, the
@@ -2976,11 +2995,11 @@ def main(argv: list[str] | None = None) -> None:
 
     # the flat handles are the deck's, so `frame` is unchanged
     host = Host(reg=deck.reg, view=deck.view, control=control, audio=audio, router=deck.router,
-                clock=clock, lfos=deck.lfos, keys=keys, mouse=mouse, output=output,
+                clock=clock, lfos=deck.lfos, keys=keys, mouse=mouse, output=output, hand=windows_hand,
                 renderer=deck.renderer, stage=stage, reloader=reloader,
                 render_current=lambda: glfw.make_context_current(root_win),
                 draw_render=draw_render,
-                restart=lambda: _restart(audio, (watchdog, file_watch, panel_watch, awake, *host.adapters,
+                restart=lambda: _restart(audio, (watchdog, file_watch, panel_watch, source_watch, awake, *host.adapters,
                                                  publishers, segmenters,
                                                  *([display_list] if display_list else []),
                                                  *([surface_list] if surface_list else [])),
@@ -3051,6 +3070,10 @@ def main(argv: list[str] | None = None) -> None:
                 if front is not None:
                     _quiet(lambda w=front: glfw.focus_window(w))
             panel_watch.tick(api)           # what the panel's watch saw: the event feed, the log
+            served = getattr(device_reg.first("control"), "io", None)
+            source_watch.follow(served)
+            api.computers.follow(served)
+            source_watch.tick(api)
             if plug is not None:
                 plug.between_frames()      # a display came or went: never inside the poll, or a frame
             # the one frame clock: keys' hold timing, the tempo clock and the
@@ -3088,7 +3111,7 @@ def main(argv: list[str] | None = None) -> None:
         _quiet(display_list.close)
     if surface_list is not None:
         _quiet(surface_list.close)
-    close_all(audio, watchdog, file_watch, panel_watch, awake, *host.adapters, publishers,
+    close_all(audio, watchdog, file_watch, panel_watch, source_watch, awake, *host.adapters, publishers,
               segmenters)
     _destroy_windows(all_windows())   # every window before terminate: the exit crash
     glfw.terminate()

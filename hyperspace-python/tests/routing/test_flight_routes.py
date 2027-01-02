@@ -9,6 +9,7 @@ from types import SimpleNamespace as NS
 import numpy as np
 import pytest
 from support.analyzer import engine
+from support.presses import deliver
 from support.totem import FakePad
 
 from hyperspace import devices, gamepad, routing
@@ -62,7 +63,7 @@ def rig(tmp_path):
         for _ in range(n):
             rig.now += DT
             pad.frame(axes=axes)
-            router.pad(pad, rig.now)
+            deliver(router, pad, rig.now)
             motion.feed(router.sources)
             router.modulate(DT, rig.now)
             reg.apply()

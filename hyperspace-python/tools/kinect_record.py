@@ -26,7 +26,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from hyperspace import devices, kinect
+from hyperspace import devices, kinect, kinectwire
 
 
 def main() -> None:
@@ -43,7 +43,7 @@ def main() -> None:
     a = ap.parse_args()
     o = kinect.Options.of({"near": a.near, "far": a.far, "centre": a.centre, "step": a.step,
                            "mirror": a.mirror})
-    s = kinect.Sensor(o)
+    s = kinectwire.Sensor(o)
     clouds, pics, accel, stamps = [], [], [], []
     s.open()
     try:

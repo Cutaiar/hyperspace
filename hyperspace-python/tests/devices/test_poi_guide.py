@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 from support.poi import circle, on, rig
+from support.presses import poi_step
 from support.totem import FakePad
 
 from hyperspace import geometry, poi, poi_guide
@@ -63,7 +64,7 @@ def test_the_guide_draws_handle_string_and_weight_where_they_are():
     state.ball_v = [0.0, 0.0, 0.0]
     for _ in range(2):
         pad.frame()
-        poi.step(state, pad, reg, 1 / 60)
+        poi_step(state, pad, reg, 1 / 60)
     spheres, _ = poi_guide.rows(state, shape_of(view).pan, shape_of(view).zoom)
     assert spheres[0][0] == pytest.approx(1.0 + state.wrist[0])       # the wrist at home
     assert spheres[2][3] == pytest.approx(poi_guide.WEIGHT_R * 2 ** poi.DEPTH_OCTAVES,
