@@ -378,6 +378,8 @@ class Scan(ast.NodeVisitor):
             if is_panel(a.name) and not base:
                 self.panel_mods[a.asname or a.name] = a.name
                 continue
+            if full in SHARED:      # a shared leaf in an engine package is not the package
+                continue
             e = self._engine_of(full) or self._engine_of(base)
             if e:
                 self.imports[a.asname or a.name] = e
