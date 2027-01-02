@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import contextlib
 import os
 import subprocess
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
 from hyperspace import sources
 from support.wire import Engine
@@ -30,3 +33,18 @@ def source_program(tmp_path, entry: str) -> SimpleNamespace:
             p.wait()
             e.close()
     return SimpleNamespace(hub=hub, program=p, engine=e, close=close)
+
+
+@contextlib.contextmanager
+def syphon_kind(tmp_path) -> Iterator[Any]:
+    """The engine's Syphon feeds (`media.syphon.SyphonKind`, open), by the real program."""
+    from hyperspace import devices
+    from hyperspace.media.syphon import SyphonKind
+    running = source_program(tmp_path, "hyperspace.syphonsource")
+    kind = SyphonKind("syphon", {}, devices.Context(sources=running.hub))
+    kind.open()
+    try:
+        yield kind
+    finally:
+        kind.close()
+        running.close()

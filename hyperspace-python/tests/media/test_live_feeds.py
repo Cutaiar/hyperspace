@@ -19,9 +19,9 @@ import numpy as np
 import pytest
 from support.media_channels import EIGHT
 from support.media_live import _gl_context
-from support.programs import source_program
+from support.programs import source_program, syphon_kind
 
-from hyperspace import app, camerasource, deviceentry, devices, feedsource, ndisource
+from hyperspace import app, camerasource, deviceentry, devices, feedsource, ndisource, syphonsource
 from hyperspace.camerasource import PERMISSION
 from hyperspace.media import live
 from hyperspace.media.camera import CameraKind
@@ -316,10 +316,10 @@ def test_a_channel_follows_its_device_remade_by_a_config_edit(monkeypatch):
 def test_a_missing_library_is_an_error_status_and_lists_nothing(monkeypatch):
     with contextlib.suppress(ImportError):      # whole before it is hidden, whoever is importing it
         import syphon  # noqa: F401
-    for name, cls, looker in (("cyndilib", NdiKind, ndisource.Senders), ("syphon", SyphonKind, None),
+    for name, cls, looker in (("cyndilib", NdiKind, ndisource.Senders), ("syphon", SyphonKind, syphonsource.Servers),
                               ("AVFoundation", CameraKind, camerasource.Cameras)):
         monkeypatch.setitem(sys.modules, name, None)       # import raises ImportError
-        k = cls(cls.kind, {}, devices.Context(sources=hub_of(cls.kind, looker()) if looker else None))
+        k = cls(cls.kind, {}, devices.Context(sources=hub_of(cls.kind, looker())))
         k.open()
         try:
             k._scan()
@@ -458,7 +458,7 @@ def test_a_real_ndi_sender_is_received_as_rgba(tmp_path):
 
 
 @pytest.mark.live
-def test_a_real_syphon_server_is_read_without_upload(gl_window_ok):
+def test_a_real_syphon_server_is_read_without_upload(gl_window_ok, tmp_path):
     syphon = pytest.importorskip("syphon")
     made = _gl_context()
     if made is None:
@@ -475,23 +475,18 @@ def test_a_real_syphon_server_is_read_without_upload(gl_window_ok):
     ctx.clear(0.0, 1.0, 0.0, 1.0, viewport=(0, 0, w, h // 4))           # the bottom: green
     ctx.finish()
     srv = syphon.SyphonOpenGLServer("hs-t8-loop")
-    k = SyphonKind("syphon", {})
-    scanned_on = set()
-    look = k.discover
-    k.discover = lambda: (scanned_on.add(threading.current_thread()), look())[1]
-    k.open()
+    kinds = syphon_kind(tmp_path)
+    k = kinds.__enter__()
     try:
         src = None
         t0 = time.monotonic()
-        while src is None and time.monotonic() - t0 < 6.0:
+        while src is None and time.monotonic() - t0 < 15.0:
             srv.publish_frame_texture(tex.glo, size=(w, h))
-            glfw.poll_events()            # the app's event poll: Syphon hears servers here
             k.poll(0.016, time.monotonic())
             src = next((s for sid, s in k.media_sources().items()
                         if sid.endswith("/hs-t8-loop")), None)
             time.sleep(0.016)
         assert src is not None, k.media_sources()
-        assert scanned_on and threading.main_thread() not in scanned_on
         assert src.sid.startswith("syphon:") and k.status.startswith("connected")
         src.open()
         f = None
@@ -524,9 +519,9 @@ def test_a_real_syphon_server_is_read_without_upload(gl_window_ok):
         mt.release()
         src.close()
         src.shut()
-        assert src._client is None
+        assert src._picture is None
     finally:
-        k.close()
+        kinds.__exit__(None, None, None)
         srv.stop()
         ctx.release()
         glfw.destroy_window(win)

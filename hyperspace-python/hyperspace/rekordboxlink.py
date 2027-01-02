@@ -81,7 +81,7 @@ class Session:
             if got is not None:
                 self.on = h
                 return got
-        if self.on not in there or not self.on.found:
+        if self.on is None or self.on not in there or not self.on.found:
             self.on = next((h for h in there if h.found), there[0] if there else None)
         return None
 

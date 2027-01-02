@@ -567,17 +567,17 @@ def test_a_real_ndi_out_is_received_right_way_up(ctx, tmp_path):
 
 
 @pytest.mark.live
-def test_a_real_syphon_out_is_read_back_by_the_syphon_source(ctx):
+def test_a_real_syphon_out_is_read_back_by_the_syphon_source(ctx, tmp_path):
     """Our Syphon out, read back by the Syphon source: the texture handed
     over (no readback), its colours and its way up intact."""
     import gc
 
     pytest.importorskip("syphon")
     from support.media_live import _gl_context
+    from support.programs import syphon_kind
 
     from hyperspace.media.frame import TEX_RECT
     from hyperspace.media.source import READY
-    from hyperspace.media.syphon import SyphonKind
     from hyperspace.media_tex import MediaTextures
 
     made = _gl_context()
@@ -592,13 +592,13 @@ def test_a_real_syphon_out_is_read_back_by_the_syphon_source(ctx):
     gctx.clear(0.0, 0.0, 1.0, 1.0, viewport=(0, 0, w, h // 2))        # the bottom: blue
     gctx.finish()
     out = publish.SyphonOut("hs-t9-loop", gctx)
-    k = SyphonKind("syphon", {})
-    k.open()
+    kinds = syphon_kind(tmp_path)
+    k = kinds.__enter__()
     src = f = mt = None
     try:
         assert out.status == "waiting", out.status
         t0 = time.monotonic()
-        while src is None and time.monotonic() - t0 < 6.0:
+        while src is None and time.monotonic() - t0 < 15.0:
             out.publish(tex, time.monotonic())
             glfw.poll_events()
             k.poll(0.016, time.monotonic())
@@ -625,7 +625,7 @@ def test_a_real_syphon_out_is_read_back_by_the_syphon_source(ctx):
         src.close()
         src.shut()
     finally:
-        k.close()
+        kinds.__exit__(None, None, None)
         out.close()
         # everything holding the window's GL freed while its context is
         # current, then the module's context current again

@@ -436,7 +436,11 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
     pacing = remote_pictures.Pacing(pace_of(args, home), glfw.swap_interval)
     gl = moderngl.create_context()
     tap = CanvasTap(gl)
-    pics = remote_pictures.for_this_mac(gl, tap=tap)
+    feeds = None
+    if sys.platform == "darwin":
+        from .media.syphonclient import SyphonFeeds
+        feeds = SyphonFeeds()
+    pics = remote_pictures.for_this_mac(gl, tap=tap, feeds=feeds)
     if host.pictures is None:
         host.pictures = pics
     times = host.times

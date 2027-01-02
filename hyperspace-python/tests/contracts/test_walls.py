@@ -80,7 +80,7 @@ META_MODULES = _mods(
     "deck", "patchthumb", "playlist", "players", "duty", "pointer", "app", "devices", "devicecatalog", "devicesettings", "deviceentry", "groupmeta", "detected", "interface_map", "filework", "displays", "surfaces", "surfacelist", "hotplug", "control", "config", "placement", "machinestore", "metastore",
     "hotreload", "watchdog", "daemon", "panelwatch", "sourcewatch", "sources", "computers", "midisource", "apc40wire", "sourceprogram", "usbbus", "soundin", "audiosource", "kinectsource", "kinectlink", "kinectwire", "kinect2wire", "oscsource", "oscin", "leapsource", "handslink", "padsource", "padwire", "padlink", "navtable", "cli", "probe", "probe_sample", "controlwindow", "macapp", "glfwreads", "frametimes", "midiports", "midi", "actionlog", "apc40spec", "apc40", "generic", "desk_heard", "idle_effects", "idle_lights", "gamepad", "pads", "hands", "bridge",
     "osc", "ingest", "channelnative", "jointfeed", "kinect", "kinectspec", "kinect2", "kinect2spec", "skeleton", "bodynative", "bodyspec", "bodytrack", "people", "peopletrack", "hwload", "totem", "poi", "poi_guide", "overlay", "audio", "analysis", "analyzer", "analyzer_pool", "tones", "bands", "bandshape",
-    "tempo", "rbscreen", "rbgrid", "rekordboxfollow", "rekordboxsource", "rekordboxlink", "feedsource", "camerasource", "ndisource", "seq_page", "node_desk", "replay", "imgui_gl", "pinch", "multitouch", "pacing", "world", "grip",
+    "tempo", "rbscreen", "rbgrid", "rekordboxfollow", "rekordboxsource", "rekordboxlink", "feedsource", "camerasource", "ndisource", "syphonsource", "seq_page", "node_desk", "replay", "imgui_gl", "pinch", "multitouch", "pacing", "world", "grip",
     "interfaces", "bandrig")
 # one module holding both layers' classes, which an import cannot tell apart. `META_NAMES`
 # below stands guard over what a patch module takes from them. DEBT: both-layers-modules
@@ -108,6 +108,7 @@ SURFACE = {
     ("media.live", "devices"): ({"*"}, "a live source is a device kind (`Port`)"),
     ("media.feeds", "sources"): ({"*"}, "a live feed is a source of the channel's"),
     ("media.feeds", "channelnative"): ({"SAID"}, "likewise"),
+    ("media.syphon", "sources"): ({"Link"}, "likewise"), ("media.syphon", "channelnative"): ({"SAID"}, "likewise"),
     ("media.record", "machinestore"): ({"*"}, "this Mac's preset and sound: the store's `record`"),
     ("media.publish", "machinestore"): ({"*"}, ("this Mac's NDI and Syphon choices per output: "
                                                  "the store's `publish` and `output.syphon_chosen`")),

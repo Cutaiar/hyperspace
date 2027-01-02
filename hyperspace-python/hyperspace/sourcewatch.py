@@ -51,6 +51,7 @@ PROGRAMS = (
     Program("hyperspace.rekordboxsource", "Rekordbox", (2.3, 0.2, 0.3)),
     Program("hyperspace.camerasource", "cameras"),
     Program("hyperspace.ndisource", "NDI"),
+    Program("hyperspace.syphonsource", "Syphon"),
 )
 
 

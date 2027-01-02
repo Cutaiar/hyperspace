@@ -7,9 +7,8 @@ its kind and publishes them as sources, `media_sources()`: source id →
 `LiveSource`, which the registry gathers (`DeviceRegistry.media_feeds`)
 and the app's media resolver answers `live(sid)` from. It feeds the
 Router nothing (`feeds` stays ``()``: that is the Router's tuple of fed
-schemes, not this) and makes no rows. The cameras and NDI are programs' (`media.feeds`); Syphon is
-read here, as its picture is a texture already. Finding servers can block — a library's first
-import — so `poll` never does it: every `SCAN_S` it hands the
+schemes, not this) and makes no rows. They are found and read by programs of
+their own (`media.feeds`). Finding feeds can block, so `poll` never does it: every `SCAN_S` it hands the
 scan to the media pool, and the frame thread only reads the dict the last
 scan published (one reference swap, as `source.Latest`).
 
@@ -52,6 +51,7 @@ import subprocess
 import sys
 import threading
 import time
+from typing import Any
 
 import numpy as np
 
@@ -272,7 +272,7 @@ class LiveSource(SharedSource):
     thread; the last `close` only notes the time, and the kind's `poll`
     lets the thread go after `RELEASE_S` (`release`)."""
 
-    inline = False     # True: `release`'s work runs on the frame thread (Syphon's GL client)
+    inline = False     # True: `release`'s work runs on the frame thread (a surface's texture)
 
     def __init__(self, sid: str, reader=None, *, kind: str = "live", clock=time.monotonic,
                  cap: tuple[int, int] = CAP_LIVE):
@@ -281,7 +281,7 @@ class LiveSource(SharedSource):
         self.cap = cap
         self._n = 0
         self._released = 0.0
-        self._thread: threading.Thread | None = None
+        self._thread: Any = None        # a thread, or the source itself where the frame thread reads it
         self._stop = threading.Event()
 
     def _opened(self) -> None:
@@ -458,8 +458,7 @@ class LiveKind(devices.Base):
                     _quiet(work)
                 else:
                     pool.submit(work)
-            if (sid not in self._handles and sid not in getattr(self, "_named", ())
-                    and not src.held and not src.running):
+            if sid not in self._handles and not src.held and not src.running:
                 with self._lock:
                     if self._sources.get(sid) is src:
                         del self._sources[sid]

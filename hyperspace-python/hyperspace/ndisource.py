@@ -31,8 +31,7 @@ from typing import Any
 import numpy as np
 
 from . import feedsource
-from .camerasource import need
-from .feedsource import Reader
+from .feedsource import Reader, need
 
 CONFIG_NAME = "ndi-config.v1.json"
 

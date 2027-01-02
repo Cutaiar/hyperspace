@@ -286,7 +286,7 @@ def test_a_frozen_rectangle_frame_is_never_blitted_again(ctx):
 @pytest.mark.live
 @pytest.mark.skipif(not __import__("importlib").util.find_spec("syphon"),
                     reason="syphon-python is not installed")
-def test_a_real_syphon_frame_samples_through_the_fit_pass(ctx):
+def test_a_real_syphon_frame_samples_through_the_fit_pass(ctx, tmp_path):
     """Syphon's texture as the server publishes it, sampled by the fit
     pass: its colours land, the way up GL's (row 0 at the bottom). It is a rectangle (an IOSurface's), so it is
     blitted into the channel's own 2D texture on the GPU, never uploaded."""
@@ -294,10 +294,10 @@ def test_a_real_syphon_frame_samples_through_the_fit_pass(ctx):
 
     import syphon
     from support.media_live import _gl_context
+    from support.programs import syphon_kind
 
     from hyperspace.media.frame import TEX_RECT
     from hyperspace.media.source import READY
-    from hyperspace.media.syphon import SyphonKind
 
     made = _gl_context()
     if made is None:
@@ -312,12 +312,12 @@ def test_a_real_syphon_frame_samples_through_the_fit_pass(ctx):
     gctx.finish()
     srv = syphon.SyphonOpenGLServer("hs-t6-fit")
     src = f = r = m = None
-    k = SyphonKind("syphon", {})
-    k.open()
+    kinds = syphon_kind(tmp_path)
+    k = kinds.__enter__()
     try:
         src = None
         t0 = time.monotonic()
-        while src is None and time.monotonic() - t0 < 6.0:
+        while src is None and time.monotonic() - t0 < 15.0:
             srv.publish_frame_texture(tex.glo, size=(w, h))
             glfw.poll_events()
             k.poll(0.016, time.monotonic())
@@ -372,7 +372,7 @@ def test_a_real_syphon_frame_samples_through_the_fit_pass(ctx):
         src.close()
         src.shut()
     finally:
-        k.close()
+        kinds.__exit__(None, None, None)
         srv.stop()
         # everything holding the window's GL — Syphon's client, server and
         # image, the renderer — freed while its context is still current:

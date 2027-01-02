@@ -15,7 +15,6 @@ one opens."""
 
 from __future__ import annotations
 
-import importlib
 import sys
 from collections.abc import Callable
 from typing import Any
@@ -23,7 +22,7 @@ from typing import Any
 import numpy as np
 
 from . import feedsource
-from .feedsource import Fault, Reader
+from .feedsource import Fault, Reader, need
 
 FPS = 30
 SIZE = "1280x720"
@@ -98,13 +97,6 @@ class CameraReader:
             c.close()
 
 
-def need(lib: str) -> Any:
-    try:
-        return importlib.import_module(lib)
-    except ImportError as e:
-        raise Fault(f"{lib} not installed") from e
-
-
 class Cameras:
     """The video capture devices there are, by name."""
 
@@ -114,7 +106,7 @@ class Cameras:
         _check_permission(avf)
         out: dict[str, Callable[[], Reader]] = {}
         with need("objc").autorelease_pool():
-            _hear_of_changes()
+            feedsource.run_loop()               # (AVFoundation hears of a camera plugged in there)
             for d in avf.AVCaptureDevice.devicesWithMediaType_(avf.AVMediaTypeVideo) or ():
                 name = str(d.localizedName())
                 out.setdefault(name, lambda name=name: CameraReader(name))
@@ -122,16 +114,6 @@ class Cameras:
 
     def close(self) -> None:
         pass
-
-
-def _hear_of_changes() -> None:
-    """AVFoundation hears of a camera plugged in on the main thread's run loop, which nothing else
-    here runs."""
-    try:
-        foundation = importlib.import_module("Foundation")
-    except ImportError:
-        return
-    foundation.NSRunLoop.currentRunLoop().runUntilDate_(foundation.NSDate.dateWithTimeIntervalSinceNow_(0.001))
 
 
 def main(argv: list[str] | None = None) -> int:

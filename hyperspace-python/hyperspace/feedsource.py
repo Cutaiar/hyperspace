@@ -1,4 +1,4 @@
-"""What the programs that read live pictures share (`camerasource`, `ndisource`): a source for each feed
+"""What the programs that read live pictures share (`camerasource`, `ndisource`, `syphonsource`): a source for each feed
 there is, and one that says whether they can be looked for at all.
 
 **Looking** (`Looker`) is a source of its own, ``feeds:<kind>``:
@@ -19,12 +19,13 @@ Imports nothing of the engine's but `channelnative` and a frame's pixel helpers 
 
 from __future__ import annotations
 
+import importlib
 import json
 import sys
 import threading
 import time
 from collections.abc import Callable
-from typing import Any, Protocol
+from typing import Any, ClassVar, Protocol
 
 import numpy as np
 
@@ -44,6 +45,22 @@ class Fault(Exception):
 
 def said(e: Exception) -> str:
     return str(e) if isinstance(e, Fault) else f"{type(e).__name__}: {e}"
+
+
+def need(lib: str) -> Any:
+    try:
+        return importlib.import_module(lib)
+    except ImportError as e:
+        raise Fault(f"{lib} not installed") from e
+
+
+def run_loop() -> None:
+    """What macOS has to say on the main thread's run loop, which nothing else in a program runs."""
+    try:
+        foundation = importlib.import_module("Foundation")
+    except ImportError:
+        return
+    foundation.NSRunLoop.currentRunLoop().runUntilDate_(foundation.NSDate.dateWithTimeIntervalSinceNow_(0.001))
 
 
 class Reader(Protocol):
@@ -71,11 +88,13 @@ class Looker(Protocol):
 class Feed:
     """One feed; `link` makes its source."""
 
+    NOW: ClassVar[dict[str, Any]] = {"port": "", "error": ""}       # its ``state``, before anything was read
+
     def __init__(self, name: str, link: Callable[[], Any], reader: Reader):
         self.name, self.make, self.reader = name, link, reader
         self.wanted = self.opened = False
         self._next = 0.0
-        self._now: dict[str, Any] = {"port": "", "error": ""}
+        self._now = dict(self.NOW)
         self._begin()
         self.over = threading.Event()
         self.thread: threading.Thread | None = None
@@ -130,10 +149,11 @@ class Feed:
             if self._unsent is not None and self.link.picture(*self._unsent):
                 self._unsent = None
             return False
-        self._show(fit_within(to_rgba(px), CAP_LIVE))
+        self._show(px)
         return True
 
     def _show(self, px: np.ndarray) -> None:
+        px = fit_within(to_rgba(px), CAP_LIVE)
         h, w = px.shape[:2]
         if (w, h) not in self._ports:
             if len(self._ports) >= SIZES:
@@ -145,7 +165,7 @@ class Feed:
         port = self._ports[w, h]
         self._unsent = None if self.link.picture(port, px) else (port, px)
 
-    def _tell(self, **now: str) -> None:
+    def _tell(self, **now: Any) -> None:
         if {**self._now, **now} != self._now:
             self._now |= now
             self._say()
@@ -166,14 +186,18 @@ class Feed:
         self.over.set()
         if self.thread is not None:
             self.thread.join(wait)
+        else:
+            self._let_go()
+            self.link.close()
 
 
 class Feeds:
     """Every feed of `kind` as a source, `make` making one of the engine's by name. Without `threads`
-    each is stepped here."""
+    each is stepped here; `feed` is what each is."""
 
-    def __init__(self, kind: str, looker: Looker, make: Callable[[str], Any], *, threads: bool = True):
-        self.kind, self.looker, self.make, self.threads = kind, looker, make, threads
+    def __init__(self, kind: str, looker: Looker, make: Callable[[str], Any], *, threads: bool = True,
+                 feed: type[Feed] = Feed):
+        self.kind, self.looker, self.make, self.threads, self.feed = kind, looker, make, threads, feed
         self.link = make(f"feeds:{kind}")
         self._settings = self.link.port("settings", MESSAGE, out=True)
         self._state = self.link.port("state", MESSAGE)
@@ -212,7 +236,7 @@ class Feeds:
             self.feeds.pop(name).close()
         for name, reader in here.items():
             if name not in self.feeds:
-                feed = Feed(name, lambda name=name: self.make(f"{self.kind}:{name}"), reader())
+                feed = self.feed(name, lambda name=name: self.make(f"{self.kind}:{name}"), reader())
                 self.feeds[name] = feed.start() if self.threads else feed
         if error != self._error:
             self._error = error
@@ -236,18 +260,22 @@ class Feeds:
         self.link.close()
 
 
-def main(kind: str, what: str, looker: Callable[[], Looker], argv: list[str] | None) -> int:
-    from .sourceprogram import Engine, run
+def serve(kind: str, looker: Looker, engine: Any, over: threading.Event, feed: type[Feed] = Feed) -> None:
+    """`kind`'s feeds as `engine`'s sources until `over`. A looker with `on_change` is given what has it
+    asked at once, and one with `turn` has that run every step."""
+    feeds = Feeds(kind, looker, engine.source, feed=feed)
+    getattr(looker, "on_change", lambda _soon: None)(feeds.soon)
+    turn = getattr(looker, "turn", lambda: None)
+    try:
+        while not over.is_set():
+            turn()
+            feeds.step()
+            over.wait(REST_S)
+    finally:
+        feeds.close()
 
-    def work(engine: Engine, over: threading.Event) -> None:
-        feeds = Feeds(kind, looker(), engine.source)
-        set_soon = getattr(feeds.looker, "on_change", None)
-        if set_soon is not None:
-            set_soon(feeds.soon)
-        try:
-            while not over.is_set():
-                feeds.step()
-                over.wait(REST_S)
-        finally:
-            feeds.close()
-    return run(f"{kind}source", what, work, argv)
+
+def main(kind: str, what: str, looker: Callable[[], Looker], argv: list[str] | None) -> int:
+    from .sourceprogram import run
+
+    return run(f"{kind}source", what, lambda engine, over: serve(kind, looker(), engine, over), argv)

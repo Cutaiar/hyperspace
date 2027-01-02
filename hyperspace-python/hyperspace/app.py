@@ -2798,7 +2798,7 @@ def main(argv: list[str] | None = None) -> None:
     # the pictures a client in another process asks for: published over Syphon on
     # this Mac, kept by a stand-in elsewhere (`media.remote.engine_shared`)
     api.shared = remote_pictures.engine_shared()
-    # `panel:graph` is the canvas a panel process publishes, read over Syphon
+    # `panel:graph` is the canvas a panel process publishes, a Syphon server's picture as any other
     syphon = device_reg.first("syphon")
     api.panel_graph = PanelSource(None, remote=syphon.named(api.shared.server(shared_pictures.GRAPH))
                                   if hasattr(syphon, "named") else None)

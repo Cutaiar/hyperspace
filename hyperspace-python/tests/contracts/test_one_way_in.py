@@ -17,9 +17,9 @@ load, an undo, a macro: `INTERNAL`). The scan below finds them in the source, by
 - a **class for one kind of device** (`devices.kinds`).
 
 It refuses by default: a site in a function no list names fails, and so does a library
-nothing here has judged. `ROADS`, `LIBRARIES` and `KINDS` are the exceptions
-(DEBT ``syphon-read-in-the-engine``, ``a-device-class-for-each-controller``). Their counts may fall, never rise, and one that fell
-fails until its number here is lowered.
+nothing here has judged. `ROADS` and `LIBRARIES` are empty; `KINDS` is the exception
+(DEBT ``a-device-class-for-each-controller``). None may grow, and one that fell fails until it is
+lowered here.
 
 What it cannot see: an attribute of an engine object written directly where a param reads
 it, a param reached by `getattr` with a computed name, and what a device class publishes for
@@ -41,8 +41,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 PKG = ROOT / "hyperspace"
 
-# the programs that read hardware, with what only they import
-SOURCES = r"\w+source|sourceprogram|hands/leapwire|pads/hid|usbbus|rbscreen|rbgrid|rekordboxfollow|\w+wire"
+# the programs that read hardware, with what only they and the panel import
+SOURCES = r"\w+source|sourceprogram|media/syphonlist|media/syphonclient|hands/leapwire|pads/hid|usbbus|rbscreen|rbgrid|rekordboxfollow|\w+wire"
 # not the engine's process: those, the panel, its own libraries and the browser bridge
 ELSEWHERE = re.compile(rf"(ui(_\w+)?|panelmain|imgui_gl|pinch|multitouch|hands/panel|{SOURCES})\.py|(dkit|browser|fonts)/.*")
 REGISTRY = "params.py"          # what the writes are made of
@@ -154,15 +154,14 @@ LOADS: dict[str, tuple[set[str], str]] = {
     "bridge.py": ({"mido"}, "MIDI sent out"), "midiports.py": ({"ctypes.CDLL", "mido"}, "MIDI sent out"),
     "hands/core.py": ({"mido"}, "messages for a DAW, sent out"), "hands/signal.py": ({"mido"}, "messages for a DAW, made"),
     "media/record.py": ({"av"}, "a recording written"),
+    "media/live.py": ({"import_module"}, "what `media/publish.py` asks it for"),
+    "media/iosurface.py": ({"ctypes.CDLL"}, "a picture in the GPU's memory, found by another program"),
     "media/publish.py": ({"cyndilib", "objc", "socket", "syphon"}, "pictures sent out"),
     "channelnative.py": ({"ctypes.CDLL"}, "the channel"), "surface/wire/client.py": ({"zmq"}, "the channel"),
     "surface/wire/remote.py": ({"zmq"}, "the channel"),
 }
 # the engine's own readers of live input: file → libraries, whose input it is
-LIBRARIES: dict[str, tuple[set[str], str]] = {
-    "media/live.py": ({"import_module"}, "Syphon"),
-    "media/syphon.py": ({"CoreFoundation", "objc", "syphon"}, "Syphon"),
-}
+LIBRARIES: dict[str, tuple[set[str], str]] = {}
 
 # the device classes in the engine, by kind
 KINDS = {"midi", "gamepad", "hands", "bridge", "midi-out", "osc", "cloud", "kinect", "kinect2", "ndi",
@@ -360,9 +359,8 @@ def test_what_is_named_internal_is_there():
     assert not INTERNAL.keys() & ROADS.keys()
 
 
-def test_the_roads_wait_on_a_debt_entry():
-    debt = (ROOT / "docs" / "DEBT.md").read_text(encoding="utf-8")
-    assert "### syphon-read-in-the-engine\n" in debt or not (ROADS or LIBRARIES)
+def test_no_input_goes_round_the_channel():
+    assert not ROADS and not LIBRARIES, "an input is a source (`sources`), whatever it is"
 
 
 # ---- the scan itself: each way round is seen, and what is not one is not ----

@@ -327,7 +327,7 @@ libraries gets `@pytest.mark.live` as well.
 | L146 | A video: speed, scrub, loop; the cue knob as a jog wheel | 1 | laptop; APC40 for the jog | 298, 299 |
 | L147 | A file dropped in the media folder appears; a missing-local banner | 1 | laptop; the cloud and a second Mac | 300, 301 |
 | L148 | Junk files, a renamed clip, rapid switching; the pane at distance | 1 | laptop | 302, 303 |
-| L149 | Syphon and NDI in from Resolume and TouchDesigner; `extra_ips` | 1 | laptop, Resolume or TouchDesigner, a second Mac | 304–307, 313, 315 |
+| L149 | Syphon and NDI in from Resolume and TouchDesigner, and Syphon's program killed; `extra_ips` | 1 | laptop, Resolume or TouchDesigner, a second Mac | 304–307, 313, 315 |
 | L150 | Syphon and NDI out; a publish-only output | 1 | laptop, Resolume or TouchDesigner, a second screen | 308–310 |
 | L151 | A webcam; a phone through an NDI camera app; an old bitmap preset | 1 | laptop, a phone, the copy | 311, 312, 314, 316 |
 | L152 | A preset with a pattern and a bin, saved and reloaded | 1 | laptop, a picture, the copy | 317 |
@@ -3386,11 +3386,14 @@ listed, nothing to set up.
 
 **Do:** on the Live tab put a Syphon server, then a Resolume NDI sender,
 then a TouchDesigner sender from the second Mac, on the backdrop. Quit and
-restart each sender. Where mDNS is blocked, give `devices.ndi` in
+restart each sender; change the Syphon sender's picture size. With the Syphon
+picture on, run `kill -9 $(pgrep -f syphonsource)`. Where mDNS is blocked, give `devices.ndi` in
 `machine.json` an `"extra_ips"` list (app closed).
 
 **Right if:** each appears in a few seconds, upright; a quit sender holds
-its last frame a second, goes black and returns by itself.
+its last frame a second, goes black and returns by itself. The Syphon picture
+moves on through the kill without a flicker, and SYSTEM says the Syphon program
+was started again.
 
 **Wrong if:** nothing is found, the picture is flipped, or it needs a
 relaunch to return.
