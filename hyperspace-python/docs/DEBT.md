@@ -946,14 +946,14 @@ fix deletes the entry and its pointers.
 ### rekordbox-reader-unmeasured
 
 - **Where:** `rekordboxfollow.py`, `rbscreen.py`, `rbgrid.py`
-- **What it does now:** the beat's phase from the elapsed text and the beatgrid has not been scored against the beat on a playing deck, and the follower and its source process have not run against Rekordbox. Its fields are found by Rekordbox's English tooltips and the tree's order in the 2-deck layout.
+- **What it does now:** the beat's phase from the elapsed text and the beatgrid has not been scored against the beat on a playing deck, and the follower and its source process have not run against Rekordbox. Its fields are found by Rekordbox's English tooltips and the tree's order in the 2-deck layout; the 4-deck vertical layout has a BPM block this does not find, and is refused.
 - **The proper fix:** at the decks, run `tools/rekordbox_ax_spike.py` (`discover`, `watch`, `phase`) and hold the results to its pass marks; then TESTING-GUIDE L211. Fix what fails, and delete this entry.
 - **Cost while it stays:** the phase may be off by a constant or a drift (nudge takes up a constant); a layout, language or version of Rekordbox may read nothing; Rekordbox has been seen to lose its window from the accessibility tree.
 
 ### rekordbox-followed-deck-is-a-guess
 
 - **Where:** `rekordboxfollow.Follower._look`
-- **What it does now:** follows the deck it already follows while that plays, else the first that does, whichever is MASTER or audible. A title is looked up once, in the copy of the library made at the first lookup.
+- **What it does now:** follows the deck it already follows while that plays, else the first that does, whichever is MASTER or audible. The MASTER button's title, value and help read the same either way. A title is looked up once, in the copy of the library made at the first lookup.
 - **The proper fix:** find what in the tree marks the master deck (or take the faders and crossfader for the audible one) and follow it; copy the library again when a title is not found.
 - **Cost while it stays:** through a transition the clock holds the outgoing deck's tempo until it stops; a track imported after linking gives its tempo alone.
 

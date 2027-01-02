@@ -282,3 +282,40 @@ def test_a_decks_fields_are_found_and_parsed():
     s = rbscreen.deck_state(vals, 0)
     assert (s["title"], s["bpm"], s["tempo_pct"]) == ("My Track", 124.0, 1.5)
     assert s["elapsed_s"] == pytest.approx(62.5) and s["remaining_s"] == pytest.approx(180.4)
+
+
+def _screen(monkeypatch, *walks):
+    """A `rekordboxfollow.Screen` whose successive walks of the window give `walks`."""
+    layouts = iter(rbscreen.build_layout(nodes) for nodes in walks)
+
+    class AX:
+        trusted = True
+
+        def __init__(self, pid):
+            pass
+
+        def value(self, ref):
+            return 0, ref
+
+    monkeypatch.setattr(rbscreen, "rekordbox_pid", lambda: 1)
+    monkeypatch.setattr(rbscreen, "AX", AX)
+    monkeypatch.setattr(rbscreen, "discover_layout", lambda ax: (next(layouts), 0.0))
+    return rekordboxfollow.Screen()
+
+
+def test_a_window_with_no_decks_in_it_is_unreadable_and_not_an_empty_one(monkeypatch):
+    bare = [rbscreen.Node(0, (0,), "AXStaticText", None, "rekordbox", None, None)]
+    with pytest.raises(Unreadable, match=rekordboxfollow.UNREADABLE):
+        _screen(monkeypatch, bare).decks()
+
+
+def test_a_layout_that_cannot_pair_its_tempos_with_its_decks_is_refused(monkeypatch):
+    """A second deck's header with no tempo block of its own: pairing in order
+    would give one deck another's tempo."""
+    nodes = _nodes()
+    extra = [rbscreen.Node(len(nodes) + i, (len(nodes) + i,), role, None, value, hlp, size)
+             for i, (role, value, hlp, size) in enumerate(
+                 [("AXStaticText", "Other", None, (400, 18)), ("AXStaticText", "9A", "Key:", (30, 12))])]
+    assert not rbscreen.build_layout(nodes + extra).paired
+    with pytest.raises(Unreadable, match=rekordboxfollow.OTHER_LAYOUT):
+        _screen(monkeypatch, nodes + extra).decks()
