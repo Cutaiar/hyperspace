@@ -3364,6 +3364,8 @@ class Edit:
                  graph=None, render=None, push: Callable[[str], None] | None = None):
         self.table, self.reg, self.router, self.view = table, reg, router, view
         self.profile = profile
+        # a desk control's own profile by its address (None: `profile` for every desk)
+        self.desk_profile: Callable[[str], Any] | None = None
         # the render edits: the loadable patch's `GraphSection` they land
         # through, the renderer's last graph (canvas pins → names), the undo
         # step pushed before a landing (the page: `undo.push(label,
@@ -3801,7 +3803,8 @@ class Edit:
         lane = self.router.lane if self.router is not None else None
         lrn = learnmod.Learn(self.reg, self.table, lane=lane)
         lrn.arm(p.id)
-        landed = (lrn.learn_control(addr, self.profile) if Binding(addr, p.id).is_midi
+        profile = self.desk_profile(addr) if self.desk_profile is not None else self.profile
+        landed = (lrn.learn_control(addr, profile) if Binding(addr, p.id).is_midi
                   else lrn.learn_pad_button(addr))
         if not landed:
             return Refusal(lrn.last or f"{addr} did not land on {p.id}")

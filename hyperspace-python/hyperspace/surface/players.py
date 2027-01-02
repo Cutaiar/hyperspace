@@ -77,7 +77,8 @@ def players(meta: Any, regs: Any) -> dict[str, Any] | None:
 def device(d: Any, role: str) -> dict[str, Any]:
     """A listed controller, `role`, as the board draws it: its kind, its pad's model
     (by its own, else by the model its entry names), its entry, its status
-    line ("error" for one that raises), and a pad's qualifier."""
+    line ("error" for one that raises), and the qualifier its sources carry (a pad's, or a
+    desk's that is not the first; else None)."""
     kind = getattr(d, "kind", "")
     entry = dict(getattr(d, "entry", None) or {})   # an `OffDevice` has only this to say what it is
     model = None
@@ -92,7 +93,8 @@ def device(d: Any, role: str) -> dict[str, Any]:
         status = "error"
     pad = isinstance(d, devices.PadDevice)
     return {"role": role, "kind": kind, "entry": entry, "status": status,
-            "model": _model(model), "pad": pad, "qualifier": d.qualifier if pad else None}
+            "model": _model(model), "pad": pad,
+            "qualifier": d.qualifier if pad else (getattr(d, "qualifier", "") or None) if kind == "midi" else None}
 
 
 def _model(m: Any) -> dict[str, str] | None:

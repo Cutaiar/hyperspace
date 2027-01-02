@@ -6,13 +6,16 @@ questions where a param is taken or a pair's poles have rows."""
 
 from __future__ import annotations
 
+from types import SimpleNamespace as NS
+
 import pytest
 from support.undo import DT, SETTLE, boot, labels
 
-from hyperspace import surface, undo
+from hyperspace import ddjflx4, devices, surface, undo
 from hyperspace.learn import KEEP_BOTH
 from hyperspace.routing import Binding
 from hyperspace.surface import Batch, ClientsDevice, Command
+from hyperspace.surface.learns import desk_profile
 
 BRIGHT = "shape.1.bright"
 LANE = "out:lane@analyzer:1"
@@ -245,3 +248,29 @@ def test_a_picture_node_onto_a_route_is_refused_in_words(rig):
     route = next(c for c in rig.api.graph(rig.panel).cables if c.kind == "route")
     got = _land(rig, Command("put_onto", route.id, {"node": "acid.1"}))
     assert not got.ok and got.refusal.words == "acid.1 goes onto a picture cable, not a route"
+
+
+def _flx4(rig, role):
+    """An FLX4 listed as `role`, second to the APC40, as the engine's registry holds it."""
+    rig.table.midi_roles = ("apc40", role)
+    ctx = devices.Context(reg=rig.reg, table=rig.table)
+    desk = devices.MidiDevice(role, {"profile": "ddj-flx4"}, ctx, io=NS(on=True, error="", profile=ddjflx4))
+    rig.api.devices = devices.DeviceRegistry(devices=[desk], ctx=ctx)
+
+
+@pytest.mark.parametrize("role", ["ddj-flx4", "ddj-flx4-2"])
+def test_a_cable_and_a_bind_from_an_flx4_knob_read_it_as_14_bit(rig, role):
+    _flx4(rig, role)
+    knob = f"cc@{role}:6:23"
+    got = _land(rig, _connect(f"out:{knob}", f"base:{BRIGHT}"))
+    assert got.ok, got.refusal
+    got = _land(rig, Command("bind", "shape.1.scale", {"source": f"cc@{role}:6:24"}))
+    assert got.ok, got.refusal
+    ops = {b.source: b.op for b in rig.table.bindings if b.device == role}
+    assert ops == {knob: "abs14", f"cc@{role}:6:24": "abs14"}
+
+
+def test_a_bare_address_is_read_by_the_tables_own_profile_with_no_desk_listed(rig):
+    rig.table.profile = "ddj-flx4"
+    assert desk_profile("cc:6:23", rig.table, None) is ddjflx4
+    assert desk_profile("cc@nobody:6:23", rig.table, None) is None

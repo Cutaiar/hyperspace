@@ -1570,7 +1570,7 @@ class Surface:
         if cmd.verb == "answer":
             return self._answer(c, cmd)
         if cmd.verb in LEARN_VERBS:
-            return learns.check(deck, cmd, self.words(deck))
+            return learns.check(deck, cmd, self.words(deck), self._held(deck)[1])
         if cmd.verb in KINECT_VERBS:
             regs = self.devices if self.devices is not None else getattr(deck, "devices", None)
             return kinects.check_command(regs, cmd)

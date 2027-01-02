@@ -4,12 +4,15 @@ dragged from a picture onto a param is what the param is on."""
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 from imgui_bundle import imgui
 from support.ui_shell import SHAPE_BODY, _learn_over, frame, rig  # noqa: F401
 from ui_driver import Driver
 
-from hyperspace import ui_client, ui_ribbon, ui_tray
+from hyperspace import devices, ui_client, ui_ribbon, ui_tray
+from hyperspace.surface import players
 
 BRIGHT = "shape.1.bright"
 DESK, PAD, HANDS = "desk", "p1", "hands"
@@ -183,8 +186,11 @@ def test_a_control_dragged_from_the_flx4_picture_binds_its_own_address_as_14_bit
     role = "ddj-flx4"
     rig.router.table.midi_roles = (DESK, role)
     d.held.append(ui_ribbon.Held(f"controller.{role}", "DDJ-FLX4", ui_ribbon.RED, role=role, kind="midi"))
-    flx = {"kind": "midi", "entry": {"profile": "ddj-flx4"}, "model": None, "qualifier": role}
-    monkeypatch.setattr(ui_tray, "_device", lambda _c, r: flx if r == role else DEVICES[r])
+    ctx = devices.Context(reg=rig.reg, table=rig.router.table)
+    desk = devices.MidiDevice(role, {"profile": "ddj-flx4"}, ctx, io=SimpleNamespace(on=True, error=""))
+    rig.api.devices = devices.DeviceRegistry(devices=[desk], ctx=ctx)
+    # the entry as the engine's read gives it: the qualifier is its to say
+    monkeypatch.setattr(ui_tray, "_device", lambda _c, r: players.device(desk, r) if r == role else DEVICES[r])
     d.run(d.wait(4))
     _open(d, role)
     _drag(d, f"ribbon.tray.{role}.cc@{role}:6:23", BRIGHT)
