@@ -261,3 +261,17 @@ def test_a_track_called_what_a_tempo_range_is_called_is_a_track(title):
     bare = [n for n in deck(0) + deck(len(_nodes())) if n.index != len(_nodes()) - 1]      # the first shows no range
     assert rbscreen.build_layout([rbscreen.Node(i, (i,), n.role, n.title, n.value, n.help, n.size)
                                   for i, n in enumerate(bare)]).paired
+
+
+@pytest.mark.parametrize("artist", ["Artist ± Guest", "±6", "WIDE"])
+def test_track_info_that_reads_like_a_tempo_range_is_no_tempo_block(artist):
+    """Two decks, each crediting an artist spelled like a range."""
+    def deck(at):
+        rows = [(n.role, n.value, n.help, n.size) for n in _nodes()]
+        rows.insert(1, ("AXStaticText", artist, None, (200, 12)))
+        return [rbscreen.Node(at + i, (at + i,), role, None, value, hlp, size)
+                for i, (role, value, hlp, size) in enumerate(rows)]
+
+    layout = rbscreen.build_layout(deck(0) + deck(20))
+    assert layout.paired and len(layout.decks) == 2
+    assert [d["bpm"].value for d in layout.decks] == ["124.00", "124.00"]
