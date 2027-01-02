@@ -13,7 +13,7 @@ import pytest
 from support.graph_faces import _faces, _fbo, _px
 from support.style_effect import Fake, missing, swap
 
-from hyperspace import app, fx, gpu, stylehook
+from hyperspace import app, fx, gpu, pairhook, stylehook
 from hyperspace import graph as G
 from hyperspace.deck import Fade, styles
 from hyperspace.fx import FxState
@@ -146,12 +146,12 @@ def test_the_answer_is_shown_over_the_picture_it_was_drawn_from(ctx):
 @pytest.mark.slow
 def test_with_no_worker_or_no_patch_the_picture_passes_through_said(ctx):
     r = _rig(ctx, None)
-    assert is_red(_draw(ctx, r, 0)) and r.fx.said["style.1"] == stylehook.NO_WORKER
+    assert is_red(_draw(ctx, r, 0)) and r.fx.said["style.1"] == pairhook.NO_WORKER.format(file="style")
     fake = Fake()
     r = _rig(ctx, fake, aux=False)
     for i in range(4):
         assert is_red(_draw(ctx, r, i))
-    assert r.fx.said["style.1"] == stylehook.NO_PATCH and not fake.jobs
+    assert r.fx.said["style.1"] == pairhook.NO_AUX and not fake.jobs
 
 
 @pytest.mark.slow
@@ -159,7 +159,7 @@ def test_one_live_style_a_second_passes_through_said(ctx):
     fake = Fake()
     r = _rig(ctx, fake, styles=2)
     _until(ctx, r, is_green)
-    assert r.fx.said["style.2"] == stylehook.ONE_STYLE.format(holder="style.1")
+    assert r.fx.said["style.2"] == pairhook.ONE_LIVE.format(file="style", holder="style.1")
     r.fx.state.values["style.1"]["on"] = False
     _until(ctx, r, lambda p: "fake" in r.fx.said["style.2"])
     assert r.fx.style.node == "style.2"
@@ -174,7 +174,7 @@ def test_one_with_no_patch_leaves_the_worker_to_the_next(ctx):
                         effects=set(FxState().specs))
     r.wiring = spec.wiring()
     _until(ctx, r, lambda p: "fake" in r.fx.said["style.2"])
-    assert r.fx.said["style.1"] == stylehook.NO_PATCH and r.fx.style.node == "style.2"
+    assert r.fx.said["style.1"] == pairhook.NO_AUX and r.fx.style.node == "style.2"
 
 
 # ---- one pass, as a graph's node asks for it
@@ -272,9 +272,9 @@ def test_a_style_turned_off_lets_go_of_what_it_kept_on_the_gpu(ctx):
 
 
 def test_a_large_picture_is_handed_over_small():
-    assert stylehook.work_size((1920, 1080)) == (1280, 720)
-    assert stylehook.work_size((1080, 1920)) == (720, 1280)
-    assert stylehook.work_size((640, 360)) == (640, 360)
+    assert pairhook.work_size((1920, 1080)) == (1280, 720)
+    assert pairhook.work_size((1080, 1920)) == (720, 1280)
+    assert pairhook.work_size((640, 360)) == (640, 360)
 
 
 def test_the_strip_is_knobs_in_sections_with_the_set_up_folded():

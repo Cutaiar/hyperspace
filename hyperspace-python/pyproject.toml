@@ -102,6 +102,11 @@ hands = [
 dream = [
     "torch>=2.2",
     "torchvision>=0.17",
+    # the Transfer effect's network (transfernet.py): Stable Diffusion's layers,
+    # its text encoder, and the files its weights come in
+    "diffusers>=0.35",
+    "transformers>=4.56",
+    "safetensors>=0.5",
 ]
 dev = [
     "pytest>=8.0",

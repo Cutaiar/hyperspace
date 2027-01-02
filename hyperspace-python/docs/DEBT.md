@@ -824,6 +824,27 @@ fix deletes the entry and its pointers.
 - **The proper fix:** `tools/style_bench.py` on both machines, alone and beside a running patch, and Quality's sizes set by what it says.
 - **Cost while it stays:** a show patch with a Style on may drop frames, and Quality may start on the wrong choice.
 
+### transfer-weights-licence
+
+- **Where:** `hyperspace/transferweights.py`
+- **What it does now:** each machine downloads the network's parts from Hugging Face. Stable Diffusion 1.5 is under CreativeML OpenRAIL-M, whose use restrictions travel with it; the brightness ControlNet and the one-step LoRA have terms of their own, which nobody has read for shipping the app.
+- **The proper fix:** each part's licence read and recorded, and any that forbids it replaced, before Hyperspace is given to others with Transfer in it.
+- **Cost while it stays:** the weights may not be put in the app's download, and a machine with no internet has no Transfer until `weights/transfer/` is copied in by hand.
+
+### transfer-rate-unmeasured
+
+- **Where:** `hyperspace/transfernet.py`, `hyperspace/transferwork.py`
+- **What it does now:** the network has run on a CPU alone. Its rate on the show Mac and on the RX 6900 XT is an estimate, a few pictures a second, and so is Quality's choice of sizes. Smoothing mixes picture by picture, so it lasts longer on a slower machine.
+- **The proper fix:** `tools/transfer_bench.py` on both machines, alone and beside a running patch; Quality's sizes set by it, and Smoothing counted in seconds.
+- **Cost while it stays:** a patch with a Transfer on may drop frames, and one tuned on one machine is steadier or jumpier on another.
+
+### transfer-look-faults
+
+- **Where:** `hyperspace/transfernet.py`
+- **What it does now:** at full Amount a shape can show with the footage through it; over a plain part (a clear sky) shapes lie flat, and come and go as the control moves; a faint patch stays faint; low Material makes things of its own (wheels, windows); Detail weakens or strengthens the whole as well as choosing its sizes.
+- **The proper fix:** judged by playing it: a push evened out again after Detail, a gate on plain footage, and steadiness that follows the footage's motion.
+- **Cost while it stays:** some footage and controls need their settings looked for, and a few give nothing good.
+
 ### dream-picture-round-trip
 
 - **Where:** `hyperspace/dreamhook.py` (the picture read into the worker's host array, `gl.fbo.read_into(buf)`; the result written from memory, `gl.result.write(array)`)

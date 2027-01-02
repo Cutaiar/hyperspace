@@ -1,6 +1,6 @@
 # Plan 120: style transfer beside the dream
 
-**A design, nothing built** (2026-12-27). The owner wants a base video restyled by a
+**The diffusion node is built**: the Transfer effect (ARCHITECTURE, ENGINEERING "The Transfer"). The rest is a design (2026-12-27). The owner wants a base video restyled by a
 control video in three modes: **recorded base, live control**; **live, live** at lower
 quality, perhaps only where a mask reveals it; and **baked, baked**, for a slow
 introduction of high-fidelity work. The starting point was an ADR on real-time SD-Turbo
@@ -328,6 +328,21 @@ shows in the trees mid-clip; the bracing thins out over about the last ten frame
 the places look through loses half its lines there (0.23 to 0.11 of the area), yet the first frames have as few and are full of bracing.
 Not tried: each place following a busy part of the control.
 
+**What the prompt must say** [T: one crane frame, 1344×768, four passes, three controls out of the engine]. Above, the prompt described the
+control. Described as the footage alone ("a crane barge ... at an old timber pier, parked cars, red roofs"):
+
+- A control of boxes comes out as boxes, in the pier's own timber, and sits in the scene better than anything before it.
+- Triangles come out in part: long diagonals hold, small ones turn into the scene's upright posts. ControlNet 4.2 for 3.0 does not mend it.
+- A spiral fractal does not come out: its curls turn into planks and blocks. With "spirals" in the prompt they are there.
+- One prompt covers the whole frame: at 768×448 pieces on the trees and the bucket turned into houses, which the prompt named.
+
+So words about the control are not needed where the scene has forms like it, and make the difference where it has none.
+
+**Each setting moved alone** [T: one crane frame, the prompt still naming trusses]. Worth a control: how hard the ControlNet pulls, how wide
+a band is repainted, how much of the control a piece shows, the look-up into the control against the base's own, the pieces' size, the spread of
+sizes, and their number, which stops mattering once the textured area is full. Not worth one: the fit threshold (no change at 0.3), the colour kept,
+the light range and the first pass's strength (both act as a weaker pull), the seed.
+
 Footage with a fast camera needs places found again as they leave the frame; people need a mask that holds them to the footage. Neither is built.
 Recorded or baked use comes first: no speed has been measured on a GPU. No training is needed.
 
@@ -448,6 +463,13 @@ building. The cut and composite after it exist [V].
   that **follows** another's playhead.
 
 ## 6. The live design
+
+**The owner's design for the diffusion node,** separate from Style: a file in a media channel is prepared once, its frames' latents and
+whatever else the control does not touch kept beside it, with a prompt that says what the footage shows; then a patch plays into it live. What
+preparing saves [T, on a CPU]: the base's own passes and encoding, about a third of a frame at 768×448 with two passes, a fifth at 1344×768 with four.
+The passes that carry the control stay. One pass gives blobs; two give timber, rougher than four. Two at 768×448 come to about 4 to 5 fps on
+the RX 6900 XT, 6 to 8 without the look-up into the control, by §2's rate [I]. Not tried: carrying the picture between results by the footage's stored motion.
+
 
 The Style effect is in the app with [plan 119](119-adain-and-depth.md)'s feed-forward network. What follows is the design
 made before it, for diffusion; ARCHITECTURE says how the effect and its worker are built.

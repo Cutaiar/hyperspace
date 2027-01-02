@@ -59,7 +59,7 @@ OUTPUT, RECORD = "output", "record"
 COMPUTERS = "computers"     # the other computers paired with this one (`computers`)
 PUBLISH = "publish"     # each output's NDI sender as this Mac last chose it (`media.publish`)
 LIGHTS = "lights"       # the lighting rig wired to this Mac (`lights.rig`)
-CONFIG = (OUTPUT, RECORD, "dream", "style", "trackpad", "totem", "segment", "poi")
+CONFIG = (OUTPUT, RECORD, "dream", "style", "transfer", "trackpad", "totem", "segment", "poi")
 OWNERS = (LIBRARY, PANEL, WINDOWS, META, DEVICES, COMPUTERS, PUBLISH, LIGHTS, *CONFIG)
 MIGRATE = "tools/migrate_library.py"
 

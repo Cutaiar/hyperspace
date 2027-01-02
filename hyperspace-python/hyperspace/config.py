@@ -150,6 +150,15 @@ its own keys (`metastore`). A device entry is checked by `deviceentry`.
       "weights_dir": ""     the network's weights; "" = <library home>/weights
     }
 
+    "transfer": {           the Transfer effect's network (transferwork.py, transfernet.py:
+                            torch, in a process of its own that its first picture spawns)
+      "enabled": true       false: the effect passes its picture through
+      "device": "auto"      as the style's
+      "precision": "fp16"   or "fp32"
+      "weights_dir": ""     the network's 3.7 GB; "" = <library home>/weights
+      "cache_gb": 40        the most the prepared clips take on disk
+    }
+
     "trackpad": {           the GRAPH canvas's trackpad (multitouch.py)
       "multitouch": false   true reads every contact from the private
                             MultitouchSupport framework, so one gesture pans and
@@ -208,6 +217,8 @@ DEFAULTS: dict = {
     "dream": {"enabled": True, "device": "auto", "precision": "fp32", "weights_dir": ""},
     # stylework.py: the Style effect's network, in a process of its own, spawned by its first picture
     "style": {"enabled": True, "device": "auto", "precision": "fp32", "weights_dir": ""},
+    # transferwork.py: the Transfer effect's, likewise
+    "transfer": {"enabled": True, "device": "auto", "precision": "fp16", "weights_dir": "", "cache_gb": 40.0},
     # multitouch.py: every trackpad contact from a private framework, so the
     # GRAPH canvas pans and zooms from one gesture — off, and the public
     # scroll and pinch stand
@@ -435,7 +446,7 @@ def _screen_entries(data: dict) -> list:
 
 
 # the store's namespaces that are config sections (`load`)
-SECTIONS = ("library", "output", "record", "dream", "style", "trackpad", "totem", "segment", "poi")
+SECTIONS = ("library", "output", "record", "dream", "style", "transfer", "trackpad", "totem", "segment", "poi")
 LIBRARY_KEYS = ("path",)        # the `library` namespace's keys that are config's
 
 

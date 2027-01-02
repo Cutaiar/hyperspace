@@ -60,7 +60,7 @@ VERBS_OF: dict[str, frozenset[str] | None] = {
 }
 
 # the knobs that can cost a frame, by id: taps, iterations, copy counts,
-# frames held in GPU memory, resolution, the dream's layer, the style's size. DEBT: cost-knobs-by-pattern
+# frames held in GPU memory, resolution, the dream's layer, the style's size, what a transfer prepares again. DEBT: cost-knobs-by-pattern
 COST_KNOBS = re.compile(r"""^(?:
       (?:bloom|prism|zoomblur)\.\d+\.taps
     | mandel\.\d+\.(?:iters|size|interior|tier|skip|dive_at|dive_snap|dive_next)
@@ -73,6 +73,7 @@ COST_KNOBS = re.compile(r"""^(?:
     | segment\.\d+\.quality
     | dream\.\d+\.(?:layer|steps|octaves)
     | style\.\d+\.quality
+    | transfer\.\d+\.(?:freedom|quality|prepare)
     | flow\.\d+\.(?:size|levels|window|steps|spread)
 )$""", re.VERBOSE)
 

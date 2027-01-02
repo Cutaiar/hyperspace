@@ -238,7 +238,7 @@ def test_every_package_module_but_the_cold_core_is_watched():
     # pinch and multitouch are cold too: each adds to the module its callback
     # was made in, so a reloaded copy would sum nothing
     # segment, bodytrack, peopletrack, hwload, stylework and media.record are cold: worker modules,
-    # their threads outlive a reload; stylenet and styleweights run in stylework's process alone
+    # their threads outlive a reload; a worker's network and weights run in its process alone
     # hot_slots is what a hot class's slots stand on across a reload
     # imgui_gl holds the control window's backend: one live object, made at launch
     # cli, probe and probe_sample are the command line's process, never the running app's;
@@ -254,7 +254,7 @@ def test_every_package_module_but_the_cold_core_is_watched():
     # lights.source and its protocols are the lights program's
     cold = {"lights.source", "lights.udp", "lights.sacn", "lights.artnet", "lights.usbpro",
             "app", "hotreload", "offline", "watchdog", "headless", "pinch", "multitouch",
-            "segment", "stylework", "stylenet", "styleweights", "bodytrack", "peopletrack", "hwload", "media.record",
+            "segment", "stylework", "stylenet", "styleweights", "transferwork", "transfernet", "transferweights", "transferclip", "bodytrack", "peopletrack", "hwload", "media.record",
             "hot_slots",
             "imgui_gl", "cli", "probe", "probe_sample", "browser", "browser.bridge", "panelmain", "controlwindow", "glguard", "macapp",
             "midisource", "apc40wire", "kinectsource", "kinectwire", "kinect2wire", "audiosource", "sourceprogram",
