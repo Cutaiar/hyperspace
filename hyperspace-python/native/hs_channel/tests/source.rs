@@ -138,6 +138,38 @@ fn a_button_held_is_let_go_while_the_wire_is_down_and_a_press_made_then_lands_af
 }
 
 #[test]
+fn a_source_that_closes_is_gone_at_once_with_all_it_said() {
+    let intake = open("tcp://127.0.0.1:*");
+    let mut all = vec![];
+    for n in 0..20u32 {
+        let source = Source::connect(&intake.at[0], "pad", "secret").unwrap();
+        let (pad, say) = (source.port(Port::new("pad", Kind::Event)), source.port(Port::new("say", Kind::Message)));
+        until(|| source.answered());
+        source.down(pad, 1.0).unwrap();
+        source.say(say, n.to_le_bytes().to_vec()).unwrap();
+        let closing = Instant::now();
+        drop(source);
+        until(|| { heard(&intake, &mut all); all.len() == 3 });
+        assert!(closing.elapsed().as_micros() as u64 <= GONE / 4, "{:?}", closing.elapsed());
+        let said: Vec<Heard> = all.drain(..).map(|g| g.heard).collect();
+        assert_eq!(said, [Heard::Down(1.0), Heard::Message(n.to_le_bytes().into()), Heard::Up]);
+    }
+}
+
+#[test]
+fn a_source_closes_soon_whatever_became_of_its_engine() {
+    let intake = open("tcp://127.0.0.1:*");
+    let wire = Wire::new(&intake.at[0]);
+    let source = Source::connect(&wire.at, "pad", "secret").unwrap();
+    until(|| source.answered());
+    wire.down.store(true, Ordering::SeqCst);
+    wire.cut();
+    let closing = Instant::now();
+    drop(source);
+    assert!(closing.elapsed() < Duration::from_millis(500), "{:?}", closing.elapsed());
+}
+
+#[test]
 fn an_engine_that_starts_again_is_found_and_told_where_things_stand() {
     let first = open("tcp://127.0.0.1:*");
     let at = first.at[0].clone();

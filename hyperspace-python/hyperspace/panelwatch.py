@@ -165,7 +165,7 @@ class Watch:
         self.due = 0.0             # when a start waited for is due
         self.last = ""             # how the last process ended, in words
         self.why = ""              # what `read` says besides: a start that failed, the cap
-        self.asked: list[str] = []          # "restart", "front": asked of the thread
+        self.asked: list[str] = []          # "restart", "stop", "front": asked of the thread
         self.restarts_asked = 0    # restarts asked for (`restart`), every one
         self.restarts_done = 0     # …of them, carried out: the panel started again for them
         self.error = ""            # what the thread's last look raised, if it raised
@@ -322,6 +322,11 @@ class Watch:
                 self._spawn(STARTED)
                 with self.lock:
                     self.restarts_done = asked
+            elif what == "stop":
+                self._stop(OFF)
+                with self.lock:
+                    self.crashes.clear()
+                    self.why = ""
             elif what == "front" and self.proc is not None and FRONT_SIGNAL is not None:
                 with contextlib.suppress(OSError):
                     self.kill(self.proc.pid, FRONT_SIGNAL)
@@ -414,6 +419,7 @@ class Watch:
                     RESTARTED: f"started again, pid {what.get('pid')} (the last ended by {self.last})",
                     EXITED: f"pid {what.get('pid')} crashed ({self.last})",
                     CLOSED: f"pid {what.get('pid')} closed at the panel; not started again",
+                    OFF: f"pid {what.get('pid')} stopped ({self.last})",
                     STOPPED: f"pid {what.get('pid')} stopped with the engine ({self.last})",
                     }.get(state) or self._line()
         self.events.append({"kind": self.WHAT, "state": state, **what, "line": line})

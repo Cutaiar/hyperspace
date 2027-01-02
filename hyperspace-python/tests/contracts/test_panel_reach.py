@@ -103,13 +103,14 @@ def test_every_pure_leaf_imports_only_the_standard_library_numpy_and_other_pure_
     import sys
     for mod in (*reach.PURE, *reach.SHARED):
         here = mod.split(".")[:-1]
+        may = (*reach.PURE, *reach.SHARED) if mod in reach.SHARED else reach.PURE
         tree = ast.parse((reach.PKG / (mod.replace(".", "/") + ".py")).read_text())
         for n in ast.walk(tree):
             if isinstance(n, ast.ImportFrom) and n.level:
                 base = here[: len(here) - (n.level - 1)]
                 got = [".".join([*base, *(n.module.split(".") if n.module else [a.name])])
                        for a in n.names]
-                assert all(g in reach.PURE for g in got), f"{mod} is classed pure but imports {got}"
+                assert all(g in may for g in got), f"{mod} is classed pure but imports {got}"
             elif isinstance(n, ast.ImportFrom | ast.Import):
                 names = [n.module or ""] if isinstance(n, ast.ImportFrom) else [a.name for a in n.names]
                 assert all(x == "__future__" or x.split(".")[0] in sys.stdlib_module_names

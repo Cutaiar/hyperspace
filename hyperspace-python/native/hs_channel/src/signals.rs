@@ -22,8 +22,9 @@
 //! an epoch is said as such (`Heard::Value`'s `standing`, `Heard::Held`). A total is where
 //! counting starts.
 //!
-//! **Gone.** An engine that hears nothing from a source for `GONE` lets go of what it held. A
-//! press made while the link was down still lands when it is back.
+//! **Gone.** A source that closes says so (`Kind::Bye`), and the engine lets go of what it held.
+//! So it does of one it hears nothing from for `GONE`: that one's end said nothing, or its link
+//! broke. A press made while the link was down still lands when it is back.
 
 use std::collections::{HashMap, VecDeque};
 
@@ -451,6 +452,12 @@ impl SourceEnd {
         }
     }
 
+    /// The last message, of a source that closes: None to an engine that does not answer.
+    pub fn bye(&mut self, now: Micros) -> Option<Vec<u8>> {
+        let open = std::mem::replace(&mut self.link, Link::Shut) == Link::Open;
+        open.then(|| self.to.plain(Kind::Bye, &mut self.from, now, false))
+    }
+
     /// When `next` may have something to send though nothing was set or heard.
     pub fn due(&self) -> Micros {
         match self.link {
@@ -595,10 +602,14 @@ impl EngineEnd {
     /// Let go of what a source held that has said nothing for `GONE`. Ask when it is `due`.
     pub fn watch(&mut self, now: Micros, got: &mut Vec<Got>) {
         if self.open && now.saturating_sub(self.heard) > GONE {
-            self.open = false;
-            self.pong = None;
-            self.from.let_go(now, got);
+            self.gone(now, got);
         }
+    }
+
+    fn gone(&mut self, now: Micros, got: &mut Vec<Got>) {
+        self.open = false;
+        self.pong = None;
+        self.from.let_go(now, got);
     }
 
     /// A message from the source: what it brought goes into `got`.
@@ -620,6 +631,9 @@ impl EngineEnd {
         }
         self.heard = now;
         self.to.took(h.ack.map(|seq| (h.epoch, seq)));
+        if h.kind == Kind::Bye {
+            return self.gone(now, got);
+        }
         let mut took = self.from.take(&h, body, &self.ports, false, |t| t.min(now), got);
         if let (Kind::Declare, true) = (h.kind, took.is_ok()) {
             took = self.declared(body);

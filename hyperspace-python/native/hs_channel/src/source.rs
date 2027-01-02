@@ -23,6 +23,9 @@ const SLOTS: usize = 8;
 const LATE: Micros = 250_000;
 /// An engine on another machine that has not answered for this long is connected to anew.
 const AGAIN: Micros = 3_000_000;
+/// A source that closes waits at most this long for what it last said to fit on the link, and as
+/// long again for it to go.
+const LAST: Micros = 100_000;
 
 /// A port of pictures, as it goes out.
 struct Pictures {
@@ -311,20 +314,17 @@ fn keep(mut line: Line, shared: &Mutex<Shared>) {
         if line.wait(stuck, ms).is_err() {
             return;
         }
-        while let Some(message) = line.heard(Lane::Signals) {
-            let (s, mut got) = (&mut *lock(shared), vec![]);
-            s.end.hear(&message, now(), &mut got);
-            got.into_iter().for_each(|g| s.heard.push(g));
-        }
+        hear(&line, shared);
         while let Some(message) = line.heard(Lane::Pictures) {
             lock(shared).answered(&message);
         }
         {
             let mut s = lock(shared);
-            if s.stop {
-                return;
-            }
             s.end.watch(now());
+            if s.stop {
+                drop(s);
+                return close(&line, shared);
+            }
         }
         for lane in LANES {
             stuck[lane as usize] = loop {
@@ -344,6 +344,36 @@ fn keep(mut line: Line, shared: &Mutex<Shared>) {
             };
         }
     }
+}
+
+fn hear(line: &Line, shared: &Mutex<Shared>) {
+    while let Some(message) = line.heard(Lane::Signals) {
+        let (s, mut got) = (&mut *lock(shared), vec![]);
+        s.end.hear(&message, now(), &mut got);
+        got.into_iter().for_each(|g| s.heard.push(g));
+    }
+}
+
+/// Send what is still to be said, and that this was the last.
+fn close(line: &Line, shared: &Mutex<Shared>) {
+    let end = now() + LAST;
+    while lock(shared).end.open() && now() < end {
+        if !line.room(Lane::Signals) {
+            if line.wait([true, false, false], 10).is_err() {
+                return;
+            }
+            hear(line, shared);
+            continue;
+        }
+        let message = {
+            let end = &mut lock(shared).end;
+            end.next(now()).or_else(|| end.bye(now()))
+        };
+        if let Some(message) = message {
+            line.send(Lane::Signals, &message);
+        }
+    }
+    line.linger(Lane::Signals, (LAST / 1000) as i32);
 }
 
 impl Shared {

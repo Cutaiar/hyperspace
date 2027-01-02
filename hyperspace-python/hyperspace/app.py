@@ -2821,7 +2821,7 @@ def main(argv: list[str] | None = None) -> None:
     api.panels = panel_watch
     # what reads this Mac's controllers, Kinects and sound inputs, each in a process of its own (`sourcewatch`); started
     # here, so they are there as the frames begin
-    source_watch = sourcewatch.Watches()
+    source_watch = sourcewatch.Watches(home=library.machine)
     source_watch.follow(served)
     api.source_watch = source_watch
     api.computers = Computers(library.machine)     # other computers' sources, let in once paired
