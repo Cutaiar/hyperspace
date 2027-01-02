@@ -48,7 +48,8 @@ Each numbered step is one change, looked at in the real panel.
    (style quality, Dream's octaves), which stay pickers until a radio group
    can stop at its ends.
 4. **Hues and angles** still on sliders: Palette.
-5. **Designed panels that mix sliders in:** shape, camera, copies, clip.
+5. **Designed panels that mixed sliders in (built):** shape, camera, copies,
+   clip.
 6. **Node panes:** combine, matte, cut, hand and body masks, key, segment,
    delay, point cloud; pattern, modifiers; ghost hands' style, material, draw.
 7. **Settings:** hand feel and grip, pad feel, output, surface feathers,
