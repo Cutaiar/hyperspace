@@ -283,6 +283,18 @@ def test_a_replacement_that_is_cut_is_taken_again_and_the_tries_end(tmp_path, mo
         wd.close()
 
 
+@pytest.mark.parametrize("written", [0, 60, WHOLE_DUMP.index("Current"), len(WHOLE_DUMP) - 5],
+                         ids=["nothing", "part of a thread", "one thread of two", "all but its end"])
+def test_a_replacement_a_full_disk_left_short_never_takes_the_cut_dumps_place(tmp_path, monkeypatch, written):
+    wd = Watchdog(tmp_path / "stall.log")
+    monkeypatch.setattr(wd, "_stacks", lambda: WHOLE_DUMP[:written].encode())
+    try:
+        assert _collected(wd, CUT_DUMP) == CUT_DUMP
+        assert "no whole dump" in wd.error
+    finally:
+        wd.close()
+
+
 def test_a_dump_a_killed_process_left_unmoved_is_moved_by_the_next_and_its_file_removed(tmp_path):
     done = subprocess.Popen([sys.executable, "-c", ""])
     done.wait()

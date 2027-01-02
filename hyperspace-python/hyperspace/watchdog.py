@@ -253,7 +253,9 @@ class Watchdog:
         """`data`, the SIGUSR1 dumps in it, with each one that was cut replaced by
         a whole one taken now. Holding the GIL makes a cut rare, not impossible,
         so a retake that is cut is taken again, up to `RETAKES`; with none
-        whole, the cut dump stays as it is."""
+        whole, the cut dump stays as it is. faulthandler drops a failed write
+        without a word, so a retake counts as whole only if it reached the
+        calling thread and ends its last line."""
         if CUT not in data:
             return data
         dumps = NEXT_DUMP.split(data)
@@ -266,10 +268,12 @@ class Watchdog:
                 except OSError as e:
                     self.error = f"stall log: {e}"[:160]
                     break
-                if CUT not in whole:
+                if CUT not in whole and b"Current thread 0x" in whole and whole.endswith(b"\n"):
                     dumps[i] = whole
                     break
                 time.sleep(0.001)        # lets the GIL go, so the ending thread can end
+            else:
+                self.error = "stall log: SIGUSR1: no whole dump could be taken"
         return b"".join(dumps)
 
     def _collect(self, last: bool = False) -> None:
