@@ -184,10 +184,10 @@ LOCATORS = {
     "remaining_tenths": "the AXStaticText '.N' right after remaining",
     "elapsed": "after remaining, the AXStaticText whose value looks like 'MM:SS'",
     "elapsed_tenths": "the AXStaticText '.N' right after elapsed",
-    "bpm": "before the k-th '%' text, the one whose AXHelp is 'Deck BPM display:' (a loaded "
+    "bpm": "before the k-th tempo range (or '%') text, the one whose AXHelp is 'Deck BPM display:' (a loaded "
            "deck's AXTextArea), else the AXStaticText of height ≥ 18 nearest before it",
-    "tempo": "the AXStaticTexts between bpm and '%', joined (sign and number)",
-    "tempo_range": "the AXStaticText right after '%' ('± N')",
+    "tempo": "the AXStaticTexts between bpm and '%', joined (sign and number); a synced deck has none",
+    "tempo_range": "an AXStaticText '± N' or 'WIDE'",
     "buttons": "AXButton by the first line of AXHelp: " + ", ".join(HELP),
     "deck order": "k-th header block pairs with k-th BPM block, in tree order; "
                   "screen positions are not used (deck 2 reports deck 1's)",
@@ -224,6 +224,15 @@ class Layout:
                 else:
                     out.append((-1, name, n))
         return out
+
+
+def _is_percent(n: Node) -> bool:
+    return (n.value or "").strip() == "%"
+
+
+def _is_range(n: Node) -> bool:
+    v = (n.value or "").strip()
+    return "±" in v or v == "WIDE"
 
 
 def build_layout(nodes: list[Node]) -> Layout:
@@ -274,27 +283,39 @@ def build_layout(nodes: list[Node]) -> Layout:
                     f["elapsed_tenths"] = nxt_t
         headers.append(f)
 
-    # BPM blocks: anchored on each '%' text
+    # BPM blocks: anchored on each tempo range text, or on a '%' with none after
+    # it. A beat-synced deck shows its track's BPM where the others show a
+    # percentage and '%'.
     # (a loaded deck's BPM readout is an AXTextArea whose tooltip is
     # 'Deck BPM display:'; an empty deck's is an AXStaticText)
     readable = [n for n in nodes if n.role in ("AXStaticText", "AXTextArea")]
-    pcts = [t for t in texts if (t.value or "").strip() == "%"]
-    bpms = []
-    for k, p in enumerate(pcts):
-        f = {}
-        before = [t for t in readable if p.index - 8 <= t.index < p.index]
+    anchors = []                             # (anchor, its '%' or None, its range or None)
+    for i, t in enumerate(texts):
+        if _is_range(t):
+            pct = texts[i - 1] if i and _is_percent(texts[i - 1]) else None
+            anchors.append((pct or t, pct, t))
+        elif _is_percent(t) and not (i + 1 < len(texts) and _is_range(texts[i + 1])):
+            anchors.append((t, t, None))
+    blocks = []
+    for a, pct, rng in anchors:
+        before = [t for t in readable if a.index - 8 <= t.index < a.index]
         big = next((t for t in reversed(before) if t.help == "Deck BPM display:"), None) \
             or next((t for t in reversed(before) if t.size and t.size[1] >= 18), None)
+        if big is not None or pct is not None:        # else a range that is no deck's
+            blocks.append((a, pct, rng, before, big))
+    bpms = []
+    for k, (a, pct, rng, before, big) in enumerate(blocks):
+        f = {}
         if big is None:
             missing.append(f"deck {k + 1}: bpm")
         else:
             f["bpm"] = big
-            f["tempo"] = [t for t in before if t.index > big.index]
-        rng = next((t for t in texts if t.index > p.index), None)
-        if rng is not None and "±" in (rng.value or ""):
+            if pct is not None:
+                f["tempo"] = [t for t in before if t.index > big.index]
+        if rng is not None:
             f["tempo_range"] = rng
-        nxt = pcts[k + 1].index if k + 1 < len(pcts) else len(nodes)
-        for n in nodes[p.index:nxt]:
+        nxt = blocks[k + 1][0].index if k + 1 < len(blocks) else len(nodes)
+        for n in nodes[a.index:nxt]:
             fld = HELP.get(n.help or "")
             if fld and n.role == "AXButton" and fld not in f:
                 f[fld] = n
@@ -315,7 +336,7 @@ def build_layout(nodes: list[Node]) -> Layout:
                 missing.append(f"deck {k + 1}: {name}")
         decks.append(d)
     if not decks:
-        missing.append("no decks: no 'Key:' text and no '%' text in the tree")
+        missing.append("no decks: no 'Key:' text and no tempo block in the tree")
 
     g: dict = {}
     for n in nodes:

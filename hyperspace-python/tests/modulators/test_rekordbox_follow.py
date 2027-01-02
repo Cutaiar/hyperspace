@@ -233,3 +233,17 @@ def test_a_layout_that_cannot_pair_its_tempos_with_its_decks_is_refused(monkeypa
     assert not rbscreen.build_layout(nodes + extra).paired
     with pytest.raises(Unreadable, match=rekordboxfollow.OTHER_LAYOUT):
         _screen(monkeypatch, nodes + extra).decks()
+
+
+def test_a_synced_decks_tempo_is_found_and_stays_its_own():
+    """A synced deck shows its track's BPM where the others show a percentage."""
+    synced = _nodes()[:9] + [rbscreen.Node(i, (i,), "AXStaticText", None, value, None, None)
+                             for i, value in ((9, "128.01"), (10, "±10"))]
+    other = [rbscreen.Node(11 + n.index, (11 + n.index,), n.role, n.title, n.value, n.help, n.size)
+             for n in _nodes()]
+    layout = rbscreen.build_layout(synced + other)
+    vals = {(d, name): n.value for d, name, n in layout.poll_set()}
+    one, two = rbscreen.deck_state(vals, 0), rbscreen.deck_state(vals, 1)
+    assert layout.paired and len(layout.decks) == 2
+    assert (one["bpm"], one["tempo_pct"]) == (124.0, None)
+    assert (two["bpm"], two["tempo_pct"]) == (124.0, 1.5)
