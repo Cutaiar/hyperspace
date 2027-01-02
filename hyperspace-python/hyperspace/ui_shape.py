@@ -17,10 +17,13 @@ Its sections, top to bottom (`SECTIONS`):
   switch holding w), the play switch and the 4D reset, the speed, each
   plane's rate and phase two to a row; the rot group's preset strip in the
   header;
-- **look**: brightness, 4D depth, points, lines, faces and the 3D switch,
-  the layers' opacities (the faces' only while there are faces), screen
-  strokes, what the faces show and how several pictures wired into them
-  spread over them;
+- **look**: brightness and 4D depth, which layers are drawn (points, lines,
+  faces, one joined group) with each one's opacity under it (the faces' only
+  while there are faces), the 3D switch and screen strokes;
+- **morph**, folded: the morph switch, its time and its mode;
+- **face pictures**, folded: what the faces show, how several pictures
+  wired into them spread over them, and how they turn (hand-off: its
+  settle);
 - **fractal**, only while the shape is a fractal: how deep the view is and
   whether a grab holds the shape or the space, then the dive, the detail,
   the reach and the near, Additive and To the top;
@@ -41,7 +44,7 @@ from typing import Any
 
 from imgui_bundle import imgui
 
-from . import ui, ui_client, ui_clock, ui_fields, ui_kit
+from . import ui, ui_client, ui_clock, ui_fields, ui_kit, ui_sections
 from .paramspec import HANDOFF_TURN, PAN_FLIP, PLANE_NAMES, Kind
 
 # each section's params by their keys, under the node's id
@@ -53,9 +56,11 @@ TRANSFORM = ("position.x", "position.y", "position.z", "scale", "orientation.x",
              "orientation.y", "orientation.z", "reset")
 CLOCK = ("clock", "division", "lfo")    # `ui_clock`'s, over the spin's controls
 SPIN = (*CLOCK, "speed", *PLANE_KEYS, "rotate", "reset_w", *RATE_KEYS, *PHASE_KEYS)
-LOOK = ("bright", "depth4", "points", "lines", "faces", "three_d", "points_alpha",
-        "lines_alpha", "faces_opacity", "screen_strokes", "morph", "morph_mode", "morph_time",
-        "face_map", "face_inputs", "face_turn", "face_settle")
+LAYERS = ("points", "lines", "faces")
+OPACITIES = ("points_alpha", "lines_alpha", "faces_opacity")     # the layers', in order
+LOOK = ("bright", "depth4", *LAYERS, *OPACITIES, "three_d", "screen_strokes")
+MORPH = ("morph", "morph_time", "morph_mode")
+FACES = ("face_map", "face_inputs", "face_turn", "face_settle")
 FRACTAL = tuple(f"frac_{k}" for k in ("dive", "detail", "far", "near", "additive", "top"))
 # (title, the registry group whose preset strip heads it, its params' keys)
 SECTIONS: tuple[tuple[str, str | None, tuple[str, ...]], ...] = (
@@ -63,11 +68,17 @@ SECTIONS: tuple[tuple[str, str | None, tuple[str, ...]], ...] = (
     ("transform", "transform", TRANSFORM),
     ("spin", "rot", SPIN),
     ("look", None, LOOK),
+    ("morph", None, MORPH),
+    ("face pictures", None, FACES),
     ("fractal", None, FRACTAL),
 )
+FOLDED = ("morph", "face pictures")      # set-up: shut until their header is clicked
+FOLDS = "_shape_folds"   # the panel's attribute: a folded section's title → shut
 NAMED = frozenset(k for _, _, keys in SECTIONS for k in keys)   # every key a section names
 OTHER = "other"          # the header over a param of the node no section names
 PLANES_CELL = "planes"   # the spin's joined plane toggles, one cell
+LAYERS_CELL = "layers"   # the look's joined layer toggles, one cell
+GAP_CELL = "gap"         # a cell left empty, so the cells beside it keep their column
 
 
 def ids(name: str, keys) -> tuple[str, ...]:
@@ -142,13 +153,12 @@ def held_w(panel, name: str, sh: Any = _ASK) -> str:
 # ---------------------------------------------------------------- the forms
 
 def transform_spec(name: str) -> list:
-    fh, rh = ui_fields.slider_h(), ui.FIELD_ROW_H
+    kh, rh = ui_fields.knob_field_h(), ui.FIELD_ROW_H
     s = name
     return [[ui_fields.pad_cell(ids(s, ("position.x", "position.y")), "Position", flip=PAN_FLIP)],
-            [(f"{s}.position.z", fh), (f"{s}.scale", fh)],
-            [(f"{s}.orientation.x", fh), (f"{s}.orientation.y", fh)],
-            [(f"{s}.orientation.z", fh)],
-            [(f"{s}.reset", rh)]]
+            [(f"{s}.position.z", kh), (f"{s}.scale", kh)],
+            [(f"{s}.orientation.x", kh), (f"{s}.orientation.y", kh)],
+            [(f"{s}.orientation.z", kh), (f"{s}.reset", rh)]]
 
 
 def spin_spec(name: str) -> list:
@@ -162,30 +172,39 @@ def spin_spec(name: str) -> list:
 
 
 def look_spec(panel, name: str) -> list:
-    """The look's form: the faces' opacity only while there are faces."""
-    fh, rh = ui_fields.slider_h(), ui.FIELD_ROW_H
+    """The look's form: each layer's opacity in its layer's column, the
+    faces' only while there are faces."""
+    kh, uh, rh = ui_fields.knob_field_h(), ui_fields.knob_upright_h(), ui.FIELD_ROW_H
     s = name
-    out = [[(f"{s}.bright", fh)], [(f"{s}.depth4", fh)],
-           [(f"{s}.points", rh), (f"{s}.lines", rh)],
-           [(f"{s}.faces", rh), (f"{s}.three_d", rh)],
-           [(f"{s}.points_alpha", fh), (f"{s}.lines_alpha", fh)]]
-    out.append([(f"{s}.faces_opacity", fh), (f"{s}.screen_strokes", rh)]
-               if value(panel, f"{s}.faces") else [(f"{s}.screen_strokes", rh)])
-    out.append([(f"{s}.morph", rh), (f"{s}.morph_time", fh)])
-    out.append([(f"{s}.morph_mode", ui_fields.labelled_h(panel, f"{s}.morph_mode"))])
-    out.append([(f"{s}.face_map", ui_fields.labelled_h(panel, f"{s}.face_map"))])
-    out.append([(f"{s}.face_inputs", ui_fields.labelled_h(panel, f"{s}.face_inputs"))])
-    out.append([(f"{s}.face_turn", ui_fields.labelled_h(panel, f"{s}.face_turn"))])
+    faces = f"{s}.faces_opacity" if value(panel, f"{s}.faces") else GAP_CELL
+    return [[(f"{s}.bright", kh), (f"{s}.depth4", kh)],
+            [(LAYERS_CELL, rh)],
+            [(f"{s}.points_alpha", uh), (f"{s}.lines_alpha", uh), (faces, uh)],
+            [(f"{s}.three_d", rh)],
+            [(f"{s}.screen_strokes", rh)]]
+
+
+def morph_spec(panel, name: str) -> list:
+    s = name
+    return [[(f"{s}.morph", ui.FIELD_ROW_H), (f"{s}.morph_time", ui_fields.knob_field_h())],
+            [(f"{s}.morph_mode", ui_fields.labelled_h(panel, f"{s}.morph_mode"))]]
+
+
+def faces_spec(panel, name: str) -> list:
+    """The face pictures' form: the settle only under hand-off."""
+    s = name
+    out = [[(f"{s}.{key}", ui_fields.labelled_h(panel, f"{s}.{key}"))]
+           for key in ("face_map", "face_inputs", "face_turn")]
     if value(panel, f"{s}.face_turn") == HANDOFF_TURN:
-        out.append([(f"{s}.face_settle", fh)])
+        out.append([(f"{s}.face_settle", ui_fields.knob_field_h())])
     return out
 
 
 def fractal_spec(name: str) -> list:
-    fh, rh = ui_fields.slider_h(), ui.FIELD_ROW_H
+    kh, rh = ui_fields.knob_field_h(), ui.FIELD_ROW_H
     s = name
-    return [[(f"{s}.frac_dive", fh)], [(f"{s}.frac_detail", fh)],
-            [(f"{s}.frac_far", fh), (f"{s}.frac_near", fh)],
+    return [[(f"{s}.frac_dive", kh)], [(f"{s}.frac_detail", kh)],
+            [(f"{s}.frac_far", kh), (f"{s}.frac_near", kh)],
             [(f"{s}.frac_additive", rh), (f"{s}.frac_top", rh)]]
 
 
@@ -220,11 +239,19 @@ def draw(panel, name: str, pids, dive=None) -> None:
     kit = ui_kit.ready()
     sh = shape(panel, name)
     drawn = shown(panel, name, sh)
+    folds = panel.__dict__.setdefault(FOLDS, {})
     for title, group, _keys in SECTIONS:
         if title not in drawn:
             continue
-        imgui.spacing()
-        panel._section(title, group)
+        if kit and title in FOLDED:
+            shut = folds.get(title, True)
+            if ui_sections.head(name, {"title": title, "note": "", "risk": ""}, shut):
+                folds[title] = shut = not shut
+            if shut:
+                continue
+        else:
+            imgui.spacing()
+            panel._section(title, group)
         if title == "shape":
             hero(panel, name, sh)
             panel._shape_combo(f"{name}.{FORM}")
@@ -256,11 +283,13 @@ def draw(panel, name: str, pids, dive=None) -> None:
 def spec(panel, name: str, title: str) -> list:
     """Shape node `name`'s section `title`'s form, as `ui_fields.rows` takes it."""
     return {"transform": transform_spec, "spin": spin_spec, "fractal": fractal_spec,
-            "look": lambda n: look_spec(panel, n)}[title](name)
+            "look": lambda n: look_spec(panel, n), "morph": lambda n: morph_spec(panel, n),
+            "face pictures": lambda n: faces_spec(panel, n)}[title](name)
 
 
 def cells(name: str, form_spec) -> list[str]:
-    """The param ids a form draws, in its order: the plane cell its six."""
+    """The param ids a form draws, in its order: the plane cell its six, the
+    layer cell its three, an empty cell none."""
     out: list[str] = []
     for row in form_spec:
         for c in row:
@@ -268,8 +297,9 @@ def cells(name: str, form_spec) -> list[str]:
                 continue
             if isinstance(c[0], ui_fields.PadCell):
                 out += list(c[0].pids)
-            else:
-                out += list(ids(name, PLANE_KEYS)) if c[0] == PLANES_CELL else [c[0]]
+            elif c[0] != GAP_CELL:
+                out += list(ids(name, {PLANES_CELL: PLANE_KEYS, LAYERS_CELL: LAYERS}.get(c[0], ())))\
+                    or [c[0]]
     return out
 
 
@@ -279,6 +309,17 @@ def _cell(panel, name: str, k, key: str, rect, sh: Any = _ASK) -> None:
         planes = ids(name, PLANE_KEYS)
         inert = {pid for pid, plane in zip(planes, PLANE_NAMES) if held and plane.endswith("W")}
         ui_fields.toggles(panel, k, list(planes), list(PLANE_NAMES), rect, inert=inert)
+    elif key == LAYERS_CELL:
+        ui_fields.toggles(panel, k, list(ids(name, LAYERS)), [n.capitalize() for n in LAYERS], rect)
+    elif key in ids(name, OPACITIES):
+        # each under its layer's name, which its readout then leaves out
+        draw = ui_fields.knob_upright if ui_fields.is_knob(panel, key) else ui_fields.slider
+        draw(panel, k, key, rect, label=LAYERS[ids(name, OPACITIES).index(key)])
+    elif key == f"{name}.morph_time":
+        draw = ui_fields.knob_field if ui_fields.is_knob(panel, key) else ui_fields.slider
+        draw(panel, k, key, rect, label="time")
+    elif key == GAP_CELL:
+        pass
     elif key in ids(name, RATE_KEYS) or key in ids(name, PHASE_KEYS):
         label = f"{key[-2:]} {'rate' if key in ids(name, RATE_KEYS) else 'phase'}"
         draw = ui_fields.knob_field if ui_fields.is_knob(panel, key) else ui_fields.slider

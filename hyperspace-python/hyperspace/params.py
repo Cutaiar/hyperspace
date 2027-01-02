@@ -1836,7 +1836,8 @@ INSTANCES_TIP = ("Synchronized copies of the geometry wired in, laid out as Layo
 
 
 def _pose_params(r: Registry, obj, pid: Callable[[str], str], label: Callable[[str], str],
-                 g: str, pan_tip: str, turn_widget: str = "slider") -> None:
+                 g: str, pan_tip: str, turn_widget: str = "slider",
+                 depth_widget: str = "slider") -> None:
     """An object's place and turn in the world — `position.x`, `.y` (world
     units, y down), `.z` (toward the default camera) and `orientation.x`,
     `.y`, `.z` (the rotation vector of its turn, radians, in the world's
@@ -1844,7 +1845,8 @@ def _pose_params(r: Registry, obj, pid: Callable[[str], str], label: Callable[[s
     `orientation` (`view.Placed`): the shape's `shape.1.position.x` … and a
     point cloud's `cloud.<n>.position.x` …, one set of ranges and words.
     `turn_widget` is how the orientation's are drawn where the panel may
-    choose: "knob" is an endless ring."""
+    choose: "knob" is an endless ring; `depth_widget` is the same for
+    `position.z`."""
     for i, axis in enumerate("xy"):
         r.continuous(pid(f"position.{axis}"), label(f"Position {axis.upper()}"),
                      (lambda i=i: obj.pan[i]), (lambda v, i=i: _pan_put(obj, i, v)),
@@ -1852,7 +1854,7 @@ def _pose_params(r: Registry, obj, pid: Callable[[str], str], label: Callable[[s
                      tip=pan_tip)
     r.continuous(pid("position.z"), label("Position Z"), (lambda: obj.depth),
                  (lambda v: setattr(obj, "depth", v)), lo=-PAN_RANGE, hi=PAN_RANGE,
-                 fmt=lambda v: f"{v:+.2f}", group=g,
+                 fmt=lambda v: f"{v:+.2f}", group=g, widget=depth_widget,
                  tip="How far toward the camera it sits, in shape radii: nearer draws larger.")
     # each wraps: the turn is a rotation vector, with no up vector to flip,
     # so tumbling over the top is just more turn
@@ -2011,12 +2013,12 @@ def _shape_look(r: Registry, st: ShapeState, sid: str = SHAPE) -> None:
     r.enum(f"{sid}.form", "Shape", *_attr(st, "form"), [s.name for s in SHAPES],
            group=g)
     r.continuous(f"{sid}.bright", "Brightness", *_attr(st, "bright"),
-                 taper=tapers.T_BRIGHT, fmt=tapers.fmt_gain, group=g)
+                 taper=tapers.T_BRIGHT, fmt=tapers.fmt_gain, group=g, widget="knob")
     r.continuous(f"{sid}.speed", "Speed", *_attr(st, "speed"),
                  taper=tapers.T_SPEED, fmt=fmt_speed, group=g, widget="knob")
     declare_clock(r, sid, "Spin", lambda key: _attr(st, key), g)
     r.continuous(f"{sid}.depth4", "4D depth", *_attr(st, "depth4"),
-                 taper=tapers.T_DEPTH, fmt=lambda x: f"{x:.2f}", group=g)
+                 taper=tapers.T_DEPTH, fmt=lambda x: f"{x:.2f}", group=g, widget="knob")
     for p, name in enumerate(PLANES):
         r.toggle(f"{sid}.plane.{name}", name, *_item(lambda: st.planes, p), group=g,
                  tip=f"Rotate in the {name} plane")
@@ -2025,10 +2027,10 @@ def _shape_look(r: Registry, st: ShapeState, sid: str = SHAPE) -> None:
     # A mix on each of the two layers, at 1 (the picture unmixed);
     # patch params, modulatable
     r.continuous(f"{sid}.points_alpha", "Points opacity", *_attr(st, "points_alpha"),
-                 lo=0.0, hi=1.0, fmt=lambda v: f"points {v:.2f}", group=g,
+                 lo=0.0, hi=1.0, fmt=lambda v: f"points {v:.2f}", group=g, widget="knob",
                  tip="The points' opacity: 1 draws them as they always were, 0 not at all.")
     r.continuous(f"{sid}.lines_alpha", "Lines opacity", *_attr(st, "lines_alpha"),
-                 lo=0.0, hi=1.0, fmt=lambda v: f"lines {v:.2f}", group=g,
+                 lo=0.0, hi=1.0, fmt=lambda v: f"lines {v:.2f}", group=g, widget="knob",
                  tip="The lines' opacity: 1 draws them as they always were, 0 not at all.")
     # Off: strokes in world space, × the zoom; on: screen space, a fixed
     # pixel weight. A performance switch like shape.1.lines: in the loadable patch,
@@ -2042,30 +2044,30 @@ def _shape_look(r: Registry, st: ShapeState, sid: str = SHAPE) -> None:
              tip="On: a change of shape carries the old shape to the new one, easing out, "
                  "over the morph time, the way the morph mode says. Off: the new shape is "
                  "there at once. A fractal never morphs.")
-    r.enum(f"{sid}.morph_mode", "Morph mode", *_attr(st, "morph_mode"), MORPH_MODES, group=g,
+    r.enum(f"{sid}.morph_mode", "Morph mode", *_attr(st, "morph_mode"), MORPH_MODES, group=g, widget="radio",
            tip="Vertices: each corner of the old shape travels to a corner of the new one, "
                "the lines staying joined, the old wireframe fading out as the new one "
                "grows out of it. Points: a cloud of points along the old shape's lines "
                "flies to the new shape's lines (shown only while Points is on).")
     r.continuous(f"{sid}.morph_time", "Morph time", *_attr(st, "morph_time"), lo=0.05,
-                 hi=5.0, log=True, fmt=lambda x: f"{x:.2f} s", group=g,
+                 hi=5.0, log=True, fmt=lambda x: f"{x:.2f} s", group=g, widget="knob",
                  tip="How long a morph takes from the old shape to the new one.")
     # The fractal section: what a fractal draws, the look's own —
     # persisted params, so undo, the dirty dot and a patch export hold them, but
     # a loadable patch writes them in the shape's state, under its `fractal`
     # key, only for a fractal (`loadable.FRACTAL_KEY`), never in its values
     r.continuous(f"{sid}.frac_detail", "Detail", *_attr(st, "frac_detail"), lo=0.35, hi=3.0,
-                 log=True, fmt=lambda v: f"{v:.2f}×", group=g,
+                 log=True, fmt=lambda v: f"{v:.2f}×", group=g, widget="knob",
                  tip="A fractal only. How much detail it shows: higher splits each cell "
                      "smaller on screen, so more cells and more edges (up to the frame's "
                      "budget, then coarser); lower, fewer. 1 is the fractal's own.")
     r.continuous(f"{sid}.frac_far", "Reach", *_attr(st, "frac_far"), lo=-1.5, hi=2.0,
-                 fmt=lambda v: f"{v:+.2f} oct", group=g,
+                 fmt=lambda v: f"{v:+.2f} oct", group=g, widget="knob",
                  tip="A fractal only. How far into it cells are drawn, in octaves of "
                      "distance past its own reach: up, deeper and denser; down, only "
                      "what is near. 0 is the fractal's own.")
     r.continuous(f"{sid}.frac_near", "Near", *_attr(st, "frac_near"), lo=-1.0, hi=1.0,
-                 fmt=lambda v: f"{v:+.2f} oct", group=g,
+                 fmt=lambda v: f"{v:+.2f} oct", group=g, widget="knob",
                  tip="A fractal only. How near the eye a cell comes before it dissolves, in "
                      "octaves: up, cells pass closer; down, they fade sooner. 0 is the "
                      "fractal's own.")
@@ -2075,7 +2077,7 @@ def _shape_look(r: Registry, st: ShapeState, sid: str = SHAPE) -> None:
     # and re-roots, so an LFO, a hand or a knob on it dives without end. Saved
     # and routable as the section's others are (`loadable.FRACTAL_KEY`)
     r.continuous(f"{sid}.frac_dive", "Dive", *_attr(st, "frac_dive"), lo=-2.0, hi=2.0,
-                 fmt=lambda v: f"{v:+.2f} levels/s", group=g,
+                 fmt=lambda v: f"{v:+.2f} levels/s", group=g, widget="knob",
                  tip="A fractal only. Dives in (up) or climbs out (down), in levels a "
                      "second, about the middle of the screen, for as long as it is "
                      "set: route an LFO, a hand or a knob to it. Climbing out stops at "
@@ -2098,7 +2100,7 @@ def _shape_look(r: Registry, st: ShapeState, sid: str = SHAPE) -> None:
              tip="Translucent fills on the true 2-faces, under the wireframe. "
                  "First build per shape takes a moment (extraction is cached).")
     r.continuous(f"{sid}.faces_opacity", "Faces opacity", *_attr(st, "faces_opacity"),
-                 lo=0.0, hi=1.0, fmt=lambda v: f"faces {v:.2f}", group=g,
+                 lo=0.0, hi=1.0, fmt=lambda v: f"faces {v:.2f}", group=g, widget="knob",
                  tip="The faces' opacity: 0 the faint see-through fill, up to 1 opaque. "
                      "Opaque faces hide what is behind them — the far faces, lines and "
                      "points — and show their pattern as colour.")
@@ -2166,7 +2168,7 @@ def _shape_place(r: Registry, st: ShapeState, sid: str = SHAPE) -> None:
     # (log: 0.005 … 200, 15.3 octaves) is the unit a push's depth is measured
     # in
     r.continuous(f"{sid}.scale", "Scale", *_attr(st, "zoom"), lo=0.005, hi=200.0, log=True,
-                 fmt=lambda v: f"{v:.2f}×" if v >= 0.1 else f"{v:.3f}×", group=g)
+                 fmt=lambda v: f"{v:.2f}×" if v >= 0.1 else f"{v:.3f}×", group=g, widget="knob")
     # the scale, the position and the orientation are the shape's pose
     # (`view.Placed`, what the world places it by) — the hands stay where the
     # performer is and only the shape grows, moves or turns. The position is
@@ -2175,7 +2177,8 @@ def _shape_place(r: Registry, st: ShapeState, sid: str = SHAPE) -> None:
     # pose is
     _pose_params(r, st, lambda k: f"{sid}.{k}", lambda w: w, g,
                  "Where the shape sits in the world, in shape radii (the shape's own "
-                 "size): x right, y down. The hands do not move.", turn_widget="knob")
+                 "size): x right, y down. The hands do not move.", turn_widget="knob",
+                 depth_widget="knob")
 
     def reset_view():
         fractal.leave(st)         # back out of a self-similar shape (fractal.py)
@@ -2190,18 +2193,18 @@ def _shape_place(r: Registry, st: ShapeState, sid: str = SHAPE) -> None:
 def _shape_face_map(r: Registry, st: ShapeState, sid: str = SHAPE) -> None:
     """How the shape's faces show a picture wired into them (`face_map`), and
     how several spread over them (`face_inputs`)."""
-    r.enum(f"{sid}.face_map", "Faces show", *_attr(st, "face_map"), FACE_MAPS, group="view",
+    r.enum(f"{sid}.face_map", "Faces show", *_attr(st, "face_map"), FACE_MAPS, group="view", widget="radio",
            tip="How a picture wired into the faces sits on the shape: per face, every "
                "face carries the whole picture and it turns with the shape; screen, "
                "the faces are windows onto one picture that stays still while the "
                "shape moves across it.")
     r.enum(f"{sid}.face_inputs", "Face inputs", *_attr(st, "face_inputs"), FACE_SPREADS,
-           group="view",
+           group="view", widget="radio",
            tip="How the pictures wired into faces, faces2, faces3 and faces4 spread over "
                "the faces: all, the first on every face; alternate, the first two on "
                "alternate faces; cycle, every wired picture in turn.")
     r.enum(f"{sid}.face_turn", "Face turn", *_attr(st, "face_turn"), FACE_TURNS,
-           group="view",
+           group="view", widget="radio",
            tip="Fixed: each face's picture is fixed to the face and turns with it. "
                "Upright: every face's picture reads upright on screen, so faces that "
                "trade places show it the same way up, but it turns on a face as the "
@@ -2209,7 +2212,7 @@ def _shape_face_map(r: Registry, st: ShapeState, sid: str = SHAPE) -> None:
                "a dim or inner face turns, unseen, to match the faces that are seen, "
                "so it arrives lined up when it comes to the front.")
     r.continuous(f"{sid}.face_settle", "Hand-off settle", *_attr(st, "face_settle"),
-                 lo=0.05, hi=5.0, log=True, fmt=lambda x: f"{x:.2f} s", group="view",
+                 lo=0.05, hi=5.0, log=True, fmt=lambda x: f"{x:.2f} s", group="view", widget="knob",
                  tip="How long a hidden face takes to turn most of the way to match "
                      "the seen faces (hand-off only).")
 

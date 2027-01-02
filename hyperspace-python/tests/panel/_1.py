@@ -26,8 +26,20 @@ from hyperspace import fx, ui, ui_client, ui_fx, ui_graph, ui_pattern, ui_routin
 from hyperspace.app import CONTROL_SIZE
 from hyperspace.field import NAMES
 from hyperspace.fx import FxState
+from hyperspace.paramspec import Widget
 from hyperspace.routing import Binding, Bindings, Router
 from hyperspace.ui import PAGE_KEYS
+
+# ---- sliders ----
+
+
+def as_sliders(monkeypatch, *pids: str) -> None:
+    """The panel reads `pids` as asking for a slider, whatever the registry says: a slider's own
+    behaviour under test on a param the panel ships as a knob."""
+    real = ui_client.ParamView.widget.fget
+    monkeypatch.setattr(ui_client.ParamView, "widget",
+                        property(lambda v: Widget.SLIDER if v.id in pids else real(v)))
+
 
 # ---- the effect strip ----
 

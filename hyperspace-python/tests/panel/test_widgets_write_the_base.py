@@ -42,6 +42,7 @@ from hyperspace.routing import Binding, Bindings, Router
 from panel._1 import (
     SLIDERS,
     TALL,
+    as_sliders,
     faces_page,
     hold,
     rows,
@@ -420,6 +421,8 @@ SLIDER_FIELDS = {
 @pytest.mark.parametrize("case", SLIDER_FIELDS)
 def test_a_kit_slider_press_drag_or_typed_value_writes_its_base(case, tmp_path, monkeypatch):
     with shape_pane(tmp_path, monkeypatch) as (r, d):
+        as_sliders(monkeypatch, *SLIDERS, "shape.1.points_alpha")
+        d.run(d.wait(2))
         SLIDER_FIELDS[case](r, d)
 
 

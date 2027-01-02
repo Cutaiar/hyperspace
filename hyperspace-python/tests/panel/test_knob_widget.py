@@ -25,7 +25,7 @@ from ._3 import pane  # noqa: F401
 DEPTH, RATE, PHASE = "lfo.1.depth", "lfo.1.rate", "lfo.1.phase"
 BIPOLAR = "shape.1.rate.XY"          # −hi…hi, its detent at 0
 STEPPED = "channel.a.slot"           # whole numbers 0…15
-SLIDING = "shape.1.scale"           # keeps its slider
+SLIDING = "shape.1.position.x"      # says nothing: a slider
 TAPERED = "shape.1.speed"            # 160 detents, a unity notch
 ANALYZER_KNOBS = ("gain", "dyn", "trim", "floor", "pre", "post", "atk", "dec", "thr", "exp", "trn")
 ROWS = (DEPTH, RATE, PHASE, BIPOLAR, STEPPED, TAPERED)
@@ -258,10 +258,16 @@ def test_a_knob_keeps_everything_a_slider_field_does(case, tmp_path, monkeypatch
 
 # ---- where it is honoured ----
 
+SHAPE_AMOUNTS = ("position.z", "scale", "bright", "depth4", "points_alpha", "lines_alpha",
+                 "faces_opacity", "morph_time", "face_settle", "frac_dive", "frac_detail",
+                 "frac_far", "frac_near")
+
 
 def test_every_param_is_a_slider_unless_it_says_knob(tmp_path):
     """A param, and one the registry declares, is a slider by default; the shipped knobs are the
-    LFOs' rate, depth and phase, the shape's plane rates and phases, its orientation, and the clocks' speed and division; and a param's widget is no part of what a save holds."""
+    LFOs' rate, depth and phase, the shape's plane rates and phases, its orientation and its
+    amounts (`SHAPE_AMOUNTS`), and the clocks' speed and division; and a param's widget is no part
+    of what a save holds."""
     assert Param("x", "x", Kind.CONTINUOUS).widget is Widget.SLIDER
     reg = Registry()
     box = {"v": 0.5}
@@ -281,8 +287,7 @@ def test_every_param_is_a_slider_unless_it_says_knob(tmp_path):
                                                        if f"{n}.speed" in r.reg}
         assert voices and analyzer and clocks
         assert knobbed == lfos | spin | analyzer | clocks | {
-            f"shape.1.orientation.{a}" for a in "xyz"}
-        assert r.reg["shape.1.scale"].widget is Widget.SLIDER
+            f"shape.1.orientation.{a}" for a in "xyz"} | {f"shape.1.{k}" for k in SHAPE_AMOUNTS}
         assert r.reg["shape.1.position.x"].widget is Widget.SLIDER
         before = r.reg.snapshot()
         for p in r.reg:
@@ -399,4 +404,4 @@ def test_the_shapes_yaw_and_pitch_are_endless_knobs_in_the_pane(tmp_path, monkey
         for pid in ("shape.1.orientation.y", "shape.1.orientation.x"):
             _an_endless_knob_in_the_pane(r, d, pid)
         _, y0, _, y1 = d.rect("shape.1.scale")
-        assert y1 - y0 < 2 * ui.KNOB_R                           # the scale is still a slider
+        assert y1 - y0 == pytest.approx(2 * ui.KNOB_R)           # the scale is a knob too

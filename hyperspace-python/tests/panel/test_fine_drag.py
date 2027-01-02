@@ -18,6 +18,7 @@ from hyperspace.app import CONTROL_SIZE
 from hyperspace.motion import Motion
 from panel._1 import (
     DX,
+    as_sliders,
     copies_page,
     drag,
     fine_and_plain,
@@ -78,6 +79,8 @@ def _float_slider(rig, monkeypatch):
 
 def _tapered_fader(rig, monkeypatch):
     r, d = rig
+    as_sliders(monkeypatch, "shape.1.bright")
+    d.run(d.wait(2))
     p = r.reg["shape.1.bright"]
     plain, fine = plain_and_fine(d, "shape.1.bright", lambda: p.position(),
                                  lambda: p.set_position(p.steps // 4))
@@ -87,9 +90,11 @@ def _tapered_fader(rig, monkeypatch):
 
 
 def _kit_slider(rig, monkeypatch):
-    """The panel's own fine mode, measured over the kit thumb's throw: the same 60 px moves the
+    """The panel's own fine mode, measured over the kit thumb's throw: the same 24 px moves the
     value a tenth as far."""
     r, d = rig
+    as_sliders(monkeypatch, "shape.1.points_alpha")
+    d.run(d.wait(2))
     p = r.reg["shape.1.points_alpha"]
 
     def drag_by(held: bool) -> float:
@@ -101,7 +106,7 @@ def _kit_slider(rig, monkeypatch):
         start = p.base
         if held:
             io.add_key_event(imgui.Key.mod_shift, True)
-        d.run(d.move((x + 60, y), 8), d.press(False))
+        d.run(d.move((x + 24, y), 8), d.press(False))
         if held:
             io.add_key_event(imgui.Key.mod_shift, False)
         d.run(d.park())

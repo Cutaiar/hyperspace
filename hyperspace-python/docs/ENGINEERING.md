@@ -1898,10 +1898,12 @@ The Mandelbrot's strip (`mandel.SECTIONS`) and the clock's controls
 **The shape's panel** (`ui_shape.py`: a shape node selected on GRAPH,
 under its wireframe), top to bottom (`ui_shape.SECTIONS`): **shape** (the
 cell count, the shape's names, the shape menu and the atlas chip);
-**transform** (position x / y, scale, yaw, pitch, reset); **spin** (the six
-planes, play, the 4D reset, speed, each plane's rate and phase); **look**
-(brightness, 4D depth, points / lines / faces / 3D, the opacities, screen
-strokes, what the faces show and how several pictures spread over them);
+**transform** (position x / y as a square, position z, scale, the turn, reset);
+**spin** (the six planes, play, the 4D reset, speed, each plane's rate and
+phase); **look** (brightness, 4D depth, points / lines / faces with each
+layer's opacity under it, 3D, screen strokes); **morph** and **face
+pictures**, folded (the morph; what the faces show, how several pictures
+spread over them and how they turn);
 **fractal**, only on a fractal; then any other param of the node. A
 shape's copies are its instancing node's (§2, "Instances").
 
