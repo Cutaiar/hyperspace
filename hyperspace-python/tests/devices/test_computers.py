@@ -140,7 +140,7 @@ def test_two_computers_of_one_name_are_told_apart_and_one_paired_again_is_itself
     other = tmp_path / "other"
     other.mkdir()
     for home in (two.studio, other, two.studio):
-        two.here.pair()
+        assert two.here.pair() == ""                # a code again, straight after the last was used
         two.pair(two.here.code, home)
     assert sorted(c.name for c in two.here.cards) == ["studio", "studio-2"]
 

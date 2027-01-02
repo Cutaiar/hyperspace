@@ -38,7 +38,6 @@ from .pads import frames
 
 KEY_FILE = "computer.key"
 PORT, PAIR_PORT = 47800, 47801
-PROGRAMS = ("osc", "rekordbox", "feeds")     # the buses that are there whenever their program runs, with nothing plugged in
 CODE_S = 300.0                  # how long a code is good
 PAIRED, ENGINE = "paired", "engine"
 WORDS = {"kinect": "Kinect", "kinect2": "Kinect v2", "leap": "Ultraleap"}   # a bus whose units have no name of their own
@@ -111,6 +110,9 @@ def leave(home: Path) -> None:
 
 class Computers:
     """The engine's end. `follow` once a frame; the rest as a person asks."""
+
+    # the buses that are there whenever their program runs, with nothing plugged in
+    PROGRAMS = ("osc", "rekordbox", "feeds")
 
     def __init__(self, home: Path | None, *, clock: Callable[[], float] = time.monotonic,
                  ports: tuple[int, int] = (PORT, PAIR_PORT)):
@@ -210,7 +212,7 @@ class Computers:
         for link in list(links):
             if link.open and link.machine:
                 bus = link.name.partition(":")[0]
-                if bus not in PROGRAMS:
+                if bus not in self.PROGRAMS:
                     pad = frames.parse(link.unit) if bus == "pad" else None
                     here.setdefault(link.machine, []).append(pad[-1] if pad else WORDS.get(bus) or link.unit)
         return {"name": name(), "host": host(), "code": self.code, "left": max(0, round(self.until - self.clock())) if self.code else 0,

@@ -20,7 +20,7 @@
 //! Every socket is used by one thread. Another wakes it through a `Bell`.
 
 use std::ffi::c_int;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use zmq::{Context, CurveKeyPair, Message, PollEvents, Socket, SocketType, DONTWAIT, POLLIN};
 
@@ -114,6 +114,8 @@ pub struct Ready {
     pub porter: bool,
 }
 
+const FREED: Duration = Duration::from_millis(100);
+
 const BELL: &str = "inproc://bell";
 /// Where ZeroMQ looks for who it is to ask (its RFC 27, ZAP).
 const PORTER: &str = "inproc://zeromq.zap.01";
@@ -171,7 +173,7 @@ impl Door {
         s.set_zap_domain("hyperspace")?;
         s.set_curve_server(true)?;
         s.set_curve_secretkey(&key(secret)?)?;
-        s.bind(address)?;
+        bind(&s, address)?;
         let at = s.get_last_endpoint()?.unwrap_or_default();
         self.network = Some(s);
         Ok(at)
@@ -184,7 +186,7 @@ impl Door {
         let s = self.ctx.socket(SocketType::ROUTER)?;
         s.set_linger(1000)?;                // the last answer goes as it closes
         s.set_maxmsgsize(1024)?;
-        s.bind(address)?;
+        bind(&s, address)?;
         let at = s.get_last_endpoint()?.unwrap_or_default();
         self.pairing = Some(s);
         Ok(at)
@@ -315,11 +317,23 @@ fn next(from: &Socket) -> Option<(Vec<u8>, Vec<u8>)> {
     }
 }
 
-/// Close a socket so that its address is free at once.
+/// Close a socket so that its address is soon free.
 fn shut(s: Option<Socket>) {
     if let Some(s) = s {
         if let Ok(Ok(at)) = s.get_last_endpoint() {
             let _ = s.unbind(&at);
+        }
+    }
+}
+
+/// Bind `s`. ZeroMQ's own thread may not have let go yet of the address of one just `shut`, so one
+/// in use is waited for, `FREED` at most.
+fn bind(s: &Socket, address: &str) -> Result<(), zmq::Error> {
+    let end = Instant::now() + FREED;
+    loop {
+        match s.bind(address) {
+            Err(zmq::Error::EADDRINUSE) if Instant::now() < end => std::thread::sleep(Duration::from_millis(1)),
+            done => return done,
         }
     }
 }
