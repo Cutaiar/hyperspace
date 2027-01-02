@@ -17,6 +17,7 @@ import pytest
 from support.wire import Engine
 
 from hyperspace.media import remote as remote_pictures
+from hyperspace.media.syphonclient import SyphonOut
 
 TOOLS = Path(__file__).resolve().parents[2] / "tools"
 sys.path.insert(0, str(TOOLS))
@@ -81,7 +82,7 @@ def test_a_chord_names_its_keys():
 @pytest.fixture()
 def engine(tmp_path):
     eng = Engine(tmp_path / "home", entry={"owner": True}, meta=True)
-    eng.api.shared = remote_pictures.engine_shared()
+    eng.api.shared = remote_pictures.engine_shared(SyphonOut if sys.platform == "darwin" else None)
     eng.start(hz=240)
     yield eng
     eng.close()

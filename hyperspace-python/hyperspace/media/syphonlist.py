@@ -23,11 +23,26 @@ from __future__ import annotations
 import contextlib
 import importlib
 import threading
+import warnings
 from collections.abc import Callable
 from typing import Any
 
 ALIVE_S = 0.1      # how often the listed servers' ports are looked up (`Directory.sweep`)
 MISSES = 2         # sweeps running a server's port must be missing before it is refused
+
+
+def quieten(objc: Any) -> None:
+    """PyObjC warns of each pointer whose type it does not know, as a surface's is (`pointer`)."""
+    warns = getattr(objc, "ObjCPointerWarning", None)
+    if warns is not None:
+        warnings.simplefilter("ignore", warns)
+
+
+def pointer(surface: Any) -> int:
+    """A surface as PyObjC hands it over: an opaque pointer, or an object where a framework that knows
+    the type was loaded."""
+    at = getattr(surface, "pointerAsInteger", None)
+    return int(at if at is not None else importlib.import_module("objc").pyobjc_id(surface))
 
 
 def _port_lookup() -> Callable[[str], bool] | None:

@@ -1,4 +1,4 @@
-"""The programs that read this computer's hardware (`PROGRAMS`), each supervised by the engine as its
+"""The programs that read this computer's hardware, and the one that publishes over Syphon (`PROGRAMS`), each supervised by the engine as its
 panel is (`panelwatch.Watch`): in a process of its own, gone with the engine however that ends, and
 started again after it crashes. One that crashes takes no other with it.
 
@@ -37,6 +37,7 @@ class Program(NamedTuple):
     entry: str
     words: str
     stop_s: tuple[float, float, float] = (1.0, 0.3, 0.5)
+    afar: bool = True           # of use to an engine on another computer
 
 
 PROGRAMS = (
@@ -51,7 +52,8 @@ PROGRAMS = (
     Program("hyperspace.rekordboxsource", "Rekordbox", (2.3, 0.2, 0.3)),
     Program("hyperspace.camerasource", "cameras"),
     Program("hyperspace.ndisource", "NDI"),
-    Program("hyperspace.syphonsource", "Syphon"),
+    Program("hyperspace.syphonsource", "Syphon in"),
+    Program("hyperspace.syphonsink", "Syphon out", afar=False),
 )
 
 

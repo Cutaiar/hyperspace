@@ -5,7 +5,7 @@ receives the first two and sends the third.
 
 - ``none``: nothing crosses. The baseline every other option is measured
   against.
-- ``s1``, Syphon: the sending end is the app's own `media.publish.SyphonOut`
+- ``s1``, Syphon: the sending end is the app's own `media.syphonclient.SyphonOut`
   (the texture handed to a Syphon server, copied on the GPU into the server's
   IOSurface); the receiving end is the app's own `media.syphonclient.SyphonSource`
   (a Syphon client's rectangle texture), which looks at the server's
@@ -87,7 +87,7 @@ class NoneIn(In):
 
 class SyphonOut(Out):
     def __init__(self, name, ctx, size, **_):
-        from hyperspace.media.publish import SyphonOut as App
+        from hyperspace.media.syphonclient import SyphonOut as App
 
         self.out = App(name, ctx)
         if str(self.out.status).startswith("error"):

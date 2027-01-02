@@ -272,13 +272,6 @@ fix deletes the entry and its pointers.
 - **The proper fix:** send a spectrum as the columns written since the client's last (a ring delta) or pooled, in a binary frame, encoded off the frame thread, and publish only the ids that changed.
 - **Cost while it stays:** a remote client watching a spectrum costs the engine's frame several milliseconds, so none should until a remote panel needs one.
 
-### syphon-published-from-the-engine
-
-- **Where:** `hyperspace/media/publish.py` (`SyphonOut`)
-- **What it does now:** what the engine sends out over Syphon (an output published to other apps, and the pictures a panel process reads) is published by Syphon's server code in the engine's own process, which copies each picture into the server's surface on the GPU. What comes in over Syphon is a program's (`syphonsource`).
-- **The proper fix:** the engine draws into a surface it made, and a program publishes that surface, its server made to take a surface it is given, so no copy is added. Syphon's server classes make their own surface, so this needs a subclass of `SyphonServerBase`, tried on a Mac.
-- **Cost while it stays:** a crash in Syphon's server code ends the engine; the engine's supervisor starts it again, with the picture gone meanwhile.
-
 ### a-device-class-for-each-controller
 
 - **Where:** `hyperspace/devices.py` (`kinds`), `tests/contracts/test_one_way_in.py` (`KINDS`)

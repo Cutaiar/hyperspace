@@ -16,7 +16,7 @@ import pytest
 from support.programs import source_program
 
 from hyperspace import app, config, devices, machinestore
-from hyperspace.media import publish
+from hyperspace.media import publish, syphonclient
 from hyperspace.outputs import Offscreen, OutputDraw, Presenter, Slot, Switches
 
 moderngl = pytest.importorskip("moderngl")
@@ -448,7 +448,7 @@ def test_syphon_is_handed_a_texture_whose_drawing_is_flushed_inside_a_pool(ctx, 
     monkeypatch.setattr(live, "need", lambda lib: SimpleNamespace(
         SyphonOpenGLServer=lambda name: server, autorelease_pool=pool))
     monkeypatch.setattr(GL, "glFlush", lambda: done.append("flush"))
-    out = publish.SyphonOut("RIG", ctx)
+    out = syphonclient.SyphonOut("RIG", ctx)
     out.publish(SimpleNamespace(glo=1, size=(64, 36)), 0.0)
     assert done == ["flush", "pool", "publish", "drained"]
 
@@ -470,7 +470,7 @@ def test_fps_falls_to_zero_after_a_second_of_nothing(ctx, monkeypatch):
     monkeypatch.setattr(live, "need", lambda lib: SimpleNamespace(
         SyphonOpenGLServer=Server, autorelease_pool=contextlib.nullcontext))
     now = [100.0]
-    out = publish.SyphonOut("RIG", ctx, clock=lambda: now[0])
+    out = syphonclient.SyphonOut("RIG", ctx, clock=lambda: now[0])
     tex = SimpleNamespace(glo=1, size=(64, 36))
     for _ in range(90):
         out.publish(tex, now[0])
@@ -492,7 +492,7 @@ def test_a_missing_publish_library_is_an_error_status(ctx, monkeypatch):
 
     monkeypatch.setattr(live, "need", need)
     monkeypatch.setattr(live, "installed", lambda lib: False)
-    s = publish.SyphonOut("RIG", ctx)
+    s = syphonclient.SyphonOut("RIG", ctx)
     n = publish.NdiOut("RIG", ctx)
     assert s.status == "error: syphon not installed" and n.status == "error: cyndilib not installed"
     s.publish(None, 0.0)                     # nothing to publish to: nothing happens
@@ -591,7 +591,7 @@ def test_a_real_syphon_out_is_read_back_by_the_syphon_source(ctx, tmp_path):
     gctx.clear(1.0, 0.0, 0.0, 1.0, viewport=(0, h // 2, w, h // 2))   # the top: red
     gctx.clear(0.0, 0.0, 1.0, 1.0, viewport=(0, 0, w, h // 2))        # the bottom: blue
     gctx.finish()
-    out = publish.SyphonOut("hs-t9-loop", gctx)
+    out = syphonclient.SyphonOut("hs-t9-loop", gctx)
     kinds = syphon_kind(tmp_path)
     k = kinds.__enter__()
     src = f = mt = None

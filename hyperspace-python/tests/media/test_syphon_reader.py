@@ -369,7 +369,7 @@ SERVER = """
 import sys, time
 import glfw, moderngl
 from support.media_live import _gl_context
-from hyperspace.media.publish import SyphonOut
+from hyperspace.media.syphonclient import SyphonOut
 glfw, win, ctx = _gl_context()
 tex = ctx.texture((64, 32), 4)
 fbo = ctx.framebuffer([tex])

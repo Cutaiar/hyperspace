@@ -75,7 +75,7 @@ draws the canvas at the frame's end, and the newest grab is published under
 the name the answer gave; once not wanted the publisher is closed.
 
 **Platforms** (`for_this_mac`). On macOS the servers are Syphon's, read with
-the panel's `media.syphonclient.SyphonFeeds` and published with `media.publish.SyphonOut`.
+the panel's `media.syphonclient.SyphonFeeds` and published with its `out`.
 Elsewhere a stand-in (`Loopback`): a server published in this process is
 read as it is (the tests run engine and panel in one process); one from
 another process reads as a test pattern at the answer's size, so every part
@@ -87,7 +87,6 @@ readers are duck-typed."""
 from __future__ import annotations
 
 import math
-import sys
 import time
 from collections import deque
 from collections.abc import Callable, Mapping
@@ -732,7 +731,7 @@ class GraphOut:
     """The panel's GRAPH canvas, published while the engine reads
     ``panel:graph`` from this panel (see the module). `tap` is the canvas's
     `outputs.CanvasTap` (`want`, `tex`, `frame_no`, `at`), `make(name, ctx)`
-    a publisher (`media.publish.SyphonOut`)."""
+    a publisher (`media.syphonclient.SyphonOut`)."""
 
     def __init__(self, tap: Any, make: Callable[[str, Any], Any]):
         self.tap, self.make = tap, make
@@ -852,17 +851,15 @@ class Loopback:
 # ---- this computer's
 
 
-def engine_shared(clock: Callable[[], float] = time.monotonic) -> Any:
+def engine_shared(make: Any = None, clock: Callable[[], float] = time.monotonic) -> Any:
     """The engine's shared pictures for a panel in another process
-    (`media.shared.Shared`): published over Syphon on macOS, else to a
+    (`media.shared.Shared`): published by `make(name, ctx)` (Syphon's, on macOS), else to a
     stand-in that keeps each picture and does nothing with it, so a panel
     process elsewhere is told the frames move and draws its test pattern."""
     from .shared import Shared
 
-    if sys.platform == "darwin":
-        from .publish import SyphonOut
-
-        return Shared(SyphonOut, clock=clock)
+    if make is not None:
+        return Shared(make, clock=clock)
     return Shared(Loopback(clock).out, kind=LoopOut.kind, clock=clock)
 
 
@@ -872,9 +869,7 @@ def for_this_mac(ctx: Any, *, tap: Any = None, clock: Callable[[], float] = time
     platforms): `feeds` (Syphon's, on macOS), else the stand-in; with `tap` (the canvas's
     `outputs.CanvasTap`) its GRAPH canvas published as ``panel:graph``."""
     if feeds is not None:
-        from .publish import SyphonOut
-
-        graph = GraphOut(tap, SyphonOut) if tap is not None else None
+        graph = GraphOut(tap, feeds.out) if tap is not None else None
         return Pictures(feeds.open, ctx=ctx, graph=graph, clock=clock, done=feeds.close)
     loop = loop if loop is not None else Loopback(clock)    # DEBT: panel-pictures-off-macos
     graph = GraphOut(tap, loop.out) if tap is not None else None

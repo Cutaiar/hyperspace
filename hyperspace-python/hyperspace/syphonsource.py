@@ -16,7 +16,6 @@ from __future__ import annotations
 import sys
 import threading
 import time
-import warnings
 from collections.abc import Callable
 from typing import Any, ClassVar
 
@@ -25,23 +24,9 @@ import numpy as np
 from . import feedsource
 from .feedsource import Feed, Reader, need
 from .media import iosurface
-from .media.syphonlist import ALIVE_S, Directory
+from .media.syphonlist import ALIVE_S, Directory, pointer, quieten
 
 WAIT_S = 0.05           # the longest a read waits for the server's word
-
-
-def _quieten(objc: Any) -> None:
-    """PyObjC warns of each pointer whose type it does not know, as a surface's is (`pointer`)."""
-    warns = getattr(objc, "ObjCPointerWarning", None)
-    if warns is not None:
-        warnings.simplefilter("ignore", warns)
-
-
-def pointer(surface: Any) -> int:
-    """A surface as PyObjC hands it over: an opaque pointer, or an object where a framework that knows
-    the type was loaded."""
-    at = getattr(surface, "pointerAsInteger", None)
-    return int(at if at is not None else need("objc").pyobjc_id(surface))
 
 
 class ServerReader:
@@ -123,7 +108,7 @@ class Servers:
     def find(self, settings: dict[str, Any]) -> dict[str, Callable[[], Reader]]:
         if self.dir is None:
             need("syphon")
-            _quieten(need("objc"))
+            quieten(need("objc"))
             self.dir = self.directory()
             self.dir.heard = self.soon
         return {name: lambda name=name: self._reader(name) for name in map(named, self.dir.servers())}

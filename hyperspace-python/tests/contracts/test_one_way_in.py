@@ -42,7 +42,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PKG = ROOT / "hyperspace"
 
 # the programs that read hardware, with what only they and the panel import
-SOURCES = r"\w+source|sourceprogram|media/syphonlist|media/syphonclient|hands/leapwire|pads/hid|usbbus|rbscreen|rbgrid|rekordboxfollow|\w+wire"
+SOURCES = r"\w+source|sourceprogram|media/syphonlist|media/syphonclient|hands/leapwire|pads/hid|usbbus|rbscreen|rbgrid|rekordboxfollow|syphonsink|\w+wire"
 # not the engine's process: those, the panel, its own libraries and the browser bridge
 ELSEWHERE = re.compile(rf"(ui(_\w+)?|panelmain|imgui_gl|pinch|multitouch|hands/panel|{SOURCES})\.py|(dkit|browser|fonts)/.*")
 REGISTRY = "params.py"          # what the writes are made of
@@ -156,7 +156,7 @@ LOADS: dict[str, tuple[set[str], str]] = {
     "media/record.py": ({"av"}, "a recording written"),
     "media/live.py": ({"import_module"}, "what `media/publish.py` asks it for"),
     "media/iosurface.py": ({"ctypes.CDLL"}, "a picture in the GPU's memory, found by another program"),
-    "media/publish.py": ({"cyndilib", "objc", "socket", "syphon"}, "pictures sent out"),
+    "media/publish.py": ({"cyndilib", "socket"}, "pictures sent out"),
     "channelnative.py": ({"ctypes.CDLL"}, "the channel"), "surface/wire/client.py": ({"zmq"}, "the channel"),
     "surface/wire/remote.py": ({"zmq"}, "the channel"),
 }

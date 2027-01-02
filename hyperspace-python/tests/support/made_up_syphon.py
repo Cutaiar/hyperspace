@@ -10,8 +10,46 @@ from types import SimpleNamespace as NS
 
 import numpy as np
 
-from hyperspace import feedsource
+from hyperspace import feedsource, sources
 from hyperspace.media import iosurface, syphonlist
+from tools.local_source import WHOSE, Wire
+
+
+class Said(Wire):
+    over = False
+
+    def close(self):
+        self.over = True
+
+
+class Hub(sources.Hub):
+    """What the program `program` declares and says, brought by `pump`."""
+
+    def __init__(self, program):
+        super().__init__()
+        self.wires, self.program = {}, program
+        self.running = program(self.make)
+
+    def make(self, name):
+        self.wires[name] = wire = Said()
+        wire.source = NS(step=lambda: None)
+        return wire
+
+    def pump(self):
+        for name, wire in self.wires.items():
+            link = self.link(name)
+            link.stands(WHOSE, sources.Standing(name, not wire.over, tuple(wire.ports)), wire)
+            said, wire.said = wire.said, []
+            link.hear(WHOSE, said)
+
+    def cut(self):
+        for wire in self.wires.values():
+            wire.over = True
+        self.running = None
+        self.pump()
+
+    def again(self):
+        self.running = self.program(self.make)
 
 
 class Server:

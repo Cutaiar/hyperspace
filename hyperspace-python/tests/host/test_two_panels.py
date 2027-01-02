@@ -25,6 +25,7 @@ from support.wire import Engine
 
 from hyperspace.media import remote as remote_pictures
 from hyperspace.media import shared as shared_pictures
+from hyperspace.media.syphonclient import SyphonOut
 from hyperspace.surface.clients import PANEL
 
 DRIVEN = Path(__file__).resolve().parents[1] / "support" / "driven_panel.py"
@@ -76,7 +77,7 @@ def _onair_holds(eng: Engine) -> set[str]:
 @pytest.fixture()
 def engine(tmp_path):
     eng = Engine(tmp_path / "home", entry={"owner": True}, meta=True)
-    eng.api.shared = remote_pictures.engine_shared()
+    eng.api.shared = remote_pictures.engine_shared(SyphonOut if sys.platform == "darwin" else None)
     # what earlier tests left in this process is set aside: a collection that
     # walks it stops the frames, and is no cost of the kill's
     gc.collect()

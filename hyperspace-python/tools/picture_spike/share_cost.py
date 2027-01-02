@@ -40,7 +40,7 @@ for costs the frame, one client holding one kind at a time against none:
 
 The frames run back to back, not paced: the atlas's rate follows a clock
 that advances 1/60 s a frame. With ``--publisher syphon`` (macOS) the
-publishers are `media.publish.SyphonOut`, so the figures include Syphon's
+publishers are `media.syphonclient.SyphonOut`, so the figures include Syphon's
 copy; with the stand-in they are what this module and output 1's tap cost.
 The numbers mean something only on the Mac the app runs on."""
 
@@ -120,7 +120,7 @@ def run(a) -> dict:
     ctx = moderngl.create_context(standalone=True)
     w, h = (int(v) for v in a.size.split("x"))
     if a.publisher == "syphon":
-        from hyperspace.media.publish import SyphonOut as make
+        from hyperspace.media.syphonclient import SyphonOut as make
     else:
         make = StandIn
     r = rig(ctx, effects=("warp.1",), dim=0.8)
@@ -224,7 +224,7 @@ def run_kinds(a) -> dict:
     ctx = moderngl.create_context(standalone=True)
     w, h = (int(v) for v in a.size.split("x"))
     if a.publisher == "syphon":
-        from hyperspace.media.publish import SyphonOut as make
+        from hyperspace.media.syphonclient import SyphonOut as make
     else:
         make = StandIn
     r = rig(ctx, effects=("warp.1",), dim=0.8)
