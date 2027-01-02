@@ -190,12 +190,13 @@ from typing import Any
 
 import orjson
 
-from ... import __version__
+from ... import __version__, machinestore
 from ...daemon import alive
 from ...devices import Base, Port
 from ...graphmodel import View
 from ...ingest import LANE, MAX_LANES, SCHEME, Lanes, unpublish
-from ...sourcewatch import REKORDBOX, REKORDBOX_NAME, Source
+from ...lights import rig
+from ...sourcewatch import LIGHTS, LIGHTS_NAME, REKORDBOX, REKORDBOX_NAME, Source
 from ...tempo import Daw, Said
 from ..clients import PANEL, PERFORMER, PLUGIN, ROLES, VERBS_OF
 from ..commands import PROTOCOL, VERBS, Batch, Reply
@@ -229,6 +230,7 @@ EVENT_TOPIC = b"E"
 PROBE_S = 1.0              # how often each session's peer is asked whether it is still there
 HEARTBEAT_MS = (1000, 5000)   # libzmq's heartbeat on the ROUTER: its interval, and silence that drops a peer
 IPC_MAX = 100              # an ipc:// path's longest, in bytes (macOS's sun_path is 104)
+RIG_LOOK_S = 1.0     # how often the lighting rig is looked for
 INGEST_ROLES = (PERFORMER, PLUGIN)  # the roles given an ingest key
 MAX_INGEST = 256           # ingest messages read a frame, every client's together
 INGEST_MS = 1.0            # the ingest's time a frame; one message is always read
@@ -835,9 +837,12 @@ class Server:
         if old is not None:
             self._end(old, surface)
         build = msg.get("build")
-        # a panel's session lands through the meta controller's panel pointer; any
-        # other role's through a pointer of its own
-        pointer = getattr(getattr(surface, "meta", None), "panel_pointer", None) if role == PANEL else None
+        # a panel's session lands through the meta controller's panel pointer, the
+        # lights program's through the on-air one, any other's through its own
+        meta = getattr(surface, "meta", None)
+        pointer = getattr(meta, "panel_pointer", None) if role == PANEL else None
+        if msg.get("name") == LIGHTS_NAME:      # the lights show what is on air, through every crossfade
+            pointer = getattr(meta, "on_air_pointer", None)
         got = surface.hello(msg.get("name", ""), role, pointer=pointer,
                             refuse_questions=msg.get("refuse_questions") is True,
                             build=build if isinstance(build, str) else None)
@@ -1120,6 +1125,7 @@ class ControlDevice(Base):
             clients.surface.follow_daw(io.daw)
         if io.said is not None:
             self._run_source(io, clients.surface.hand_links(io.said))
+        self._run_lights(io, now)
 
     def _run_source(self, io: Server, wanted: bool) -> None:
         """The Rekordbox source's process, running while a clock is linked to it."""
@@ -1131,6 +1137,25 @@ class ControlDevice(Base):
         source.tick(wanted)
         if not wanted:
             io.said.drop()
+
+    def _run_lights(self, io: Server, now: float) -> None:
+        """The lights program's process, running while this Mac has a rig; the
+        file is looked at every `RIG_LOOK_S`."""
+        home = getattr(self.ctx, "home", None)
+        if home is None or now - self.__dict__.get("_rig_at", float("-inf")) < RIG_LOOK_S:
+            return
+        self.__dict__["_rig_at"] = now
+        stamp = machinestore.stamp(home)
+        if stamp != self.__dict__.get("_rig_stamp", ()):
+            self.__dict__["_rig_stamp"] = stamp
+            self.__dict__["_rig"] = bool(rig.read(home))
+        wanted = self.__dict__.get("_rig", False)
+        source = self.__dict__.get("_lights")
+        if source is None:
+            if not wanted:
+                return
+            source = self.__dict__["_lights"] = Source(LIGHTS, io.folder)
+        source.tick(wanted)
 
     def learn(self, learn) -> bool:
         """An armed Learn a lane its clients feed may complete (`Lanes.learn`)."""
@@ -1161,9 +1186,10 @@ class ControlDevice(Base):
         return lanes is None or lanes.stale(full)
 
     def close(self) -> None:
-        source = self.__dict__.pop("_source", None)
-        if source is not None:
-            source.close()
+        for held in ("_source", "_lights"):
+            source = self.__dict__.pop(held, None)
+            if source is not None:
+                source.close()
         io, self.io = self.io, None
         if io is not None:
             clients = self._clients()

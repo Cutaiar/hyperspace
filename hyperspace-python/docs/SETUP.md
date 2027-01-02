@@ -337,6 +337,24 @@ place bar 1.
 Use a 2-deck layout. Keep Rekordbox's window open. If the row says it can't read Rekordbox, close
 any dialog or menu there.
 
+## Stage lights
+
+In the panel, open OUTPUT and scroll to **lights**. Under **rig**, add a link:
+
+- **sACN** or **Art-Net** over the network: pick the universe, and give the
+  node's IP or leave it blank to reach every one.
+- **DMX (USB Pro)**: an Enttec DMX USB Pro or an adapter that speaks its
+  messages; give its device, `/dev/cu.usbserial-…` (`ls /dev/cu.*`).
+
+Then add its fixtures: the kind, the channel its address starts at, and a
+group from 1 to 4. A patch sets the patch colour and each group's brightness;
+a group can take its own colour. Route an LFO, a band or `tempo.clock:beat`
+onto any of them as onto any param. **Master** and **Blackout** hold across
+patches.
+
+A link that **receives** makes its first 32 channels into sources: Learn a
+param, then move a channel on the console.
+
 ## The Ultraleap hands
 
 **The Leap is not listed yet**: the catalog has no record for it, so it is

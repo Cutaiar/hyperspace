@@ -285,7 +285,7 @@ def test_a_modifier_entry_round_trips_and_refuses_a_bad_enum():
 
 def test_modifier_params_are_patch_params_declared_and_removed_with_them(rig):
     reg, table = rig.reg, rig.router.table
-    assert PATCH_GROUPS[-1] == "mod"
+    assert "mod" in PATCH_GROUPS
     m = table.add_modifier("smooth", ["hand:right.energy"], reg, release=0.6)
     assert m.id == "mod.1"
     ids = [p.id for p in reg.group("mod")]

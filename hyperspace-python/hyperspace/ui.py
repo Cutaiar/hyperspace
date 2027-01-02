@@ -50,6 +50,7 @@ from . import (
     ui_fields,
     ui_graph,
     ui_kit,
+    ui_lights,
     ui_loadable,
     ui_media,
     ui_menu,
@@ -2865,6 +2866,7 @@ class Panel:
         win = got["window"] if got is not None else None
         if got is None or win is None or self._view_of("output.overlay") is None:
             imgui.text_disabled("no render window attached")
+            ui_lights.section(self)
             return
         if self._view_of("output.dim") is not None:   # the master dim: the desk's MASTER fader
             self._row("output.dim")
@@ -2906,6 +2908,7 @@ class Panel:
             imgui.text_disabled(f"overlay {win['gated']}")
         if win["error"]:
             imgui.text_colored(WARN, win["error"])
+        ui_lights.section(self)
 
     def select_graph_node(self, nid: str) -> None:
         """Select canvas node `nid` on GRAPH — `graph_selected`'s form:
