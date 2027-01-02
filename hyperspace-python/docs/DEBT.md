@@ -946,7 +946,7 @@ fix deletes the entry and its pointers.
 ### rekordbox-reader-unmeasured
 
 - **Where:** `rekordboxfollow.py`, `rbscreen.py`, `rbgrid.py`
-- **What it does now:** the beat's phase from the elapsed text and the beatgrid has not been scored against the beat on a playing deck, and the follower and its source process have not run against Rekordbox. Its fields are found by Rekordbox's English tooltips and the tree's order in the 2-deck layout; the 4-deck vertical layout has a BPM block this does not find, and is refused.
+- **What it does now:** the beat's phase from the elapsed text and the beatgrid has not been scored against the beat on a playing deck, and the follower and its source process have not run against Rekordbox. Its fields are found by Rekordbox's English tooltips and the tree's order in the 2-deck layout; the 4-deck layout has not been read since a synced deck's tempo block was found, and `WIDE` as a tempo range is a guess.
 - **The proper fix:** at the decks, run `tools/rekordbox_ax_spike.py` (`discover`, `watch`, `phase`) and hold the results to its pass marks; then TESTING-GUIDE L211. Fix what fails, and delete this entry.
 - **Cost while it stays:** the phase may be off by a constant or a drift (nudge takes up a constant); a layout, language or version of Rekordbox may read nothing; Rekordbox has been seen to lose its window from the accessibility tree.
 
