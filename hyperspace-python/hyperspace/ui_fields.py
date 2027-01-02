@@ -61,7 +61,7 @@ from typing import NamedTuple
 
 from imgui_bundle import imgui
 
-from . import ui, ui_client, ui_dial, ui_kit, ui_ribbon
+from . import ui, ui_client, ui_dial, ui_kit, ui_radio, ui_ribbon
 from .paramspec import Kind, Widget
 from .surface import Command
 from .surface.schema import BIPOLAR, UNIPOLAR
@@ -1459,10 +1459,15 @@ def height(panel, pid: str) -> float:
     return knob_field_h() if is_knob(panel, pid) else slider_h()
 
 
-def labelled_h(panel, pid: str) -> float:
+def labelled_h(panel, pid: str, w: float | None = None) -> float:
     """The row `labelled` wants for `pid`: a slider field's, or — an enum
-    under its label — a header and the select."""
-    if panel._view(pid).kind is Kind.ENUM:
+    under its label — a header and the select, or a radio group's rows in a
+    row `w` wide (None: the room left at the cursor)."""
+    a = panel._view(pid)
+    if a.kind is Kind.ENUM and a.widget is Widget.RADIO:
+        w = imgui.get_content_region_avail().x if w is None else w
+        return head_h() + _m("tokens").SPACE[1] + ui_radio.height(a.names, w)
+    if a.kind is Kind.ENUM:
         return head_h() + _m("tokens").SPACE[1] + ui.FIELD_ROW_H
     return height(panel, pid)
 
@@ -1474,6 +1479,8 @@ def labelled(panel, k, pid: str, rect, label: str | None = None) -> bool:
     a = panel._view(pid)
     if a.kind is not Kind.ENUM:
         return any_param(panel, k, pid, rect)
+    if a.widget is Widget.RADIO:
+        return radio(panel, k, pid, rect, label)
     T = _m("tokens")
     x, y, w, _ = rect
     hh = head_h()
@@ -1481,6 +1488,36 @@ def labelled(panel, k, pid: str, rect, label: str | None = None) -> bool:
     _label_hit(panel, a, x, y, w, hh)
     sy = y + hh + T.SPACE[1]
     return select(panel, k, pid, (x, sy, w, ui.FIELD_ROW_H))
+
+
+def radio(panel, k, pid: str, rect, label: str | None = None) -> bool:
+    """An ENUM whose `widget` is a radio group, in `rect`: its label (with the
+    chosen name at the row's end where the cells are pictures) over
+    `ui_radio`'s cells. True when another was clicked."""
+    T = _m("tokens")
+    x, y, w, _ = rect
+    a = panel._view(pid)
+    names, cur, hh = a.names, int(a.base or 0), head_h()
+    text(k.dl, x, y, hh, ui.fit_micro(words_of(a, label), w), "micro", ui.FONT_MICRO, ui.DIM)
+    _label_hit(panel, a, x, y, w, hh)
+    if ui_radio.pictured(names) and 0 <= cur < len(names):
+        imgui.push_font(ui._FONTS["micro"], ui.FONT_MICRO)
+        tw = imgui.calc_text_size(names[cur]).x
+        imgui.pop_font()
+        text(k.dl, x + w - tw, y, hh, names[cur], "micro", ui.FONT_MICRO, ui.TEXT)
+    sy = y + hh + T.SPACE[1]
+    return ui_radio.draw(panel, k, pid, (x, sy, w, ui_radio.height(names, w)), _dim(panel))
+
+
+def inline_radio(panel, pid: str, label: str | None = None) -> bool:
+    """`radio` the full width at the cursor."""
+    k = ui_kit.begin(panel)
+    x, y, w, _ = ui_kit.block(0.0)
+    h = labelled_h(panel, pid)
+    with _m("uictx").chrome(k):
+        picked = radio(panel, k, pid, (x, y, w, h), label)
+    ui_kit.end_block((x, y, w, h))
+    return picked
 
 
 # ---------------------------------------------------------------- forms

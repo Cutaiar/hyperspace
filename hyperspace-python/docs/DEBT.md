@@ -691,6 +691,13 @@ fix deletes the entry and its pointers.
 - **The proper fix:** each strip gone through by hand (knobs, sections, squares for positions), looked at at the side pane's width, and its count lowered; then a knob where nothing is said, and a `slider` flag for the few that should slide.
 - **Cost while it stays:** the older strips are harder to read and play than the new ones, and a change that copies its neighbour copies a slider.
 
+### radio-ring-reads-as-an-amount
+
+- **Where:** `hyperspace/apc40.py:ring_style`, `hyperspace/midi.py:MidiIO._detent`
+- **What it does now:** a row on a radio param keeps the ring style a row is made with, the filled arc, and every radio param wraps, an ordered one too.
+- **The proper fix:** a single-dot ring for a radio param, and a param's own say on whether it wraps.
+- **Cost while it stays:** the ring reads as how much rather than which.
+
 ### palette-hue-rows-stay-sliders
 
 - **Where:** `hyperspace/ui_fx.py:strip` (the packed `_hue/_sat/_val` and `_from/_to/_turn` rows), `hyperspace/shaders/fx/palette.glsl`

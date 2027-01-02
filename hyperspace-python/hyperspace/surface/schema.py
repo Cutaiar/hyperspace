@@ -26,6 +26,7 @@ from typing import Any
 from .. import fx as fxmod
 from .. import tapers, view
 from ..params import Kind, Param, part_of
+from ..paramspec import Widget
 
 SCHEMA = "hyperspace.param-surface/1"
 
@@ -135,6 +136,8 @@ def param_record(p: Param, names: dict[int, str]) -> dict:
     if p.kind is Kind.ENUM:
         try:
             rec["choices"] = list(p.names)
+            if p.widget is Widget.RADIO:
+                rec["widget"] = p.widget.value
         except Exception:  # noqa: BLE001 — a live list over a stand-in
             rec["choices"] = None
         rec["choices_live"] = callable(p.choices)

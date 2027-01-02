@@ -151,6 +151,7 @@ from .channelnative import DOWN, HELD, SAID, STANDS, TURNED, UP
 from .desk_heard import HeardControls
 from .learn import Learn
 from .params import Kind, Param, Registry, is_meta_id
+from .paramspec import Widget
 from .pointer import Through
 from .routing import (
     ABS14,
@@ -227,6 +228,7 @@ BLINK_S = 1.5       # how long the LEDs blink after a hold fires
 SLEW_TOL = 1e-6     # norm: further than this from our last write, someone else set it
 SLEW_BACK_S = 0.05  # a new glide starts at the previous poll, no further back than this
 DESK_LOG_SIZE = 20  # the desk event log keeps this many events
+DETENT_TICKS = 8    # an encoder's ticks (of 127) to each choice of a radio group
 
 __all__ = ["FINE_DIV", "FINE_PARAM", "PICKUP_TOL", "Binding", "DeskEvent", "DeskLog", "MidiIO", "Slew"]
 
@@ -1113,6 +1115,10 @@ class MidiIO:
             if told is not None and told["taken"]:
                 b.last_hw = u                     # (a timed fade's: jitter writes nothing)
                 return
+            if p.kind is Kind.ENUM and p.widget is Widget.RADIO and b.feedback == "ring" \
+                    and getattr(self.profile, "RING_REBASES_KNOB", False):
+                self._detent(b, p, u)
+                return
             if self._fine_on() and b.feedback == "ring" and p.kind is Kind.CONTINUOUS \
                     and not p.integer:
                 self._fine_move(b, p, u)
@@ -1139,6 +1145,30 @@ class MidiIO:
                 self._slew_state().pop(p.id, None)
                 self._rest(p, u, fine)
         self._note_written(p)
+
+    def _detent(self, b: Binding, p: Param, u: float) -> None:
+        """An endless knob on a radio group: every `DETENT_TICKS` of travel one
+        way is one choice on, whatever the number of choices, and the last
+        wraps to the first. Travel short of a step writes nothing; `p.lean`
+        says how much there is, and turning back undoes it."""
+        was, b.last_hw = b.last_hw, u
+        if was is None:
+            return
+        d = round((u - was) * 127)
+        if d == 0:
+            if u not in (0.0, 1.0):
+                return
+            d = 1 if u == 1.0 else -1      # an end stop sends its end again for each tick
+        travel = self.__dict__.setdefault("_travel", {})
+        at = travel.get(b.control, 0) + min(max(d, -DETENT_TICKS), DETENT_TICKS)
+        if abs(at) >= DETENT_TICKS:
+            to = p.moved_to(1 if at > 0 else -1, wrap=True)
+            at = 0
+            if to is not None:
+                self._do("set", p.id, at=to)
+                self._note_written(p)
+        travel[b.control] = at
+        p.lean = at / DETENT_TICKS
 
     def _note_written(self, p: Param) -> None:
         if p.kind is not Kind.TRIGGER:
@@ -1432,6 +1462,8 @@ class MidiIO:
         if b.op != "abs" or not getattr(self.profile, "RING_REBASES_KNOB", False):
             return
         b.caught, b.last_hw = True, v / 127.0
+        self.__dict__.setdefault("_travel", {}).pop(b.control, None)
+        p.lean = 0.0
         if p.kind is not Kind.TRIGGER:
             self._writes[p.id] = p.norm
 

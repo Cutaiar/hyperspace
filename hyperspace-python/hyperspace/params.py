@@ -305,6 +305,9 @@ class Param:
     wrap: bool = False          # a circular range (yaw): stepping wraps
     fmt: Callable[[float], str] = field(repr=False, default=lambda v: f"{v:.2f}")
     widget: Widget = Widget.SLIDER  # how the panel draws it where it may choose
+    # runtime only: how far a desk encoder has turned toward a radio group's
+    # next choice, -1 to 1 of the way (`midi.MidiIO._detent`)
+    lean: float = 0.0
     # ENUM: a list, or a callable returning one (loadable patch names change on save)
     choices: list[str] | Callable[[], list[str]] = field(default_factory=list)
     # ENUM: which of the choices hold something (a bank slot that names a
@@ -1365,6 +1368,7 @@ class Registry:
 
     def enum(self, pid, label, get, set, choices, *, group="", tip="",
              persist=True, modulatable=True, alias=False,
+             widget: Widget | str = Widget.SLIDER,
              has: Callable[[int], bool] | None = None,
              held: Callable[[int], bool] | None = None,
              save_into: Callable[[int], bool] | None = None) -> Param:
@@ -1377,7 +1381,8 @@ class Registry:
         (`Param.save_into`)."""
         return self.add(Param(pid, label, Kind.ENUM, get, set, group=group, tip=tip,
                               choices=choices, persist=persist, modulatable=modulatable,
-                              alias=alias, has=has, held=held, save_into=save_into))
+                              alias=alias, has=has, held=held, save_into=save_into,
+                              widget=Widget(widget)))
 
     def toggle(self, pid, label, get, set, *, group="", tip="",
                persist=True, modulatable=True, alias=False) -> Param:
@@ -1893,7 +1898,7 @@ def _instances_params(r: Registry, name: str, st: InstancesState) -> None:
                      tapers.T_INSTANCES.steps), integer=True,
                  fmt=lambda v: f"{int(v)} cop{'y' if int(v) == 1 else 'ies'}" if int(v) > 0
                  else "0 · nothing drawn", group=g, tip=INSTANCES_TIP)
-    r.enum(f"{name}.layout", label("Layout"), *_attr(st, "layout"), INST_LAYOUT,
+    r.enum(f"{name}.layout", label("Layout"), *_attr(st, "layout"), INST_LAYOUT, widget="radio",
            group=g, tip="How the copies are laid out. Flat: a square grid, a honeycomb "
                         "growing from the centre, or one ring. 3D lattices, turned by the "
                         "geometry's orientation: cubic, body-centred cubic, face-centred "
@@ -1914,7 +1919,7 @@ def _instances_params(r: Registry, name: str, st: InstancesState) -> None:
                  tip="A 3D lattice's own perspective: 0 every copy one size, 1 the "
                      "nearest copies drawn 2.5× the middle's. Nearer copies draw over "
                      "farther ones, which fade.")
-    r.enum(f"{name}.motion", label("Motion"), *_attr(st, "motion"), INST_MOTION,
+    r.enum(f"{name}.motion", label("Motion"), *_attr(st, "motion"), INST_MOTION, widget="radio",
            group=g, tip="Trigonometric motion over the field of copies — each copy's phase "
                         "comes from its place in the layout, so the field moves as one "
                         "figure.")

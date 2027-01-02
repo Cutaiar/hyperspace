@@ -77,9 +77,9 @@ def spec(panel, node: str) -> list:
     pid = lambda k: f"{node}.{k}"
     out: list[list] = [[(pid("count"), fh, 2.0), (pid("fit"), fh, 1.0)]]
     if value(panel, pid("count")) > 1:
-        # a select under its label: as tall as `ui_fields.labelled` draws it
-        out.append([(p, ui_fields.labelled_h(panel, p))
-                    for p in (pid("layout"), pid("motion")) if has(panel, p)])
+        # a radio group each, the row's whole width
+        out += [[(p, lambda w, p=p: ui_fields.labelled_h(panel, p, w))]
+                for p in (pid("layout"), pid("motion")) if has(panel, p)]
         if int(value(panel, pid("motion"))):
             out.append([(pid("amplitude"), fh), (pid("phase"), fh)])
         if int(value(panel, pid("layout"))) in field.LAYOUTS_3D:

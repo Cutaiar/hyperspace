@@ -16,7 +16,7 @@ uniform float u_amount; // @param 0 0.5 0.03 amount "Amount" How far the crest p
 uniform float u_waves;  // @param 0.25 64 3 log "Waves" Waves in one frame height (spokes: waves in one turn, to the nearest whole one).
 uniform int u_along;    // @param choice [line|rings|spokes] 0 "Along" What the wave is counted over: distance along the angle, distance from the centre, or the angle round the centre.
 uniform int u_push;     // @param choice [slide|squeeze] 0 "Push" Slide: sideways to the wave's travel (a shear). Squeeze: along it (bunching and stretching).
-uniform int u_shape;    // @param choice [sine|triangle|square|saw|noise] 0 "Shape" The waveform. Square and saw have an edge, so they cut the picture; noise is a new random level each wave.
+uniform int u_shape;    // @param choice [sine|triangle|square|saw|noise] 0 radio "Shape" The waveform. Square and saw have an edge, so they cut the picture; noise is a new random level each wave.
 uniform int u_steps;    // @param 0 16 0 "Steps" Levels each side of rest the wave is flattened to, so a smooth wave becomes slabs. 0 leaves it smooth.
 uniform float u_angle;  // @param 0 6.2832 1.5708 wrap knob "Angle" Line: the way the wave travels, radians (a quarter turn is up the frame, so rows slide sideways).
 uniform float u_drift;  // @param 0 8 0.5 "Drift" Waves passing a second.

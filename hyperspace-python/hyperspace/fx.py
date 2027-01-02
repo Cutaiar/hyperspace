@@ -194,7 +194,7 @@ POLARITIES = ("bipolar", "unipolar")
 _CLOCK_UNIFORM = re.compile(r"^u_[a-z][a-z0-9_]*$")
 _UNIFORM = re.compile(r"^\s*uniform\s+(float|int)\s+(u_\w+)\s*;\s*//\s*@param\s+(.*?)\s*$")
 _CHOICE = re.compile(
-    r"^choice\s+\[(?P<names>[^\]]*)\]\s+(?P<default>\d+)\s+\"(?P<label>[^\"]+)\"\s*(?P<tip>.*)$"
+    r"^choice\s+\[(?P<names>[^\]]*)\]\s+(?P<default>\d+)\s+(?P<radio>radio\s+)?\"(?P<label>[^\"]+)\"\s*(?P<tip>.*)$"
 )
 _PARAM = re.compile(
     r"^(?P<nums>(?:[-+]?[\d.]+(?:[eE][-+]?\d+)?\s+){3})"
@@ -229,6 +229,7 @@ class ParamSpec:
     wrap: bool = False
     tip: str = ""
     choices: tuple[str, ...] = ()   # a discrete choice's names (`@param choice`): an enum
+    radio: bool = False             # the choice is drawn as a radio group (`ui_radio`)
     amount: bool = False            # 0 … hi on the zero-safe log taper
     # `bipolar` or `unipolar` as the line says it, "" when it says
     # neither (the panel infers it, `ui_fields.marks_of`). Drawing only: it
@@ -317,7 +318,8 @@ class EffectSpec:
         return (self.label, self.tip, self.order, self.blend, self.speed, self.mix,
                 getattr(self, "timed", False),
                 tuple((p.key, p.label, p.lo, p.hi, p.default, p.integer, p.log, p.wrap, p.tip,
-                       p.choices, p.amount, getattr(p, "knob", False))
+                       p.choices, p.amount, getattr(p, "knob", False),
+                       getattr(p, "radio", False))
                       for p in self.params),
                 tuple((c.uniform, c.rate, c.period) for c in getattr(self, "clocks", ())))
 
@@ -738,7 +740,7 @@ def parse(name: str, source: str) -> EffectSpec:
             spec.params.append(ParamSpec(
                 key=key, uniform=uniform, label=cm["label"], lo=0.0, hi=float(len(names) - 1),
                 default=float(min(int(cm["default"]), len(names) - 1)), integer=True,
-                tip=cm["tip"].strip(), choices=names,
+                tip=cm["tip"].strip(), choices=names, radio=bool(cm["radio"]),
             ))
             continue
         pm = _PARAM.match(body + " ")
@@ -1227,7 +1229,8 @@ def declare(r, fx: FxState, names: set[str] | None = None) -> None:
         for p in spec.params:
             if p.choices:       # a discrete choice: a picker, never a slider
                 r.enum(f"{pre}.{p.key}", f"{lb} {p.label.lower()}", *_key(v, p.key),
-                       list(p.choices), group=g, tip=p.tip)
+                       list(p.choices), group=g, tip=p.tip,
+                       widget="radio" if getattr(p, "radio", False) else "slider")
                 continue
             if p.amount:        # 0 … hi on the zero-safe log taper
                 r.continuous(f"{pre}.{p.key}", f"{lb} {p.label.lower()}", *_key(v, p.key),

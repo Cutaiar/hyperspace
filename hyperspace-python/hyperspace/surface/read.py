@@ -450,11 +450,13 @@ def entry(p: Any, owned: bool, learning: bool) -> tuple[tuple, dict[str, Any]]:
             "norm": 0.0, "value": words, "eff": 0.0, "modulated": False, "owned": owned,
             "learning": learning, "text": words}
     norm, eff, ridden = round(p.norm, 6), round(p.eff_norm, 6), bool(p.modulated)
-    key = (norm, eff, ridden, owned, learning)
+    key = (norm, eff, ridden, owned, learning, p.lean)
     said = {"norm": norm, "value": _base(p), "eff": eff, "modulated": ridden,
             "owned": owned, "learning": learning, "text": p.text()}
     if ridden:
         said["eff_text"] = _eff_text(p)
+    if p.lean:
+        said["lean"] = round(p.lean, 3)
     return key, said
 
 
@@ -663,7 +665,7 @@ class Feed:
                 owned = p.id in self.owned
                 now = ((str(p.base or ""), owned, pid == learning) if p.kind is Kind.TEXT
                        else (round(p.norm, 6), round(p.eff_norm, 6), bool(p.modulated), owned,
-                             pid == learning))
+                             pid == learning, p.lean))
                 if self.told.get(pid) == now:
                     continue
                 now, said = entry(p, owned, pid == learning)

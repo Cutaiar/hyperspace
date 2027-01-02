@@ -1609,7 +1609,7 @@ class ParamView:
 
     @property
     def widget(self) -> Widget:
-        return Widget.KNOB if self.rec.get("widget") == "knob" else Widget.SLIDER
+        return Widget(self.rec.get("widget", Widget.SLIDER.value))
 
     @property
     def lo(self) -> float:
@@ -1690,6 +1690,10 @@ class ParamView:
     @property
     def modulated(self) -> bool:
         return bool(self.e is not None and self.e.get("modulated"))
+
+    @property
+    def lean(self) -> float:
+        return 0.0 if self.e is None else float(self.e.get("lean", 0.0))
 
     @property
     def learning(self) -> bool:

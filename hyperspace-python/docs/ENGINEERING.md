@@ -1870,7 +1870,8 @@ the default:
 | An amount, size, rate, time, angle or hue | A knob | `knob` on its `@param` line |
 | A position: two params that are one place | An XY square, a knob an axis | `@pair`; three, `@volume` |
 | On or off | A switch | `@param choice [off\|on]` |
-| One of a few | A picker, with pictures where they help | `@param choice [a\|b\|c]` |
+| One of a few, unordered | A radio selector: pictures where every choice has one, else words | `radio` before the label of `@param choice [a\|b\|c]`; `widget="radio"` |
+| One of many, or ordered | A picker | `@param choice [a\|b\|c]` |
 | An action that happens once | A button | an extra of its Python half (`fx.extras`) |
 | A level that is mixed against others | A fader: a node's Mix, an audio strip | built in; not for a new param |
 

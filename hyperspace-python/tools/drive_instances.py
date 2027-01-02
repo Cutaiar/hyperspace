@@ -26,7 +26,7 @@ def script(d, panel, h):
     yield from d.click(f"{node}.fit", frames=20)
     yield from d.park()
     yield from d.wait(60)
-    yield from d.pick(f"{node}.layout", NAMES.index("fcc"), frames=20)
+    yield from d.click(f"{node}.layout.{NAMES.index('fcc')}", frames=20)
     yield from d.park()
     yield from d.wait(40)
     yield from d.enter(f"{node}.count", 153, frames=20)     # the count taper's detent: 299
@@ -36,7 +36,7 @@ def script(d, panel, h):
     yield from d.slide(f"{node}.perspective", 0.15, frames=30)
     yield from d.park()
     yield from d.wait(40)
-    yield from d.pick(f"{node}.layout", NAMES.index("cubic"), frames=20)
+    yield from d.click(f"{node}.layout.{NAMES.index('cubic')}", frames=20)
     yield from d.enter(f"{node}.count", 304, frames=20)     # the top: 4096
     yield from d.park()
     yield from d.wait(90)

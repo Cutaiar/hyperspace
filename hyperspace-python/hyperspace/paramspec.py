@@ -21,12 +21,15 @@ class Kind(Enum):
 
 
 class Widget(Enum):
-    """How the panel draws a CONTINUOUS param where the place it is drawn
-    can take either (`ui_fields.any_param`): a slider field, or a knob.
-    Presentation only — no file stores it, no write reads it."""
+    """How a param is drawn where the place it is drawn can take either
+    (`ui_fields.any_param`, `labelled`): a CONTINUOUS one as a slider field or
+    a knob; an ENUM as a select (`SLIDER`, what a param that says nothing has)
+    or a radio group (`ui_radio`). No file stores it. A desk's encoder steps
+    a radio group by detents (`midi.MidiIO._detent`)."""
 
     SLIDER = "slider"
     KNOB = "knob"
+    RADIO = "radio"
 
 
 RAW_STEPS = 100  # detents across an untapered continuous range

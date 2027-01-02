@@ -41,7 +41,7 @@ from collections.abc import Callable, Iterator
 from imgui_bundle import imgui
 
 from . import ui, ui_client, ui_clock, ui_fields, ui_kit, ui_palette, ui_sections
-from .paramspec import Kind
+from .paramspec import Kind, Widget
 from .surface.effects import FACES, UNFED, UNREACHED
 
 # the words on the rows a Python half adds, by key
@@ -137,6 +137,11 @@ def strip(panel, sel: str) -> None:
             for pid, rr in ui_fields.inline_pad(panel, [f"{pre}.{k}" for k in keys],
                                                 pad["label"]).items():
                 rects[pid] = rr
+            continue
+        if len(keys) == 1 and keys[0] in choices and ui_kit.ready() \
+                and panel._view(f"{pre}.{keys[0]}").widget is Widget.RADIO:
+            ui_fields.inline_radio(panel, f"{pre}.{keys[0]}", labels[keys[0]])
+            drawn(f"{pre}.{keys[0]}")
             continue
         if len(keys) == 1 and keys[0] in choices:
             # a discrete choice (`@param choice`): a picker

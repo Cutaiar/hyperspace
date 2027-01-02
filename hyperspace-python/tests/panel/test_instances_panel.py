@@ -210,3 +210,11 @@ def test_a_node_missing_a_param_reads_it_as_nothing_on(tmp_path, monkeypatch):
         drawn = ui_instances.cells(ui_instances.spec(r.panel, "instances.1"))
         assert "instances.1.amplitude" not in drawn and "instances.1.perspective" not in drawn
         assert "instances.1.spacing" in drawn
+
+
+def test_a_click_on_a_radio_cell_picks_that_choice(tmp_path, monkeypatch):
+    with _pane(tmp_path, monkeypatch) as (r, d):
+        r.reg["instances.1.count"].set(12)
+        d.run(d.wait(3))
+        d.run(d.click(f"instances.1.layout.{NAMES.index('ring')}"), d.park(), d.wait(1))
+        assert r.reg["instances.1.layout"].base == NAMES.index("ring")
