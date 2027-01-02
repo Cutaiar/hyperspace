@@ -322,7 +322,7 @@ def test_a_selected_effects_key_toggles_are_switches(pane, monkeypatch):  # noqa
     assert e.set_key("acid.1", True) is None
     d.run(d.wait(3))
     drawn: dict[str, str] = {}
-    for how in ("switch", "slider", "select"):
+    for how in ("switch", "knob_field", "radio"):
         real = getattr(ui_fields, how)
 
         def spy(panel, k, pid, *a, _real=real, _how=how, **kw):
@@ -333,7 +333,7 @@ def test_a_selected_effects_key_toggles_are_switches(pane, monkeypatch):  # noqa
     d.run(d.wait(4))
     assert st["pane_drawn"] == ["selection"] and r.panel.graph_selected == "render:acid.1"
     assert drawn["acid.1.slot.1.key.keep"] == drawn["acid.1.slot.1.key.invert"] == "switch"
-    assert drawn["acid.1.slot.1.key.level"] == "slider" and drawn["acid.1.slot.1.key.measure"] == "select"
+    assert drawn["acid.1.slot.1.key.level"] == "knob_field" and drawn["acid.1.slot.1.key.measure"] == "radio"
 
 
 def _fake_pick(monkeypatch, pick: dict[str, int]) -> None:

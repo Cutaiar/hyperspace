@@ -356,3 +356,16 @@ def test_a_patch_loaded_paused_plays_on_at_one_not_the_last_patchs_rate(side):
     assert rate.value == 0.0
     d.run(d.click(ui_media.HOLD.format(c="b")), d.wait(2))
     assert rate.value == 1.0
+
+
+def test_a_radio_cell_picks_the_channels_choice_keyed_or_not(side):
+    """Loop and fit are picked by their cells, and on a keyed channel so are
+    how black is measured and how it ramps."""
+    r, d = side
+    d.run(d.click("channel.b.loop.1"), d.wait(3), d.click("channel.b.fit.2"), d.wait(3))
+    assert (r.reg["channel.b.loop"].base, r.reg["channel.b.fit"].base) == (1, 2)
+    ui_media.set_keyed(r.panel, "b", True)
+    d.run(d.wait(4))
+    key = ui_media.channels(r.panel)["b"]["key"]
+    d.run(d.click(f"{key}measure.1"), d.wait(3), d.click(f"{key}ramp.1"), d.wait(3))
+    assert (r.reg[f"{key}measure"].base, r.reg[f"{key}ramp"].base) == (1, 1)

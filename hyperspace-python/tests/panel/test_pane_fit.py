@@ -886,21 +886,24 @@ def test_a_body_that_only_just_fits_does_not_flicker_its_scrollbar(tmp_path, mon
     shorter: at every window height round the one it just fits, it settles on one or the other."""
     with build_rig(tmp_path) as r:
         d = _focus_rig(r, monkeypatch, "min")
-        io, bars = imgui.get_io(), []
+        io, bars, over = imgui.get_io(), [], []
         real = imgui.end_child
 
         def end_child():
             w = imgui.internal.get_current_window()
             if "##body" in w.name:
                 bars.append((w.scrollbar_y, w.scroll_max.x))
+                over.append(w.scroll_max.y)
             real()
         monkeypatch.setattr(imgui, "end_child", end_child)
         r.panel.select_graph_node("render:channel.a")
         _only(r, ui_pane.SELECTION)
         wide, tall = io.display_size.x, io.display_size.y
+        d.run(d.wait(6))
+        fits = tall + over[-1]            # the window height the body just fits
         seen = set()
         for dh in range(-64, 41, 4):
-            io.display_size = imgui.ImVec2(wide, tall + dh)
+            io.display_size = imgui.ImVec2(wide, fits + dh)
             d.run(d.wait(6))
             bars.clear()
             d.run(d.wait(4))

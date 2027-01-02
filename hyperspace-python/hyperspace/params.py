@@ -2257,11 +2257,11 @@ def _declare_channel(r: Registry, c: str, ch) -> None:
                  tip="Which of the channel's sixteen bin entries is on it; an empty "
                      "entry, or a source not on this Mac, is black.")
     r.enum(f"{pre}.fit", f"{c.upper()} fit", *_attr(ch, "fit"),
-           list(media_channels.FITS), group=g,
+           list(media_channels.FITS), group=g, widget="radio",
            tip="How the picture fills a frame of another shape: cover crops, "
                "contain letterboxes, stretch distorts.")
     r.continuous(f"{pre}.rate", f"{c.upper()} rate", *_attr(ch, "rate"),
-                 lo=-4.0, hi=4.0, fmt=fmt_rate, group=g,
+                 lo=-4.0, hi=4.0, fmt=fmt_rate, group=g, widget="knob",
                  tip="× the clip's own speed; negative plays backwards, 0 holds. "
                      "On a live feed, 0 freezes the frame.")
     r.continuous(f"{pre}.pos", f"{c.upper()} position", *_attr(ch, "pos"),
@@ -2269,12 +2269,12 @@ def _declare_channel(r: Registry, c: str, ch) -> None:
                  tip="The scrub: while it moves the playhead is put there; when it "
                      "rests the clip plays on at the rate from where it was left.")
     r.continuous(f"{pre}.jog", f"{c.upper()} jog", *_attr(ch, "jog"),
-                 lo=-1.0, hi=1.0, fmt=lambda v: f"jog {v:+.2f}", group=g,
+                 lo=-1.0, hi=1.0, fmt=lambda v: f"jog {v:+.2f}", group=g, widget="knob",
                  tip="A push of playhead speed that coasts back to the rate, like a "
                      "platter spun and let go — learn a relative encoder (the cue "
                      "knob) to it.")
     r.enum(f"{pre}.loop", f"{c.upper()} loop", *_attr(ch, "loop"), list(MEDIA_LOOPS),
-           group=g, tip="At the clip's end: loop, play back (pingpong), or hold the "
+           group=g, widget="radio", tip="At the clip's end: loop, play back (pingpong), or hold the "
                         "last frame (once).")
     r.toggle(f"{pre}.audio", f"{c.upper()} audio", *_attr(ch, "play_audio"), group=g,
              tip="Play the video's own sound, read at the playhead. Other rates, "
@@ -2596,17 +2596,17 @@ def _key_param(r: Registry, name: str, st: KeyState, pid: str,
     tip = _KEY_TIPS[key].format(name=name)
     got = _attr(st, key)
     if key == "measure":
-        r.enum(pid, label, *got, list(KEY_MEASURES), group=KEY_GROUP, tip=tip)
+        r.enum(pid, label, *got, list(KEY_MEASURES), group=KEY_GROUP, widget="radio", tip=tip)
     elif key == "ramp":
-        r.enum(pid, label, *got, list(KEY_RAMPS), group=KEY_GROUP, tip=tip)
+        r.enum(pid, label, *got, list(KEY_RAMPS), group=KEY_GROUP, widget="radio", tip=tip)
     elif key in ("keep", "invert"):
         r.toggle(pid, label, *got, group=KEY_GROUP, tip=tip)
     elif key == "feather":
         r.continuous(pid, label, *got, lo=0.0, hi=KEY_FEATHER, group=KEY_GROUP,
-                     fmt=lambda v: f"{v:.0f} px", tip=tip)
+                     fmt=lambda v: f"{v:.0f} px", widget="knob", tip=tip)
     else:
         r.continuous(pid, label, *got, lo=0.0, hi=1.0, group=KEY_GROUP,
-                     fmt=lambda v: f"{v:.3f}", tip=tip)
+                     fmt=lambda v: f"{v:.3f}", widget="knob", tip=tip)
 
 
 # ---- the segments' values ----

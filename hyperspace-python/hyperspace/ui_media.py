@@ -17,9 +17,11 @@ A selected channel's pane (`body`), top to bottom:
                library in the pane as a picker for it (`_picker`); a full
                one's click cues it (`channel.<c>.slot`); a right-click its
                menu: another source…, copy to shared, empty.
-  controls     the rate and the jog as knobs, loop, fit and slot beside
-               them, black is clear, the sound. While a cell is picked
-               for, the picker stands here and these are one line.
+  playback     the rate and the jog as knobs, loop as a radio group.
+  picture      fit as a radio group, black is clear (keyed: its edge as
+               knobs, measure and ramp as radio groups, two switches).
+  sound        its switch and level. While a cell is picked for, the
+               picker stands here and these are one line.
 
 The library (`_library`): Shared · This Mac · Live, Add file…; a search
 box; the list — a thumbnail, the name, the status (fetching, missing,
@@ -78,6 +80,7 @@ from .media.spec import (
     VIDEO_EXT,
 )
 from .media.spec import LIVE_HOLD_S as HOLD_S
+from .paramspec import Kind, Widget
 from .surface import Command
 
 STATE = "_media_page"      # the panel's attribute: survives a reload of this module
@@ -92,8 +95,10 @@ BAR_H = 4.0                # the position track under a channel's picture
 THUMB_R = 6.0              # …and its thumb's radius
 CLOCK_PX = 26.0            # the playhead's time on the picture
 PAD = 10.0                 # the words on the picture, from its edges
-KNOB_CELL = 78.0           # the rate's and the jog's knob, each in a column this wide
-SET_MIN = 120.0            # px: the least a select or a slider is drawn in beside something
+KNOB_CELL = 78.0           # the least a knob's column is beside something
+SET_MIN = 100.0            # px: the least a radio group has beside the knobs
+SWITCH_CELL = 124.0        # px: the least a switch and "keep colour" take, two to a row
+SOUND_MIN = 90.0           # px: the sound's switch and its word
 GAIN_MIN = 160.0           # px: the least the level has beside its switch: a track and its dB
 CELL_COLS = 4              # a channel node's bin: sixteen cells, four to a row
 HOLD = "media.{c}.hold"                # the hold button's id, what a driver clicks
@@ -824,8 +829,8 @@ def body(panel, c: str) -> None:
     thumbnails — an empty one's click opens the library in the pane as a
     picker for that cell (one pick puts it there), a full one's click cues
     it, a right-click its menu (another source, copy to shared, empty) —
-    then the rate and the jog as knobs beside loop, fit and slot, black is
-    clear and the sound. While a cell is being picked for, the picker
+    then playback (rate, jog, loop), picture (fit, black is clear) and
+    sound. While a cell is being picked for, the picker
     stands where those controls were and they are one line. The renderer
     reads this channel alone for the picture (`ask_pictures`)."""
     st = _state(panel)
@@ -856,7 +861,7 @@ def body(panel, c: str) -> None:
         _reveal(st)
     else:
         _ride(panel, c)
-        _key(panel, c, ch)
+        _picture_set(panel, c, ch)
         _sound(panel, c)
     _cell_menu(panel, st, ch, c)
     if st["said"]:
@@ -1249,61 +1254,83 @@ def _folded(panel, c: str) -> None:
     panel._section("controls", note=_fit_note("controls", words))
 
 
-# ---- the controls: rate and jog, loop, fit and slot, the sound ----
+# ---- the controls: playback, picture, sound ----
+
+def _form(panel, spec) -> None:
+    """`spec` (`ui_fields.rows`) as the kit's form, each cell's key a param
+    id or `(id, words)`: drawn as the control its param asks for, a switch
+    for a toggle and a slider field for a level."""
+    k = ui_kit.begin(panel)
+
+    def cell(key, rect) -> None:
+        pid, words = key
+        p = panel._view(pid)
+        if p.kind is Kind.TOGGLE:
+            ui_fields.switch(panel, k, pid, rect, words)
+        elif p.kind is Kind.ENUM:
+            ui_fields.radio(panel, k, pid, rect, words)
+        elif p.widget is Widget.KNOB:
+            ui_fields.knob_upright(panel, k, pid, rect, label=words)
+        else:
+            ui_fields.slider(panel, k, pid, rect, words)
+    with ui_kit.mod("uictx").chrome(k):
+        ui_fields.form(panel, k, spec, cell)
+
+
+def _radio_cell(panel, pid: str, words: str) -> tuple:
+    """A form cell for a radio group, as tall as its cells wrap to."""
+    return ((pid, words), lambda w: ui_fields.labelled_h(panel, pid, w))
+
 
 def _ride(panel, c: str) -> None:
-    """What a hand rides, and what is set once: the rate and the jog as
-    knobs, their words under them, and beside them loop and fit at their whole
-    names; the slot is the bin's cells. Off the kit, which draws the knobs,
-    the six params two to a row as the panel's own widgets."""
+    """Playback: the rate and the jog as knobs, and what the clip does at its
+    end beside them where the pane has room, under them where it has not. The
+    slot is the bin's cells, the position the track under the picture."""
     pre = f"channel.{c}."
+    panel._section("playback")
     if not ui_kit.ready():
-        if imgui.begin_table(f"##media.{c}", 2, imgui.TableFlags_.sizing_stretch_same):
-            for left, right in (("rate", "jog"), ("pos", "loop"), ("slot", "fit")):
-                imgui.table_next_column()
-                panel.half(pre + left, "position" if left == "pos" else left)
-                imgui.table_next_column()
-                panel.half(pre + right, right)
-            imgui.end_table()
+        for key in ("rate", "jog", "loop"):
+            panel.half(pre + key, key)
         return
-    k = ui_kit.begin(panel)
     kh = ui_fields.knob_upright_h()
-    imgui.dummy(imgui.ImVec2(0, 2))
-    beside = imgui.get_content_region_avail().x >= 2 * KNOB_CELL + SET_MIN
-    if not imgui.begin_table(f"##media.{c}.ride", 3 if beside else 2):
-        return
-    fixed, stretch = imgui.TableColumnFlags_.width_fixed, imgui.TableColumnFlags_.width_stretch
-    imgui.table_setup_column("rate", fixed if beside else stretch, KNOB_CELL)
-    imgui.table_setup_column("jog", fixed if beside else stretch, KNOB_CELL)
-    if beside:
-        imgui.table_setup_column("set", stretch)
-    for key in ("rate", "jog"):
-        imgui.table_next_column()
-        x, y, w, _ = ui_kit.block(kh)
-        with ui_kit.mod("uictx").chrome(k):
-            ui_fields.knob_upright(panel, k, pre + key, (x, y, w, kh), label=key)
-        ui_kit.end_block((x, y, w, kh))
-    if beside:
-        imgui.table_next_column()
-        sp = imgui.get_style().item_spacing.y
-        imgui.dummy(imgui.ImVec2(0, max((kh - 3 * imgui.get_frame_height() - 4 * sp) / 2, 0.0)))
+    knobs = [((pre + key, key), kh) for key in ("rate", "jog")]
+    loop = _radio_cell(panel, pre + "loop", "at the end")
+    if imgui.get_content_region_avail().x >= 2 * KNOB_CELL + SET_MIN:
+        _form(panel, [[*knobs, (*loop, 1.7)]])
     else:
-        imgui.end_table()               # a narrow pane: the three under the knobs
-    panel._combo(pre + "loop")
-    panel._combo(pre + "fit")
-    if beside:
-        imgui.end_table()
+        _form(panel, [knobs, [loop]])
+
+
+def _picture_set(panel, c: str, ch: dict) -> None:
+    """How the picture sits in the frame and over what is under it: fit, then
+    black is clear."""
+    pid = f"channel.{c}.fit"
+    panel._section("picture")
+    if not ui_kit.ready():
+        panel.half(pid, "fit")
+    else:
+        _form(panel, [[_radio_cell(panel, pid, "fit")]])
+    _key(panel, c, ch)
 
 
 def _sound(panel, c: str) -> None:
-    """The clip's own sound: its switch and, on its line where there is
-    room, its level."""
+    """The clip's own sound: its switch and, on its row where there is room,
+    its level."""
     client = ui_client.of(panel)
     if client is None or client.describe(f"channel.{c}.audio") is None:
         return
-    panel._check(f"channel.{c}.audio", "sound")
-    ui.beside(GAIN_MIN)
-    panel._slider(f"channel.{c}.gain")
+    on, level = f"channel.{c}.audio", f"channel.{c}.gain"
+    panel._section("sound")
+    if not ui_kit.ready():
+        panel._check(on, "sound")
+        panel._slider(level)
+        return
+    switch = ((on, "sound"), ui.FIELD_ROW_H)
+    fader = ((level, "level"), ui_fields.slider_h())
+    if imgui.get_content_region_avail().x >= SOUND_MIN + GAIN_MIN:
+        _form(panel, [[switch, (*fader, 1.6)]])
+    else:
+        _form(panel, [[switch], [fader]])
 
 
 def _cell_menu(panel, st: dict, ch: dict, c: str) -> None:
@@ -1336,10 +1363,11 @@ def _cell_menu(panel, st: dict, ch: dict, c: str) -> None:
 
 # the switch's id, what a driver clicks
 KEY_SWITCH = "media.{c}.key"
-# black is clear's knobs (`channel.<c>.key.*`), two to a row under
-# its switch while the channel is keyed
-KEY_ROWS = (("level", "level", "soft", "soft"), ("measure", "measure", "feather", "feather"),
-            ("ramp", "ramp", None, None))
+# black is clear's params (`channel.<c>.key.*`) under its switch while the channel is keyed:
+# the edge as knobs, how it is read as radio groups, then the switches
+KEY_KNOBS = ("level", "soft", "feather")
+KEY_PICKS = (("measure", 1.0), ("ramp", 1.4))      # (key, its share of their row: its words are longer)
+KEY_SWITCHES = (("keep", "keep colour"), ("invert", "invert"))
 
 
 def keyed(panel, c: str) -> bool:
@@ -1362,8 +1390,7 @@ def set_keyed(panel, c: str, on: bool) -> ui_client.Asked:
 
 def _key(panel, c: str, ch: dict) -> None:
     """Channel `c`'s black is clear: the switch — the same edit as
-    GRAPH's node menu, on `channel.<c>` — and while it is on its knobs, two
-    to a row, then keep colour and invert."""
+    GRAPH's node menu, on `channel.<c>` — and while it is on, its params."""
     client = ui_client.of(panel)
     on = bool(ch["keyed"])
     changed, want = ui.checkbox(f"black is clear##{KEY_SWITCH.format(c=c)}", on)
@@ -1375,17 +1402,18 @@ def _key(panel, c: str, ch: dict) -> None:
     pre = ch["key"]
     if not on or client is None or client.describe(f"{pre}level") is None:
         return
-    if imgui.begin_table(f"##media.{c}.key", 2, imgui.TableFlags_.sizing_stretch_same):
-        for left, ll, right, rl in KEY_ROWS:
-            imgui.table_next_column()
-            panel.half(pre + left, ll)
-            imgui.table_next_column()
-            if right is not None:
-                panel.half(pre + right, rl)
-        imgui.end_table()
-    panel._check(pre + "keep", "keep colour")
-    imgui.same_line()
-    panel._check(pre + "invert", "invert")
+    if not ui_kit.ready():
+        for key in (*KEY_KNOBS, *(key for key, _ in KEY_PICKS)):
+            panel.half(pre + key, key)
+        for key, words in KEY_SWITCHES:
+            panel._check(pre + key, words)
+        return
+    kh = ui_fields.knob_upright_h()
+    switches = [((pre + key, words), ui.FIELD_ROW_H) for key, words in KEY_SWITCHES]
+    paired = imgui.get_content_region_avail().x >= 2 * SWITCH_CELL
+    _form(panel, [[((pre + key, key), kh) for key in KEY_KNOBS],
+                  [(*_radio_cell(panel, pre + key, key), grow) for key, grow in KEY_PICKS],
+                  *([switches] if paired else [[s] for s in switches])])
 
 
 def mixer_line(panel) -> tuple[str, bool]:
