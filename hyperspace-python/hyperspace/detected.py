@@ -44,8 +44,10 @@ from .sources import unit_name
 DETECTED = ("midi", "gamepad", "kinect", "kinect2")
 # the meta controller's own devices (`MetaState.device_entries`)
 META_KINDS = ("bridge", "osc", "midi-out", "cloud")
-# the app's own: (role, kind), always listed (`DeviceSet`'s `own`)
-OWN = (("ndi", "ndi"), ("syphon", "syphon"), ("camera", "camera"), ("control", "control"))
+# the app's own: (role, kind), always listed (`DeviceSet`'s `own`), and what is laid over this Mac's
+# settings. The control server is always on: every source comes in by it, and Syphon goes out by it
+OWN: tuple[tuple, ...] = (("ndi", "ndi"), ("syphon", "syphon"), ("camera", "camera"),
+                          ("control", "control", {"enabled": True}))
 # an Xbox One Kinect's adaptor (a hub) with no sensor behind it, said on SYSTEM
 ADAPTOR_ALONE = ("devices: an Xbox One Kinect's adaptor is plugged in, but no sensor is behind "
                  "it — the sensor's cable to the adaptor, or the adaptor's power")

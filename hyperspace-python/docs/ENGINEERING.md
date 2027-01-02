@@ -1711,7 +1711,7 @@ which unit it is (a MIDI port's name, a pad's `controller`, a Kinect's
 
 **What the registry watches** is `detected.DeviceSet` (the registry's
 `store`): the app's own devices (`detected.OWN`: `ndi`, `syphon`, `camera`,
-`control`), the meta controller's own devices (the bridge, each OSC,
+`control`, the server every source comes in by, which no setting turns off), the meta controller's own devices (the bridge, each OSC,
 MIDI-out and cloud device: `MetaState.device_entries`), the detected units,
 then the meta controller's analyzers and the audio interfaces they tap.
 Every `devices.WATCH_FRAMES` frames the registry asks it whether anything

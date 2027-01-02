@@ -2541,7 +2541,7 @@ def main(argv: list[str] | None = None) -> None:
              "midi": detected.midi_scan(hub, lambda: detected.sink_ports(_meta_devices(library)))}
     # the app's own: the engine's control server on, with an owner token, for this run
     # (the engine's owner token is also what its panel process says hello with)
-    own = tuple((*o, daemon.control()) if args.engine and o[1] == "control" else o for o in detected.OWN)
+    own = tuple((*o[:2], daemon.control()) if args.engine and o[1] == "control" else o for o in detected.OWN)
     device_set = detected.DeviceSet(detected.Detector(home, scans=scans),
                                     analyzers=lambda: library.meta_state.analyzers, own=own,
                                     outputs=lambda: library.meta_state.device_entries())
