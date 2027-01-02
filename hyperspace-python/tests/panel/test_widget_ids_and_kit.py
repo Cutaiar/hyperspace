@@ -36,6 +36,7 @@ from hyperspace import (
     tempo,
     ui,
     ui_client,
+    ui_env,
     ui_fields,
     ui_graph,
     ui_kit,
@@ -249,14 +250,14 @@ def _seq_page(tmp_path, monkeypatch, extras):
             rig.panel.draw(1 / 60, 60.0)
             imgui.end_frame()
         for opened in (None, rig.envs.ids()[-1]):
-            ui_seq.open_strip(rig.panel, opened)
+            ui_env.open_drawer(rig.panel, opened)
             seen = record_ids(monkeypatch, *SEQ_WIDGETS)
             _draw_page(ui_seq.page, rig.panel)
             no_repeats(seen)
             cells = [lb for _, lb in seen if lb.startswith("##seq.") and lb.count(".") == 2
                      and lb.rsplit(".", 1)[1].isdigit() and "head" not in lb]
             assert len(cells) == 40
-            assert len([lb for _, lb in seen if lb.endswith(".open")]) == len(rig.envs) - 1
+            assert len([lb for _, lb in seen if lb.endswith(".row")]) == len(rig.envs)
             monkeypatch.undo()
 
 

@@ -7,7 +7,7 @@ from support.analyzer import engine
 from support.local_client import local_client
 from ui_driver import Driver
 
-from hyperspace import envelope, sequencer, tempo, ui_client, ui_env
+from hyperspace import envelope, sequencer, tempo, ui_client, ui_env, ui_seq
 from hyperspace.adsr import shape
 from hyperspace.control import Control
 from hyperspace.library import Library
@@ -80,3 +80,25 @@ def test_dragging_a_corner_writes_decay_and_sustain_in_one_gesture(editor, monke
     writes = [b for b in batches if b.commands]
     assert len({b.gesture for b in writes}) == 1 and writes[0].phase == "begin"
     assert all({c.id for c in b.commands} == {"env.1.decay", "env.1.sustain"} for b in writes)
+
+
+def test_a_click_on_a_seq_envelope_row_opens_the_editor_and_again_closes_it(editor, monkeypatch):
+    panel, _reg, _frame = editor
+
+    def frame():
+        ui_client.frame(panel)
+        imgui.new_frame()
+        imgui.set_next_window_pos(imgui.ImVec2(0, 0))
+        imgui.set_next_window_size(imgui.ImVec2(320, 980))
+        imgui.begin("seq")
+        ui_seq.page(panel, 1 / 60)
+        imgui.end()
+        imgui.render()
+
+    imgui.get_io().display_size = imgui.ImVec2(1200, 1000)     # the whole page on screen
+    d = Driver(step=frame)
+    d.record(monkeypatch.setattr)
+    d.run(d.wait(3), d.click("env.2.row"), d.park())
+    assert ui_seq.open_env(panel) == 2
+    d.run(d.click("env.2.row"), d.park())
+    assert ui_seq.open_env(panel) is None

@@ -7259,8 +7259,8 @@ def _page_of_group(group: str) -> str | None:
 
 def _env_sel(k: int):
     def sel(panel) -> None:
-        from . import ui_seq
-        ui_seq.open_strip(panel, k)
+        from . import ui_env
+        ui_env.open_drawer(panel, k)
     return sel
 
 

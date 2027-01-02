@@ -351,6 +351,7 @@ def _hold(panel, gate) -> None:
         panel._set(gate, {"on": True})
     if imgui.is_item_deactivated():
         panel._set(gate, {"on": False})
+    panel._ctx(gate)
 
 
 def knobs(panel, p: str, w: float) -> None:

@@ -5,7 +5,7 @@ Top to bottom:
 
   seq   ◀ loadable patch ▶ …     the transport: run · span · restart, the beat
                          light and the playhead's step on one line; length,
-                         swing and gate as three half faders on the next
+                         swing and gate as three knobs under it
         the grid         five lanes × the steps the span holds in the clock's
                          meter (eight in 4/4, seven at 1 bar of 7/8; up to
                          sixteen), the APC40's clip grid on
@@ -18,43 +18,38 @@ Top to bottom:
                          left of each row: the lane's number (a click
                          selects the lane), its mute, and the envelope it
                          fires (`seq.<l>.env`, a picker over the bank)
-  envs  ◀ loadable patch ▶ …     a strip per envelope, by id — the five lane
-                         envelopes, then any extras. Every strip but one is
-                         folded to half a line, two to a row (a thumbnail of
-                         the shape, the name, the live level, a chevron) —
-                         so the default page fits without a scroll; the open one is
-                         the selected lane's envelope unless another was
-                         opened since. It holds the AHDSR shape drawn from
-                         the current knobs with a dot at the live level,
-                         mode · sync · retrig, and A/H, D/S, R/curve,
-                         amount/velocity as half faders. `+ env` adds an
-                         extra (cap 16) and `×`, on extras only, removes
-                         one — each an undo step; envelopes 1–5 never go.
+  envs  ◀ loadable patch ▶ …     a row per envelope, by id — the five lane
+                         envelopes, then any extras: a thumbnail of the
+                         shape, the name, the lanes it fires on and the live
+                         level. A row's click opens that envelope in the
+                         editor over GRAPH (`ui_env.drawer`), which holds
+                         every knob and choice; the open one is lit, and its
+                         click closes it. `+ env` adds an extra (cap 16) and
+                         `×`, on extras only, removes one — each an undo
+                         step; envelopes 1–5 never go.
 
 The page reaches the engine through the panel's client (`ui_client`)
 alone. What it draws is the client's reading of the sequencer, read once a
 frame (`PanelClient.sequencer`: the grid, the playhead, the bank, each
-envelope's knobs and level). Every step, mute, lane envelope and knob is a
+envelope's knobs and level). Every step, mute and lane envelope is a
 registry param, drawn with the panel's own widgets or wired to its menu
 (`Panel._ctx`), so a click is a `set` command, one undo step, and
 right-click → Learn works on a cell like on any fader; `+ env` and × are the
 bank's verbs (`add_voice`, `remove_voice`), one undo step each. A function over the
 Panel, like ui_lfo: no state of its own but the selected lane
-(`panel._seq_lane`) and an opened envelope (`panel._seq_env`), kept for the
-meta controller and never saved; a save of this file lands live
+(`panel._seq_lane`), kept for the meta controller and never saved; a save of this file lands live
 (hotreload.MODULES). Without a sequencer and envelopes on the panel's deck
 (a Panel built without app.py) the page says so and draws nothing else.
 
-Per frame the grid is 40 invisible buttons and as many filled rects; the
-open envelope's shape is about 80 points and each folded one 17, so even
-sixteen envelopes stay cheap.
+Per frame the grid is 40 invisible buttons and as many filled rects, and
+each envelope's thumbnail 17 points, so even sixteen envelopes stay cheap.
 """
 
 from __future__ import annotations
 
 from imgui_bundle import imgui
 
-from . import ui, ui_client, ui_env, ui_lfo, ui_tempo
+from . import ui, ui_client, ui_env, ui_fields, ui_kit, ui_lfo, ui_tempo
 from .adsr import shape
 from .modspec import (
     ATTACK,
@@ -73,25 +68,23 @@ from .modspec import (
 from .nodespec import RED as RED_RGB
 from .surface import Command
 
-CELL = 48.0           # a step cell's height, and its width where the page has room
+CELL = 48.0           # a step cell's width where the page has room
+CELL_H = 52.0         # its height
 GAP = 4.0             # between cells
 GAP_TIGHT = 1.0       # between columns, where the span's steps fit no other way
 HEAD_H = 18.0         # the step-number row over the grid
 LANE_W = 72.0         # the row-label column: lane · mute over the env picker
 SPAN_W = 96.0         # the span picker
-SCOPE_W = 104.0       # the open envelope's shape
-STAGE_SAMPLES = 24    # per curved stage of the open shape
-THUMB_W = 48.0        # a folded strip's thumbnail (its height is the frame's)
+THUMB_W = 40.0        # an envelope row's thumbnail
 THUMB_SAMPLES = 4     # per curved stage of a thumbnail
-NAME_W = 52.0         # a folded strip's name cell; its level bar takes the rest
-FOLD_COLS = 2         # folded strips to a line
+ROW_H = 30.0          # an envelope's row
+ENV_COLS = 2          # envelopes to a line
+BAR_H = 5.0           # an envelope's level, under its name
 # GRAPH's side pane (240–320 px). Narrower than `ROOMY`
-# the lane column narrows, the cells may thin to `CELL_MIN`, the folded
-# strips go one to a line and an open strip's scope sits over its knobs
+# the lane column narrows and the cells may thin to `CELL_MIN`
 ROOMY = 320.0         # px: the room the page's own layout wants
 LANE_W_NARROW = 56.0  # the lane column in the pane: the number and M over the picker
 CELL_MIN = 12.0       # the thinnest a step cell gets in the pane (16 on the page)
-BESIDE_SCOPE = 200.0  # px: the knobs want this beside the scope, or go under it
 SUS_SHARE = 0.25      # the sustain plateau's width in the drawing, of the other stages
 
 # the APC40's LED colours (ui_desk._LED), so the screen and the pads agree
@@ -115,14 +108,8 @@ def page(panel, dt: float) -> None:
         return
     _transport(panel, s)
     _grid(panel, s)
-    panel._section("envelopes", ENV_GROUP, note="lanes 1–5 fire env 1–5")
-    sel = open_env(panel, s)
-    ids = s["envs"]["ids"]
-    k = ids.index(sel) if sel in ids else len(ids)
-    _folds(panel, s, ids[:k], "before")
-    if sel is not None:
-        _strip(panel, s, sel)
-    _folds(panel, s, ids[k + 1:], "after")
+    panel._section("envelopes", ENV_GROUP, note="click one to edit it")
+    _envelopes(panel, s)
 
 
 def reading(panel) -> dict | None:
@@ -151,25 +138,16 @@ def selected_lane(panel, s: dict) -> int:
 
 
 def select_lane(panel, li: int) -> None:
-    """Lane `li` (0-based) is selected, and its envelope's strip opens."""
+    """Lane `li` (0-based) is selected; an open editor turns to its envelope."""
     panel._seq_lane = li
-    panel._seq_env = None
+    s = reading(panel)
+    if s is not None and open_env(panel) is not None:
+        ui_env.open_drawer(panel, s["lanes"][li]["env"])
 
 
-def open_env(panel, s: dict) -> int | None:
-    """The open envelope strip's id: one opened by hand this session, else
-    the selected lane's envelope, else the first."""
-    ids = s["envs"]["ids"]
-    n = getattr(panel, "_seq_env", None)
-    if n not in ids:
-        n = s["lanes"][selected_lane(panel, s)]["env"]
-    if n not in ids:
-        n = ids[0] if ids else None
-    return n
-
-
-def open_strip(panel, n: int) -> None:
-    panel._seq_env = n
+def open_env(panel) -> int | None:
+    """The envelope the editor is open on, by id."""
+    return getattr(panel, "_env_open", None)
 
 
 # ---- the grid's actions ----
@@ -219,7 +197,7 @@ def add_env(panel) -> int | None:
         return None
     n = s["envs"]["next"]
     _client(panel).send(Command("add_voice", ENV_GROUP), label="add envelope")
-    panel._seq_env = n                # the new one opens, where it can be seen
+    ui_env.open_drawer(panel, n)
     return n
 
 
@@ -263,15 +241,24 @@ def _transport(panel, s: dict) -> None:
     imgui.dummy(imgui.ImVec2(0, max(0.0, (h - ui.FONT_MICRO) / 2 - 4)))
     ui._micro(step, ui.TEXT if ph is not None else ui.FAINT)
     imgui.end_group()
-    if imgui.begin_table("##seqknobs", 3, imgui.TableFlags_.sizing_stretch_same):
-        imgui.table_next_column()
-        panel.half(f"{g}.length", "length", label_w=ui_lfo.ROW_LABEL_W)
-        imgui.table_next_column()
-        panel.half(f"{g}.swing", "swing", label_w=ui_lfo.ROW_LABEL_W)
-        imgui.table_next_column()
-        # how long a step holds a gate-mode envelope, a fraction of a step
-        panel.half(f"{g}.gate", "gate", label_w=ui_lfo.ROW_LABEL_W)
-        imgui.end_table()
+    _knobs(panel)
+
+
+def _knobs(panel) -> None:
+    """Length, swing and gate (how long a step holds a gate-mode envelope, a
+    fraction of a step) as three knobs; sliders where the kit is off."""
+    keys = [(f"{SEQ_GROUP}.{k}", k) for k in ("length", "swing", "gate")]
+    if not ui_kit.ready():
+        for pid, word in keys:
+            panel.half(pid, word, label_w=ui_lfo.ROW_LABEL_W)
+        return
+    w, h = imgui.get_content_region_avail().x, ui_fields.knob_upright_h()
+    k = ui_kit.begin(panel)
+    at = imgui.get_cursor_screen_pos()
+    with ui_kit.mod("uictx").chrome(k):
+        for i, (pid, word) in enumerate(keys):
+            ui_fields.knob_upright(panel, k, pid, (at.x + i * w / 3, at.y, w / 3, h), word)
+    ui_kit.end_block((at.x, at.y, w, h))
 
 
 # ---- the grid ----
@@ -284,7 +271,7 @@ def _grid(panel, s: dict) -> None:
     lane_w, floor = (LANE_W, 16.0) if avail >= ROOMY else (LANE_W_NARROW, CELL_MIN)
     cw, cg = cell_w(avail, lane_w, floor, steps)
     pitch = cw + cg
-    ch = CELL
+    ch = CELL_H
     o = imgui.get_cursor_screen_pos()
     x0 = o.x + lane_w + GAP
     gy = o.y + HEAD_H + GAP
@@ -361,8 +348,8 @@ def _lane_label(panel, s: dict, li: int, x: float, y: float, h: float,
     if ui.lit_chip(f"{li + 1}##{p}.sel", sel):
         select_lane(panel, li)
     if imgui.is_item_hovered():
-        ui.tooltip(f"Lane {li + 1} → env {lane['env']}: click to select it and open "
-                          "its envelope")
+        ui.tooltip(f"Lane {li + 1} → env {lane['env']}: click to select it; an open "
+                          "envelope editor turns to it")
     imgui.same_line(0, 4)
     panel._lit_button(f"{p}.mute", "M", lane["mute"])
     imgui.set_cursor_screen_pos(imgui.ImVec2(x, top + ch + 4))
@@ -437,50 +424,13 @@ def voice(s: dict, n: int) -> dict:
     return next(v for v in s["envs"]["voices"] if v["id"] == n)
 
 
-def _strip(panel, s: dict, n: int) -> None:
-    env = voice(s, n)
-    p = f"{ENV_GROUP}.{n}"
-    extra = n not in LANE_ENVS
-    imgui.push_id(p)
-    chips = ["+ env", "gate"] + (["×"] if extra else [])
-    ui._micro(f"env {n}")
-    sp = imgui.get_style().item_spacing.x
-    imgui.same_line(SCOPE_W + sp)
-    # (fitted to what the chips leave it: the side pane is narrow)
-    room = imgui.get_content_region_avail().x - ui.chip_w(*chips) - 12
-    ui._micro(ui.fit_micro(f"{_lanes_of(s, n)} · {STAGES[env['stage']]} · "
-                           f"out {env['out']:.2f}", room), ui.FAINT)
-    # the head's chips, flush right on the label line: `+ env` lives here,
-    # since there is always an open strip (the lane envelopes never go)
-    imgui.same_line(imgui.get_content_region_avail().x + imgui.get_cursor_pos_x()
-                    - ui.chip_w(*chips) - 4)
+def _envelopes(panel, s: dict) -> None:
+    if imgui.begin_table("##envs", ENV_COLS, imgui.TableFlags_.sizing_stretch_same):
+        for n in s["envs"]["ids"]:
+            imgui.table_next_column()
+            _env_row(panel, s, n)
+        imgui.end_table()
     _add_chip(panel, s["envs"])
-    imgui.same_line()
-    panel._lit_button(f"{p}.gate", "gate", env["held"])
-    if extra:
-        imgui.same_line()
-        if ui.chip(f"×##{p}.del"):
-            remove_env(panel, n)
-        if imgui.is_item_hovered():
-            ui.tooltip(f"Remove env {n} — the others keep their numbers; a lane "
-                              "on it fires nothing")
-    rows = 5
-    fh = imgui.get_frame_height_with_spacing()
-    if _scope(env, rows * fh - imgui.get_style().item_spacing.y):
-        ui_env.open_drawer(panel, n)
-    # the knobs beside the shape, or under it where the room is narrow (the pane)
-    if imgui.get_content_region_avail().x - SCOPE_W - sp >= BESIDE_SCOPE:
-        imgui.same_line()
-    imgui.begin_group()
-    cw = (imgui.get_content_region_avail().x - 2 * sp) / 3
-    panel._combo(f"{p}.mode", cw)
-    imgui.same_line()
-    panel._combo(f"{p}.sync", cw)
-    imgui.same_line()
-    panel._combo(f"{p}.retrig", cw)
-    ui_env.knobs(panel, p, imgui.get_content_region_avail().x)
-    imgui.end_group()
-    imgui.pop_id()
 
 
 def _add_chip(panel, bank: dict) -> None:
@@ -505,54 +455,52 @@ def add_tip(bank: dict) -> str:
             "point a lane at it with its picker")
 
 
-def _folds(panel, s: dict, ids, key: str) -> None:
-    """The folded strips, two to a line: half the rows a strip each would take."""
-    if not ids:
-        return
-    cols = FOLD_COLS if imgui.get_content_region_avail().x >= ROOMY else 1    # the pane: one
-    if imgui.begin_table(f"##envfold.{key}", cols, imgui.TableFlags_.sizing_stretch_same):
-        for n in ids:
-            imgui.table_next_column()
-            _folded(panel, s, n)
-        imgui.end_table()
-
-
-def _folded(panel, s: dict, n: int) -> None:
-    """Half a line: thumbnail · name · level bar · chevron; a click opens it."""
+def _env_row(panel, s: dict, n: int) -> None:
+    """Thumbnail · name and lanes · level bar, and × on an extra; a click
+    opens the envelope in the editor, or closes the one that is open."""
     env = voice(s, n)
     p = f"{ENV_GROUP}.{n}"
-    imgui.push_id(p)
-    h = imgui.get_frame_height()
+    extra = n not in LANE_ENVS
+    lit = open_env(panel) == n
     sp = imgui.get_style().item_spacing.x
     pos = imgui.get_cursor_screen_pos()
-    w = max(THUMB_W + NAME_W + 2 * sp, imgui.get_content_region_avail().x - h - sp)
-    hit = imgui.invisible_button(f"##{p}.row", imgui.ImVec2(w, h))
+    gone = ui.chip_w("×") + sp
+    w = imgui.get_content_region_avail().x - (gone if extra else 0.0)
+    hit = imgui.invisible_button(f"##{p}.row", imgui.ImVec2(w, ROW_H))
     hov = imgui.is_item_hovered()
     dl = imgui.get_window_draw_list()
     if hov:
-        dl.add_rect_filled(pos, imgui.ImVec2(pos.x + w, pos.y + h),
+        dl.add_rect_filled(pos, imgui.ImVec2(pos.x + w, pos.y + ROW_H),
                            imgui.get_color_u32(imgui.Col_.button_hovered), 4.0)
-        ui.tooltip(f"env {n} ({_lanes_of(s, n)}): {STAGES[env['stage']]}, "
-                          f"out {env['out']:.2f} — click to open it")
-    dl.add_rect(pos, imgui.ImVec2(pos.x + THUMB_W, pos.y + h), ui.u32(ui.LINE))
-    _shape(dl, env, pos.x, pos.y + 2, THUMB_W, h - 4, THUMB_SAMPLES, 1.0, 2.5)
+        ui.tooltip(f"env {n} ({_lanes_of(s, n)}): {STAGES[env['stage']]}, out {env['out']:.2f} "
+                   f"— click to {'close' if lit else 'open'} the editor")
+    dl.add_rect(pos, imgui.ImVec2(pos.x + THUMB_W, pos.y + ROW_H),
+                ui.u32(ui.RED if lit else ui.LINE))
+    _shape(dl, env, pos.x + 2, pos.y + 3, THUMB_W - 4, ROW_H - 6, THUMB_SAMPLES, 1.0, 2.5)
+    x = pos.x + THUMB_W + sp
     imgui.push_font(ui._FONTS["micro"], ui.FONT_MICRO)
-    dl.add_text(imgui.ImVec2(pos.x + THUMB_W + sp, pos.y + (h - ui.FONT_MICRO) / 2 - 1),
-                ui.u32(ui.TEXT if hov else ui.DIM), f"env {n}")
+    ty = pos.y + 3
+    name = f"env {n}"
+    dl.add_text(imgui.ImVec2(x, ty), ui.u32(ui.RED if lit else ui.TEXT), name)
+    after = imgui.calc_text_size(name).x + sp
+    on = _lanes_of(s, n)
+    if x + after + imgui.calc_text_size(on).x <= pos.x + w:     # a narrow column: on hover
+        dl.add_text(imgui.ImVec2(x + after, ty), ui.u32(ui.FAINT), on)
     imgui.pop_font()
-    bx = THUMB_W + sp + NAME_W
-    _level_bar(dl, env["out"], pos.x + bx, pos.y, max(w - bx, 0.0), h)
-    imgui.same_line(0, sp)
-    if ui.arrow_button(f"##{p}.open", imgui.Dir.right) or hit:
-        open_strip(panel, n)
-    if imgui.is_item_hovered():
-        ui.tooltip(f"Open env {n} (the open one folds)")
-    imgui.pop_id()
+    _level_bar(dl, env["out"], x, pos.y + ROW_H - BAR_H - 4, max(pos.x + w - x - 4, 0.0), BAR_H)
+    if hit:
+        ui_env.open_drawer(panel, None if lit else n)
+    if extra:
+        imgui.same_line(0, sp)
+        if ui.chip(f"×##{p}.del"):
+            remove_env(panel, n)
+        if imgui.is_item_hovered():
+            ui.tooltip(f"Remove env {n} — the others keep their numbers; a lane "
+                       "on it fires nothing")
 
 
 def _level_bar(dl, out: float, x0: float, y0: float, w: float, h: float) -> None:
-    pad = h * 0.25
-    a, b = imgui.ImVec2(x0, y0 + pad), imgui.ImVec2(x0 + w, y0 + h - pad)
+    a, b = imgui.ImVec2(x0, y0), imgui.ImVec2(x0 + w, y0 + h)
     dl.add_rect_filled(a, b, ui.u32(ui.LINE), 3.0)
     v = min(max(out, 0.0), 1.0)
     if v > 0:
@@ -623,20 +571,3 @@ def _shape(dl, env: dict, x0: float, y0: float, w: float, h: float, n: int,
         dl.add_circle_filled(
             imgui.ImVec2(x0 + sx * at, y0 + h * (1.0 - min(max(env["out"], 0.0), 1.0))),
             dot, ui.u32(ui.RED))
-
-
-def _scope(env: dict, height: float) -> bool:
-    pos = imgui.get_cursor_screen_pos()
-    dl = imgui.get_window_draw_list()
-    x0, y0 = pos.x, pos.y
-    dl.add_rect(imgui.ImVec2(x0, y0), imgui.ImVec2(x0 + SCOPE_W, y0 + height),
-                ui.u32(ui.LINE))
-    ym = y0 + 2 + (height - 4) * (1.0 - env["sustain"] * env["amount"])
-    dl.add_line(imgui.ImVec2(x0, ym), imgui.ImVec2(x0 + SCOPE_W, ym), ui.u32(ui.LINE))
-    _shape(dl, env, x0 + 2, y0 + 2, SCOPE_W - 4, height - 4, STAGE_SAMPLES, 1.2, 3.0)
-    hit = imgui.invisible_button("##env.scope", imgui.ImVec2(SCOPE_W, height))
-    if imgui.is_item_hovered():
-        ui.tooltip(f"the shape at the knobs (peak {env['amount']:.2f}, sustain "
-                          f"{env['sustain']:.2f}); the dot is the level now "
-                          f"({env['out']:.2f}, {STAGES[env['stage']]}) — click to edit it large")
-    return hit

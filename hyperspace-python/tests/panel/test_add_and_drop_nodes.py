@@ -115,7 +115,7 @@ def test_an_envelope_added_or_removed_is_one_undo_step_through_its_bank(bank_rig
         settle()
         assert n == 6 and rig.envs.ids() == [1, 2, 3, 4, 5, 6] and "env.6.decay" in rig.reg
         assert len(u.stack) == depth + 1
-        assert ui_seq.open_env(rig.panel, c.sequencer()) == 6
+        assert ui_seq.open_env(rig.panel) == 6
         frame(rig.panel, "seq")
         assert ui_seq.remove_env(rig.panel, 6)
         c.frame()
