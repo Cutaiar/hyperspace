@@ -3,7 +3,8 @@
 For the session that packages every outstanding Mac test. Branch `claude/input-channel`.
 Nothing here has run on a Mac or with real hardware; the Linux suites pass.
 
-**Ready to run, and not moving.** Test `918559b54`; commits after it change only this file. Main is
+**Ready to run, and not moving.** Test `fbe590061`; commits after it change only this file. On `918559b54` row 4 had 2 of its 6 fail: both are put right,
+one in the test and one in `syphonsource`. Start again from row 4; what passed of 1 and 2 stands. Main is
 merged in up to #945 (`ffeea86fb`), which is the baseline for the benches.
 
 **Must pass before it merges, in this order:** 1, 2, 4, 5, 6, 7, 3, 8, 9, 11, then those of 15 to 23
