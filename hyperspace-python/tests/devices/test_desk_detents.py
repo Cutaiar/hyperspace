@@ -3,14 +3,15 @@ travel short of a step said as `Param.lean`."""
 
 from __future__ import annotations
 
+from support.midi import cc, push, rig  # noqa: F401 — the fixture
+
 from hyperspace.midi import DETENT_TICKS
 from hyperspace.routing import Binding
-from support.midi import cc, push, rig  # noqa: F401 — the fixture
 
 PID = "probe.radio"
 
 
-def _probe(rig, choices: int = 5):
+def _probe(rig, choices: int = 5):  # noqa: F811 — the fixture
     at = [0]
     p = rig.reg.enum(PID, "Probe", lambda: at[0], lambda v: at.__setitem__(0, v),
                      [str(i) for i in range(choices)], widget="radio")

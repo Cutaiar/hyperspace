@@ -276,7 +276,7 @@ def drawer(panel) -> None:
     sx = kx + knobs_w + COLUMN_GAP
     _rule(sx - COLUMN_GAP / 2, top, body_h)
     imgui.set_cursor_screen_pos(imgui.ImVec2(kx, top))
-    _knobs(panel, f"{ENV_GROUP}.{n}", knobs_w)
+    knobs(panel, f"{ENV_GROUP}.{n}", knobs_w)
     _side(panel, s, env, n, (sx, top, min(SIDE_W, o.x + inner - sx), body_h))
     imgui.set_cursor_screen_pos(o)
     imgui.dummy(imgui.ImVec2(inner, height - 2 * pad))
@@ -353,7 +353,7 @@ def _hold(panel, gate) -> None:
         panel._set(gate, {"on": False})
 
 
-def _knobs(panel, p: str, w: float) -> None:
+def knobs(panel, p: str, w: float) -> None:
     """The knobs in their grid, on the kit; sliders where the kit is off."""
     cw, ch = w / KNOB_COLS, ui_fields.knob_upright_h()
     rows = len(KNOBS) // KNOB_COLS

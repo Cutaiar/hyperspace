@@ -1085,6 +1085,14 @@ def _cells(panel, st: dict, ch: dict, c: str, w: float) -> None:
     _words(dl, a0.x, a0.y, "BIN", "micro", ui.FONT_MICRO, ui.DIM)
     _words(dl, a0.x + w - ui._micro_width(count), a0.y, count, "micro", ui.FONT_MICRO, ui.FAINT)
     imgui.dummy(imgui.ImVec2(w, ui.FONT_MICRO + 2))
+    if client is not None and client.describe(f"channel.{c}.slot") is not None:
+        # the cells are the slot's control; the heading is where it is learned
+        slot = panel._view(f"channel.{c}.slot")
+        a = imgui.get_item_rect_min()
+        st["rects"][("bin", c)] = (a.x, a.y, a.x + w, a.y + imgui.get_item_rect_size().y)
+        panel._ctx(slot)
+        panel._learn_frame(slot)
+        panel._mod_dot(slot)
     cell_w = (w - CELL_GAP * (CELL_COLS - 1)) / CELL_COLS
     cell_h = round(cell_w * 9 / 16)
     top = imgui.get_cursor_screen_pos()
@@ -1245,9 +1253,9 @@ def _folded(panel, c: str) -> None:
 
 def _ride(panel, c: str) -> None:
     """What a hand rides, and what is set once: the rate and the jog as
-    knobs, their words under them, and beside them loop, fit and slot at
-    their whole names. Off the kit, which draws the knobs, the six params
-    two to a row as the panel's own widgets."""
+    knobs, their words under them, and beside them loop and fit at their whole
+    names; the slot is the bin's cells. Off the kit, which draws the knobs,
+    the six params two to a row as the panel's own widgets."""
     pre = f"channel.{c}."
     if not ui_kit.ready():
         if imgui.begin_table(f"##media.{c}", 2, imgui.TableFlags_.sizing_stretch_same):
@@ -1283,7 +1291,6 @@ def _ride(panel, c: str) -> None:
         imgui.end_table()               # a narrow pane: the three under the knobs
     panel._combo(pre + "loop")
     panel._combo(pre + "fit")
-    panel._slider(pre + "slot")
     if beside:
         imgui.end_table()
 

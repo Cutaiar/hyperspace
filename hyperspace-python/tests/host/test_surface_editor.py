@@ -2,9 +2,9 @@
 nudged, a mask drawn point by point and closed, the slice list, split, welded corners, solo
 and the source canvas, the test card and the handles reaching the projector's window while
 the editor is open, and every window presented through its own display's surface. The
-editor's sliders (feathers, the split count, a warp's cols and rows) are the panel's raw
-sliders, on the kit and without it: a drag writes, ⇧ moves a tenth as far, the hand is
-reported."""
+editor's feathers are the panel's raw sliders, on the kit and without it, and its counts
+(the split, a warp's cols and rows) number boxes: a drag writes, ⇧ moves a tenth as far,
+the hand is reported."""
 
 from __future__ import annotations
 
@@ -613,10 +613,10 @@ def _grid_rows(r):
 # the control's id, what sets its value up and reads it, a plain drag's px that stays in range
 SLIDERS = {
     "slice feather": ("surface.1.feather", _slice_feather, 20.0),
-    "split": ("surface.1.split", _split_count, 6.0),
+    "split": ("surface.1.split", _split_count, 16.0),
     "mask feather": ("surface.1.mask.0.feather", _mask_feather, 20.0),
-    "cols": ("surface.1.cols", _cells, 10.0),
-    "grid rows": ("surface.1.rows", _grid_rows, 10.0),
+    "cols": ("surface.1.cols", _cells, 16.0),
+    "grid rows": ("surface.1.rows", _grid_rows, 16.0),
 }
 
 

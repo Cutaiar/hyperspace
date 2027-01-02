@@ -37,11 +37,12 @@ Each numbered step is one change, looked at in the real panel.
 
 1. **The selector on hardware.** Tune the travel; a single-dot ring for a
    radio param. Decide whether ordered choices clamp (a flag on the param).
-2. **Duplicates and wrong kinds.**
-   - The sequencer's envelope strip (`ui_seq`): the eight sliders become the
-     knobs `ui_env` draws.
-   - Clip slot, MIDI channel, CC number: a picker or number box.
-   - Palette's colour count, the surface editor's split, cols and rows.
+2. **Duplicates and wrong kinds (built).**
+   - The sequencer's envelope strip draws the knobs `ui_env` draws.
+   - MIDI channel and CC number, the surface editor's split, cols and rows:
+     `ui_fields.number_box`.
+   - Palette's colour count: `ui_fields.inline_count`.
+   - The clip's slot is the bin's cells.
 3. **Effect strips**, one file a change, knobs and selectors together, with
    sections past five controls; lower the counts in
    `tests/contracts/test_no_new_sliders.py`. Order: the most played, then the

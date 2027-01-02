@@ -1871,6 +1871,7 @@ the default:
 | A position: two params that are one place | An XY square, a knob an axis | `@pair`; three, `@volume` |
 | On or off | A switch | `@param choice [off\|on]` |
 | One of a few, unordered | A radio selector: pictures where every choice has one, else words | `radio` before the label of `@param choice [a\|b\|c]`; `widget="radio"` |
+| A number that names or counts (channel, columns) | A number box | `ui_fields.number_box` |
 | One of many, or ordered | A picker | `@param choice [a\|b\|c]` |
 | An action that happens once | A button | an extra of its Python half (`fx.extras`) |
 | A level that is mixed against others | A fader: a node's Mix, an audio strip | built in; not for a new param |

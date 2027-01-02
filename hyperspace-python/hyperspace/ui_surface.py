@@ -52,7 +52,6 @@ host reads as typing). Esc lets go.
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass, field, replace
 from itertools import pairwise
 from typing import Any
@@ -60,7 +59,7 @@ from typing import Any
 import numpy as np
 from imgui_bundle import imgui
 
-from . import surfaces, ui, ui_client
+from . import surfaces, ui, ui_client, ui_fields
 from .surface import Command
 from .surfaces import MARK_CORNER, MARK_POINT, MARK_SELECTED, MAX_MARKS, Mask, Slice, Surface
 
@@ -70,7 +69,7 @@ SOURCE_MAX_H = 220.0                 # px of the panel, the source
 NUDGE, NUDGE_BIG = 1.0, 10.0         # px of the projector
 WELD_PX = 4.0                        # px of the projector: `dst` corners this near move as one
 SPLIT_MAX = 8
-SPLIT_W = 60.0                       # px of the panel, the split count's slider
+SPLIT_W = 60.0                       # px of the panel, the split count's number box
 # the canvas's clear room past the window's edge on every side, a fraction of the window:
 # a handle is dragged or nudged no further, so it can always be picked again
 MARGIN = 0.12
@@ -726,23 +725,16 @@ def _slice_rows(panel, s: Surface, e: Editor, k: int) -> None:
     if imgui.is_item_hovered():
         ui.tooltip(TIP_SPLIT)
     imgui.same_line()
-    hit, n = panel._raw_slider(f"surface.{k}.split", e.split, 2, SPLIT_MAX, "%d", TIP_SPLIT,
-                               SPLIT_W)
+    hit, n = ui_fields.number_box(panel, f"surface.{k}.split", e.split, 2, SPLIT_MAX, "%d",
+                                  TIP_SPLIT, SPLIT_W)
     if hit:
-        e.split = _whole(n, 2, SPLIT_MAX)
+        e.split = n
     for across, words in ((True, "across"), (False, "down")):
         ui.beside(ui.chip_w(words))
         if ui.chip(f"{words}##surface.{k}.split.{words}"):
             _choose(e, surfaces.with_slices(s, surfaces.split(e.split, across)), f"split {words}")
             e.slice, e.picked, e.welded = 0, (), ()
             return
-
-
-def _whole(v: float, lo: int, hi: int) -> int:
-    """A count slider's value as the count: the nearest whole number in `lo`..`hi`, `lo` for
-    no number. The slider is a raw (float) one, so a ⇧ fine drag moves the count a tenth as
-    fast."""
-    return min(max(round(v), lo), hi) if math.isfinite(v) else lo
 
 
 def _reorder(s: Surface, e: Editor, i: int, j: int) -> None:
@@ -795,11 +787,10 @@ def _warp_rows(panel, s: Surface, e: Editor, k: int) -> None:
     for axis, n in (("cols", cols), ("rows", rows)):
         if axis == "rows":
             imgui.same_line()
-        hit, v = panel._raw_slider(f"surface.{k}.{axis}", n, 1, surfaces.MAX_CELLS, f"{axis} %d",
-                                   TIP_CELLS, half)
+        hit, v = ui_fields.number_box(panel, f"surface.{k}.{axis}", n, 1, surfaces.MAX_CELLS,
+                                      f"{axis} %d", TIP_CELLS, half)
         if imgui.is_item_activated() and g is not None:
             e.resizing = s
-        v = _whole(v, 1, surfaces.MAX_CELLS)
         if hit and v != n:
             size = (v, rows) if axis == "cols" else (cols, v)
             if g is None:

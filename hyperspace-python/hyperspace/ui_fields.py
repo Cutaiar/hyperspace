@@ -1520,6 +1520,72 @@ def inline_radio(panel, pid: str, label: str | None = None) -> bool:
     return picked
 
 
+# ---------------------------------------------------------------- numbers, counts
+
+NUMBER_SPEED = 0.125    # a number box's steps a pixel dragged: 8 px to one
+NUMBER_TIP = "drag sideways, or double-click to type"
+
+
+def number_box(panel, key: str, value: int, lo: int, hi: int, fmt: str = "%d", tip: str = "",
+               width: float = -1) -> tuple[bool, int]:
+    """A whole number that names a thing or counts a few (a MIDI channel, a
+    grid's columns), as a box dragged sideways or typed into: no track, since
+    its place along the range says nothing. `(changed, value)`."""
+    imgui.set_next_item_width(width)
+    # ⇧ is the panel's fine mode, a tenth as fast; imgui's own ⇧ is ten times
+    speed = NUMBER_SPEED / (100 if getattr(panel, "_shift", False) else 1)
+    imgui.push_style_color(imgui.Col_.frame_bg, ui.CARD)
+    imgui.push_font(ui._FONTS["num"], ui.FONT_NUM)
+    changed, out = imgui.drag_int(f"##{key}", int(value), speed, int(lo), int(hi), fmt,
+                                  imgui.SliderFlags_.always_clamp)
+    imgui.pop_font()
+    imgui.pop_style_color()
+    if imgui.is_item_hovered():
+        imgui.set_mouse_cursor(imgui.MouseCursor_.resize_ew)
+        if tip:
+            ui.tooltip(f"{tip}\n{NUMBER_TIP}")
+    return changed, out
+
+
+def inline_number(panel, pid: str, width: float = -1, fmt: str = "%d") -> bool:
+    """A whole-number param as a `number_box` at the cursor, keeping its menu,
+    Learn and undo. `fmt` may name it (``ch %d``). True when written."""
+    a = p = panel._view(pid)
+    shown = panel._mod_text(p).replace("%", "%%") if p.modulated else fmt
+    changed, value = number_box(panel, pid, int(p.base or 0), int(p.lo), int(p.hi), shown,
+                                width=width)
+    panel._tip(a, f"{NUMBER_TIP}")
+    panel._ctx(a)
+    panel._learn_frame(a)
+    panel._mod_dot(p)
+    if changed:
+        panel._set(p, {"value": float(value)}, drag=pid)
+    return changed
+
+
+def inline_count(panel, pid: str, label: str) -> bool:
+    """A whole-number param of a few values as a radio group, `label` over it,
+    the full width at the cursor. True when another is clicked."""
+    k = ui_kit.begin(panel)
+    T = _m("tokens")
+    a = p = panel._view(pid)
+    lo = int(p.lo)
+    names = [str(n) for n in range(lo, int(p.hi) + 1)]
+    x, y, w, _ = ui_kit.block(0.0)
+    hh = head_h()
+    h = hh + T.SPACE[1] + ui_radio.height(names, w)
+    with _m("uictx").chrome(k):
+        text(k.dl, x, y, hh, ui.fit_micro(label, w), "micro", ui.FONT_MICRO, ui.DIM)
+        _label_hit(panel, a, x, y, w, hh)
+        got = ui_radio.cells(panel, k, pid, (x, y + hh + T.SPACE[1], w, h - hh - T.SPACE[1]), names,
+                             round(p.base or 0) - lo, _dim(panel))
+    ui_kit.end_block((x, y, w, h))
+    if got is None:
+        return False
+    panel._set(p, {"value": float(lo + got)})
+    return True
+
+
 # ---------------------------------------------------------------- forms
 
 class PadCell(NamedTuple):

@@ -80,7 +80,6 @@ HEAD_H = 18.0         # the step-number row over the grid
 LANE_W = 72.0         # the row-label column: lane · mute over the env picker
 SPAN_W = 96.0         # the span picker
 SCOPE_W = 104.0       # the open envelope's shape
-ROW_LABEL_W = 44.0    # a half fader's label column on an envelope strip
 STAGE_SAMPLES = 24    # per curved stage of the open shape
 THUMB_W = 48.0        # a folded strip's thumbnail (its height is the frame's)
 THUMB_SAMPLES = 4     # per curved stage of a thumbnail
@@ -479,15 +478,7 @@ def _strip(panel, s: dict, n: int) -> None:
     panel._combo(f"{p}.sync", cw)
     imgui.same_line()
     panel._combo(f"{p}.retrig", cw)
-    for k, (l_id, l_lab, r_id, r_lab) in enumerate((
-            ("attack", "A", "hold", "H"), ("decay", "D", "sustain", "S"),
-            ("release", "R", "curve", "crv"), ("amount", "amt", "velocity", "vel"))):
-        if imgui.begin_table(f"##env{k}", 2, imgui.TableFlags_.sizing_stretch_same):
-            imgui.table_next_column()
-            panel.half(f"{p}.{l_id}", l_lab, label_w=ROW_LABEL_W)
-            imgui.table_next_column()
-            panel.half(f"{p}.{r_id}", r_lab, label_w=ROW_LABEL_W)
-            imgui.end_table()
+    ui_env.knobs(panel, p, imgui.get_content_region_avail().x)
     imgui.end_group()
     imgui.pop_id()
 

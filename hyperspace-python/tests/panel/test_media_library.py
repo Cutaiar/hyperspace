@@ -406,3 +406,27 @@ def test_a_row_asks_for_its_thumbnail_every_frame_it_is_drawn_picture_or_none(ri
     for _ in range(3):
         frame(rig.panel)
     assert asked == [["shared:a.mp4", "shared:b.mp4", "shared:c.mp4"]] * 3
+
+
+def test_a_right_click_on_the_bin_heading_opens_the_slot_menu(rig, monkeypatch):
+    attach(rig, FakeFolder([]))
+    panel = rig.panel
+    st = select_channel(rig, "b")
+    opened = []
+    real = imgui.begin_popup_context_item
+
+    def context(*a):
+        got = real(*a)
+        if got and a and "channel.b.slot" in str(a[0]):
+            opened.append(a[0])
+        return got
+    monkeypatch.setattr(imgui, "begin_popup_context_item", context)
+    x0, y0, x1, y1 = st["rects"][("bin", "b")]
+    io = imgui.get_io()
+    io.add_mouse_pos_event((x0 + x1) / 2, (y0 + y1) / 2)
+    _seen(panel)
+    for down in (True, False):
+        io.add_mouse_button_event(1, down)
+        _seen(panel)
+    _seen(panel)
+    assert opened

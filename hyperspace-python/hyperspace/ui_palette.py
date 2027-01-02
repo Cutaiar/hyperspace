@@ -22,7 +22,7 @@ import math
 
 from imgui_bundle import imgui
 
-from . import pinch, ui, ui_client, ui_fields
+from . import pinch, ui, ui_client, ui_fields, ui_kit
 from .surface import Command
 
 COMPRESS_VIEWS = ("wheel", "sliders")
@@ -351,7 +351,10 @@ def _anchor_cols(panel, sel: str, n: int) -> list:
 
 def _anchors(panel, sel: str, rects: dict) -> int:
     pid = _pid(sel, "anchors")
-    panel._row(pid, label="colours")
+    if ui_kit.ready():
+        ui_fields.inline_count(panel, pid, "colours")
+    else:
+        panel._row(pid, label="colours")
     rects[pid] = (imgui.get_item_rect_min(), imgui.get_item_rect_max())
     return min(max(round(_base(panel, sel, "anchors")), 2), 4)
 

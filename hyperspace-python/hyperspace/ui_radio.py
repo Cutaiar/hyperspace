@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import math
 import random
+from itertools import pairwise
 
 from imgui_bundle import imgui
 
@@ -60,19 +61,28 @@ def height(names, w: float) -> float:
 
 
 def draw(panel, k, pid: str, rect, faded: bool = False) -> bool:
-    """Param `pid`'s choices in `rect`; True when a click picked another.
-    `faded`: a click takes nothing. Each cell opens the param's menu, and the
-    whole group is its ``##<pid>`` item, submitted last so a cell takes the
-    mouse first."""
+    """Enum `pid`'s choices in `rect` (`cells`); True when a click picked
+    another."""
+    p = panel._view(pid)
+    got = cells(panel, k, pid, rect, p.names, int(p.base or 0), faded)
+    if got is None:
+        return False
+    panel._choose(p, got)
+    return True
+
+
+def cells(panel, k, pid: str, rect, names, cur: int, faded: bool = False) -> int | None:
+    """`names` as cells in `rect`, `cur` filled, for param `pid`; the index a
+    click picked, else None: nothing is written here. `faded`: a click takes
+    nothing. Each cell opens the param's menu, and the whole group is its
+    ``##<pid>`` item, submitted last so a cell takes the mouse first."""
     x, y, w, h = rect
     p = panel._view(pid)
-    names = p.names
-    cur = int(p.base or 0)
     icons = pictured(names)
     dl = k.dl
     cols = _columns(names, w)
     cw = (w - GAP * (cols - 1)) / cols
-    picked = False
+    picked = None
     for i, name in enumerate(names):
         cx, cy = x + (i % cols) * (cw + GAP), y + (i // cols) * (CELL_H + GAP)
         imgui.set_cursor_screen_pos(imgui.ImVec2(cx, cy))
@@ -86,7 +96,7 @@ def draw(panel, k, pid: str, rect, faded: bool = False) -> bool:
             gw, gh = min(cw - 2 * PAD_X, 24.0), CELL_H - 14.0
             ox, oy = cx + (cw - gw) / 2, cy + (CELL_H + gh) / 2
             line = [imgui.ImVec2(ox + px * gw, oy - py * gh) for px, py in GLYPHS[name]]
-            for p0, p1 in zip(line, line[1:]):
+            for p0, p1 in pairwise(line):
                 dl.add_line(p0, p1, ui.u32(ink), 1.5)
             if hot:
                 ui.tooltip(name)
@@ -103,8 +113,7 @@ def draw(panel, k, pid: str, rect, faded: bool = False) -> bool:
                                imgui.ImVec2(left + reach, cy + CELL_H + 1 + BAR_H), ui.u32(ui.TEXT))
         panel._ctx_label(p)
         if hit and not on and not faded:
-            panel._choose(p, i)
-            picked = True
+            picked = i
     imgui.set_cursor_screen_pos(imgui.ImVec2(x, y))
     imgui.invisible_button(f"##{pid}", imgui.ImVec2(w, h - BAR_H))
     panel._tip(p)

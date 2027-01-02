@@ -58,7 +58,7 @@ from typing import Any
 
 from imgui_bundle import imgui
 
-from .. import ui, ui_client
+from .. import ui, ui_client, ui_fields
 from ..nodespec import GRIP_KINDS
 from ..paramspec import Kind
 from ..surface import Command
@@ -877,10 +877,10 @@ def _editor(panel, client, h, k: int) -> None:
     panel._combo(f"{p}.out", 70)
     if feel["out"] != "off":
         ui.beside(58)
-        panel._slider(f"{p}.channel", 58)
+        ui_fields.inline_number(panel, f"{p}.channel", 58, "ch %d")
         if feel["out"] in ("cc", "cc14"):
             ui.beside(SMALL_SLIDER_W)
-            panel._slider(f"{p}.number")
+            ui_fields.inline_number(panel, f"{p}.number", SMALL_SLIDER_W, "cc %d")
     if a["conflict"]:
         imgui.text_colored(ui.WARN, a["conflict"])
 

@@ -899,7 +899,7 @@ def test_a_body_that_only_just_fits_does_not_flicker_its_scrollbar(tmp_path, mon
         _only(r, ui_pane.SELECTION)
         wide, tall = io.display_size.x, io.display_size.y
         seen = set()
-        for dh in range(-24, 41, 4):
+        for dh in range(-64, 41, 4):
             io.display_size = imgui.ImVec2(wide, tall + dh)
             d.run(d.wait(6))
             bars.clear()
