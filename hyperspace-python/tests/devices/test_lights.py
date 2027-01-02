@@ -181,3 +181,23 @@ def test_a_removed_links_name_is_not_given_again(tmp_path):
     rig.write(tmp_path, {"link1": entry})
     rig.write(tmp_path, {})
     assert rig.new_name(tmp_path) == "link2"
+
+
+def test_a_multicast_group_is_left_when_its_last_listener_on_the_socket_closes(monkeypatch):
+    asked: list[tuple[int, str]] = []
+    monkeypatch.setattr(udp.Receiver, "_membership", lambda self, option, group: asked.append((option, group)))
+    with udp.sender() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    stays, first, second = (udp.Receiver(port) for _ in range(3))
+    try:
+        stays.join("239.255.0.1")
+        first.join("239.255.0.2")
+        second.join("239.255.0.2")
+        asked.clear()
+        first.close()
+        assert asked == []
+        second.close()
+        assert asked == [(socket.IP_DROP_MEMBERSHIP, "239.255.0.2")]
+    finally:
+        stays.close()

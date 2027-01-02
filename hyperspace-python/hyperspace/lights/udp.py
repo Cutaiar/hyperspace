@@ -44,13 +44,18 @@ class Receiver:
         self.port = port
         self.sock, self.peers = _open.get(port) or (_bound(port), [])
         self.queue: deque[bytes] = deque(maxlen=MAX_DATAGRAMS)
+        self.groups: set[str] = set()
         self.peers.append(self)
         _open[port] = (self.sock, self.peers)
 
     def join(self, group: str) -> None:
         """Hear multicast `group`; a machine with no route for it still hears unicast."""
+        self.groups.add(group)
+        self._membership(socket.IP_ADD_MEMBERSHIP, group)
+
+    def _membership(self, option: int, group: str) -> None:
         with contextlib.suppress(OSError):
-            self.sock.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP,
+            self.sock.setsockopt(socket.IPPROTO_IP, option,
                                  socket.inet_aton(group) + socket.inet_aton("0.0.0.0"))
 
     def waiting(self) -> list[bytes]:
@@ -73,3 +78,7 @@ class Receiver:
         if not self.peers:
             del _open[self.port]
             self.sock.close()
+            return
+        # a socket holds few memberships: give up the ones nobody else listens for
+        for group in self.groups.difference(*(peer.groups for peer in self.peers)):
+            self._membership(socket.IP_DROP_MEMBERSHIP, group)
