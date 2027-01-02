@@ -1301,7 +1301,7 @@ def _on(deck, file: str) -> set[str]:
 
 # effect file → whether a deck has use of its one worker now (`Fade.lend`)
 WANTS: dict[str, Callable[[Any], bool]] = {"dream": dreams, "style": styles,
-                                               "transfer": lambda deck: styles(deck, "transfer")}
+                                           "transfer": lambda deck: styles(deck, "transfer")}
 
 
 class Fade:

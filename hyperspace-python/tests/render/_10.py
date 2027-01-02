@@ -20,7 +20,7 @@ from hyperspace.view import SHAPE, ShapeState, shape_of
 FW, FH = 320, 200
 # effects that are their input, unchanged, until a second input is wired: an aux
 # (Displace, Blend, Drape, the Style), or a stack and a field (Mosh)
-SECOND_INPUT = {"displace.1", "blend.1", "mosh.1", "drape.1", "style.1"}
+SECOND_INPUT = {"displace.1", "blend.1", "mosh.1", "drape.1", "style.1", "transfer.1"}
 
 CONST = """// @blend {blend}
 uniform float u_level; // @param 0 1 0.25 "Level" the constant
