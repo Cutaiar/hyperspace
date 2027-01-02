@@ -41,14 +41,14 @@ from typing import Any
 
 import mido
 
-from . import apc40spec, apc40wire, generic, idle_lights
+from . import apc40spec, apc40wire, ddjflx4, generic, idle_lights
 from .channelnative import BUTTON, MESSAGE, SAID, TOTAL, VALUE
 from .midiports import Ports, port_names
 from .sourceprogram import Engine, run
 
 # a profile's own side of the cable; one with none is a device this program knows nothing of
-WIRES = {"apc40": apc40wire, "generic": None}
-IDLE_SETS = {"apc40": apc40spec.IDLE_SET, "generic": generic.IDLE_SET}
+WIRES = {"apc40": apc40wire, "ddj-flx4": None, "generic": None}
+IDLE_SETS = {"apc40": apc40spec.IDLE_SET, "ddj-flx4": ddjflx4.IDLE_SET, "generic": generic.IDLE_SET}
 REENTER_S = 2.0         # a desk is put back into its mode at most this often
 TICK_S = 0.002          # how often the ports are read, a desk being there
 LOOK_S = 1.0            # how often the ports are listed

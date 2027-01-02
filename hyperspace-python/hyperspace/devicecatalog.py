@@ -174,7 +174,7 @@ MODELS: tuple[Model, ...] = (
     Model("apc40", "APC40", "midi", MIDI, port_has(APC40_PORT), "apc40",
           defaults={"profile": "apc40"}),
     Model("ddj-flx4", "Pioneer DDJ-FLX4", "midi", MIDI, port_has("DDJ-FLX4"), "ddj-flx4",
-          defaults={"profile": "generic"}),
+          defaults={"profile": "ddj-flx4"}),
     Model("blackhole-16ch", "BlackHole 16ch", "audio-in", AUDIO, port_has("BlackHole 16ch"),
           "blackhole-16ch", inputs=16),
     Model("kinect-360", "Xbox 360 Kinect", "kinect", USB,

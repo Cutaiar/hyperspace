@@ -983,6 +983,12 @@ class PanelClient:
             self._desk = (got if isinstance(got, dict) else None,)
         return self._desk[0]
 
+    def desk_device(self, role: str) -> dict[str, Any] | None:
+        """What the FLX4 in `role` drives (`Surface.desk_device`), read at
+        once. None: no table."""
+        got = self.api.desk_device(self.me, role)
+        return got if isinstance(got, dict) else None
+
     def desk_control(self, source: str | None = None, *, clicked: bool = False) -> dict[str, Any] | None:
         """What a click on desk control `source` would do (`Surface.desk_control`),
         read at once; `clicked`: as the click lands (`_acted`). With none, the

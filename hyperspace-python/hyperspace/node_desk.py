@@ -467,7 +467,11 @@ class NodeDesk:
             source = _address(slot.sources[0], q)
             b = keep.get((source, slot.param))
             if b is None:
-                op = heard.op_of(slot.sources[0]) if heard is not None else "abs"
+                if heard is not None:
+                    op = heard.op_of(slot.sources[0])
+                else:               # a profile that knows its controls says how each is read
+                    op_of = getattr(profile, "op_of", None)
+                    op = (op_of(slot.sources[0]) if op_of is not None else None) or "abs"
                 b = Row(source, slot.param, op, layer="preset",
                         words=reg[slot.param].label or slot.param)
                 b.feedback_from(profile)

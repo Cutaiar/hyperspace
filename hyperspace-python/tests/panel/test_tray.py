@@ -177,3 +177,16 @@ def test_the_hands_picture_draws_with_a_hand_out_of_sight(rig, d, monkeypatch):
     _open(d, HANDS)
     assert f"ribbon.tray.{HANDS}.hand:right.y" in d.rects
     assert ui_ribbon._levels(client, "hand") == [0.4, 0.0]
+
+
+def test_a_control_dragged_from_the_flx4_picture_binds_its_own_address_as_14_bit(rig, d, monkeypatch):
+    role = "ddj-flx4"
+    rig.router.table.midi_roles = (DESK, role)
+    d.held.append(ui_ribbon.Held(f"controller.{role}", "DDJ-FLX4", ui_ribbon.RED, role=role, kind="midi"))
+    flx = {"kind": "midi", "entry": {"profile": "ddj-flx4"}, "model": None, "qualifier": role}
+    monkeypatch.setattr(ui_tray, "_device", lambda _c, r: flx if r == role else DEVICES[r])
+    d.run(d.wait(4))
+    _open(d, role)
+    _drag(d, f"ribbon.tray.{role}.cc@{role}:6:23", BRIGHT)
+    assert _on(rig, BRIGHT) == [f"cc@{role}:6:23"]
+    assert next(b.op for b in rig.router.table.bindings if b.source == f"cc@{role}:6:23") == "abs14"

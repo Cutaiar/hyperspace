@@ -57,7 +57,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-from .. import apc40, generic
+from .. import apc40, ddjflx4, generic
 from ..routing import Binding, base_scheme
 from .commands import Command, finite
 from .desks import FINE_OWNS, PAGE_OWNS, is_fine, on_page
@@ -65,8 +65,14 @@ from .players import device
 from .read import real
 from .refusal import BAD_COMMAND, BAD_VALUE, NO_LEARN, NO_PARAM, REFUSED, Refusal
 
-PROFILES = {"apc40": apc40, "generic": generic}      # a desk's, by name
+PROFILES = {"apc40": apc40, "ddj-flx4": ddjflx4, "generic": generic}      # a desk's, by name
 VERBS = ("arm", "disarm", "unbind", "bind", "sink", "map", "pick", "complete")
+
+
+def _profile(source: str) -> Any:
+    """The profile of the desk control `source` names: the qualified device's where its
+    role is a profile's name, else the APC40's (the unqualified rows' desk)."""
+    return PROFILES.get(Binding(source, "").device, apc40)
 
 
 def row_name(b: Any, table: Any, router: Any) -> str:
@@ -142,7 +148,7 @@ def check(deck: Any, cmd: Command, words: str) -> Callable[[], dict[str, Any]] |
         owns = _owns(deck, source)
         if owns is not None:
             return Refusal(REFUSED, owns)
-        return lambda: (lrn.bind(source, cmd.id, apc40), _said(lrn, cmd, source=source))[1]
+        return lambda: (lrn.bind(source, cmd.id, _profile(source)), _said(lrn, cmd, source=source))[1]
     if cmd.verb == "unbind":
         desk, routes = _flag(cmd, "desk"), _flag(cmd, "routes")
         if isinstance(desk, Refusal):
@@ -163,7 +169,7 @@ def check(deck: Any, cmd: Command, words: str) -> Callable[[], dict[str, Any]] |
         return lambda: (lrn.learn_sink(cmd.id, port), _said(lrn, cmd, port=port))[1]
     if getattr(lrn, "control", None) is None:
         return Refusal(NO_LEARN, "no desk control is picked: pick one first")
-    return lambda: (lrn.map_picked(cmd.id, apc40), _said(lrn, cmd))[1]
+    return lambda: (lrn.map_picked(cmd.id, _profile(lrn.control)), _said(lrn, cmd))[1]
 
 
 def _lane(lrn: Any, cmd: Command, source: str) -> Callable[[], dict[str, Any]] | Refusal:

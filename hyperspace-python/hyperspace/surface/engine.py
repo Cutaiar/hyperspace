@@ -880,6 +880,15 @@ class Surface:
         deck = self.deck_of(by)
         return desks.read(self, deck, *self._held(deck))
 
+    def desk_device(self, by: Client, role: Any) -> dict[str, Any] | None | Refusal:
+        """What the FLX4 in `role` drives on `by`'s deck (`desks.device_rows`);
+        None: the deck has no table. The ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the desk")
+        if not isinstance(role, str):
+            return Refusal(BAD_COMMAND, f"a desk is named by its role, not {role!r}")
+        return desks.device_rows(self.deck_of(by), role)
+
     def desk_control(self, by: Client, source: Any = None) -> dict[str, Any] | None | Refusal:
         """What a click on desk control `source` would do on `by`'s deck, the
         picked control's with none (`desks.control`); None: the deck has no

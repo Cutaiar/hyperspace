@@ -20,7 +20,7 @@ models, lanes, layout and gesture words in `pads`; a player's duty, `duty`; a ba
 edges and curves, `bandshape`; the Kinects' numbers, `kinectspec` and `kinect2spec`; crop quads
 as values, `cropquads`; a fitted body's joints and bounds, `bodyspec`; an
 envelope's curve, `adsr`; the APC40's protocol numbers and layout,
-`apc40spec`; a display's surface as a value and its geometry, `surfaces`; a
+`apc40spec`; the DDJ-FLX4's controls, `ddjflx4`; a display's surface as a value and its geometry, `surfaces`; a
 control's taper, `tapers`; the instances' layouts, `field`; a group's words,
 `groupwords`; a param's kind, widget and planes, `paramspec`; a node's kinds,
 `nodespec`; the modulators' and the clock's words, `modspec`; the library's
@@ -109,7 +109,7 @@ EXCEPTIONS: dict[tuple[str, str], tuple[str, int]] = {}
 # held to the standard library, `PURE_LIBS` and the other leaves here
 # (tests/contracts/test_panel_reach.py).
 PURE = ("motion", "patterns", "pads.models", "pads.gesture", "pads.lanes", "pads.layout", "duty", "bandshape",
-        "bodyspec", "cropquads", "kinectspec", "kinect2spec", "adsr", "apc40spec", "surfaces", "tapers", "field", "groupwords",
+        "bodyspec", "cropquads", "kinectspec", "kinect2spec", "adsr", "apc40spec", "ddjflx4", "surfaces", "tapers", "field", "groupwords",
         "paramspec", "nodespec", "modspec", "libraryspec", "hands.spec", "media.spec", "graphmodel",
         "learnspec", "undospec", "routespec", "frametimes", "devicecatalog", "navtable",
         "lights.spec", "lights.params")

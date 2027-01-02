@@ -242,7 +242,8 @@ MAX_COSTS = 4096           # the reads whose last cost is remembered (`_cost_key
 READS = frozenset({
     "actions", "alerts", "analyzer", "analyzers", "ask_pictures", "audio_source", "automators", "band_patch",
     "band_patches", "black_outputs", "cloud_crop", "costs", "deck_id", "deck_number", "decks",
-    "describe", "desk", "desk_control", "desk_lines", "desk_offer", "displays", "dive",
+    "describe", "desk", "desk_control", "desk_device", "desk_lines", "desk_offer", "displays",
+    "dive",
     "dream_rate", "editable", "effect", "effect_ends", "effect_errors", "effects", "events",
     "feel", "files", "folders", "gates", "graph", "graph_epoch", "graph_json", "group", "hands",
     "holds", "ids", "inlets", "interface", "key_chords", "kinect", "kinect_ask", "key_fires", "land_choices", "lane_planes",
