@@ -3,8 +3,22 @@
 For the session that packages every outstanding Mac test. Branch `claude/input-channel`.
 Nothing here has run on a Mac or with real hardware; the Linux suites pass.
 
-Main is merged in, up to #944. Rows 4 to 7 come first: Syphon and Rekordbox were moved last and
-lean most on what only a Mac has.
+**Ready to run, and not moving.** Test `918559b54`; commits after it change only this file. Main is
+merged in up to #945 (`ffeea86fb`), which is the baseline for the benches.
+
+**Must pass before it merges, in this order:** 1, 2, 4, 5, 6, 7, 3, 8, 9, 11, then those of 15 to 23
+whose hardware is at hand and used in a show. **Can follow:** 10, 12 to 14, and 24 to 27 (two Macs).
+Stop and report if 1, 4 or 5 fails: the rest lean on them.
+
+**Rekordbox:** L211 in TESTING-GUIDE as it is on this branch (its step 5 differs from main's) is the
+only check. Any check of Ableton Link is void.
+
+**Permissions, for whatever starts the app (the terminal):** Accessibility (6), Camera (9, 10),
+Microphone (11), Input Monitoring (16), Local Network if macOS asks (12, 14, 24 on).
+
+**What it writes:** `uv sync` and the channel's build, in the checkout; the app's own settings in its
+home folder, with the pairing keys and the paired computers in 24 to 27; while linked to Rekordbox, a
+copy of its library in `$TMPDIR`, removed after. Nothing of Rekordbox's is written.
 
 ## Set-up, once
 
@@ -19,11 +33,11 @@ lean most on what only a Mac has.
 | 1 | Start, leave it a minute, quit | Every input program starts; none crashes in a loop; after the quit no `hyperspace.*source` process is left |
 | 2 | Kill one input program while running (`kill -9 <pid>`) | It is started again within seconds; the picture never stops |
 | 3 | In the output window: drag, shift-drag, wheel, ↑ / ↓, B, F, ⌘Z | The shape turns, pans, zooms and rides depth as before; ⌘Z undoes |
-| 4 | `uv run pytest -q -m live tests/media -k "syphon or server"` | All pass, none skipped. The one that matters is `test_a_real_server_is_shown_by_way_of_the_real_program_and_outlives_it`: Syphon now runs in `syphonsource`, and the engine is given only the number of the surface |
+| 4 | `uv run pytest -q -n0 -m live tests/media -k "syphon or server"` | All pass, none skipped. The one that matters is `test_a_real_server_is_shown_by_way_of_the_real_program_and_outlives_it`: Syphon now runs in `syphonsource`, and the engine is given only the number of the surface |
 | 5 | Show another app's Syphon picture; resize it there; `kill -9 $(pgrep -f syphonsource)`; then quit the sender and start it again | Upright, right colours; the size follows; the kill does not disturb the picture, and SYSTEM says the program was started again; black a second after the quit, back by itself |
 | 6 | L211 in TESTING-GUIDE, Rekordbox on this Mac | As it says there. Ableton Link is gone; the reader is a program on the channel (`rekordboxsource`) |
 | 7 | GRAPH's canvas on a channel (`panel:graph`) | It shows, with its usual echo. It comes the same way as 5 |
-| 8 | Mac otherwise idle: `uv run python tools/bench_hw.py --ref main` | No slower than main. Ask the owner first |
+| 8 | Mac otherwise idle: `uv run python tools/bench_hw.py --ref main` | No slower than main. Ask the owner first. The `mandel` case already fails on main there, and the tool can say SLOWER of a tree against itself |
 
 ## Built-in or easy to find
 
