@@ -604,7 +604,7 @@ def sources(args: argparse.Namespace, base: Path, over: threading.Event | None =
         _err(f"an engine runs on this computer (pid {pid}) and reads its hardware itself: stop that first")
         return REFUSED
     from . import sourcewatch
-    w, over = sourcewatch.Watches(), over or threading.Event()
+    w, over = sourcewatch.Watches(tuple(p for p in sourcewatch.PROGRAMS if p.afar)), over or threading.Event()
     w.follow(sourcewatch.Afar(home))
     _say(f"playing {at.name} ({at.host}) from here, until Ctrl-C")
     try:

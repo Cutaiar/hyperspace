@@ -982,17 +982,17 @@ def _open_presenters(slots: list[Slot], root, make_context=None, notes: list | N
     glfw.make_context_current(root)
 
 
-def _open_publishers(slots: list[Slot], ctx, notes: list | None = None) -> None:
+def _open_publishers(slots: list[Slot], ctx, notes: list | None = None, syphon=None) -> None:
     """Each drawn output's publishers (media/publish.py), made
-    with the render context current — a Syphon server takes the context
-    current as it is made; a publisher that cannot open says so on its
+    with the render context current (`syphon` makes a Syphon one,
+    `publish.syphon_maker`); a publisher that cannot open says so on its
     SYSTEM line, and every failure is said once in `notes` (the
     config's). A publish-only output gets its offscreen target, a
     published window its tap (`outputs.Offscreen`)."""
     for slot in slots:
         if not slot.drawn:
             continue
-        slot.publishers = publish.open_for(slot, ctx, notes=notes)
+        slot.publishers = publish.open_for(slot, ctx, {"syphon": syphon} if syphon is not None else None, notes)
         if slot.publish_only:
             slot.offscreen = Offscreen(ctx)
         elif slot.publishers:
@@ -1095,7 +1095,7 @@ def _surfaced(ho: Handoff | None, display: str, surfaces) -> Handoff | None:
 
 def _draw_render(renderer, ctx, s, slots: list[Slot], root: Root, watch=None, flush=None,
                  preview=None, monitor=None, fade=None, panel_deck=None, surfaces=None,
-                 recorder=None, thumbs=None, shared=None) -> None:
+                 recorder=None, thumbs=None, shared=None, syphon=None) -> None:
     """One render frame onto every output; the picture depends on no display:
 
     1. the root's context current; the stranded-target check; the handover,
@@ -1170,7 +1170,7 @@ def _draw_render(renderer, ctx, s, slots: list[Slot], root: Root, watch=None, fl
     # context current
     for sl in slots:
         if publish.asked(sl):
-            publish.take_ask(sl, ctx, Offscreen)
+            publish.take_ask(sl, ctx, Offscreen, make_syphon=syphon)
     if recorder is not None:
         recorder.take(ctx)
     # the frame target, bound explicitly every frame: the renderer draws into
@@ -2591,7 +2591,8 @@ def main(argv: list[str] | None = None) -> None:
     if not args.laptop:
         publish.apply_here(slots, publish.load_here(home))
         publish.apply_syphon(slots, publish.load_syphon(home))
-    _open_publishers(slots, ctx, cfg.setdefault("notes", []))
+    syphon_out = publish.syphon_maker(hub)
+    _open_publishers(slots, ctx, cfg.setdefault("notes", []), syphon_out)
 
     audio = AudioEngine(inputs=Inputs(hub))
     control = Control(audio)
@@ -2797,7 +2798,7 @@ def main(argv: list[str] | None = None) -> None:
     api.preview, api.monitor = stage.preview, stage.monitor
     # the pictures a client in another process asks for: published over Syphon on
     # this Mac, kept by a stand-in elsewhere (`media.remote.engine_shared`)
-    api.shared = remote_pictures.engine_shared()
+    api.shared = remote_pictures.engine_shared(syphon_out if sys.platform == "darwin" else None)
     # `panel:graph` is the canvas a panel process publishes, a Syphon server's picture as any other
     syphon = device_reg.first("syphon")
     api.panel_graph = PanelSource(None, remote=syphon.named(api.shared.server(shared_pictures.GRAPH))
@@ -2924,7 +2925,7 @@ def main(argv: list[str] | None = None) -> None:
         _draw_render(on_air.renderer, ctx, on_air.view, slots, root, render_watch,
                      preview=stage.preview, monitor=stage.monitor, fade=fade,
                      panel_deck=meta.panel, surfaces=surface_list, recorder=recorder,
-                     thumbs=patch_thumbs, shared=api.shared)
+                     thumbs=patch_thumbs, shared=api.shared, syphon=syphon_out)
 
     # the stall log: a 2 s whole-loop stall, a raising render draw, or 2 s with
     # no render frame presented while the panel runs, each with every thread's

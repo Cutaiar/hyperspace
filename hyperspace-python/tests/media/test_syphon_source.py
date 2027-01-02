@@ -10,11 +10,10 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from types import SimpleNamespace
 
 import numpy as np
 import pytest
-from support.made_up_syphon import Mac
+from support.made_up_syphon import Hub, Mac
 from support.programs import source_program
 
 from hyperspace import devices, feedsource, sources, syphonsource
@@ -22,7 +21,6 @@ from hyperspace.media import iosurface, live, syphonlist
 from hyperspace.media.frame import TEX_RECT
 from hyperspace.media.source import LOST, READY
 from hyperspace.media.syphon import SurfaceSource, SyphonKind
-from tools.local_source import WHOSE, Wire
 
 
 class Clock:
@@ -36,43 +34,6 @@ class Clock:
 @pytest.fixture
 def mac(monkeypatch):
     return Mac(monkeypatch)
-
-
-class Said(Wire):
-    over = False
-
-    def close(self):
-        self.over = True
-
-
-class Hub(sources.Hub):
-    """What the program `program` declares and says, brought by `pump`."""
-
-    def __init__(self, program):
-        super().__init__()
-        self.wires, self.program = {}, program
-        self.running = program(self.make)
-
-    def make(self, name):
-        self.wires[name] = wire = Said()
-        wire.source = SimpleNamespace(step=lambda: None)
-        return wire
-
-    def pump(self):
-        for name, wire in self.wires.items():
-            link = self.link(name)
-            link.stands(WHOSE, sources.Standing(name, not wire.over, tuple(wire.ports)), wire)
-            said, wire.said = wire.said, []
-            link.hear(WHOSE, said)
-
-    def cut(self):
-        for wire in self.wires.values():
-            wire.over = True
-        self.running = None
-        self.pump()
-
-    def again(self):
-        self.running = self.program(self.make)
 
 
 class Rig:
@@ -316,7 +277,7 @@ def test_a_mac_with_no_syphon_says_so(monkeypatch):
 SERVER = """
 import sys, time
 from support.media_live import _gl_context
-from hyperspace.media.publish import SyphonOut
+from hyperspace.media.syphonclient import SyphonOut
 glfw, win, ctx = _gl_context()
 tex = ctx.texture((64, 32), 4)
 fbo = ctx.framebuffer([tex])

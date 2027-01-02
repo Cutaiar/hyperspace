@@ -1,4 +1,4 @@
-"""The engine's pictures read over Syphon by the panel's process, each a texture of the panel's own GL
+"""Syphon in the panel's process: its GRAPH canvas published (`SyphonOut`), and the engine's pictures read, each a texture of the panel's own GL
 context that is the server's surface, never copied here.
 
 The client is made in `SyphonSource.gl_poll` (the thread of the panel's frames, with its render context
@@ -13,8 +13,8 @@ runs on the same thread, so the context is never used from two.
 A server that comes back has a new uuid (`media.syphonlist`): the next `gl_poll` sees it and makes a new
 client; the old server's last image is kept until the new one's first.
 
-The engine imports none of this: it is the panel's, and the engine shows other apps' pictures by way
-of `media.syphon`."""
+The engine imports none of this: it is the panel's. Syphon's code runs in no process of the engine's own
+but its programs (`syphonsource`, `syphonsink`)."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ import time
 from collections.abc import Callable
 from typing import Any
 
-from . import live
+from . import live, publish
 from .frame import TEX_RECT, MediaFrame
 from .syphonlist import Directory
 
@@ -134,6 +134,44 @@ class SyphonSource(live.LiveSource):
         return self.latest()
 
 
+class SyphonOut(publish._Out):
+    """A Syphon server of `name` on the render context `ctx`, made here —
+    so made with that context current (the panel's, as it is made). `publish` hands the texture over; frame thread only."""
+
+    kind = "syphon"
+
+    def __init__(self, name: str, ctx, clock=time.monotonic):
+        super().__init__(name, ctx, clock)
+        self._srv = None
+        try:
+            syphon = live.need("syphon")
+            self._pool = live.need("objc").autorelease_pool
+            self._srv = syphon.SyphonOpenGLServer(name)
+        except Exception as e:  # noqa: BLE001 — a publisher must not stop the launch
+            self._failed(e)
+
+    def publish(self, tex, t: float) -> None:
+        srv = self._srv
+        if srv is None or tex is None:
+            return
+        try:
+            from OpenGL import GL  # syphon-python's
+
+            GL.glFlush()
+            with self._pool():      # Syphon's messages to its clients: the frame thread's own pool is never drained
+                srv.publish_frame_texture(int(tex.glo), size=tuple(int(v) for v in tex.size))
+        except Exception as e:  # noqa: BLE001 — said, and tried again next frame
+            self._failed(e)
+            return
+        self.status = "sending"
+        self._rate.tick()
+
+    def close(self) -> None:
+        srv, self._srv = self._srv, None
+        if srv is not None:
+            live._quiet(srv.stop)
+
+
 class SyphonFeeds:
     """Syphon servers read by name in this process (`open`): one
     `media.syphonlist.Directory`, made as the panel starts, and a
@@ -149,6 +187,9 @@ class SyphonFeeds:
                            heard=pace.signal if pace is not None else None, refuse=self.dir.refuse)
         src._opened()
         return src
+
+    def out(self, name: str, ctx: Any) -> SyphonOut:
+        return SyphonOut(name, ctx, self.clock)
 
     def close(self) -> None:
         self.dir.close()

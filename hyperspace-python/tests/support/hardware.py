@@ -7,6 +7,7 @@ from __future__ import annotations
 import sys
 import threading
 import time
+from pathlib import Path
 from types import SimpleNamespace as NS
 
 import numpy as np
@@ -137,6 +138,21 @@ def rekordbox() -> None:
         lambda: NS(poll=lambda _t: (120.0, time.perf_counter() * 2), words=lambda: "Deck 1 · 120.00", found=True,
                    close=lambda: None),)
     sys.exit(rekordboxsource.main(sys.argv[1:]))
+
+
+def syphon_out() -> None:
+    """`syphonsink` with servers that write down what they were told, beside the engine's folder."""
+    from hyperspace import syphonsink
+    told = Path(sys.argv[sys.argv.index("--dir") + 1]).parent / "told"
+
+    def server(name: str) -> NS:
+        def say(what: str) -> None:
+            with told.open("a") as f:
+                f.write(f"{what}\n")
+        return NS(surface=lambda w, h: 7, publish=lambda: say(name), stop=lambda: say("stopped"))
+    syphonsink.Sink.__init__.__defaults__ = (server,)
+    syphonsink.run_loop = lambda: None
+    sys.exit(syphonsink.main(sys.argv[1:]))
 
 
 def cameras() -> None:

@@ -3,9 +3,11 @@
 For the session that packages every outstanding Mac test. Branch `claude/input-channel`.
 Nothing here has run on a Mac or with real hardware; the Linux suites pass.
 
-**Ready to run.** Test the tip of `claude/input-channel`. Row 4 passed on `3e84181c0` (6 of 6); run it once
-more, as a source that closes is now let go of at once. Main is merged in up to #946 (`de55afd8d`), which
-is the baseline for the benches.
+**Passed on `9a952329a`:** 1, 2, 4, 5 and 7. A source that closes is gone at once. The real app lost no
+picture while its Syphon program was killed and started again.
+
+**Left of the must-pass rows:** 6, 3, 8, 9, 11, and those of 15 to 23 whose hardware is at hand. Main is
+merged in up to #946 (`de55afd8d`), which is the baseline for the benches.
 
 **Must pass before it merges, in this order:** 1, 2, 4, 5, 6, 7, 3, 8, 9, 11, then those of 15 to 23
 whose hardware is at hand and used in a show. **Can follow:** 10, 12 to 14, and 24 to 27 (two Macs).
@@ -39,6 +41,16 @@ copy of its library in `$TMPDIR`, removed after. Nothing of Rekordbox's is writt
 | 6 | L211 in TESTING-GUIDE, Rekordbox on this Mac | As it says there. Ableton Link is gone; the reader is a program on the channel (`rekordboxsource`) |
 | 7 | GRAPH's canvas on a channel (`panel:graph`) | It shows, with its usual echo. It comes the same way as 5 |
 | 8 | Mac otherwise idle: `uv run python tools/bench_hw.py --ref main`, then `tools/bench.py --ref main` | No slower than main. Ask the owner first. The `mandel` case already fails on main there, and the tool can say SLOWER of a tree against itself |
+
+## Syphon out (branch `claude/syphon-out`, its own PR, after the rest has passed)
+
+| # | Do | Should happen |
+|---|---|---|
+| S1 | `uv run pytest -q -n0 -m live tests/media -k "syphon or server"` | All pass, none skipped, `test_a_real_server_shows_what_the_engine_drew_and_outlives_its_program` among them |
+| S2 | Look at the panel: output 1 behind GRAPH, the thumbnails, a wireframe | All there and as smooth as before; the panel reads them over Syphon |
+| S3 | Publish output 1 (`hyperspace publish syphon on`) and show it in another app; change the output's size | Upright, right colours, smooth; the size follows. The app is now listed as Hyperspace |
+| S4 | `kill -9 $(pgrep -f syphonsink)` with S2 and S3 on | The engine's own picture never stops; the panel's and the other app's come back within a few seconds; SYSTEM says the program was started again |
+| S5 | Mac otherwise idle: `uv run python tools/bench_hw.py --ref origin/main` | The `syphon` case is no slower than main |
 
 ## Built-in or easy to find
 
