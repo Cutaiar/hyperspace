@@ -247,3 +247,14 @@ def test_a_synced_decks_tempo_is_found_and_stays_its_own():
     assert layout.paired and len(layout.decks) == 2
     assert (one["bpm"], one["tempo_pct"]) == (124.0, None)
     assert (two["bpm"], two["tempo_pct"]) == (124.0, 1.5)
+
+
+@pytest.mark.parametrize("title", ["WIDE", "±", "%", "Plus ± Minus"])
+def test_a_track_called_what_a_tempo_range_is_called_is_a_track(title):
+    def deck(at):
+        return [rbscreen.Node(at + n.index, (at + n.index,), n.role, n.title,
+                              title if n.value == "My Track" else n.value, n.help, n.size) for n in _nodes()]
+    layout = rbscreen.build_layout(deck(0) + deck(len(_nodes())))
+    vals = {(d, name): n.value for d, name, n in layout.poll_set()}
+    assert layout.paired and [rbscreen.deck_state(vals, d)["title"] for d in range(len(layout.decks))] == [title] * 2
+    assert [rbscreen.deck_state(vals, d)["tempo_pct"] for d in (0, 1)] == [1.5, 1.5]

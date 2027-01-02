@@ -156,3 +156,8 @@ def test_the_program_reads_the_pads_and_its_death_lets_go_of_what_they_held(tmp_
             p.kill()
             p.wait()
         e.close()
+
+
+@pytest.mark.parametrize("road, key", [("hid", "a260de93"), ("hid", "1c507263"), ("glfw", 0), ("usb", "")])
+def test_a_units_name_is_read_back_as_it_was_made(road, key):
+    assert frames.parse(frames.unit(0x054C, 0x0DF2, road, key, "A pad")) == (0x054C, 0x0DF2, road, str(key), "A pad")

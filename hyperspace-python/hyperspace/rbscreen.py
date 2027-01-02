@@ -290,7 +290,10 @@ def build_layout(nodes: list[Node]) -> Layout:
     # 'Deck BPM display:'; an empty deck's is an AXStaticText)
     readable = [n for n in nodes if n.role in ("AXStaticText", "AXTextArea")]
     anchors = []                             # (anchor, its '%' or None, its range or None)
+    headed = {n.index for f in headers for n in f.values()}     # (a track may be called "WIDE" or "%")
     for i, t in enumerate(texts):
+        if t.index in headed:
+            continue
         if _is_range(t):
             pct = texts[i - 1] if i and _is_percent(texts[i - 1]) else None
             anchors.append((pct or t, pct, t))

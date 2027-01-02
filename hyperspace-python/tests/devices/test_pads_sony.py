@@ -255,6 +255,24 @@ def test_an_entry_that_wants_glfw_has_a_pad_that_hidapi_sees_too_and_no_other_ha
     assert two.hid_pad.road == "hid", "free again, and read by hidapi"
 
 
+def test_two_pads_of_one_kind_are_never_read_by_two_roads_at_once(monkeypatch):
+    """Nothing says which of hidapi's is which of GLFW's: one pad could play two."""
+    Joysticks(monkeypatch, guids={0: EDGE_GUID, 1: EDGE_GUID})
+    other = {**EDGE, "path": b"/dev/other"}
+    claims = Plugged([EDGE, other]).claims()
+    one, two, three = gp.Pad(hid=True), gp.Pad(hid=True), gp.Pad(hid=False)
+    for p, role, pin in ((one, "pad", None), (two, "p2", 1), (three, "p3", None)):
+        p.attach(claims, role, joystick=pin)
+    for _ in range(3):
+        for p in (one, two, three):
+            p.poll(1 / 60)
+    assert one.hid_pad.road == "hid" and not two.on and not three.on
+    one.close()
+    for p in (two, three):
+        p.poll(1 / 60)
+    assert {two.hid_pad.key, three.hid_pad.key} == {"0", "1"}, "both by the one road"
+
+
 @pytest.mark.parametrize(("pad", "flat"), [("edge", None), ("joycon", "flat")])
 def test_recorded_motion_turns_the_way_the_lanes_say(pad, flat):
     motion = edge_motion if pad == "edge" else joycon_motion

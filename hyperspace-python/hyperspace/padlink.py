@@ -171,18 +171,19 @@ class PadHub:
                 and models.matches(spec, r.model, r.vid, r.pid))
 
     def _free(self, pad: Any, pin: int | None, r: RemotePad) -> bool:
-        """Is there one of its kind that no other entry reads? A pad that hidapi and GLFW both see is
-        there twice, and has one seat; it is read by hidapi where an entry does not say otherwise."""
+        """May it be read by that road? A pad that hidapi and GLFW both see is there twice, and nothing
+        tells which of one's is which of the other's: so those of a kind are read by one road at a time,
+        hidapi's where an entry does not say otherwise."""
         if r.vid is None or r.road not in TWICE:
             return True
-        alike = [x for link in self.hub.units("pad") if link.machine == r.link.machine
-                 and (x := frames.parse(link.unit)) is not None and x[:2] == (r.vid, r.pid)]
-        by = [sum(x[2] == road for x in alike) for road in TWICE]
-        if r.road == "glfw" and by[0] and pad.hid and pin is None:
+
+        def alike(machine: str, vid: int | None, pid: int | None, road: str) -> bool:
+            return (machine, vid, pid) == (r.link.machine, r.vid, r.pid) and road in TWICE and road != r.road
+        there = [(k.machine, *got[:3]) for k in self.hub.units("pad") if (got := frames.parse(k.unit)) is not None]
+        if r.road == "glfw" and pad.hid and pin is None and any(alike(*k) for k in there):
             return False
-        held = [o for n, p in self.held.items() if p is not pad and (o := self.readers[n]).alive
-                and o.link.machine == r.link.machine and o.road in TWICE and (o.vid, o.pid) == (r.vid, r.pid)]
-        return len(held) < max(by)
+        return not any(p is not pad and (o := self.readers[n]).alive and alike(o.link.machine, o.vid, o.pid, o.road)
+                       for n, p in self.held.items())
 
     def release(self, pad: Any) -> None:
         for name in [n for n, p in self.held.items() if p is pad]:

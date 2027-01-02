@@ -21,7 +21,8 @@ MICRO = 1e6
 EFFECTS = 16
 MODES = ("off", "resist", "pulse")      # a trigger's (`sony.Trigger.mode`)
 
-_UNIT = re.compile(r"(?:([0-9a-f]{4}):([0-9a-f]{4}))?/([a-z]+)(\S*) (.*)")
+ROADS = ("hid", "glfw", "usb")
+_UNIT = re.compile(rf"(?:([0-9a-f]{{4}}):([0-9a-f]{{4}}))?/({'|'.join(ROADS)})(\S*) (.*)")
 
 
 def unit(vid: int | None, pid: int | None, road: str, key: object, name: str) -> str:
