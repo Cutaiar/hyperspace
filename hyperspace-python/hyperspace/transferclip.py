@@ -8,8 +8,10 @@ folder for each clip and each set of settings that change them."""
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import math
+import os
 import shutil
 from pathlib import Path
 from typing import Any
@@ -17,9 +19,10 @@ from typing import Any
 import numpy as np
 from PIL import Image
 
+from .media.spec import STILL_EXT
+
 PER_S = 8               # prepared frames for a second of footage
 SEQUENTIAL_S = 1.0      # moving forward this far or less: decode on, no seek
-STILL = (".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff", ".bmp", ".gif", ".heic", ".heif")
 COVER, CONTAIN, STRETCH = range(3)      # `media_tex.FITS`, in its order
 
 
@@ -39,7 +42,7 @@ def fitted(a: np.ndarray, size: tuple[int, int], fit: int) -> np.ndarray:
     if fit == STRETCH or aw * h == ah * w:
         return np.asarray(Image.fromarray(a).resize(size, Image.Resampling.LANCZOS))
     k = (min if fit == CONTAIN else max)(w / aw, h / ah)
-    bw, bh = w / k, h / k                   # the part of the picture's plane the frame sees
+    bw, bh = min(w / k, aw), min(h / k, ah)     # the part of the picture the frame sees, under Cover
     box = ((aw - bw) / 2, (ah - bh) / 2, (aw + bw) / 2, (ah + bh) / 2)
     if fit != CONTAIN:
         return np.asarray(Image.fromarray(a).resize(size, Image.Resampling.LANCZOS, box=box))
@@ -61,7 +64,7 @@ class Reader:
         self._frames: Any = None
         self._now: Any = None
         self._next: Any = None
-        if Path(path).suffix.lower() in STILL:
+        if Path(path).suffix.lower() in STILL_EXT:
             from .media.still import CAP_FILE, _load
             self._still = _load(Path(path), CAP_FILE)[..., :3]
             return
@@ -109,6 +112,12 @@ def folder_of(cache: Path, clip: dict[str, Any], recipe: str) -> Path:
     return Path(cache) / f"{path.stem[:40]}-{hashlib.sha256(said.encode()).hexdigest()[:16]}"
 
 
+def used_now(folder: Path) -> None:
+    """Say that `folder` is in use, for `make_room`'s order."""
+    with contextlib.suppress(OSError):
+        os.utime(folder)
+
+
 def size_of(folder: Path) -> int:
     """Bytes in the files of `folder`, and of its folders."""
     return sum(p.stat().st_size for p in Path(folder).rglob("*") if p.is_file())
@@ -117,8 +126,9 @@ def size_of(folder: Path) -> int:
 def make_room(cache: Path, keep: Path, want: int, most: int) -> int:
     """How many of the `want` bytes more may go into `keep`, a folder of `cache`, for all of it
     to stay under `most`: other clips' folders go first, the one least lately used first."""
+    Path(cache).mkdir(parents=True, exist_ok=True)
     others = sorted((p for p in Path(cache).iterdir() if p.is_dir() and p != keep),
-                    key=lambda p: p.stat().st_mtime) if Path(cache).is_dir() else []
+                    key=lambda p: p.stat().st_mtime)
     sizes = {p: size_of(p) for p in others}
     used = sum(sizes.values()) + (size_of(keep) if keep.is_dir() else 0)
     for p in others:
@@ -126,5 +136,5 @@ def make_room(cache: Path, keep: Path, want: int, most: int) -> int:
             break
         shutil.rmtree(p, ignore_errors=True)
         used -= sizes[p]
-    disk = shutil.disk_usage(cache if Path(cache).is_dir() else Path(cache).parent).free
+    disk = shutil.disk_usage(cache).free
     return max(min(want, most - used, disk - most // 4), 0)

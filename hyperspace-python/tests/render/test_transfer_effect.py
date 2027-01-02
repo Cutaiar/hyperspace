@@ -73,6 +73,23 @@ def test_footage_fills_the_frame_as_its_channels_fit_does():
     assert cover[0, 1, 0] > 190 and cover[0, 8, 0] < 10             # the middle of it, half and half
 
 
+def test_cover_takes_a_picture_of_any_shape_to_any_size():
+    for w, h in ((1000, 1000), (853, 480), (101, 333), (1920, 1080)):
+        for size in ((1152, 720), (1124, 720), (720, 1280), (33, 91)):
+            for fit in (tc.COVER, tc.CONTAIN, tc.STRETCH):
+                assert tc.fitted(np.zeros((h, w, 3), np.uint8), size, fit).shape == (size[1], size[0], 3)
+
+
+def test_a_gif_moves_as_its_channel_plays_it(tmp_path):
+    from PIL import Image
+
+    one, two = (Image.new("RGB", (32, 32), c) for c in ((250, 0, 0), (0, 0, 250)))
+    one.save(tmp_path / "a.gif", save_all=True, append_images=[two], duration=500)
+    read = tc.Reader(str(tmp_path / "a.gif"))
+    assert read.at(0.1)[9, 9, 0] > 200 and read.at(0.7)[9, 9, 2] > 200
+    read.close()
+
+
 # ---- what the process keeps
 
 def test_a_frame_is_prepared_once_however_often_the_control_moves(film, tmp_path):
@@ -156,6 +173,40 @@ def test_a_clip_larger_than_the_cache_is_prepared_as_far_as_it_goes(film, tmp_pa
     assert d.have == {0, 1, 2, 3, 4} and "cache is full" in d.words()
 
 
+def test_a_file_replaced_in_place_is_read_again(tmp_path):
+    from PIL import Image
+
+    d, at = Desk(Net(), tmp_path / "cache", MOST), tmp_path / "a.png"
+    for i, grey in enumerate((40, 200)):
+        Image.new("RGB", (32, 32), (grey,) * 3).save(at)
+        os.utime(at, (i + 1, i + 1))
+        ask = job(clip=_at(at, duration=0.0), prepare=True)
+        assert d.frame(FOOTAGE, CONTROL, ask)[0, 0, 0] == grey
+        d.ahead()
+    later = Desk(Net(), tmp_path / "cache", MOST)
+    assert later.frame(FOOTAGE, CONTROL, ask)[0, 0, 0] == 200 and later.net.prepared == 0
+
+
+def test_the_first_clip_is_prepared_with_no_cache_there_yet(film, tmp_path):
+    d = Desk(Net(), tmp_path / "home" / "media-cache" / "transfer", MOST)
+    d.frame(FOOTAGE, CONTROL, job(clip=_at(film), prepare=True))
+    d.ahead()
+    assert d.have == {0} and not d.full
+
+
+def test_playing_a_clip_counts_as_using_it(film, tmp_path):
+    cache = tmp_path / "cache"
+    d, folders = Desk(Net(), cache, MOST), {}
+    for i, prompt in enumerate(("a", "b")):
+        d.frame(FOOTAGE, CONTROL, job(clip=_at(film), prepare=True, prompt=prompt))
+        d.ahead()
+        folders[prompt] = d.at[0]
+        os.utime(d.at[0], (i, i))
+    d.frame(FOOTAGE, CONTROL, job(clip=_at(film), prompt="a"))
+    tc.make_room(cache, cache / "c", 1000, tc.size_of(folders["a"]) + 1000)
+    assert folders["a"].exists() and not folders["b"].exists()
+
+
 def test_the_clip_least_lately_used_makes_room(tmp_path):
     for i, name in enumerate(("old", "new", "mine")):
         (tmp_path / name).mkdir()
@@ -235,6 +286,14 @@ def test_the_prompt_is_saved_with_the_patch_and_prepare_is_not():
     state2, reg2 = _declared()
     assert reg2.restore(saved) == []
     assert transferhook.params_of(state2.values["transfer.1"])["prompt"] == "green ferns on a hillside"
+
+
+def test_another_patch_does_not_go_on_preparing():
+    state, reg = _declared()
+    reg["transfer.1.prompt"].set("a pier")
+    reg["transfer.1.prepare"].set(True)
+    transferhook.forget(NS(state=state))
+    assert reg["transfer.1.prepare"].get() is False and reg["transfer.1.prompt"].get() == "a pier"
 
 
 def test_the_prompt_stays_when_its_file_changes_shape():

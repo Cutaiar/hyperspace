@@ -76,7 +76,16 @@ def _through(chain, name: str) -> bool:
 
 
 PAIR = Pair("transfer", _job, _control, square=False, answer="drawn", through=_through)
-gl_of, tick, forget, release, run = PAIR.gl_of, PAIR.tick, PAIR.forget, PAIR.release, PAIR.run
+gl_of, tick, release, run = PAIR.gl_of, PAIR.tick, PAIR.release, PAIR.run
+
+
+def forget(chain) -> None:
+    """A patch landed: nothing of the last one's pictures is kept, and no clip of its own is
+    prepared until Prepare is turned on for it."""
+    PAIR.forget(chain)
+    for values in chain.state.values.values():
+        if values.get(PREPARE):
+            dict.__setitem__(values, PREPARE, False)
 
 
 def advance(spec, values: dict, dt: float) -> None:

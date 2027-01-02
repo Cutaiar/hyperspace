@@ -64,7 +64,7 @@ class Desk:
     def __init__(self, net: Any, cache: Path, most: int):
         self.net, self.cache, self.most = net, Path(cache), most
         self.kept: collections.OrderedDict[tuple, Any] = collections.OrderedDict()
-        self.readers: dict[str, tc.Reader] = {}     # "live" and "ahead": each seeks only for itself
+        self.readers: dict[str, tuple[Path, tc.Reader]] = {}   # "live" and "ahead": each seeks only for itself
         self.push: Any = None
         self.todo: collections.deque[int] = collections.deque()
         self.have: set[int] = set()
@@ -106,6 +106,7 @@ class Desk:
             self._leave()
             self.have = {int(p.stem) for p in folder.glob("*.pt")} if folder.is_dir() else set()
             self.room = -1
+            tc.used_now(folder)
         self.at = (folder, clip, job)
         k = tc.frame_at(clip["at"], clip["duration"])
         if not job["prepare"]:
@@ -134,11 +135,12 @@ class Desk:
             except Exception:  # noqa: BLE001 — a file cut short or gone: made again
                 self.have.discard(k)
         if got is None:
-            read = self.readers.get(reader)
-            if read is None or read.path != clip["path"]:
+            of, read = self.readers.get(reader, (None, None))
+            if read is None or of != folder:        # (a file replaced in place has another folder)
                 if read is not None:
                     read.close()
-                read = self.readers[reader] = tc.Reader(clip["path"])
+                read = tc.Reader(clip["path"])
+                self.readers[reader] = folder, read
             got = self.net.prepare(tc.fitted(read.at(k / tc.PER_S), job["size"], clip["fit"]), job)
         self.kept[key] = got
         while len(self.kept) > 1 and sum(_nbytes(x) for x in self.kept.values()) > KEEP_BYTES:
