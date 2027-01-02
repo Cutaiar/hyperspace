@@ -18,9 +18,11 @@
 // round, in frame heights per 1/60 s, x with the aspect, as `pushed` and Displace
 // read one.
 
-uniform int   u_out;     // @param choice [motion|speed] 0 "Out" Motion: a vector field, how far each pixel's content moves in 1/60 s (frame heights). Speed: a scalar field, how far, whichever way.
+// @section "Read" out gain hold
+// @section "Tracking" folded size levels window steps detail spread
+uniform int   u_out;     // @param choice [motion|speed] 0 radio "Out" Motion: a vector field, how far each pixel's content moves in 1/60 s (frame heights). Speed: a scalar field, how far, whichever way.
 uniform float u_gain;    // @param -4 4 1 bipolar knob "Gain" Multiplies what it makes; below 0 the motion runs backwards.
-uniform float u_hold;    // @param 0 1 0 "Hold" How much of the motion it had it keeps each 1/60 s: 0 follows the picture, 1 freezes the motion it has.
+uniform float u_hold;    // @param 0 1 0 knob "Hold" How much of the motion it had it keeps each 1/60 s: 0 follows the picture, 1 freezes the motion it has.
 uniform int   u_size;    // @param 32 640 192 knob "Size" How many pixels across the copy the motion is estimated on: more finds finer motion and costs more.
 uniform int   u_levels;  // @param 1 6 4 knob "Levels" How many halvings it starts from: more catches faster motion, coarser.
 uniform int   u_window;  // @param 1 5 2 knob "Window" The radius, in pixels of each level, it matches over: larger is steadier and blurrier.

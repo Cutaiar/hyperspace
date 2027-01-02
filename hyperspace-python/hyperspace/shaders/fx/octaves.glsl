@@ -21,11 +21,11 @@
 // shift a point on one octave's lattice is off every other's, so no grid of
 // zeros runs through the sum. The clock is the coarsest octave's (Noise's own),
 // and every octave reads it × 2^k, a constant, so only Drift and Scale are rates
-uniform float u_scale;      // @param 0.0625 64 2 log "Scale" The biggest lumps to a frame height.
-uniform int u_octaves;      // @param 1 8 5 "Octaves" How many layers, each twice as fine as the last. 1 is Noise's Out value; Out flow is this node's own, not Noise's.
-uniform float u_roughness;  // @param 0 1 0.5 "Roughness" How strong each finer octave is against the one before: 0 the biggest lumps alone, 0.5 the classic rounded terrain, 1 every octave as strong (gritty).
-uniform int u_out;          // @param choice [value|flow] 0 "Out" Value: a scalar field, about −1 … 1. Flow: two of it as a vector, x and y each about −1 … 1.
-uniform float u_drift;      // @param 0 8 0 "Drift" How fast the noise slides under the frame; 0 holds it still. A step changes the speed, never where the noise is.
+uniform float u_scale;      // @param 0.0625 64 2 log knob "Scale" The biggest lumps to a frame height.
+uniform int u_octaves;      // @param 1 8 5 knob "Octaves" How many layers, each twice as fine as the last. 1 is Noise's Out value; Out flow is this node's own, not Noise's.
+uniform float u_roughness;  // @param 0 1 0.5 knob "Roughness" How strong each finer octave is against the one before: 0 the biggest lumps alone, 0.5 the classic rounded terrain, 1 every octave as strong (gritty).
+uniform int u_out;          // @param choice [value|flow] 0 radio "Out" Value: a scalar field, about −1 … 1. Flow: two of it as a vector, x and y each about −1 … 1.
+uniform float u_drift;      // @param 0 8 0 knob "Drift" How fast the noise slides under the frame; 0 holds it still. A step changes the speed, never where the noise is.
 
 const int MAX_OCTAVES = 8;
 

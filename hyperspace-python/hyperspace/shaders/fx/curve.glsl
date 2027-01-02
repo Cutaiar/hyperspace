@@ -10,7 +10,7 @@
 // lane modifier's name and knobs (`modifiers.PARAMS["curve"]`: shape −1 … 1, an
 // exponent of 4^shape, and invert). The look-back's and the dream's contrast,
 // `pow(c, contrast)`, is Shape log₄(contrast)
-uniform float u_shape;   // @param -1 1 0 "Shape" Bends every channel: 0 straight, up to 1 only the bright parts stay (x⁴), down to −1 lifted (x^¼).
+uniform float u_shape;   // @param -1 1 0 knob "Shape" Bends every channel: 0 straight, up to 1 only the bright parts stay (x⁴), down to −1 lifted (x^¼).
 uniform int u_invert;    // @param choice [off|on] 0 "Invert" Turn it over: bright for dark (within the picture's own alpha).
 
 // bent relative to the pixel's own scale — its coverage, or its brightest

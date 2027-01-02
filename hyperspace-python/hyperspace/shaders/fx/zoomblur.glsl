@@ -10,8 +10,8 @@
 uniform float u_amount; // @param 0 1 0.1 amount "Amount" How far each pixel smears toward the centre, as a fraction of its distance.
 uniform float u_cx;     // @param -1 1 0 "Centre X" Where the burst sits: −1 the left edge … +1 the right (frame heights from the middle).
 uniform float u_cy;     // @param -1 1 0 "Centre Y" Where the burst sits: −1 the bottom … +1 the top.
-uniform float u_glow;   // @param 0 2 0.6 "Glow" How much the light the streaks spread is lifted as the burst grows.
-uniform int u_taps;     // @param 4 32 16 "Taps" Samples along each streak — smoother costs more.
+uniform float u_glow;   // @param 0 2 0.6 knob "Glow" How much the light the streaks spread is lifted as the burst grows.
+uniform int u_taps;     // @param 4 32 16 knob "Taps" Samples along each streak — smoother costs more.
 
 vec4 effect(vec2 uv) {
     vec2 c = point_at(u_cx, u_cy);              // _lib.glsl's point

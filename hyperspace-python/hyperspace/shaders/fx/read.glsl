@@ -11,7 +11,7 @@
 
 // an echo is a read of the stack at one index, and time displace is the
 // same read with a field on At
-uniform float u_at;      // @param 0 63 0 "At" How many frames back, 0 the newest the delay keeps. Past what it keeps, its oldest.
-uniform int u_between;   // @param choice [blend|nearest] 0 "Between" A fraction of a frame: the two either side blended, or the nearer alone (hard steps).
+uniform float u_at;      // @param 0 63 0 knob "At" How many frames back, 0 the newest the delay keeps. Past what it keeps, its oldest.
+uniform int u_between;   // @param choice [blend|nearest] 0 radio "Between" A fraction of a frame: the two either side blended, or the nearer alone (hard steps).
 
 vec4 effect(vec2 uv) { return stack_at(u_at, uv, u_between == 1); }

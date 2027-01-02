@@ -6,9 +6,9 @@
 // @tip Noita's drunk double vision (drugged_doublevision_amount): a ghost of the frame
 // @tip blended over it, offset along a slow circle.
 
-uniform float u_amount;  // @param 0 12 0.5 amount "Amount" The ghosts' offset, in half-percents of the frame: 1 is 0.5% of its width across and of its height up and down (Noita's drunk stage).
-uniform float u_ghost;   // @param 0 1 0.5 "Ghost" The ghost's weight; Noita blends half and half.
-uniform int u_copies;    // @param 1 4 1 "Copies" Ghosts spaced around the circle.
+uniform float u_amount;  // @param 0 12 0.5 amount knob "Amount" The ghosts' offset, in half-percents of the frame: 1 is 0.5% of its width across and of its height up and down (Noita's drunk stage).
+uniform float u_ghost;   // @param 0 1 0.5 knob "Ghost" The ghost's weight; Noita blends half and half.
+uniform int u_copies;    // @param 1 4 1 knob "Copies" Ghosts spaced around the circle.
 
 vec4 effect(vec2 uv) {
     vec4 c = src(uv);

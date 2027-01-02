@@ -11,7 +11,7 @@
 // through it fades to opaque black (a ghost over a backdrop or the desktop)
 // and a half-covered fringe decays faster than the face it edges; this
 // scales the vec4, so a trail fades to clear at one rate everywhere.
-uniform float u_level;  // @param 0 1 1 "Level" How much of the picture stays: 1 all of it, 0.75 three quarters (a feedback loop's decay), 0 nothing.
+uniform float u_level;  // @param 0 1 1 knob "Level" How much of the picture stays: 1 all of it, 0.75 three quarters (a feedback loop's decay), 0 nothing.
 
 vec4 effect(vec2 uv) {
     return src(uv) * u_level;

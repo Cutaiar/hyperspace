@@ -11,13 +11,15 @@
 // @tip Tilt adds a straight split on top, its direction turning with the speed.
 // @pair u_cx u_cy "Centre"
 
-uniform float u_amount; // @param 0 0.4 0.02 amount "Amount" How far the ends of the spectrum part at the edge of the frame, in frame heights.
-uniform float u_rim;    // @param 0 3 1 "Rim" How the split grows out from the centre: 0 the same everywhere, 1 a lens, 3 only the outer ring.
-uniform float u_tilt;   // @param 0 24 0 "Tilt" A straight split on top of the radial one, px — a prism in the path. Speed turns its direction.
-uniform float u_fringe; // @param 0 2 0.5 "Fringe" Deepens the colour the split made, and only that — the picture's own colours are left alone.
+// @section "Split" amount rim tilt fringe
+// @section "Centre" cx cy taps
+uniform float u_amount; // @param 0 0.4 0.02 amount knob "Amount" How far the ends of the spectrum part at the edge of the frame, in frame heights.
+uniform float u_rim;    // @param 0 3 1 knob "Rim" How the split grows out from the centre: 0 the same everywhere, 1 a lens, 3 only the outer ring.
+uniform float u_tilt;   // @param 0 24 0 knob "Tilt" A straight split on top of the radial one, px — a prism in the path. Speed turns its direction.
+uniform float u_fringe; // @param 0 2 0.5 knob "Fringe" Deepens the colour the split made, and only that — the picture's own colours are left alone.
 uniform float u_cx;     // @param -1 1 0 "Centre X" Where the lens is centred: −1 the left edge … +1 the right (frame heights from the middle).
 uniform float u_cy;     // @param -1 1 0 "Centre Y" Where the lens is centred: −1 the bottom … +1 the top.
-uniform int u_taps;     // @param 3 32 16 "Taps" Wavelengths sampled across the band — more is a smoother rainbow and costs more.
+uniform int u_taps;     // @param 3 32 16 knob "Taps" Wavelengths sampled across the band — more is a smoother rainbow and costs more.
 
 // What the eye makes of one wavelength, t: 0 the red end … 1 the violet.
 // Three overlapping lobes, so the taps summed over the whole band come back

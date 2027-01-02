@@ -11,17 +11,20 @@
 // @tip with the block beside it. Group hands one number to a whole block of cells, so 4 is
 // @tip "4 × 4 blocks of 16-px units, each block doing its own thing".
 
-uniform float u_amount; // @param 0 4 0.5 amount "Amount" How much a cell does at its number's peak — shift: cells moved; zoom, stretch and bulge: doublings of size; turn: quarter turns; swap: trades at the peak, none at the trough (1 is a block and the one beside it trading places and back as the number swings).
-uniform float u_cell;   // @param 4 512 48 log "Cell" One cell's height, px.
-uniform float u_aspect; // @param 0.0625 16 1 log "Aspect" A cell's width over its height: 16 is long strips across, 1/16 tall slats.
-uniform int u_group;    // @param 1 8 1 "Group" Cells on a side that share one number: 4 moves the grid in 4 × 4 blocks.
-uniform int u_action;   // @param choice [shift|zoom|stretch|turn|bulge|swap] 0 "Action" What a cell does with its number.
-uniform int u_rule;     // @param choice [rows|columns|diagonal|rings|random] 4 "Rule" How the number runs over the grid.
+// @section "Move" amount action angle drift split
+// @section "Pattern" rule shape spread
+// @section "Grid" folded cell aspect group
+uniform float u_amount; // @param 0 4 0.5 amount knob "Amount" How much a cell does at its number's peak — shift: cells moved; zoom, stretch and bulge: doublings of size; turn: quarter turns; swap: trades at the peak, none at the trough (1 is a block and the one beside it trading places and back as the number swings).
+uniform float u_cell;   // @param 4 512 48 log knob "Cell" One cell's height, px.
+uniform float u_aspect; // @param 0.0625 16 1 log knob "Aspect" A cell's width over its height: 16 is long strips across, 1/16 tall slats.
+uniform int u_group;    // @param 1 8 1 knob "Group" Cells on a side that share one number: 4 moves the grid in 4 × 4 blocks.
+uniform int u_action;   // @param choice [shift|zoom|stretch|turn|bulge|swap] 0 radio "Action" What a cell does with its number.
+uniform int u_rule;     // @param choice [rows|columns|diagonal|rings|random] 4 radio "Rule" How the number runs over the grid.
 uniform int u_shape;    // @param choice [sine|triangle|square|saw|noise] 0 radio "Shape" How a cell's number moves in time: swinging, snapping between two ends (square), sliding and wrapping (saw), or wandering (noise).
-uniform float u_spread; // @param 0 1 0.5 "Spread" How far out of step one block is with the next along its rule: 0.5 on rows is every other row the other way.
+uniform float u_spread; // @param 0 1 0.5 knob "Spread" How far out of step one block is with the next along its rule: 0.5 on rows is every other row the other way.
 uniform float u_angle;  // @param 0 6.2832 0 wrap knob "Angle" Shift and stretch: the way they go, radians (0 across). Swap: blocks trade across or up and down, whichever the angle is nearer.
-uniform float u_drift;  // @param 0 8 0.25 "Drift" Cycles a second. 0 holds the grid still.
-uniform float u_split;  // @param 0 1 0 "Split" Parts the colours along each cell's move: red this much further, blue this much less.
+uniform float u_drift;  // @param 0 8 0.25 knob "Drift" Cycles a second. 0 holds the grid still.
+uniform float u_split;  // @param 0 1 0 knob "Split" Parts the colours along each cell's move: red this much further, blue this much less.
 
 vec4 effect(vec2 uv) {
     vec2 cs = vec2(u_cell * u_aspect, u_cell);          // a cell, px

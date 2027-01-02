@@ -23,15 +23,18 @@
 // rate. While the stack holds nothing (its first frame, or
 // no delay wired) the source shows as it is.
 
-uniform float u_refresh;   // @param 0 1 0.02 amount "Refresh" How much of the source replaces the moving picture each 1/60 s: 0 never (the mosh runs on), 1 always (no mosh). Takes a field: a mask or a picture's brightness says where it is made new.
+// @section "Smear" refresh motion turn split
+// @section "Gate" gate threshold soft
+// @section "Blocks" folded block heal
+uniform float u_refresh;   // @param 0 1 0.02 amount knob "Refresh" How much of the source replaces the moving picture each 1/60 s: 0 never (the mosh runs on), 1 always (no mosh). Takes a field: a mask or a picture's brightness says where it is made new.
 uniform float u_motion;    // @param -4 4 1 bipolar knob "Motion" Multiplies the motion it drags the picture by: 1 follows it, more overshoots, below 0 runs against it.
 uniform float u_turn;      // @param 0 6.2832 0 wrap knob "Turn" Turns the motion, radians: a quarter turn drags everything sideways to the way it moves.
-uniform int   u_gate;      // @param choice [everywhere|moving|still] 0 "Gate" Where it moshes: everywhere, only where the motion is over Threshold (the still parts stay clean), or only where it is under it.
-uniform float u_threshold; // @param 0 0.05 0.004 "Threshold" The Gate's speed, in frame heights per 1/60 s (Flow's Out motion: 0.004 is about four pixels at 1080 lines a sixtieth of a second).
-uniform float u_soft;      // @param 0 1 0.5 "Soft" How gradually the Gate opens about its Threshold: 0 a hard edge.
-uniform int   u_block;     // @param 1 64 1 "Block" Moves the picture in squares this many pixels across, each by its middle's motion rounded to whole pixels, and gates it square by square: a codec's blocky look. 1: smooth.
-uniform int   u_heal;      // @param choice [cells|fade] 0 "Heal" How Refresh brings the source back. Cells: each 1/60 s that share of squares (Block across, 8 px at least) is replaced outright, at random, as a codec's refresh blocks are; both stay sharp. Fade: every pixel blends that much of the source in, which softens the moving picture toward grey.
-uniform float u_split;     // @param 0 1 0 "Split" Parts the colours along the drag: red is dragged this much further, blue this much less.
+uniform int   u_gate;      // @param choice [everywhere|moving|still] 0 radio "Gate" Where it moshes: everywhere, only where the motion is over Threshold (the still parts stay clean), or only where it is under it.
+uniform float u_threshold; // @param 0 0.05 0.004 knob "Threshold" The Gate's speed, in frame heights per 1/60 s (Flow's Out motion: 0.004 is about four pixels at 1080 lines a sixtieth of a second).
+uniform float u_soft;      // @param 0 1 0.5 knob "Soft" How gradually the Gate opens about its Threshold: 0 a hard edge.
+uniform int   u_block;     // @param 1 64 1 knob "Block" Moves the picture in squares this many pixels across, each by its middle's motion rounded to whole pixels, and gates it square by square: a codec's blocky look. 1: smooth.
+uniform int   u_heal;      // @param choice [cells|fade] 0 radio "Heal" How Refresh brings the source back. Cells: each 1/60 s that share of squares (Block across, 8 px at least) is replaced outright, at random, as a codec's refresh blocks are; both stay sharp. Fade: every pixel blends that much of the source in, which softens the moving picture toward grey.
+uniform float u_split;     // @param 0 1 0 knob "Split" Parts the colours along the drag: red is dragged this much further, blue this much less.
 
 // where a pixel reads its motion and its gate: its own place, or its block's middle
 vec2 block_at(vec2 uv) {

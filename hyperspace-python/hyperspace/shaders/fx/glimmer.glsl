@@ -5,11 +5,11 @@
 // @tip Sparkle: four-point glints that flare and fade on and around whatever is lit,
 // @tip each on its own clock and in its own iridescent colour.
 
-uniform float u_amount;  // @param 0 3 0.5 amount "Amount" Brightness of the glints.
-uniform float u_density; // @param 0 1 0.25 "Density" How many cells can hold a glint.
-uniform float u_size;    // @param 3 64 16 log "Size" Glint cell size, px — the star spans about one cell.
-uniform float u_halo;    // @param 0 32 6 "Reach" How far from the lit pixels glints may appear, px.
-uniform float u_ground;  // @param 0 1 0 "Ground" Glints over black too — a starfield.
+uniform float u_amount;  // @param 0 3 0.5 amount knob "Amount" Brightness of the glints.
+uniform float u_density; // @param 0 1 0.25 knob "Density" How many cells can hold a glint.
+uniform float u_size;    // @param 3 64 16 log knob "Size" Glint cell size, px — the star spans about one cell.
+uniform float u_halo;    // @param 0 32 6 knob "Reach" How far from the lit pixels glints may appear, px.
+uniform float u_ground;  // @param 0 1 0 knob "Ground" Glints over black too — a starfield.
 
 vec4 effect(vec2 uv) {
     vec2 px = uv * u_res;

@@ -14,17 +14,20 @@
 // @tip whirl. Dive zooms in or out without end. Spin turns the levels as one, against
 // @tip each other, or each a step more than the last.
 
-uniform int u_shape;     // @param choice [triangle|square|pentagon|hexagon|octagon|pentagram|circle] 0 "Shape" The shape of every level, or of every other one when it alternates.
-uniform int u_other;     // @param choice [itself|triangle|square|pentagon|hexagon|octagon|pentagram|circle] 0 "Alternates with" The shape of the levels between: itself for one shape all the way down.
-uniform float u_twist;   // @param -180 180 60 bipolar "Twist" Degrees each level is turned from its parent. Half a side's angle (60 a triangle, 45 a square) puts each corner on the middle of a parent's edge; a few degrees makes a whirl.
-uniform int u_fit;       // @param choice [touching|incircle] 0 "Fit" Touching: each level is as large as fits its parent, corners on the parent's edges, so its size follows the twist and the spin. Incircle: each level fits the circle inside its parent, one size whatever the turn.
-uniform float u_slack;   // @param 0.5 1 1 unipolar "Slack" Each level's size against the largest that fits: below 1 leaves a gap all round.
-uniform float u_dive;    // @param -4 4 0.5 bipolar "Dive" Levels a second: above 0 dives in, below 0 backs out, 0 holds.
-uniform int u_spins;     // @param choice [together|counter|incremented] 0 "Spins" How Spin turns the levels. Together: all as one. Counter: every other level the other way. Incremented: each level a step more than the one outside it.
-uniform float u_spin;    // @param -1 1 0 bipolar "Spin" Turns a second; 0 holds every level where Twist puts it.
-uniform int u_style;     // @param choice [lines|two tone|by depth] 1 "Style" Lines: each level's outline. Two tone: levels filled white and black in turn. By depth: each level filled with a colour that moves round the wheel as it grows.
-uniform float u_line;    // @param 0.0005 0.05 0.004 log "Line" The outline's width, in frame heights (Lines).
-uniform float u_colours; // @param 0 1 0.08 unipolar "Colours" The way round the colour wheel from one level to the next (By depth).
+// @section "Shapes" shape other fit slack
+// @section "Motion" twist dive spins spin
+// @section "Lines" style line colours
+uniform int u_shape;     // @param choice [triangle|square|pentagon|hexagon|octagon|pentagram|circle] 0 radio "Shape" The shape of every level, or of every other one when it alternates.
+uniform int u_other;     // @param choice [itself|triangle|square|pentagon|hexagon|octagon|pentagram|circle] 0 radio "Alternates with" The shape of the levels between: itself for one shape all the way down.
+uniform float u_twist;   // @param -180 180 60 bipolar knob "Twist" Degrees each level is turned from its parent. Half a side's angle (60 a triangle, 45 a square) puts each corner on the middle of a parent's edge; a few degrees makes a whirl.
+uniform int u_fit;       // @param choice [touching|incircle] 0 radio "Fit" Touching: each level is as large as fits its parent, corners on the parent's edges, so its size follows the twist and the spin. Incircle: each level fits the circle inside its parent, one size whatever the turn.
+uniform float u_slack;   // @param 0.5 1 1 unipolar knob "Slack" Each level's size against the largest that fits: below 1 leaves a gap all round.
+uniform float u_dive;    // @param -4 4 0.5 bipolar knob "Dive" Levels a second: above 0 dives in, below 0 backs out, 0 holds.
+uniform int u_spins;     // @param choice [together|counter|incremented] 0 radio "Spins" How Spin turns the levels. Together: all as one. Counter: every other level the other way. Incremented: each level a step more than the one outside it.
+uniform float u_spin;    // @param -1 1 0 bipolar knob "Spin" Turns a second; 0 holds every level where Twist puts it.
+uniform int u_style;     // @param choice [lines|two tone|by depth] 1 radio "Style" Lines: each level's outline. Two tone: levels filled white and black in turn. By depth: each level filled with a colour that moves round the wheel as it grows.
+uniform float u_line;    // @param 0.0005 0.05 0.004 log knob "Line" The outline's width, in frame heights (Lines).
+uniform float u_colours; // @param 0 1 0.08 unipolar knob "Colours" The way round the colour wheel from one level to the next (By depth).
 
 // Level j is counted from the root, the level the dive stands on: K0 its
 // number (0 or 1: only its parity is kept) and F how far the dive is toward

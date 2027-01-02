@@ -57,8 +57,8 @@ control". In short:
 - **Look at it.** Draw the real panel (`drive-the-app`) and judge the picture
   before proposing it. Never propose the rows the panel makes by itself.
 
-Copy `mandel.py`'s `SECTIONS`, not whichever effect is nearest: most older
-strips are still sliders (DEBT `sliders-in-older-strips`).
+Group an effect's strip with `@section` lines (`blocks.glsl`), or with
+`SECTIONS` where it has a Python half (`mandel.py`).
 
 ## Checking performance
 

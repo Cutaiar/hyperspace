@@ -11,14 +11,16 @@
 // @tip the edge for the bands around a bright middle, Ground lays it over the black too.
 // @clock u_drift_t drift*scale
 
-uniform float u_amount; // @param 0 1 0.8 amount "Amount" How deeply the film tints what shines through it. 0 leaves the frame's own colours.
-uniform float u_glow;   // @param 0 2 0.35 "Glow" What the film throws back on its own: a rainbow haze over and around the lit pixels.
-uniform float u_halo;   // @param 0 48 18 "Halo" How far past the shape that haze reaches, px — a wireframe is a pixel wide.
-uniform float u_scale;  // @param 0.5 24 3 log "Scale" Swirls of the film across the frame's height.
-uniform float u_bands;  // @param 0.25 12 1.5 log "Bands" Wavelengths the thickness swings through — rainbow repeats per swirl.
-uniform float u_rings;  // @param 0 8 1.5 "Rings" Thickness added with distance from the centre: bands around the middle.
-uniform float u_drift;  // @param 0 4 1 "Drift" How fast the film crawls, swirls a second; a step changes the rate, never where the film is.
-uniform float u_ground; // @param 0 1 0 "Ground" How much of the haze lands where the frame is black; 1 is the film across the whole frame.
+// @section "Film" amount scale bands rings drift
+// @section "Haze" glow halo ground
+uniform float u_amount; // @param 0 1 0.8 amount knob "Amount" How deeply the film tints what shines through it. 0 leaves the frame's own colours.
+uniform float u_glow;   // @param 0 2 0.35 knob "Glow" What the film throws back on its own: a rainbow haze over and around the lit pixels.
+uniform float u_halo;   // @param 0 48 18 knob "Halo" How far past the shape that haze reaches, px — a wireframe is a pixel wide.
+uniform float u_scale;  // @param 0.5 24 3 log knob "Scale" Swirls of the film across the frame's height.
+uniform float u_bands;  // @param 0.25 12 1.5 log knob "Bands" Wavelengths the thickness swings through — rainbow repeats per swirl.
+uniform float u_rings;  // @param 0 8 1.5 knob "Rings" Thickness added with distance from the centre: bands around the middle.
+uniform float u_drift;  // @param 0 4 1 knob "Drift" How fast the film crawls, swirls a second; a step changes the rate, never where the film is.
+uniform float u_ground; // @param 0 1 0 knob "Ground" How much of the haze lands where the frame is black; 1 is the film across the whole frame.
 
 // The colour a film `d` wavelengths thick throws back: each wavelength
 // interferes with itself on its own period (red 650 nm, green 550, blue 440 —

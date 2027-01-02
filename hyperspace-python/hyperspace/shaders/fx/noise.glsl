@@ -15,9 +15,9 @@
 
 // Measure's noise, on its own; flow is warp.glsl's two drifting
 // octaves (Noita's), so Trip warp is a patch
-uniform float u_scale;  // @param 0.0625 64 1 log "Scale" Blobs to a frame height.
-uniform int u_out;      // @param choice [value|flow] 0 "Out" Value: one octave, a scalar field. Flow: two octaves as a vector, x and y each about −1 … 1, the way Trip warp's frame swims.
-uniform float u_drift;  // @param 0 8 0 "Drift" How fast the noise slides under the frame; 0 holds it still. A step changes the speed, never where the noise is.
+uniform float u_scale;  // @param 0.0625 64 1 log knob "Scale" Blobs to a frame height.
+uniform int u_out;      // @param choice [value|flow] 0 radio "Out" Value: one octave, a scalar field. Flow: two octaves as a vector, x and y each about −1 … 1, the way Trip warp's frame swims.
+uniform float u_drift;  // @param 0 8 0 knob "Drift" How fast the noise slides under the frame; 0 holds it still. A step changes the speed, never where the noise is.
 
 vec4 effect(vec2 uv) {
     vec2 p = from_field_point(uv);

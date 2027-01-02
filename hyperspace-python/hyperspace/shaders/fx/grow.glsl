@@ -18,15 +18,18 @@
 // its height. Shade lights the growth's relief so the shape reads.
 // Flow is a rate: u_flow_t is integrated by fx.py (@clock), the sway of
 // the blades and the ooze of the noodles read it, never u_phase × a knob.
-uniform float u_grow;    // @param 0 1 0.5 "Grow" How far the growth has come: grass from bare ground through shoots to long drooping blades; the others a slice falling through their field, 0 nothing pokes through, 1 all of it. The knob to ride with an LFO.
-uniform int   u_mode;    // @param choice [grass|sprouts|blobs|noodles|mould|coral|cells] 0 "Field" What grows: a lawn seen from above, its blades lengthening and drooping, tufts sprouting in a scatter (chia seeds), blobs inflating and merging, spaghetti noodles oozing and thickening, mould colonies spreading from spores, a brain-coral maze closing, or the walls of plant cells thickening.
-uniform float u_amount;  // @param 0 0.3 0.04 amount "Amount" How far the growth moves the pixels, in frame heights.
-uniform int   u_push;    // @param choice [bulge|lift] 0 "Push" Bulge magnifies the frame under each lump like a lens; lift slides the pixels inside the growth along Angle by its height.
+// @section "Grow" grow mode amount push
+// @section "Shape" angle scale soft
+// @section "Look" flow shade
+uniform float u_grow;    // @param 0 1 0.5 knob "Grow" How far the growth has come: grass from bare ground through shoots to long drooping blades; the others a slice falling through their field, 0 nothing pokes through, 1 all of it. The knob to ride with an LFO.
+uniform int   u_mode;    // @param choice [grass|sprouts|blobs|noodles|mould|coral|cells] 0 radio "Field" What grows: a lawn seen from above, its blades lengthening and drooping, tufts sprouting in a scatter (chia seeds), blobs inflating and merging, spaghetti noodles oozing and thickening, mould colonies spreading from spores, a brain-coral maze closing, or the walls of plant cells thickening.
+uniform float u_amount;  // @param 0 0.3 0.04 amount knob "Amount" How far the growth moves the pixels, in frame heights.
+uniform int   u_push;    // @param choice [bulge|lift] 0 radio "Push" Bulge magnifies the frame under each lump like a lens; lift slides the pixels inside the growth along Angle by its height.
 uniform float u_angle;   // @param 0 6.2832 1.5708 wrap knob "Angle" Lift: the direction the growth pushes, radians (0 right, a quarter turn up).
-uniform float u_scale;   // @param 1 24 6 log "Scale" Blades, tufts or noodles across the frame's height.
-uniform float u_soft;    // @param 0.01 0.5 0.08 log "Softness" The knee of the slice: low is a hard edge where the growth breaks through, high a slow swell. Grass and mould have no slice: they grow by Grow alone.
-uniform float u_flow;    // @param 0 4 0.5 "Flow" How fast the field sways and oozes; a step changes the speed, never where the field is.
-uniform float u_shade;   // @param 0 1 0.3 "Shade" Lights the growth's relief from the upper left, so the shape shows on the picture.
+uniform float u_scale;   // @param 1 24 6 log knob "Scale" Blades, tufts or noodles across the frame's height.
+uniform float u_soft;    // @param 0.01 0.5 0.08 log knob "Softness" The knee of the slice: low is a hard edge where the growth breaks through, high a slow swell. Grass and mould have no slice: they grow by Grow alone.
+uniform float u_flow;    // @param 0 4 0.5 knob "Flow" How fast the field sways and oozes; a step changes the speed, never where the field is.
+uniform float u_shade;   // @param 0 1 0.3 knob "Shade" Lights the growth's relief from the upper left, so the shape shows on the picture.
 
 // Fields that grow by Grow itself, not by a slice: each feature has its
 // own clock g out of Grow, started late by a golden-ratio stagger, and its

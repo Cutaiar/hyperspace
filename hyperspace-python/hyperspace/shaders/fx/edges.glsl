@@ -15,9 +15,9 @@
 // strength (4: as strong as the line), so a line gets a halo about six
 // pixels wide. Premultiplied, over transparent black: a flat picture is
 // (0, 0, 0, 0), so a `matte` from luma turns the lines into a mask.
-uniform float u_threshold; // @param 0 1 0.2 "Threshold" Edges weaker than this draw nothing; raise it to keep only the sharpest lines.
-uniform float u_glow;      // @param 0 4 0 "Glow" A wider second ring around every line; 0 is none, 4 as bright as the line.
-uniform int   u_colour;    // @param choice [white|source|direction] 0 "Colour" White: grey by strength. Source: the picture's colour on its edges. Direction: a hue by the way the edge faces.
+uniform float u_threshold; // @param 0 1 0.2 knob "Threshold" Edges weaker than this draw nothing; raise it to keep only the sharpest lines.
+uniform float u_glow;      // @param 0 4 0 knob "Glow" A wider second ring around every line; 0 is none, 4 as bright as the line.
+uniform int   u_colour;    // @param choice [white|source|direction] 0 radio "Colour" White: grey by strength. Source: the picture's colour on its edges. Direction: a hue by the way the edge faces.
 
 // the gradient of the picture's luma at uv, taps r px apart; 1 at a hard
 // black-to-white step

@@ -28,21 +28,25 @@
 // the edge of its furthest paste, wherever it is across the tube, so rim
 // (that paste's edge) is one even shade with the head's disc lit, and the
 // relief profiles read how far the pixel is from the path itself instead.
-uniform float u_pos;     // @param 0 1 0.5 "Position" How far along its path each stamp has been dragged: 0 at the root, 1 at the tip. The knob to scrub, or ride with an LFO.
-uniform int   u_mode;    // @param choice [grass|noodles|curls] 0 "Field" The paths: blades of grass from above, each curling over toward its tip; noodles wiggling from end to end; or curls winding in like a fern's fiddlehead.
-uniform float u_scale;   // @param 1 24 5 log "Scale" Roots across the frame's height.
-uniform float u_density; // @param 0 1 1 "Density" How many of the roots grow a path: 1 every one, lower thins the field out; a path fades in by its brush widening, never pops.
-uniform float u_jitter;  // @param 0 1 0.7 "Jitter" How far each root strays from the middle of its cell: 0 a regular grid, 1 anywhere in its cell.
+// @section "Table" mode pos depth profile
+// @section "Marks" scale density length brush blades
+// @section "Place" offset_x offset_y jitter
+// @section "Motion" trail stagger flow
+uniform float u_pos;     // @param 0 1 0.5 knob "Position" How far along its path each stamp has been dragged: 0 at the root, 1 at the tip. The knob to scrub, or ride with an LFO.
+uniform int   u_mode;    // @param choice [grass|noodles|curls] 0 radio "Field" The paths: blades of grass from above, each curling over toward its tip; noodles wiggling from end to end; or curls winding in like a fern's fiddlehead.
+uniform float u_scale;   // @param 1 24 5 log knob "Scale" Roots across the frame's height.
+uniform float u_density; // @param 0 1 1 knob "Density" How many of the roots grow a path: 1 every one, lower thins the field out; a path fades in by its brush widening, never pops.
+uniform float u_jitter;  // @param 0 1 0.7 knob "Jitter" How far each root strays from the middle of its cell: 0 a regular grid, 1 anywhere in its cell.
 uniform float u_offset_x; // @param -1 1 0 "Offset X" Slides the field of paths across the picture, in frame heights; each root copies what is under it now.
 uniform float u_offset_y; // @param -1 1 0 "Offset Y" Slides the field of paths up and down the picture, in frame heights.
-uniform float u_length;  // @param 0.2 1.5 0.9 "Length" How long each path is, in cells between roots.
-uniform float u_brush;   // @param 0.03 0.5 0.15 log "Brush" The stamp's radius, in cells: how much of the picture about each root is copied and dragged.
-uniform int   u_blades;  // @param 1 5 1 "Blades" Paths from each root, fanned around it: a tuft extrudes the same stamp several ways at once.
-uniform float u_trail;   // @param 0 1 1 "Trail" How much of the drag stays pasted behind the head: 1 the whole extrusion back to the root, 0 only the stamp where it is now.
-uniform float u_stagger; // @param 0 1 0 "Stagger" Starts each path late by its own amount, so they set off one by one; at 1 Position reaches every tip.
-uniform float u_flow;    // @param 0 4 0.3 "Flow" How fast the paths sway and wiggle; a step changes the speed, never where the paths are.
-uniform int   u_profile; // @param choice [rim|round|bevel|ridge|groove|fluted|flat] 0 "Profile" How the tube is shaded: rim darkens each paste toward its edge, which leaves the tube one even shade and its head a lit disc; or a cross-section: round, bevel (a flat top, chamfered), ridge (a peaked roof), groove (a gutter) and fluted (ribs along it) light it as relief from the upper left; flat leaves the copies as they are.
-uniform float u_depth;   // @param 0 1 0.35 "Depth" How strongly the profile shows: the rim's darkening, or the relief's light and shadow.
+uniform float u_length;  // @param 0.2 1.5 0.9 knob "Length" How long each path is, in cells between roots.
+uniform float u_brush;   // @param 0.03 0.5 0.15 log knob "Brush" The stamp's radius, in cells: how much of the picture about each root is copied and dragged.
+uniform int   u_blades;  // @param 1 5 1 knob "Blades" Paths from each root, fanned around it: a tuft extrudes the same stamp several ways at once.
+uniform float u_trail;   // @param 0 1 1 knob "Trail" How much of the drag stays pasted behind the head: 1 the whole extrusion back to the root, 0 only the stamp where it is now.
+uniform float u_stagger; // @param 0 1 0 knob "Stagger" Starts each path late by its own amount, so they set off one by one; at 1 Position reaches every tip.
+uniform float u_flow;    // @param 0 4 0.3 knob "Flow" How fast the paths sway and wiggle; a step changes the speed, never where the paths are.
+uniform int   u_profile; // @param choice [rim|round|bevel|ridge|groove|fluted|flat] 0 radio "Profile" How the tube is shaded: rim darkens each paste toward its edge, which leaves the tube one even shade and its head a lit disc; or a cross-section: round, bevel (a flat top, chamfered), ridge (a peaked roof), groove (a gutter) and fluted (ribs along it) light it as relief from the upper left; flat leaves the copies as they are.
+uniform float u_depth;   // @param 0 1 0.35 knob "Depth" How strongly the profile shows: the rim's darkening, or the relief's light and shadow.
 
 const int SEGS = 4;
 const int REACH = 3;          // the cell search's widest half width: Length + Brush + a root's reach into its neighbour ≤ 3 cells

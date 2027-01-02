@@ -7,11 +7,11 @@
 // @tip what it does to straight lines, round things and flat colour; switch it off and
 // @tip the picture comes through again. Its mix lays the card over the picture.
 
-uniform float u_grid;    // @param 2 64 12 log "Grid" Squares up the frame's height. A line always runs through the centre.
-uniform float u_line;    // @param 0.5 8 1.5 log "Line" The lines' width, px.
-uniform float u_circle;  // @param 0 1 0.7 "Circle" The circle's diameter, in frame heights. 0 draws none.
-uniform float u_bars;    // @param 0 0.5 0.12 "Bars" How much of the frame's foot the six colour bars take. 0 draws none.
-uniform float u_ground;  // @param 0 1 0.07 "Ground" The grey behind the lines.
+uniform float u_grid;    // @param 2 64 12 log knob "Grid" Squares up the frame's height. A line always runs through the centre.
+uniform float u_line;    // @param 0.5 8 1.5 log knob "Line" The lines' width, px.
+uniform float u_circle;  // @param 0 1 0.7 knob "Circle" The circle's diameter, in frame heights. 0 draws none.
+uniform float u_bars;    // @param 0 0.5 0.12 knob "Bars" How much of the frame's foot the six colour bars take. 0 draws none.
+uniform float u_ground;  // @param 0 1 0.07 knob "Ground" The grey behind the lines.
 
 // 1 on a line of half-width w px at distance d px, eased over a pixel
 float ink(float d, float w) { return 1.0 - smoothstep(w - 0.5, w + 0.5, d); }

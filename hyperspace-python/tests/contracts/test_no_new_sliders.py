@@ -7,8 +7,8 @@ a slider here unless it has the flag, is an axis of a square or a volume
 out, which draw knobs. ENGINEERING §6 "Choosing a control" says which control
 suits which value.
 
-`KNOWN` is how many sliders each older effect file still has, for the DEBT
-entry `sliders-in-older-strips`. A count may fall, never rise, and one that
+`KNOWN` is how many sliders a file still has, for the DEBT entry
+`palette-hue-rows-stay-sliders`. A count may fall, never rise, and one that
 fell fails until its number here is lowered, so the list only shrinks. A file
 that is not in it may have none.
 """
@@ -17,16 +17,7 @@ from __future__ import annotations
 
 from hyperspace import fx
 
-KNOWN: dict[str, int] = {
-    "accumulate": 3, "acid": 4, "blend": 2, "blocks": 7, "bloom": 6, "cellaction": 1,
-    "cells": 4, "colour": 1, "curve": 1, "deconverge": 2, "displace": 2, "doublevision": 3,
-    "drape": 5, "dream": 4, "edges": 2, "fade": 1, "flow": 1, "fractals": 5, "glimmer": 5,
-    "grain": 7, "grow": 6, "hueturn": 2, "kaleido": 3, "line": 1, "mosh": 5, "nest": 6,
-    "noise": 2, "octaves": 4, "oilslick": 8, "palette": 21, "plasma": 4, "prism": 5, "read": 1,
-    "rings": 1, "scale": 2, "shake": 5, "spokes": 1, "swirl": 5, "testcard": 5, "trail": 2,
-    "tripcolour": 2, "warp": 3, "wave": 5, "waveform": 4, "wavetable": 11, "wobble": 3,
-    "zoomblur": 2,
-}
+KNOWN: dict[str, int] = {"palette": 21}
 
 
 def _in_sections(spec: fx.EffectSpec) -> set[str]:

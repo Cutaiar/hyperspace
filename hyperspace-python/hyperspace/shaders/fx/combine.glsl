@@ -12,7 +12,7 @@
 // The `combine` op (the modifiers' name) on fields. Scalar with
 // scalar is a scalar; with a vector, each of its components takes the scalar;
 // two vectors combine component by component
-uniform int u_how;      // @param choice [add|multiply|min|max] 1 "How" Added, multiplied, the lesser of the two, or the greater.
+uniform int u_how;      // @param choice [add|multiply|min|max] 1 radio "How" Added, multiplied, the lesser of the two, or the greater.
 
 vec2 both(vec2 a, vec2 b) {
     if (u_how == 1) return a * b;

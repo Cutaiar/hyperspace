@@ -37,6 +37,7 @@ from hyperspace import (
 from hyperspace.bands import CEIL
 from hyperspace.field import NAMES
 from hyperspace.params import Kind
+from hyperspace.paramspec import Widget
 from hyperspace.routing import Binding, Bindings, Router
 from panel._1 import (
     SLIDERS,
@@ -303,14 +304,18 @@ def test_the_modulated_readout_is_base_then_effective_and_names_the_performer(
 
 
 def _bipolar_fader(r, d):
-    swirl = r.reg["kaleido.1.swirl"]
-    assert swirl.value == 0 and swirl.norm == 0.5          # at rest, the thumb is the detent
-    d.run(d.slide("kaleido.1.swirl", 0.9), d.park())
-    assert swirl.value > 1.0
-    d.run(d.slide("kaleido.1.swirl", 0.505), d.park())    # within the detent: on it
-    assert swirl.value == 0.0
-    d.run(d.enter("kaleido.1.swirl", 0.01))               # a typed value is not snapped
-    assert swirl.value == pytest.approx(0.01)
+    real = ui_client.ParamView.widget.fget
+    with pytest.MonkeyPatch.context() as mp:                 # no effect ships a fader to drag
+        mp.setattr(ui_client.ParamView, "widget", property(
+            lambda v: Widget.SLIDER if v.id == "kaleido.1.swirl" else real(v)))
+        swirl = r.reg["kaleido.1.swirl"]
+        assert swirl.value == 0 and swirl.norm == 0.5        # at rest, the thumb is the detent
+        d.run(d.wait(3), d.slide("kaleido.1.swirl", 0.9), d.park())
+        assert swirl.value > 1.0
+        d.run(d.slide("kaleido.1.swirl", 0.505), d.park())   # within the detent: on it
+        assert swirl.value == 0.0
+        d.run(d.enter("kaleido.1.swirl", 0.01))              # a typed value is not snapped
+        assert swirl.value == pytest.approx(0.01)
 
 
 def _double_click_held_into_a_drag(r, d):

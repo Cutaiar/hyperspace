@@ -6,9 +6,9 @@
 // @tip The frame folded into mirrored wedges about the centre, slowly turning — the
 // @tip trip's mandala. Zoom pulls the fold in so more of the scene lands in a wedge.
 
-uniform int u_segments;  // @param 2 16 6 "Segments" Mirrored wedges around the circle.
-uniform float u_zoom;    // @param 0.25 4 1 log "Zoom" Below 1 each wedge sees more of the frame.
-uniform float u_swirl;   // @param -2 2 0 "Swirl" Twist that grows with the radius, radians.
+uniform int u_segments;  // @param 2 16 6 knob "Segments" Mirrored wedges around the circle.
+uniform float u_zoom;    // @param 0.25 4 1 log knob "Zoom" Below 1 each wedge sees more of the frame.
+uniform float u_swirl;   // @param -2 2 0 knob "Swirl" Twist that grows with the radius, radians.
 
 vec4 effect(vec2 uv) {
     vec2 p = centred(uv) * u_zoom;

@@ -7,9 +7,9 @@
 
 // Premultiplied throughout: an unwired aux is
 // transparent black, and every mode then leaves the frame as it is
-uniform int   u_mode;  // @param choice [over|multiply|screen|difference|luma key] 0 "Mode" How the aux lands on the frame.
-uniform float u_key;   // @param 0 1 0.5 "Key" Luma key: the aux shows where its brightness is above this.
-uniform float u_soft;  // @param 0 0.5 0.1 "Softness" Luma key: how wide the edge of the key is.
+uniform int   u_mode;  // @param choice [over|multiply|screen|difference|luma key] 0 radio "Mode" How the aux lands on the frame.
+uniform float u_key;   // @param 0 1 0.5 knob "Key" Luma key: the aux shows where its brightness is above this.
+uniform float u_soft;  // @param 0 0.5 0.1 knob "Softness" Luma key: how wide the edge of the key is.
 
 vec4 effect(vec2 uv) {
     vec4 a = src(uv);

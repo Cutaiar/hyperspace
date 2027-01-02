@@ -43,13 +43,11 @@ Each numbered step is one change, looked at in the real panel.
      `ui_fields.number_box`.
    - Palette's colour count: `ui_fields.inline_count`.
    - The clip's slot is the bin's cells.
-3. **Effect strips**, one file a change, knobs and selectors together, with
-   sections past five controls; lower the counts in
-   `tests/contracts/test_no_new_sliders.py`. Order: the most played, then the
-   most sliders (oilslick, grain, blocks, wavetable), then the rest.
-   Selector candidates: actions, rules, fields, profiles, motions, styles and
-   the blend mode every effect has (`ui_fx`).
-4. **Hues and angles** still on sliders: Palette, Nest, Acid.
+3. **Effect strips (built).** Knobs, radio selectors (the blend mode too) and
+   `@section` groups. Left: the Palette's sliders, and the ordered choices
+   (style quality, Dream's octaves), which stay pickers until a radio group
+   can stop at its ends.
+4. **Hues and angles** still on sliders: Palette.
 5. **Designed panels that mix sliders in:** shape, camera, copies, clip.
 6. **Node panes:** combine, matte, cut, hand and body masks, key, segment,
    delay, point cloud; pattern, modifiers; ghost hands' style, material, draw.

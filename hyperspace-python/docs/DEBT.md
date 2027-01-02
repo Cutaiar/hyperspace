@@ -684,13 +684,6 @@ fix deletes the entry and its pointers.
 - **The proper fix:** after several shapes land, one shape per player, each its own state and pose, the rows retargeted from `shape.1.*` to `shape.<n>.*`; an analyzer device's band layout and strips carried by the group that brings it, so a kick's bands sit on the kick.
 - **Cost while it stays:** the players share one body, so a hit from one reads on all of it; a kick's fast lane is the default bass band at 98 Hz, not a band tuned to the drum, and a sustained player's lanes are as slow as the default strips make them.
 
-### sliders-in-older-strips
-
-- **Where:** `hyperspace/paramspec.py:Widget`, `hyperspace/params.py:Param.widget`, and the effect files counted in `tests/contracts/test_no_new_sliders.py`
-- **What it does now:** a continuous param that says nothing is drawn as a slider, and most effect files say nothing, so their strips are rows of sliders in file order.
-- **The proper fix:** each strip gone through by hand (knobs, sections, squares for positions), looked at at the side pane's width, and its count lowered; then a knob where nothing is said, and a `slider` flag for the few that should slide.
-- **Cost while it stays:** the older strips are harder to read and play than the new ones, and a change that copies its neighbour copies a slider.
-
 ### radio-ring-reads-as-an-amount
 
 - **Where:** `hyperspace/apc40.py:ring_style`, `hyperspace/midi.py:MidiIO._detent`
@@ -701,7 +694,7 @@ fix deletes the entry and its pointers.
 ### palette-hue-rows-stay-sliders
 
 - **Where:** `hyperspace/ui_fx.py:strip` (the packed `_hue/_sat/_val` and `_from/_to/_turn` rows), `hyperspace/shaders/fx/palette.glsl`
-- **What it does now:** the Palette's wrapping params (`hue_turn`, `a1_hue` … `a4_hue`) are drawn by its colour views, and in its plain-slider view as sliders in packed rows beside their saturation, value or slice ends; none carries the `knob` flag.
+- **What it does now:** the Palette's wrapping params (`hue_turn`, `a1_hue` … `a4_hue`) are drawn by its colour views, and in its plain-slider view as sliders in packed rows beside their saturation, value or slice ends; none carries the `knob` flag, and neither do its other params: the Palette's strip is the one still drawing sliders.
 - **The proper fix:** a packed row that can hold a knob among its sliders (a hue knob beside its sat and val sliders, the slice's turn as a knob after from → to), then the flag on those params.
 - **Cost while it stays:** the Palette's hue params slide while every other wrapping hue or angle in the strips turns.
 

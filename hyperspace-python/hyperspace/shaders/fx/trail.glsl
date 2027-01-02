@@ -12,9 +12,9 @@
 // The trail as a reader of the stack (a weighted sum over indices): weights
 // `level · ½^(age / fade)`, with each frame's own alpha as its coverage —
 // black is clear makes that alpha from brightness
-uniform float u_level;   // @param 0 1 0.4 "Level" The newest frame's strength; older ones fade from it.
-uniform float u_fade;    // @param 0.02 10 0.2252 log "Fade" Seconds in which a frame's strength halves: short, a tight tracer; long, a smear.
-uniform int u_lay;       // @param choice [over|add] 0 "Lay" Over: each frame covers the older ones where it is (its alpha). Add: they sum.
+uniform float u_level;   // @param 0 1 0.4 knob "Level" The newest frame's strength; older ones fade from it.
+uniform float u_fade;    // @param 0.02 10 0.2252 log knob "Fade" Seconds in which a frame's strength halves: short, a tight tracer; long, a smear.
+uniform int u_lay;       // @param choice [over|add] 0 radio "Lay" Over: each frame covers the older ones where it is (its alpha). Add: they sum.
 
 vec4 effect(vec2 uv) {
     vec4 wake = vec4(0.0);

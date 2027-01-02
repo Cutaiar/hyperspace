@@ -22,7 +22,7 @@
 // brightness picks its tone and its own hue is not read.
 uniform int   u_quantize;  // @param choice [off|on] 0 "Quantize" Flat tones instead of a continuous range, picked by each pixel's brightness.
 uniform int   u_tones;     // @param 2 16 4 "Tones" Quantize: how many tones, equally spaced along the slice (compress) or the ramp (gradient).
-uniform int   u_mode;      // @param choice [compress|gradient] 0 "Mode" Compress maps every colour into the slice below; gradient maps brightness through the ramp.
+uniform int   u_mode;      // @param choice [compress|gradient] 0 radio "Mode" Compress maps every colour into the slice below; gradient maps brightness through the ramp.
 uniform float u_hue_from;  // @param 0 360 0 "Hue from" Compress: where the slice of the wheel starts, degrees (0 red, 60 yellow, 120 green, 240 blue).
 uniform float u_hue_to;    // @param 0 360 360 "Hue to" Compress: where it ends, going up the wheel (through 360 when below from); equal to from is one hue, 0 to 360 the whole wheel.
 uniform float u_hue_turn;  // @param 0 360 0 wrap "Hue turn" Compress: turns the whole slice round the wheel, degrees, keeping its width (a hand sweeping the hue rides this).

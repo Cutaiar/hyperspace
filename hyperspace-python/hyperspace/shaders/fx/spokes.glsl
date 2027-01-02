@@ -9,7 +9,7 @@
 // @tip the way round, a vector field; across, the way out from the point.
 
 // Measure's spokes, on their own (`_lib.glsl`'s `measure_spokes`)
-uniform float u_scale;  // @param 0.0625 64 1 log "Scale" How fast it counts: units per turn round the point.
-uniform int u_out;      // @param choice [value|direction|across] 0 "Out" Value: the angle round, a scalar field. Direction: the way round (anticlockwise), a vector. Across: that way turned a quarter turn.
+uniform float u_scale;  // @param 0.0625 64 1 log knob "Scale" How fast it counts: units per turn round the point.
+uniform int u_out;      // @param choice [value|direction|across] 0 radio "Out" Value: the angle round, a scalar field. Direction: the way round (anticlockwise), a vector. Across: that way turned a quarter turn.
 
 vec4 effect(vec2 uv) { return measure_out(measure_spokes(from_field_point(uv)), u_out, u_scale); }

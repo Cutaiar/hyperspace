@@ -138,16 +138,14 @@ def strip(panel, sel: str) -> None:
                                                 pad["label"]).items():
                 rects[pid] = rr
             continue
-        if len(keys) == 1 and keys[0] in choices and ui_kit.ready() \
-                and panel._view(f"{pre}.{keys[0]}").widget is Widget.RADIO:
-            ui_fields.inline_radio(panel, f"{pre}.{keys[0]}", labels[keys[0]])
-            drawn(f"{pre}.{keys[0]}")
-            continue
         if len(keys) == 1 and keys[0] in choices:
-            # a discrete choice (`@param choice`): a picker
-            panel._label_cell(labels[keys[0]])
-            panel._ctx_label(panel._view(f"{pre}.{keys[0]}"))   # its label opens the menu, as a row's
-            panel._combo(f"{pre}.{keys[0]}")
+            # a discrete choice (`@param choice`): a radio group or a picker
+            if pads and panel._view(f"{pre}.{keys[0]}").widget is Widget.RADIO:
+                ui_fields.inline_radio(panel, f"{pre}.{keys[0]}", labels[keys[0]])
+            else:
+                panel._label_cell(labels[keys[0]])
+                panel._ctx_label(panel._view(f"{pre}.{keys[0]}"))   # its label opens the menu, as a row's
+                panel._combo(f"{pre}.{keys[0]}")
             drawn(f"{pre}.{keys[0]}")
             line = (compress_line(_values(c, sel, labels)) if _is_palette(sel) and keys[0] == "mode" and not mode
                     else None)
@@ -200,9 +198,12 @@ def _shared(panel, spec: dict, pre: str, drawn: Callable[[str], None],
     imgui.indent(FADER_W + gap)
     panel._check(f"{pre}.on")
     under_on = imgui.get_cursor_screen_pos()
-    ui_clock.named(panel, f"{pre}.blend", "blend")
     # no order slider — an effect's place is its wires (GRAPH)
-    panel._combo(f"{pre}.blend")
+    if ui_kit.ready():
+        ui_fields.inline_radio(panel, f"{pre}.blend", "blend")
+    else:
+        ui_clock.named(panel, f"{pre}.blend", "blend")
+        panel._combo(f"{pre}.blend")
     drawn(f"{pre}.blend")
     if spec["timed"]:
         ui_clock.draw(panel, pre, speed=f"{pre}.speed", drawn=drawn)

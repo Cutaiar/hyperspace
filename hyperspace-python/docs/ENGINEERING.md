@@ -1878,11 +1878,12 @@ the default:
 
 - **A slider is an exception to argue for** in the change that adds it. "The
   panel drew it that way" is no argument: `Widget.SLIDER` is still what a param
-  gets when it says nothing (DEBT `sliders-in-older-strips`).
+  gets when it says nothing.
 - **An XY square is for a position only.** Its axes read x and y, so two
   amounts put on one lose their names.
 - **Group by purpose.** Past about five controls, set the strip out in sections
-  (`SECTIONS` in the effect's Python half, drawn by `ui_sections`): what is
+  (`@section "Title" [folded] key …` lines in the effect file, or `SECTIONS` in
+  its Python half where a section has a risk to say; drawn by `ui_sections`): what is
   played live first, set-up last and folded, two knobs to a row, a pair that
   belongs together side by side. The section's risk word must be true of
   everything in it.

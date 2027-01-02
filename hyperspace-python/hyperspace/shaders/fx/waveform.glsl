@@ -14,12 +14,14 @@
 // The second of DISTORTION.md's three questions as a node — `wave()`
 // over a field, as wave.glsl does over its own measure, so `measure →
 // waveform → combine → displace` is wave.glsl to the bit
-uniform float u_waves;  // @param 0.25 64 3 log "Waves" Waves for each unit of the field in (a Measure's frame height, or turn for spokes).
+// @section "Wave" shape waves start
+// @section "Steps" drift round steps
+uniform float u_waves;  // @param 0.25 64 3 log knob "Waves" Waves for each unit of the field in (a Measure's frame height, or turn for spokes).
 uniform int u_shape;    // @param choice [sine|triangle|square|saw|noise] 0 radio "Shape" The waveform. Square and saw have an edge; noise is a new random level each wave.
-uniform int u_round;    // @param choice [free|whole] 0 "Round" Whole: Waves rounded to a whole number, and noise repeating after that many — for spokes, so the last wave meets the first.
-uniform float u_drift;  // @param 0 8 0.5 "Drift" Waves passing a second.
-uniform float u_start;  // @param 0 1 0 wrap "Phase" Where in its cycle the wave starts, turns (an LFO's Phase): 0.25 puts a sine's crest where the field is 0.
-uniform int u_steps;    // @param 0 16 0 "Steps" Levels each side of rest the wave is flattened to, so a smooth wave becomes slabs. 0 leaves it smooth.
+uniform int u_round;    // @param choice [free|whole] 0 radio "Round" Whole: Waves rounded to a whole number, and noise repeating after that many — for spokes, so the last wave meets the first.
+uniform float u_drift;  // @param 0 8 0.5 knob "Drift" Waves passing a second.
+uniform float u_start;  // @param 0 1 0 wrap knob "Phase" Where in its cycle the wave starts, turns (an LFO's Phase): 0.25 puts a sine's crest where the field is 0.
+uniform int u_steps;    // @param 0 16 0 knob "Steps" Levels each side of rest the wave is flattened to, so a smooth wave becomes slabs. 0 leaves it smooth.
 
 // (Phase is `start`: `u_phase` is every file's clock, and `fx.<n>.phase` the
 // position jog)

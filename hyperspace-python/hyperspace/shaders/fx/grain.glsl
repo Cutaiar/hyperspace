@@ -9,13 +9,15 @@
 // @tip the 4×4 dither breaks the banding into a printed screen; at 0 nothing is crushed.
 // @tip Ground puts grain on the black too, which lights those pixels.
 
-uniform float u_amount; // @param 0 1 0.15 amount "Amount" How deep the grain cuts.
-uniform float u_size;   // @param 0.5 8 1 log "Size" One grain, px — the film stock.
-uniform float u_tone;   // @param 0 1 0.6 "Tone" How much the grain follows the picture: 1 is film (midtones only, black and white left alone), 0 is flat video noise.
-uniform float u_colour; // @param 0 1 0.25 "Colour" Grey grain at 0; at 1 each channel gets its own, for colour speckle.
-uniform float u_ground; // @param 0 1 0 "Ground" How much grain lands where the frame is see-through. Above 0 it lights the empty frame, so the desktop sees it too.
-uniform int u_steps;    // @param 0 32 0 "Steps" Steps each channel is crushed to, counted as the gaps between its levels — 1 is a two-tone print, 4 a five-level screen. 0 crushes nothing.
-uniform float u_dither; // @param 0 1 1 "Dither" How much of the 4×4 ordered pattern goes into the crush: 1 trades the bands for a dot screen, 0 leaves hard steps.
+// @section "Grain" amount size tone colour
+// @section "Set up" folded ground steps dither
+uniform float u_amount; // @param 0 1 0.15 amount knob "Amount" How deep the grain cuts.
+uniform float u_size;   // @param 0.5 8 1 log knob "Size" One grain, px — the film stock.
+uniform float u_tone;   // @param 0 1 0.6 knob "Tone" How much the grain follows the picture: 1 is film (midtones only, black and white left alone), 0 is flat video noise.
+uniform float u_colour; // @param 0 1 0.25 knob "Colour" Grey grain at 0; at 1 each channel gets its own, for colour speckle.
+uniform float u_ground; // @param 0 1 0 knob "Ground" How much grain lands where the frame is see-through. Above 0 it lights the empty frame, so the desktop sees it too.
+uniform int u_steps;    // @param 0 32 0 knob "Steps" Steps each channel is crushed to, counted as the gaps between its levels — 1 is a two-tone print, 4 a five-level screen. 0 crushes nothing.
+uniform float u_dither; // @param 0 1 1 knob "Dither" How much of the 4×4 ordered pattern goes into the crush: 1 trades the bands for a dot screen, 0 leaves hard steps.
 
 // The 4×4 ordered (Bayer) matrix as its two 2×2 levels, 0 … 1 over a 4-px tile
 float bayer4(vec2 p) {

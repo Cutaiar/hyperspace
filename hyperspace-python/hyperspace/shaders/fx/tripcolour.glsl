@@ -8,8 +8,8 @@
 // @tip and everything else shifts with it. A grain of noise keeps it alive.
 // @clock u_pulse_t pulse tau
 
-uniform float u_amount;  // @param 0 2 0.15 amount "Amount" Noita's colour amount — 0.05 on the first stage, 0.4 heavily tripping, 1.5 on the last; above 1 it overshoots.
-uniform float u_pulse;   // @param 0.1 6 1.5 log "Pulse" The sine's rate, rad/s (Noita: 1.5); a step changes the rate, never where the sine is.
+uniform float u_amount;  // @param 0 2 0.15 amount knob "Amount" Noita's colour amount — 0.05 on the first stage, 0.4 heavily tripping, 1.5 on the last; above 1 it overshoots.
+uniform float u_pulse;   // @param 0.1 6 1.5 log knob "Pulse" The sine's rate, rad/s (Noita: 1.5); a step changes the rate, never where the sine is.
 
 vec4 effect(vec2 uv) {
     vec4 c = src(uv);

@@ -26,6 +26,8 @@ helpers every effect can call)::
                                     module that runs the pass and its drives
     // @pair   u_cx u_cy "Centre"   two params drawn as one XY pad
     // @volume u_cx u_cy u_amount "Burst"   …three as an XYZ volume
+    // @section "Glow" amount radius    a titled group of the strip, by key; a
+                                    `folded` before the keys starts it shut
     uniform float u_amount;  // @param 0 2 0.5 "Amount" tooltip text…
     uniform float u_scale;   // @param 0.5 12 3 log "Scale" …
     uniform int   u_count;   // @param 2 16 6 "Count" …    (int uniform → integer param)
@@ -187,7 +189,7 @@ HOOKS = {"mandel": mandel, "dream": dreamhook, "flow": flowhook, "accumulate": a
 
 _NAME = re.compile(r"^[a-z][a-z0-9_]*$")
 _DIRECTIVE = re.compile(
-    r"^\s*//\s*@(label|order|blend|speed|cycle|mix|tip|clock|family|hook|makes|takes|pair|volume)\s+(.*?)\s*$")
+    r"^\s*//\s*@(label|order|blend|speed|cycle|mix|tip|clock|family|hook|makes|takes|pair|volume|section)\s+(.*?)\s*$")
 # `@pair u_a u_b "Label"`, `@volume u_a u_b u_c "Label"`
 _PAD = re.compile(r"^(?P<uniforms>(?:u_\w+\s+){2,3})\"(?P<label>[^\"]+)\"\s*$")
 POLARITIES = ("bipolar", "unipolar")
@@ -312,6 +314,9 @@ class EffectSpec:
     # the `@pair` and `@volume` lines, in file order. Drawing
     # only, like `family`: not in `signature`
     pads: list[PadSpec] = field(default_factory=list)
+    # the `@section` lines as `sections` reads them (a Python half's
+    # `SECTIONS`, where it has one, stands instead). Drawing only
+    laid: list[dict] = field(default_factory=list)
 
     def signature(self) -> tuple:
         """What the registry declares from this spec — a change means re-declare."""
@@ -714,6 +719,8 @@ def parse(name: str, source: str) -> EffectSpec:
                     spec.hook = val
                 elif key in ("pair", "volume"):
                     spec.pads.append(_parse_pad(name, n, key, val))
+                elif key == "section":
+                    spec.laid.append(_parse_section(name, n, val))
             except SpecError:
                 raise                       # already says what is wrong
             except ValueError as e:
@@ -770,12 +777,60 @@ def parse(name: str, source: str) -> EffectSpec:
         raise SpecError(f"{name}: no 'vec4 effect(vec2 uv)'")
     _check_clocks(name, spec)
     _check_pads(name, spec)
+    _lay_sections(name, spec)
     if spec.takes.get(STACK_PORT) == STACK and spec.hook:
         # the stack is bound on the hook's unit
         raise SpecError(f"{name}: a file that reads a stack has no @hook")
     spec.aux = reads_aux(source)
     spec.timed = bool(spec.clocks) or reads_clock(source)
     return spec
+
+
+_SECTION = re.compile(r'^"(?P<title>[^"]+)"\s+(?P<folded>folded\s+)?(?P<keys>\S.*)$')
+KNOBS_A_ROW = 2     # of a `@section`'s knobs, side by side: three cut their words short
+
+
+def _parse_section(name: str, n: int, val: str) -> dict:
+    m = _SECTION.match(val)
+    if not m:
+        raise SpecError(f'{name}:{n}: @section wants "Title" [folded] key key …')
+    return {"title": m["title"], "folded": bool(m["folded"]), "keys": m["keys"].split()}
+
+
+def _lay_sections(name: str, spec: EffectSpec) -> None:
+    """The `@section` lines' keys into rows: a choice and a pad's square each
+    a row of its own, knobs `KNOBS_A_ROW` to one. A pad is named by all its
+    keys, side by side."""
+    by_key = {p.key: p for p in spec.params}
+    named: set[str] = set()
+    laid = []
+    for s in spec.laid:
+        rows: list[tuple] = []
+        run: list[str] = []
+        keys = list(s["keys"])
+        for key in keys:
+            if key not in by_key or key in named:
+                raise SpecError(f"{name}: @section {s['title']!r}: {key!r} is no param, or named twice")
+            named.add(key)
+        while keys:
+            pad = next((q for q in spec.pads if keys[0] in q.keys), None)
+            alone = by_key[keys[0]].choices or pad is not None
+            if run and (alone or len(run) == KNOBS_A_ROW):
+                rows.append(tuple(run))
+                run = []
+            if pad is not None:
+                if len(pad.keys) != 2 or not set(pad.keys) <= set(keys):
+                    raise SpecError(f"{name}: @section {s['title']!r}: name both keys of {pad.label!r}")
+                rows.append(((*pad.keys, pad.label),))
+                keys = [k for k in keys if k not in pad.keys]
+            elif alone:
+                rows.append((keys.pop(0),))
+            else:
+                run.append(keys.pop(0))
+        if run:
+            rows.append(tuple(run))
+        laid.append({"title": s["title"], "risk": "", "note": "", "folded": s["folded"], "rows": rows})
+    spec.laid = laid
 
 
 def _parse_pad(name: str, n: int, key: str, val: str) -> PadSpec:
@@ -1223,7 +1278,7 @@ def declare(r, fx: FxState, names: set[str] | None = None) -> None:
         # spans zero, so the panel's fill starts at the stop)
         if spec.timed:
             _declare_clock(r, pre, lb, v, g)
-        r.enum(f"{pre}.blend", f"{lb} blend", *_key(v, "blend"), BLENDS, group=g,
+        r.enum(f"{pre}.blend", f"{lb} blend", *_key(v, "blend"), BLENDS, group=g, widget="radio",
                tip="How the effect's output lands on its input: mix replaces, add and "
                    "screen light up, multiply darkens.")
         for p in spec.params:
@@ -1294,14 +1349,15 @@ MORE = "More"                   # the section of the params the Python half's na
 
 
 def sections(spec: EffectSpec) -> list[dict[str, Any]]:
-    """The strip's sections as the Python half sets them out (`SECTIONS`), each its
+    """The strip's sections as the Python half sets them out (`SECTIONS`), else as
+    the file's `@section` lines do, each its
     ``title``, its ``risk`` (one of `RISKS`), a ``note`` saying it, whether it starts
     ``folded``, and its ``rows`` of cells: a param key, the file's or the half's own
     (`extras`), or a pair of them to be one XY square, given as (x's key, y's, its label) and
     read as ``{"keys": [x, y], "label": …}``. A key the node has not is left out, and one no section names is in a last one, `MORE`,
     so every param is on the strip. [] for an effect that sets out none.
     Made once a parsed file (kept on `spec`): a strip on show asks each frame."""
-    laid = getattr(HOOKS.get(spec.hook), "SECTIONS", ())
+    laid = getattr(HOOKS.get(spec.hook), "SECTIONS", ()) or spec.laid
     if not laid:
         return []
     kept = spec.__dict__.get("_sections")

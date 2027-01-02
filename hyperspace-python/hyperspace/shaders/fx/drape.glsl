@@ -20,12 +20,14 @@
 // neighbours to far-apart parts of the picture and tears it into stripes.
 // Heights and offsets are in frame heights: x is scaled by the aspect on
 // its way into uv.
-uniform float u_height;  // @param 0 1 0.35 "Height" The relief's depth range: how far the shape's nearest point stands in front of its middle, in frame heights. Up exaggerates the relief (steeper slopes, deeper light and shade, more bend); down flattens it, 0 flat.
-uniform float u_smooth;  // @param 0 0.1 0.02 "Smooth" How far the slopes are read around each pixel, in frame heights: 0 keeps every facet's edge sharp; more rounds the shape off like cloth.
-uniform float u_bend;    // @param 0 0.2 0.025 "Bend" How far the picture slides over a slope, in frame heights for a slope of one.
+// @section "Surface" height smooth bend
+// @section "Light" light shade shine
+uniform float u_height;  // @param 0 1 0.35 knob "Height" The relief's depth range: how far the shape's nearest point stands in front of its middle, in frame heights. Up exaggerates the relief (steeper slopes, deeper light and shade, more bend); down flattens it, 0 flat.
+uniform float u_smooth;  // @param 0 0.1 0.02 knob "Smooth" How far the slopes are read around each pixel, in frame heights: 0 keeps every facet's edge sharp; more rounds the shape off like cloth.
+uniform float u_bend;    // @param 0 0.2 0.025 knob "Bend" How far the picture slides over a slope, in frame heights for a slope of one.
 uniform float u_light;   // @param 0 6.2832 2.25 wrap knob "Light" The direction the light comes from across the frame, radians (0 from the right, a quarter turn from above).
-uniform float u_shade;   // @param 0 1 1 "Shade" How much the surface's light and shade show: 0 the picture only bent.
-uniform float u_shine;   // @param 0 1 0.35 "Shine" The highlight where the surface faces between the light and the eye.
+uniform float u_shade;   // @param 0 1 1 knob "Shade" How much the surface's light and shade show: 0 the picture only bent.
+uniform float u_shine;   // @param 0 1 0.35 knob "Shine" The highlight where the surface faces between the light and the eye.
 
 const float SLOPE_MOST = 2.0;
 // the share of the slope's taps on the shape below which the bend is gone,

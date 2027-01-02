@@ -10,12 +10,14 @@
 // @tip gaps the second would have had to find. (patterns.py's `bloom` is a different
 // @tip thing, a face pattern of petals.)
 
-uniform float u_amount;    // @param 0 4 0.8 amount "Amount" How much of the spilled light is added back.
-uniform float u_threshold; // @param 0 1 0.4 "Threshold" How bright a pixel has to be before it spills at all.
-uniform float u_knee;      // @param 0 1 0.3 "Knee" How far above the threshold the spill comes fully in — a wide knee keeps a scene brightening from popping.
-uniform float u_radius;    // @param 2 160 20 log "Radius" How far the light reaches, px.
-uniform float u_falloff;   // @param 0.5 4 1.8 "Falloff" How fast the halo dims with distance: 0.5 a veil across the frame, 4 a tight rim.
-uniform int u_taps;        // @param 8 96 40 "Taps" Samples of the disc — more is a smoother halo and costs more. A wide Radius spreads the same taps thinner, so it needs them.
+// @section "Glow" amount threshold radius
+// @section "Shape" folded knee falloff taps
+uniform float u_amount;    // @param 0 4 0.8 amount knob "Amount" How much of the spilled light is added back.
+uniform float u_threshold; // @param 0 1 0.4 knob "Threshold" How bright a pixel has to be before it spills at all.
+uniform float u_knee;      // @param 0 1 0.3 knob "Knee" How far above the threshold the spill comes fully in — a wide knee keeps a scene brightening from popping.
+uniform float u_radius;    // @param 2 160 20 log knob "Radius" How far the light reaches, px.
+uniform float u_falloff;   // @param 0.5 4 1.8 knob "Falloff" How fast the halo dims with distance: 0.5 a veil across the frame, 4 a tight rim.
+uniform int u_taps;        // @param 8 96 40 knob "Taps" Samples of the disc — more is a smoother halo and costs more. A wide Radius spreads the same taps thinner, so it needs them.
 
 // The light a pixel sends into the halo: what it has above the threshold,
 // coming in over the knee so a scene brightening does not pop. Off the
