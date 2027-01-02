@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from imgui_bundle import imgui
 
-from hyperspace import linkheard, ui_graph, ui_tempo
+from hyperspace import rekordboxlink, ui_graph, ui_tempo
 from hyperspace.surface.tempo import reading
 from hyperspace.tempo import GAP, METERS, Clock
 
@@ -147,8 +147,8 @@ def test_the_link_row_links_the_clock_says_what_it_hears_and_unlinks(pane):  # n
     assert row[1] > pad[3] and row[0] == pytest.approx(pad[0])   # under the pad, its left
     assert ui_tempo.link_words(reading(r.clock)) == ui_tempo.LINK_WORDS
     d.run(d.click(ui_tempo.LINK), d.park())
-    assert isinstance(r.clock.link, linkheard.Session)
-    assert ui_tempo.link_words(reading(r.clock)) == "Listening for Link…"
+    assert isinstance(r.clock.link, rekordboxlink.Session)
+    assert ui_tempo.link_words(reading(r.clock)) == "Reading Rekordbox…"
     d.run(d.click(ui_tempo.LINK), d.park())
     assert r.clock.link is None
 

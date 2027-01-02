@@ -226,6 +226,7 @@ libraries gets `@pytest.mark.live` as well.
 | L208 | Drag a band, an LFO or a controller from the ribbon | 1 | laptop, music, a controller, the copy | none |
 | L209 | Open a controller in the tray and drag its knobs | 1 | laptop, a desk and a pad, the copy | none |
 | L210 | Read the top bar, wide and narrow | 1 | laptop, the copy | none |
+| L211 | The clock follows Rekordbox's window | 1 | laptop, Rekordbox and its controller | none |
 | L40 | Rename a preset | 1 | laptop, the copy | 87 |
 | L41 | The trash | 1 | laptop, the copy | 53, 88 |
 | L42 | The unsaved dot from a step back | 1 | laptop, the copy | 89 |
@@ -2566,12 +2567,13 @@ person. Build your own modifiers and wires, on the copy when you save. Two pins 
 (**mod**) takes one performer (a hand, a band, an LFO); the square one
 (**base**) takes the desk's knobs and the pad.
 
-**ROUTING has no routes and no MODIFIERS strip.** Wherever an entry below says "on ROUTING add
-a route" or "the MODIFIERS strip", do it on GRAPH: drag from the source's
-dot onto the setting's round dot (or onto a closed box's small left dot
-and pick the setting), right-click the empty canvas → modifier, click a
-modifier's box to set its inputs and knobs, click a wire to see its rows.
-Right-click a slider → Route a lane here… also works and opens GRAPH.
+**There is no ROUTING page.** Wherever an entry below says "ROUTING", do it
+on GRAPH: a route or a desk row is a cable (click it for its row; drag from a
+source's dot onto a setting's to add one), a modifier and a macro are nodes, a
+value going out is a cable into its device's node, a setting's listening tag is
+under its node's panel, the named inputs are on the audio device's node, and
+what a load dropped is on the status line. Right-click a slider → Route a lane
+here… also works.
 
 #### L103. An LFO on another LFO's depth, the same frame
 
@@ -4631,6 +4633,35 @@ sub" … "kick air", then "vox …". (5) `kick` and `vox` stand indented under t
 band after +; the analyzers listed by id where they have a name.
 
 **Changes:** the analyzer's tuning, which the meta controller keeps.
+
+## Rekordbox's tempo (L211)
+
+#### L211. The clock follows Rekordbox's window
+
+**Needs:** Rekordbox with its two-deck layout, two analysed tracks and one
+that is not, and the controller that plays them.
+
+**Do:**
+1. Press **Link to Rekordbox** under the tempo block; allow the app macOS
+   names under Privacy & Security ▸ Accessibility.
+2. Play a track on deck 1; press **one** on a downbeat; ride its tempo.
+3. Play deck 2, then stop deck 1; stop both.
+4. Play the unanalysed track. Quit Rekordbox and open it again.
+5. Link, run `kill -9 $(pgrep -f rekordboxsource)`, and wait. Quit the app, then
+   run `pgrep -f rekordboxsource`.
+
+**Right if:** (1) the row leaves "Allow Accessibility access". (2) it reads
+"Deck 1 · <bpm>", and the beat stays on the kick for three minutes, back on
+it within 2 s of a tempo move. (3) it moves to deck 2, then reads "Play a
+deck". (4) "tempo only", then "Rekordbox isn't running", then it reads the
+deck again. (5) the clock runs on, SYSTEM says the program stopped, and the row
+reads the deck again within a few seconds; once quit, `pgrep` finds nothing, and `$TMPDIR` holds no
+`hyperspace-rb-*` folder.
+
+**Wrong if:** the beat drifts; the row reads "Can't read Rekordbox" with no
+dialog open there; the frame rate falls while linked.
+
+**Changes:** nothing of Rekordbox's; the clock's tempo.
 
 ## (a) The APC40
 

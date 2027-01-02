@@ -47,7 +47,8 @@ PROGRAMS = (
     Program("hyperspace.oscsource", "OSC"),
     Program("hyperspace.leapsource", "hands"),
     Program("hyperspace.padsource", "pads"),
-    Program("hyperspace.linksource", "Ableton Link"),
+    # (a read of its window is waited for as it stops, and the copy of its library deleted)
+    Program("hyperspace.rekordboxsource", "Rekordbox", (2.3, 0.2, 0.3)),
     Program("hyperspace.camerasource", "cameras"),
     Program("hyperspace.ndisource", "NDI"),
 )

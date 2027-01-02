@@ -41,10 +41,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 PKG = ROOT / "hyperspace"
 
-# not the engine's process: the panel, its own libraries, the browser bridge, and the programs that
-# read hardware with what only they import
-ELSEWHERE = re.compile(r"(ui(_\w+)?|panelmain|imgui_gl|pinch|multitouch|hands/panel|\w+source|sourceprogram|hands/leapwire|pads/hid|usbbus|linkfollow|\w+wire)\.py"
-                       r"|(dkit|browser|fonts)/.*")
+# the programs that read hardware, with what only they import
+SOURCES = r"\w+source|sourceprogram|hands/leapwire|pads/hid|usbbus|rbscreen|rbgrid|rekordboxfollow|\w+wire"
+# not the engine's process: those, the panel, its own libraries and the browser bridge
+ELSEWHERE = re.compile(rf"(ui(_\w+)?|panelmain|imgui_gl|pinch|multitouch|hands/panel|{SOURCES})\.py|(dkit|browser|fonts)/.*")
 REGISTRY = "params.py"          # what the writes are made of
 
 # `Param`'s writers, with how many arguments each takes
@@ -329,6 +329,13 @@ def test_nothing_new_reads_hardware_in_the_engine():
     new = {f: libs for f, libs in new.items() if libs}
     assert not new, (f"libraries nothing has judged: {new}. One that reads a device belongs in a client "
                      "of the control API; one that reads no live input goes in QUIET or LOADS.")
+
+
+def test_the_engine_imports_no_sources_program():
+    theirs = re.compile(rf"({SOURCES})\.py")
+    got = {rel: sorted(f for f in {*(f for f, _ in names.values()), *mods.values()} if theirs.fullmatch(f))
+           for rel, tree in files().items() for names, mods in [imported(rel, tree)]}
+    assert not {rel: g for rel, g in got.items() if g}
 
 
 def test_no_new_class_for_one_device():

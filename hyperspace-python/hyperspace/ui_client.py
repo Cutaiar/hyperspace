@@ -21,7 +21,7 @@ A page moved onto the API reaches the engine through `PanelClient` alone:
 - **The sequencer** (`sequencer`): the step grid, its playhead and the
   envelope bank as they stand, read once a frame.
 - **The routing** (`routing`): the deck's routes, macros, modifiers and
-  sinks with their live readings, as ROUTING draws them, read once a frame.
+  sinks with their live readings, as the panel draws them, read once a frame.
 - **Writing** (`send`): commands, landed whole by the engine as one undo step
   labelled ``panel: <label>`` (none for a param undo does not keep, a panel
   setting), in the scene-setter slot after the panel's frame: the write shows
@@ -1002,7 +1002,7 @@ class PanelClient:
         return got if isinstance(got, dict) else None
 
     def desk_lines(self) -> dict[str, Any] | None:
-        """The table's MIDI rows as ROUTING lists them, a line each, the picked
+        """The table's MIDI rows as the panel lists them, a line each, the picked
         control's marked (`Surface.desk_lines`), read at once. None: no table."""
         got = self.api.desk_lines(self.me)
         return got if isinstance(got, dict) else None
@@ -1014,7 +1014,7 @@ class PanelClient:
         got = self.api.params(self.me, rule, **args)
         return got if isinstance(got, list) else []
     def routing(self, fresh: bool = False) -> dict[str, Any] | None:
-        """The deck's routes, macros, modifiers and sinks as ROUTING draws
+        """The deck's routes, macros, modifiers and sinks as the panel draws
         them (`Surface.routing`), read once a frame, or again when `fresh`;
         None: the read was refused."""
         if fresh or not self.__dict__.get("_routing"):   # (the read,) once read this frame

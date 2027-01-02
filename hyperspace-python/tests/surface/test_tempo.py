@@ -1,6 +1,6 @@
 """The one clock through the control API: the reading a client draws the
 tempo block from (directly and in the snapshot), and ``link``, which has the
-clock follow Rekordbox's Link or run free, through `linkheard`'s own calls,
+clock follow Rekordbox or run free, through `rekordboxlink`'s own calls,
 in the panel's role alone, with no undo step."""
 
 from __future__ import annotations
@@ -8,7 +8,7 @@ from __future__ import annotations
 import pytest
 from support.undo import DT, SETTLE, boot, labels
 
-from hyperspace import linkheard, surface, undo
+from hyperspace import rekordboxlink, surface, undo
 from hyperspace.surface import Batch, ClientsDevice, Command
 from hyperspace.surface.tempo import reading
 from hyperspace.tempo import GAP, METERS, Clock
@@ -23,7 +23,7 @@ def rig(tmp_path):
     r.panel = r.api.hello("panel", role=surface.PANEL)
     _frame(r, SETTLE)
     yield r
-    linkheard.disconnect(r.clock)
+    rekordboxlink.disconnect(r.clock)
     undo.install(None)
 
 
@@ -78,8 +78,8 @@ def test_link_follows_rekordbox_and_lets_it_go(rig):
     reply = _land(rig, Command("link", args={"on": True}))
     assert reply.ok and reply.results == [{"verb": "link", "on": True}]
     followed = rig.deck.clock.link
-    assert isinstance(followed, linkheard.Session)
-    assert rig.api.tempo(rig.panel)["link"] == {"words": "Listening for Link…", "linked": False}
+    assert isinstance(followed, rekordboxlink.Session)
+    assert rig.api.tempo(rig.panel)["link"] == {"words": "Reading Rekordbox…", "linked": False}
     assert _land(rig, Command("link", args={"on": True})).ok     # what already is: nothing new
     assert rig.deck.clock.link is followed
     assert _land(rig, Command("link", args={"on": False})).ok

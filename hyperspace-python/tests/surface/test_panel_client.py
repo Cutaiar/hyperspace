@@ -273,7 +273,7 @@ def test_the_clock_is_read_once_a_frame(rig, monkeypatch):
 def test_a_panel_of_its_own_reads_the_clock_it_holds_and_links_it(rig):
     from types import SimpleNamespace
 
-    from hyperspace import linkheard
+    from hyperspace import rekordboxlink
     assert local_client(SimpleNamespace(reg=rig.reg)).tempo() is None
     clock = rig.clock
     panel = SimpleNamespace(reg=rig.reg, clock=clock)
@@ -282,8 +282,8 @@ def test_a_panel_of_its_own_reads_the_clock_it_holds_and_links_it(rig):
     assert got is not None and got["bpm"] == clock.bpm
     c.send(Command("link", args={"on": True}))
     ui_client.frame(panel)
-    assert isinstance(clock.link, linkheard.Session)
-    linkheard.disconnect(clock)
+    assert isinstance(clock.link, rekordboxlink.Session)
+    rekordboxlink.disconnect(clock)
 
 
 def test_the_sequencer_is_read_once_a_frame(rig, monkeypatch):

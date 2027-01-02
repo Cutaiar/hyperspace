@@ -76,7 +76,7 @@ def _m(name: str):
 
 
 def _dim(panel) -> bool:
-    """A desk control is picked: every body but ROUTING's is disabled
+    """A desk control is picked: every body is disabled
     (`ui_pane._body`), and the kit draws its own disabled look."""
     return bool(getattr(panel, "_picking", False))
 

@@ -53,7 +53,7 @@ step's time, so it too reads exactly phase 0 (lfo.py). Nothing here
 imports from the host but the leaf `modspec`: `register` takes the registry as a
 duck-typed argument, the way hands/core.py does.
 
-**Linked** (`link`, a `linkheard.Session` or anything with its `poll`),
+**Linked** (`link`, a `rekordboxlink.Session` or anything with its `poll`),
 each `tick` takes the session's BPM and the phase of its beat: the BPM
 through `set_bpm`, then the downbeat moved by under half a beat so the
 clock's beat, nudge aside, lands on the session's. The whole beats are
@@ -89,7 +89,7 @@ GROUP = TEMPO_GROUP
 
 
 class Followed(Protocol):
-    """What a clock may follow (`linkheard.Session`, `Daw`): at `t`, a tempo,
+    """What a clock may follow (`rekordboxlink.Session`, `Daw`): at `t`, a tempo,
     a beat (None: the tempo alone) and, from one that knows where bars start,
     a meter (an index into METERS) after them."""
 

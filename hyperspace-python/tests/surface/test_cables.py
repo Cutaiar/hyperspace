@@ -162,7 +162,7 @@ def test_disconnect_takes_a_route_out_and_refuses_the_meta_controllers_rows(rig)
     before = _rows(rig)
     got = _land(rig, Command("disconnect", setter.id))
     assert not got.ok and got.refusal.words.endswith("is the meta controller's: "
-                                                     "edit it on ROUTING")
+                                                     "edit it in machine.json, meta.desk")
     assert _rows(rig) == before
     gone = _land(rig, Command("disconnect", "route:nope>nothing"))
     assert not gone.ok and gone.refusal.code == "no-node"

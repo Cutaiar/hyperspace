@@ -130,12 +130,13 @@ def pads() -> None:
     sys.exit(padsource.main(sys.argv[1:]))
 
 
-def link() -> None:
-    """`linksource` in a session at 120, its beat 0 where the monotonic clock's 0 is."""
-    from hyperspace import linksource
-    linksource.LinkSource.__init__.__defaults__ = (
-        lambda: NS(poll=lambda: (120.0, time.perf_counter() * 2), words=lambda: "Linked", close=lambda: None), time.monotonic)
-    sys.exit(linksource.main(sys.argv[1:]))
+def rekordbox() -> None:
+    """`rekordboxsource` with a deck at 120 playing, its beat 0 where the monotonic clock's 0 is."""
+    from hyperspace import rekordboxsource
+    rekordboxsource.RekordboxSource.__init__.__defaults__ = (
+        lambda: NS(poll=lambda _t: (120.0, time.perf_counter() * 2), words=lambda: "Deck 1 · 120.00", found=True,
+                   close=lambda: None),)
+    sys.exit(rekordboxsource.main(sys.argv[1:]))
 
 
 def cameras() -> None:

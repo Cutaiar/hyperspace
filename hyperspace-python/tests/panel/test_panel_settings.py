@@ -41,7 +41,7 @@ def test_the_grip_writes_its_width_keeping_the_other_keys(pane):  # noqa: F811
     d.run(d.click("pane.loadable"), d.park(), _click_view(d, "hands"), d.wait(3))
     assert _panel(machine) == old
     st = _st(r)
-    d.run(d.click("pane.routing"), d.park(), d.wait(3))
+    d.run(d.click("pane.audio"), d.park(), d.wait(3))
     win = imgui.internal.find_window_by_name(st["pane_window"])
     assert win.scroll_max.y == 0
     (x, y), (_w, h) = st["details_rect"]

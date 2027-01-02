@@ -306,7 +306,7 @@ an idealized control object; draft PR #342 is its record.
   bar could follow too, and their status packets the master deck and
   what is on air. Not on a computer running Rekordbox's own Pro DJ Link
   (one program per interface holds its ports). Rekordbox on the same
-  computer is followed by Ableton Link (`linkfollow.py`).
+  computer is followed by reading its window (`rekordboxsource.py`).
 - Audio delay compensation: stream latency + analysis latency − about
   1 ms, calibrated with a metronome.
 - FL Studio does not fuse 14-bit MSB/LSB pairs in "Link to controller":

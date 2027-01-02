@@ -94,7 +94,7 @@ from . import modifiers as modmod
 from . import schema as schemawords
 from .groupwords import group_word
 from .media import ids as media_ids
-from .routing import Binding, Macro, base_scheme, is_continuous, is_macro, meta_refusal
+from .routing import Binding, Macro, base_scheme, is_continuous, is_macro, meta_refusal, range_macro
 from .routing_sources import nsew
 
 KIND = "hyperspace.patch"
@@ -573,6 +573,9 @@ def _owner(pid: Any, rows: Iterable[_ParamRow], macros: Iterable[int]) -> str | 
     """The member whose param `pid` is, or None."""
     if not isinstance(pid, str):
         return None
+    pid_macro = range_macro(pid)
+    if pid_macro is not None:                  # a macro's range: the macro's
+        return _owner(pid_macro, rows, macros)
     if is_macro(pid) and int(pid.partition(".")[2]) in set(macros):
         return pid
     row = _owning_row(pid, rows)
@@ -650,6 +653,8 @@ class _Renamer:
     def param(self, pid: Any) -> Any:
         if not isinstance(pid, str):
             return pid
+        if (mid := range_macro(pid)) is not None:
+            return self.param(mid) + pid[len(mid):]
         if is_macro(pid):
             n = int(pid.partition(".")[2])
             return f"{MACRO}.{self.voice(MACRO, n)}" if n in self.members.macros else pid
@@ -1630,7 +1635,8 @@ class Host:
         id the host may hold."""
         rows = [*table.routes(), *table.desk()]
         used = {mid for mid, m in table.macros.items() if not m.empty}
-        used |= {b.target for b in rows if is_macro(b.target)}
+        used |= {range_macro(b.target) or b.target for b in rows
+                 if is_macro(b.target) or range_macro(b.target)}
         named: dict[str, int] = {LFO: max(lfomod.LFOs.DEFAULT), ENV: max(LANE_ENVS)}
         addrs = [b.source for b in rows] + [b.when for b in rows if b.when]
         addrs += [a for m in getattr(table, "modifiers", ()) for a in m.inputs if a]
@@ -1921,7 +1927,10 @@ def spawn(doc: Mapping, host: Host, at: tuple[float, float] = (0.0, 0.0), *,
     for k, v in p.macros.items():
         if _macro_n(k) in gone[MACRO]:
             continue
-        subs = [s for s in v.get("subs") or () if not _sub_dropped(s, lost)]
+        held = list(v.get("subs") or ())
+        subs = [s for s in held if not _sub_dropped(s, lost)]
+        if len(subs) < len(held):       # their numbers stay: rows name ranges by them
+            subs = [{"id": k, **s} for k, s in enumerate(held, 1) if not _sub_dropped(s, lost)]
         macros[f"{MACRO}.{rn.voice(MACRO, _macro_n(k))}"] = rn.macro({**v, "subs": subs})
     lfos = tuple(rn.voice(LFO, n) for n in kept.lfos)
     envs = tuple(rn.voice(ENV, n) for n in kept.envs)

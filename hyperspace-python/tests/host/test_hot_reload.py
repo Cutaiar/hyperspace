@@ -251,12 +251,13 @@ def test_every_package_module_but_the_cold_core_is_watched():
     # glguard wraps moderngl's methods on their classes: a reload would wrap the wrappers
     # dkit.dev is the kit's workbench (its tests, gallery, oracles): the app
     # never imports it
-    cold = {"app", "hotreload", "offline", "watchdog", "headless", "pinch", "multitouch",
+    # rbscreen, rbgrid, rekordboxfollow and rekordboxsource are a source's own process
+    cold = {"rbscreen", "rbgrid", "rekordboxfollow", "rekordboxsource", "app", "hotreload", "offline", "watchdog", "headless", "pinch", "multitouch",
             "segment", "stylework", "stylenet", "styleweights", "bodytrack", "peopletrack", "hwload", "media.record",
             "hot_slots",
             "imgui_gl", "cli", "probe", "probe_sample", "browser", "browser.bridge", "panelmain", "controlwindow", "glguard", "macapp",
             "midisource", "apc40wire", "kinectsource", "kinectwire", "kinect2wire", "audiosource", "sourceprogram",
-            "oscsource", "leapsource", "hands.leapwire", "padsource", "padwire", "pads.hid", "usbbus", "linksource", "linkfollow", "feedsource", "camerasource", "ndisource"}
+            "oscsource", "leapsource", "hands.leapwire", "padsource", "padwire", "pads.hid", "usbbus", "feedsource", "camerasource", "ndisource"}
     names = {n for n in names if n != "dkit.dev" and not n.startswith("dkit.dev.")}
     assert names - cold == set(MODULES), sorted((names - cold) ^ set(MODULES))
 

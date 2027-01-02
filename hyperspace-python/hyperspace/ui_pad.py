@@ -3,7 +3,7 @@
 A picture of the pad in the control window, top-left: every control of
 `pads.layout.LAYOUT` at its place on the device, with its glyph, so what the
 pad does can be read at a glance instead of pieced together from the
-ROUTING rows.
+route rows.
 
 **It takes the room it has** (`room`): the top of the column left of the
 panel — the whole window's width while the panel is hidden — and the

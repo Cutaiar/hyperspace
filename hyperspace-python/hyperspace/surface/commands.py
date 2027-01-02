@@ -31,7 +31,7 @@ The verbs and their arguments (`VERBS`):
   (`Param.save_into`); the result's ``done`` false says nothing was kept.
 - ``ramp``: what ``set`` takes, reached over ``over`` (a number above 0) in
   ``unit``: ``s`` (the default), ``beats`` or ``bars`` on the one clock, which
-  follows Link. The engine glides the base once a frame; a choice or a toggle
+  follows Rekordbox. The engine glides the base once a frame; a choice or a toggle
   switches at the end. The glide ends early when anyone else writes the
   param, on ``cancel``, or when the param goes. Its batch is one undo step,
   complete when it lands, holding the before and the target: an undo while
@@ -97,7 +97,7 @@ The verbs and their arguments (`VERBS`):
   ``band_patch``: band patch ``patch`` opened on analyzer `id`. The meta
   controller's analyzer edits (`analyzers`), each a batch of its own, in the
   ``panel`` role alone.
-- ``link``, named by no id: the one clock follows Rekordbox's Link (``on``
+- ``link``, named by no id: the one clock follows Rekordbox (``on``
   true) or runs free from where it is (``on`` false) (`tempo`). A batch of
   its own, no undo step, in the ``panel`` role alone.
 - ``add_band``: a band after analyzer `id`'s last; ``remove_band``: its
@@ -208,7 +208,8 @@ The verbs and their arguments (`VERBS`):
   ``route`` (``[source, target]``), from ``lo`` to ``hi`` (a base
   subscriber given neither: from where its param sits to its fader's end;
   else 0 and 1 where not given); ``edit_sub``:
-  its subscriber ``at``'s ``base``, ``route``, ``lo`` or ``hi``;
+  its subscriber ``at``'s ``base``, ``route``, ``lo``, ``hi`` or ``window``
+  (held by its centre and width rather than its ends);
   ``remove_sub``: its subscriber ``at`` taken out; ``add_modifier``: a
   modifier of kind `id` reading ``inputs`` with ``params``;
   ``modifier_input``: modifier `id`'s input ``at`` reading ``source``
@@ -356,7 +357,7 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "unmap": ((), ("source",)),
     "label_macro": (("label",), ()),
     "add_sub": (("base", "route"), ("lo", "hi")),
-    "edit_sub": ((), ("at", "base", "route", "lo", "hi")),
+    "edit_sub": ((), ("at", "base", "route", "lo", "hi", "window")),
     "remove_sub": ((), ("at",)),
     "listen": ((), ("to", "depth")),
     "drive": (("to", "source"), ()),

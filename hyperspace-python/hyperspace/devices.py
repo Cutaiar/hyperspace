@@ -81,7 +81,7 @@ whose `name` is the channel, so its `address` is ``<role>:<channel>`` —
 `reg.apply`, reading **effective** values. What a sink sends is the
 meta controller's *sink rows* (routing.py, `SINK_OP`): a `Binding` from a param
 (``param:<id>``) or an analyzer's lane (``lane@<id>:<i>``, ``lane@<id>:*``) to a sink port, in
-`meta.desk` (sinks are meta controller), made on the ROUTING page or by the param
+`meta.desk` (sinks are meta controller), made by the param
 menu's "Learn sink ▸ <role>:<channel>" (learn.Learn.learn_sink) — the same
 table and Learn as a hand routed to a param, with no referee (a sink row is
 not a performer). An entry's `send` list (the bridge's) becomes its
@@ -2430,7 +2430,7 @@ class DeviceRegistry:
         its role — **once per role**, marked done in `meta.desk` itself
         (`Bindings.sinks_seeded`, never by consuming the owner's config
         key): a role in that list is never seeded again, so deleting every
-        row of it on ROUTING, or the list changing mid-run, brings
+        row of it, or the list changing mid-run, brings
         nothing back. A file that already holds sink rows on a role counts
         as seeded for it (the mark is added). Written with one note; from
         then on the rows say and the key is not read."""
@@ -2456,7 +2456,7 @@ class DeviceRegistry:
             said = ", ".join(f"{b.source} → {b.target}" for b in rows) or "nothing"
             self._note(f"bindings: [{e.get('kind', role)}] send is now sink rows in "
                        f"the meta controller's rows ({said}) — the rows say from here on; edit them on "
-                       "ROUTING (sinks)")
+                       "its node on the canvas")
             for why in bad:
                 self._note(f"bindings: [{e.get('kind', role)}] send {why} — not translated")
         # (a file the launch refused is not written: `MetaTable.refused`)
