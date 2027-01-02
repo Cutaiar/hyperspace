@@ -468,6 +468,13 @@ impl Line {
         Ok(())
     }
 
+    /// What was sent on `lane` may take this long to go, once this is dropped.
+    pub fn linger(&self, lane: Lane, ms: i32) {
+        if let Some(s) = &self.lanes[lane as usize] {
+            let _ = s.set_linger(ms);
+        }
+    }
+
     pub fn room(&self, lane: Lane) -> bool {
         self.lanes[lane as usize].as_ref().is_some_and(|s| s.poll(zmq::POLLOUT, 0).is_ok_and(|n| n > 0))
     }

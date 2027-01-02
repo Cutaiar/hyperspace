@@ -40,12 +40,14 @@ pub enum Kind {
     Ping = 6,
     Pong = 7,
     Ack = 8,
+    /// The last a source says: it closes.
+    Bye = 9,
 }
 
 impl Kind {
     fn read(b: u8) -> Option<Kind> {
         use Kind::*;
-        [Hello, Welcome, Declare, Standing, Changes, Ping, Pong, Ack].into_iter().find(|k| *k as u8 == b)
+        [Hello, Welcome, Declare, Standing, Changes, Ping, Pong, Ack, Bye].into_iter().find(|k| *k as u8 == b)
     }
 
     /// Numbered, so acknowledged and in order.

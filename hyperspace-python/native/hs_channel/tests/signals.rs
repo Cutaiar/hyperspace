@@ -428,6 +428,21 @@ fn a_button_held_is_let_go_when_the_source_is_gone_and_a_press_made_meanwhile_st
 }
 
 #[test]
+fn a_source_that_says_it_closes_is_let_go_of_at_once_and_one_not_answered_says_nothing() {
+    let mut p = Pair::new();
+    p.source.down(FINE, 0.5, p.now).unwrap();
+    p.wait(MS);
+    assert_eq!(p.take(), [Heard::Down(0.5)]);
+    let bye = p.source.bye(p.now).unwrap();
+    p.engine.hear(&bye, p.now, &mut p.heard);
+    assert!(!p.engine.open() && p.engine.due().is_none());
+    assert_eq!(p.take(), [Heard::Up]);
+    p.engine.hear(&bye, p.now, &mut p.heard);
+    assert_eq!(p.take(), []);
+    assert_eq!(p.source.bye(p.now), None);
+}
+
+#[test]
 fn an_engine_that_starts_again_is_told_where_things_stand_and_hears_no_press() {
     let mut p = Pair::new();
     p.source.set(KNOB, &[0.3], p.now).unwrap();

@@ -478,8 +478,12 @@ impl Keeper<'_> {
         let source = self.sources.entry(whose.clone()).or_default();
         let (was, mut got) = ((source.declarations, source.open()), vec![]);
         source.hear(bytes, now(), &mut got);
-        if (source.declarations, source.open()) != was {
+        let now = (source.declarations, source.open());
+        if now != was {
             self.tell(&whose);
+        }
+        if was.1 && !now.1 {
+            self.bulk.gone(&whose);
         }
         self.answer(&whose);
         self.keep_heard(whose, got);
