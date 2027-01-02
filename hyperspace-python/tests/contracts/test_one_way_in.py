@@ -43,7 +43,8 @@ PKG = ROOT / "hyperspace"
 
 # not the engine's process: the panel, its own libraries, the browser bridge, and a
 # source's program (`SOURCES`, which no module of the engine may import)
-SOURCES = ("rbscreen", "rbgrid", "rekordboxfollow", "rekordboxsource")
+SOURCES = ("rbscreen", "rbgrid", "rekordboxfollow", "rekordboxsource",
+           "lights/source", "lights/udp", "lights/sacn", "lights/artnet", "lights/usbpro")
 ELSEWHERE = re.compile(r"(ui(_\w+)?|panelmain|imgui_gl|pinch|multitouch|hands/panel|" + "|".join(SOURCES)
                        + r")\.py|(dkit|browser|fonts)/.*")
 REGISTRY = "params.py"          # what the writes are made of

@@ -70,6 +70,7 @@ from .fx import FxState
 from .graph import effect_of, wire_node_kind
 from .learn import Learn
 from .library import DeckMetaState, Marks, MetaMarks
+from .lights import params as light_params
 from .loadable import LoadedPatch
 from .media import channels as media_channels
 from .outputs import Offscreen, OutputDraw, preview_size
@@ -346,6 +347,10 @@ class Deck:
         # deck's acts on the one world, `app._step_world`) — before attach, so
         # "default" holds it off
         grip.register(reg, grip.GripState())
+        # the light groups, a patch's own, and the room's master over them
+        light_params.register(reg)
+        if not beside:
+            light_params.register_room(reg)
         # the render window's placement registers before attach, so "default"
         # includes output.* and reset / the dirty dot see them
         if outputs is not None:

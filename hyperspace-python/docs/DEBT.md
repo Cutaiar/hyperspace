@@ -963,3 +963,24 @@ fix deletes the entry and its pointers.
 - **What it does now:** it follows a picture to a composite's `over` through effects, cuts and segments only. A scene that gets there through a switch, a delay or a resize clears to the window's ground, and an effect before one of them does not keep see-through.
 - **The proper fix:** follow those three nodes' picture paths too, make the ground each paints when it has no picture see-through where it is laid over, and pin each path in `tests/graph/test_scenes_and_composites.py`.
 - **Cost while it stays:** on an opaque window such a scene covers the whole of the composite's `under`, so the layering looks like a replace.
+
+### lights-untried-on-hardware
+
+- **Where:** `hyperspace/lights/`
+- **What it does now:** sACN, Art-Net and the Enttec USB Pro messages are written to their published shapes and tested against this code's own reading of them (a pseudo-terminal stands in for the adapter); no fixture, node, console or adapter has been tried.
+- **The proper fix:** on the show Mac, drive a fixture by each of the three, receive from a console, and fix what differs.
+- **Cost while it stays:** a rig may read nothing, or colours may be wrong.
+
+### lights-protocol-gaps
+
+- **Where:** `hyperspace/lights/sacn.py`, `artnet.py`, `source.py`
+- **What it does now:** there is no RDM (nothing discovers or addresses a fixture); Art-Net answers no ArtPoll, so a console that only finds nodes by polling will not list Hyperspace; two sACN sources of one universe are not merged by priority, the later packet stands; only channels 1 to 32 of an input are sources; there are four groups and no pan or tilt.
+- **The proper fix:** RDM over the USB Pro and Art-Net (ArtTodRequest, ArtRdm); an ArtPollReply; priority merging; more lanes a client; motion as params of a group.
+- **Cost while it stays:** addresses are set on the fixtures and typed in; some consoles need the computer's address typed; moving heads cannot be aimed.
+
+### lights-rig-written-by-the-panel
+
+- **Where:** `hyperspace/ui_lights.py`, `lights/rig.py`
+- **What it does now:** the panel writes `machine.json`'s `lights` namespace and reads `lights.status.json` itself, not through the control API.
+- **The proper fix:** a verb and a read on the control API, which the panel and the command line use.
+- **Cost while it stays:** a panel on another computer cannot set up the engine's rig.

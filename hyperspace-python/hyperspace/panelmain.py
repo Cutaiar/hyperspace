@@ -460,6 +460,7 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
     def made(panel: Panel) -> None:
         panel.graph_start_zoom = placement.window_zoom(glfw, win)
         panel.__dict__["nav"] = navtable.Table.load(home / navtable.FILE)    # its own rows (`ui_nav.table_of`)
+        panel.__dict__["machine_home"] = home   # where the lighting rig is (`ui_lights`)
 
     host.made = made
     host.connect()
