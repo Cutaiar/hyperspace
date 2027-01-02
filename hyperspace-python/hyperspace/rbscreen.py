@@ -204,6 +204,7 @@ class Layout:
     globals: dict                           # field → Node or [Node]
     missing: list[str]
     nodes: list[Node]
+    paired: bool = True      # False: a deck's header and its BPM block may not be the same deck's
 
     def poll_set(self, decks=None, extras=False):
         """[(deck, field, Node)] read on every poll."""
@@ -330,7 +331,7 @@ def build_layout(nodes: list[Node]) -> Layout:
     for name in ("crossfader", "channel_fader", "link"):
         if name not in g:
             missing.append(f"global: {name}")
-    return Layout(decks, g, missing, nodes)
+    return Layout(decks, g, missing, nodes, paired=len(headers) == len(bpms))
 
 
 def _flat(fields: dict):

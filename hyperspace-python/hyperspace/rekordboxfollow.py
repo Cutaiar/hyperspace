@@ -46,6 +46,7 @@ NOT_HERE = "Rekordbox is read on a Mac"
 NOT_RUNNING = "Rekordbox isn't running"
 NOT_ALLOWED = "Allow Accessibility access"
 UNREADABLE = "Can't read Rekordbox"
+OTHER_LAYOUT = "Use a 2-deck layout"
 NOTHING_PLAYING = "Play a deck"
 READING = "Reading Rekordbox…"
 
@@ -83,15 +84,18 @@ class Screen:
         self.titles: dict[int, str] = {}
 
     def decks(self) -> dict[int, Deck]:
-        """Every loaded deck."""
+        """Every loaded deck. A window with no decks in it, and one whose deck
+        fields cannot be told apart by deck, are unreadable."""
         now = time.perf_counter()
         if now - self.looked_at >= LAYOUT_S:
             self.looked_at = now
             if self.reader.structure_changed() and not self.reader.rediscover("layout"):
                 raise Unreadable(UNREADABLE)
+        self._usable()
         vals = self.reader.read()
         if vals and all(v is None for v in vals.values()):
             raise Unreadable(UNREADABLE)
+        self._usable()              # a dead element makes `read` walk the window again
         out = {}
         for d in range(len(self.reader.layout.decks)):
             s = rbscreen.deck_state(vals, d)
@@ -106,7 +110,15 @@ class Screen:
         if titles != self.titles:
             self.titles = titles
             self.reader.rediscover("track load")
+            self._usable()
         return out
+
+    def _usable(self) -> None:
+        layout = self.reader.layout
+        if not layout.decks:
+            raise Unreadable(UNREADABLE)
+        if not layout.paired:
+            raise Unreadable(OTHER_LAYOUT)
 
     def elapsed(self, deck: int) -> float | None:
         """One deck's elapsed time, seconds: the fast read."""

@@ -334,7 +334,7 @@ row names the deck it follows. "tempo only" means the track's beatgrid was not
 found, or the deck has only just started. Press **one** on the downbeat to
 place bar 1.
 
-Keep Rekordbox's window open. If the row says it can't read Rekordbox, close
+Use a 2-deck layout. Keep Rekordbox's window open. If the row says it can't read Rekordbox, close
 any dialog or menu there.
 
 Rekordbox is read on a Mac. One playing on another Mac is followed once that
