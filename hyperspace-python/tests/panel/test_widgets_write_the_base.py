@@ -509,8 +509,8 @@ def test_the_instancing_nodes_controls_answer_mouse_and_keys_by_param_id(
         assert copies_of(v).fit
         d.run(d.pick("instances.1.layout", NAMES.index("fcc")))
         assert NAMES[copies_of(v).layout] == "fcc"
-        d.run(d.wait(1))                                     # the lattice's depth slider appears
-        d.run(d.slide("instances.1.perspective", 1.0), d.park())
+        d.run(d.wait(1))                                     # the lattice's depth knob appears
+        d.run(d.turn("instances.1.perspective", 250), d.park())
         assert copies_of(v).perspective > 0.9
         d.run(d.enter("instances.1.perspective", 0.25))
         assert copies_of(v).perspective == pytest.approx(0.25)

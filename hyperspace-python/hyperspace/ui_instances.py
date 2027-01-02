@@ -3,11 +3,12 @@ while an `instances.<n>` is selected on the canvas (`ui_graph._node_side`,
 under the name line).
 
 Its one section, `copies` (`SECTIONS`), the instances group's preset strip
-in its header: what the copies are of (the geometry wired into it), the
-count and Fit, and with more than one the layout and the motion, the
-motion's amplitude and phase while it moves, the spacing and a lattice's
-perspective while it is a lattice; the nest; then, while anything can move,
-the clock (`ui_clock`) with the rate as its speed;
+in its header: what the copies are of (the geometry wired into it), then the
+controls in groups ruled apart — the field (the count and Fit, and with more
+than one the layout, the spacing and, while it is a lattice, its
+perspective); with more than one, the motion (and while they move its
+amplitude and phase); the nest, under its name; then, while anything can
+move, the clock (`ui_clock`) with the rate as its speed;
 then any other param the node has under a header of its own, so the panel
 shows every one of the node's params.
 
@@ -26,6 +27,10 @@ from .paramspec import Kind
 
 COPIES = "copies"
 OTHER = "other"          # the header over a param of the node no section names
+NEST = "Nest"            # the words over the nest's group
+# knobs with their words over and under them: too long to fit beside a knob
+# two to a row
+UPRIGHT = ("spacing", "perspective", "amplitude", "phase")
 # (title, the registry group whose preset strip heads it)
 SECTIONS: tuple[tuple[str, str | None], ...] = ((COPIES, INSTANCES_KIND),)
 
@@ -69,30 +74,51 @@ def clocked(panel, node: str) -> bool:
 
 
 def spec(panel, node: str) -> list:
-    """The copies' form, as `ui_fields.rows` takes it: their rows past the
-    count only with more than one, the motion's amplitude and phase only
-    while they move, a lattice's perspective only for a lattice, the nest's
-    ratio and dive only with more than one level."""
-    fh = ui_fields.slider_h()
+    """The copies' form, as `ui_fields.rows` takes it, a ``[None]`` row
+    between its groups: the field's rows past the count only with more than
+    one, a lattice's perspective only for a lattice; the motion only with
+    more than one, its amplitude and phase only while they move; the nest's
+    ratio, dive and depth only with more than one level."""
+    side, over = ui_fields.knob_field_h(), ui_fields.knob_upright_h()
     pid = lambda k: f"{node}.{k}"
-    out: list[list] = [[(pid("count"), fh, 2.0), (pid("fit"), fh, 1.0)]]
+
+    def radio(k: str) -> list:      # a radio group, the row's whole width
+        p = pid(k)
+        return [[(p, lambda w, p=p: ui_fields.labelled_h(panel, p, w))]] if has(panel, p) else []
+
+    field_rows: list[list] = [[(pid("count"), side, 2.0), (pid("fit"), side, 1.0)]]
+    motion_rows: list[list] = []
+    nest_rows: list[list] = []
     if value(panel, pid("count")) > 1:
-        # a radio group each, the row's whole width
-        out += [[(p, lambda w, p=p: ui_fields.labelled_h(panel, p, w))]
-                for p in (pid("layout"), pid("motion")) if has(panel, p)]
+        field_rows += radio("layout")
+        lattice = int(value(panel, pid("layout"))) in field.LAYOUTS_3D
+        field_rows.append([(pid(k), over) for k in
+                           (("spacing", "perspective") if lattice else ("spacing",))])
+        motion_rows += radio("motion")
         if int(value(panel, pid("motion"))):
-            out.append([(pid("amplitude"), fh), (pid("phase"), fh)])
-        if int(value(panel, pid("layout"))) in field.LAYOUTS_3D:
-            out.append([(pid("spacing"), fh), (pid("perspective"), fh)])
-        else:
-            out.append([(pid("spacing"), fh)])
+            motion_rows.append([(pid("amplitude"), over), (pid("phase"), over)])
     if value(panel, pid("count")) >= 1 and has(panel, pid("levels")):
         if value(panel, pid("levels")) > 1:
-            out.append([(pid("levels"), fh), (pid("ratio"), fh)])
-            out.append([(pid("dive"), fh), (pid("depth"), fh)])
+            nest_rows.append([(pid("levels"), side), (pid("ratio"), side)])
+            nest_rows.append([(pid("dive"), side), (pid("depth"), side)])
         else:
-            out.append([(pid("levels"), fh)])
+            nest_rows.append([(pid("levels"), side)])
+    out: list[list] = []
+    for part in (field_rows, motion_rows, nest_rows):
+        if part:
+            out += ([[None]] if out else []) + part
     return out
+
+
+def groups(form_spec) -> list[list]:
+    """A form's rows, split at its ``[None]`` rows."""
+    out: list[list] = [[]]
+    for row in form_spec:
+        if row == [None]:
+            out.append([])
+        else:
+            out[-1].append(row)
+    return [part for part in out if part]
 
 
 def cells(form_spec) -> list[str]:
@@ -119,15 +145,23 @@ def _draw(panel, node: str, pids, into: str | None) -> None:
         imgui.push_text_wrap_pos(0.0)          # (the pane's width: long lines wrap)
         imgui.text_disabled(of_line(into))
         imgui.pop_text_wrap_pos()
-        form = [[c for c in row if has(panel, c[0])] for row in spec(panel, node)]
-        form = [row for row in form if row]
-        if kit:
-            k = ui_kit.begin(panel)
-            with ui_kit.mod("uictx").chrome(k):
-                ui_fields.form(panel, k, form, lambda key, r, k=k: _cell(panel, k, node, key, r))
-        else:
-            for pid in cells(form):
-                _stock(panel, pid)
+        for i, part in enumerate(groups(spec(panel, node))):
+            form = [[c for c in row if has(panel, c[0])] for row in part]
+            form = [row for row in form if row]
+            if not form:
+                continue
+            if i:
+                imgui.separator()
+            if f"{node}.levels" in cells(form):
+                ui._micro(NEST, ui.DIM)
+            if kit:
+                k = ui_kit.begin(panel)
+                with ui_kit.mod("uictx").chrome(k):
+                    ui_fields.form(panel, k, form,
+                                   lambda key, r, k=k: _cell(panel, k, node, key, r))
+            else:
+                for pid in cells(form):
+                    _stock(panel, pid)
         if clocked(panel, node):
             free_speed = f"{node}.rate" if moving(panel, node) else None
             ui_clock.draw(panel, node, speed=free_speed)
@@ -141,12 +175,12 @@ def _draw(panel, node: str, pids, into: str | None) -> None:
 
 
 def _cell(panel, k, node: str, key: str, rect) -> None:
-    if key == f"{node}.fit":                # beside the count: on the count's slider row
+    if key == f"{node}.fit":                # beside the count: level with its knob
         x, y, w, h = rect
         sh = ui.FIELD_ROW_H
-        ui_fields.switch(panel, k, key, (x, y + h - sh - (ui.FIELD_SLIDER_H - sh) / 2, w, sh))
-    elif key in (f"{node}.amplitude", f"{node}.phase", f"{node}.dive", f"{node}.depth"):
-        ui_fields.knob_field(panel, k, key, rect)
+        ui_fields.switch(panel, k, key, (x, y + (h - sh) / 2, w, sh))
+    elif key in {f"{node}.{name}" for name in UPRIGHT}:
+        ui_fields.knob_upright(panel, k, key, rect)
     else:
         ui_fields.labelled(panel, k, key, rect)
 

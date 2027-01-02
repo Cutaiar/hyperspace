@@ -47,9 +47,11 @@ def test_selecting_the_node_shows_its_copies_and_what_they_are_of(tmp_path, monk
                   "perspective"):
             d.rect(f"instances.1.{k}")                  # drawn (raises if not)
         assert ui_instances.of_line("shape.1") in said
-        tops = [d.rect(f"instances.1.{k}")[1] for k in ("count", "layout", "amplitude",
-                                                         "spacing")]
+        tops = [d.rect(f"instances.1.{k}")[1] for k in ("count", "layout", "spacing",
+                                                         "motion", "amplitude")]
         assert tops == sorted(tops)
+        for k in ("count", "spacing", "perspective", "amplitude", "phase"):
+            assert ui_fields.is_knob(r.panel, f"instances.1.{k}"), k
 
 
 def test_the_motion_row_draws_amplitude_and_phase_as_knobs_side_by_side(tmp_path, monkeypatch):
@@ -111,6 +113,8 @@ def test_the_nests_ratio_and_dive_show_only_with_more_than_one_level(tmp_path, m
         lx0, ly0, _, _ = d.rect("instances.1.levels")
         rx0, ry0, _, _ = d.rect("instances.1.ratio")
         assert ly0 == ry0 and lx0 < rx0                        # one row, levels first
+        assert ui_fields.is_knob(r.panel, "instances.1.levels")
+        assert ui_fields.is_knob(r.panel, "instances.1.ratio")
         assert ui_fields.is_knob(r.panel, "instances.1.dive")
         assert d.rect("instances.1.dive")[1] > ly0 and d.rect("instances.1.depth")[1] > ly0
         r.reg["instances.1.count"].set(0)

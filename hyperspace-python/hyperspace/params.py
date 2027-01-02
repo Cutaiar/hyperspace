@@ -1899,7 +1899,7 @@ def _instances_params(r: Registry, name: str, st: InstancesState) -> None:
                  taper=tapers.T_INSTANCES, lo=0, hi=tapers.T_INSTANCES.map(
                      tapers.T_INSTANCES.steps), integer=True,
                  fmt=lambda v: f"{int(v)} cop{'y' if int(v) == 1 else 'ies'}" if int(v) > 0
-                 else "0 · nothing drawn", group=g, tip=INSTANCES_TIP)
+                 else "0 · nothing drawn", group=g, widget="knob", tip=INSTANCES_TIP)
     r.enum(f"{name}.layout", label("Layout"), *_attr(st, "layout"), INST_LAYOUT, widget="radio",
            group=g, tip="How the copies are laid out. Flat: a square grid, a honeycomb "
                         "growing from the centre, or one ring. 3D lattices, turned by the "
@@ -1912,12 +1912,12 @@ def _instances_params(r: Registry, name: str, st: InstancesState) -> None:
                  "fills it in even cells; zooming in snaps to whole cells and panning "
                  "moves a cell at a time. A ring or a lattice is framed whole and centred.")
     r.continuous(f"{name}.spacing", label("Spacing"), *_attr(st, "spacing"),
-                 lo=0.5, hi=4.0, log=True, fmt=lambda v: f"spacing {v:.2f}", group=g,
+                 lo=0.5, hi=4.0, log=True, fmt=lambda v: f"spacing {v:.2f}", group=g, widget="knob",
                  tip="The room between neighbours, in cells: 1 is shoulder to shoulder; "
                      "below 1 the copies overlap. With Fit on, more room makes each copy "
                      "smaller in its cell.")
     r.continuous(f"{name}.perspective", label("Perspective"), *_attr(st, "perspective"),
-                 lo=0.0, hi=1.0, fmt=lambda v: f"perspective {v:.2f}", group=g,
+                 lo=0.0, hi=1.0, fmt=lambda v: f"perspective {v:.2f}", group=g, widget="knob",
                  tip="A 3D lattice's own perspective: 0 every copy one size, 1 the "
                      "nearest copies drawn 2.5× the middle's. Nearer copies draw over "
                      "farther ones, which fade.")
@@ -1942,14 +1942,14 @@ def _instances_params(r: Registry, name: str, st: InstancesState) -> None:
     r.continuous(f"{name}.levels", label("Levels"), *_attr(st, "levels"), lo=1,
                  hi=LEVELS_MOST, integer=True,
                  fmt=lambda v: "1 level · not nested" if int(v) <= 1 else f"{int(v)} levels",
-                 group=g,
+                 group=g, widget="knob",
                  tip="Nest the field in itself: this many of it about its centre, each "
                      "smaller than the one outside it by Ratio. One copy nests a shape "
                      "inside itself; a grid or a lattice nests the whole field. 1 is the "
                      "field alone.")
     r.continuous(f"{name}.ratio", label("Ratio"), *_attr(st, "ratio"),
                  lo=RATIO_LEAST, hi=RATIO_MOST,
-                 fmt=lambda v: f"ratio {v:.3f}", group=g,
+                 fmt=lambda v: f"ratio {v:.3f}", group=g, widget="knob",
                  tip="Each level's size against the one outside it.")
     r.continuous(f"{name}.dive", label("Dive"), *_attr(st, "dive"), lo=-4.0, hi=4.0,
                  fmt=lambda v: f"dive {v:+.2f}/{'s' if st.clock == CLOCK_FREE else 'cyc'}", group=g, widget="knob",

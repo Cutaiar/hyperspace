@@ -169,7 +169,7 @@ def copies_page(tmp_path, monkeypatch):
     """The instancing node's panel alone (the frame copies the shape through
     `instances.1`, `with_instances`) at the control window's width, tall
     enough that every row is on screen, 12 fcc copies so the perspective
-    slider shows."""
+    knob shows."""
     with build_rig(tmp_path) as r:
         with_instances(r.loaded_patch)
         imgui.get_io().display_size = imgui.ImVec2(CONTROL_SIZE[0], TALL)

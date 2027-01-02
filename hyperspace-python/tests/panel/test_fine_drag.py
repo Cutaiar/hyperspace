@@ -20,7 +20,6 @@ from panel._1 import (
     DX,
     as_sliders,
     copies_page,
-    drag,
     fine_and_plain,
     open_set_up,
     plain_and_fine,
@@ -69,11 +68,19 @@ def _run(cases, case, tmp_path, monkeypatch):
 # ---- a Shift drag is a tenth as far ----
 
 
-def _float_slider(rig, monkeypatch):
+def _float_knob(rig, monkeypatch):
     r, d = rig
-    p = r.reg["instances.1.perspective"]
-    plain, fine = plain_and_fine(d, "instances.1.perspective", lambda: p.base, lambda: p.set_value(0.3))
-    assert plain > 0.2                                   # the plain drag went somewhere
+    pid = "instances.1.perspective"
+    p = r.reg[pid]
+
+    def turned_by(fine: bool) -> float:
+        p.set_value(0.3)
+        d.run(d.wait(1))
+        d.run(d.turn(pid, DX, fine=fine), d.park())
+        return p.base - 0.3
+
+    plain, fine = turned_by(False), turned_by(True)
+    assert plain > 0.2                                   # the plain turn went somewhere
     assert fine == pytest.approx(plain * ui.FINE, rel=0.05)
 
 
@@ -137,7 +144,7 @@ def _route_knobs(rig, monkeypatch):
 
 
 TENTH = {
-    "float_slider": ("copies", _float_slider),
+    "float_knob": ("copies", _float_knob),
     "tapered_fader": ("shape", _tapered_fader),
     "kit_slider": ("pane", _kit_slider),
     "raw_slider": ("raw", _raw_slider),
@@ -247,13 +254,13 @@ def _letting_go_mid_drag(rig, monkeypatch):
     p.set_value(0.2)
     d.run(d.wait(1))
     x0, y0, x1, y1 = d.rect("instances.1.perspective")
-    x, y = (x0 + x1) / 2, (y0 + y1) / 2          # the mouse sits far from the grab's 0.2
-    d.run(shift(True), d.move((x, y)), d.press(True), d.move((x + 60, y), 4))
+    x, y = (x0 + x1) / 2, (y0 + y1) / 2          # the knob's centre
+    d.run(shift(True), d.move((x, y)), d.press(True), d.move((x, y - 60), 4))
     fine = p.base - 0.2
     assert 0 < fine < 0.05
     d.run(shift(False), d.wait(2))               # Shift up, the mouse still
-    assert p.base == pytest.approx(0.2 + fine)   # no jump to the mouse's place on the track
-    d.run(d.move((x + 120, y), 4))               # coarse again: the full rate
+    assert p.base == pytest.approx(0.2 + fine)   # no jump as the grab is let go of
+    d.run(d.move((x, y - 120), 4))               # coarse again: the full rate
     coarse = p.base - (0.2 + fine)
     assert coarse == pytest.approx(fine * 10, rel=0.1)
     d.run(d.press(False), d.park())
@@ -269,19 +276,19 @@ def _joining_mid_drag(rig, monkeypatch):
     x0, y0, x1, y1 = d.rect("instances.1.perspective")
     x, y = (x0 + x1) / 2, (y0 + y1) / 2
     # each reading a frame after the write, held still: a write lands in the next frame's slot
-    d.run(d.move((x, y)), d.press(True), d.move((x + 40, y), 4), d.wait(1))   # a plain drag
+    d.run(d.move((x, y)), d.press(True), d.move((x, y - 40), 4), d.wait(1))   # a plain drag
     coarse = p.base
     io = imgui.get_io()
 
     def join():
         io.add_key_event(imgui.Key.mod_shift, True)
-        d.mouse = (x + 70, y)
+        d.mouse = (x, y - 70)
         io.add_mouse_pos_event(*d.mouse)                           # the same frame
         yield
     d.run(join(), d.wait(1))
     joined = p.base
     assert joined > coarse                                         # no step back
-    d.run(d.move((x + 130, y), 4), d.wait(1))
+    d.run(d.move((x, y - 130), 4), d.wait(1))
     fine_60 = p.base - joined
     d.run(d.press(False), shift(False), d.park())
     assert joined - coarse == pytest.approx(fine_60 / 2, rel=0.15)  # the join frame's 30 px, fine
@@ -409,7 +416,7 @@ def test_a_fine_drag_is_one_undo_step(tmp_path, monkeypatch):
         d.step = step
         d.run(d.wait(40))                            # settled: the set is behind us
         u.clear()
-        d.run(drag(d, "instances.1.perspective", DX, held=True, frames=30))
+        d.run(d.turn("instances.1.perspective", DX, frames=30, fine=True), d.park())
         moved = p.base
         assert moved > 0.4
         d.run(d.wait(40))
@@ -425,14 +432,15 @@ def test_integers_enums_and_toggles_ignore_shift(tmp_path, monkeypatch):
         d.run(shift(True), d.click("instances.1.fit"), shift(False), d.park())
         assert copies_of(v).fit is not fit                 # a shift-click toggles as a click does
         p = r.reg["instances.1.count"]
-        x0, y0, x1, y1 = d.rect("instances.1.count")
-        at = (x0 + (x1 - x0) * 0.7, (y0 + y1) / 2)
-        d.run(d.click(at), d.park())
-        plain = p.base
         p.set_value(1)
         d.run(d.wait(1))
-        d.run(shift(True), d.click(at), shift(False), d.park())
-        assert p.base == plain                       # absolute, as without Shift
+        d.run(d.turn("instances.1.count", DX), d.park())
+        plain = p.base
+        assert plain > 1
+        p.set_value(1)
+        d.run(d.wait(1))
+        d.run(d.turn("instances.1.count", DX, fine=True), d.park())
+        assert p.base == plain                       # the same turn as without Shift
 
 
 # ---- the tooltip ----

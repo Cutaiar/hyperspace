@@ -1,7 +1,7 @@
 """tools/app_driver.py's example script: the instanced field on an instancing
 node's panel, by mouse and keys — the node put between the shape and the scene,
 the count typed in, Fit, a lattice picked from the Layout menu, its perspective
-dragged, then 4096 copies of cubic.
+turned, then 4096 copies of cubic.
 
     uv run python tools/app_driver.py tools/drive_instances.py --out /tmp/instances
 """
@@ -32,8 +32,8 @@ def script(d, panel, h):
     yield from d.enter(f"{node}.count", 153, frames=20)     # the count taper's detent: 299
     yield from d.park()
     yield from d.wait(40)
-    yield from d.slide(f"{node}.perspective", 1.0, frames=30)
-    yield from d.slide(f"{node}.perspective", 0.15, frames=30)
+    yield from d.turn(f"{node}.perspective", 110, frames=30)
+    yield from d.turn(f"{node}.perspective", -170, frames=30)
     yield from d.park()
     yield from d.wait(40)
     yield from d.click(f"{node}.layout.{NAMES.index('cubic')}", frames=20)
