@@ -3297,7 +3297,7 @@ after a crash is found at once. A server whose process was killed never
 retires; the program looks up each listed server's CFMessagePort (named by its
 uuid, gone with its process) every `ALIVE_S` (`Directory.sweep`) and refuses
 one gone `MISSES` sweeps running, letting it back if its port is seen again, so
-the feed leaves the list within about a second. The panel reads the engine's
+the feed leaves the list within half a second. The panel reads the engine's
 pictures with a client of its own (`media.syphonclient`).
 The panel never opens or reads a source: a channel's side pane draws the
 renderer's pictures (`Renderer.media_shown`) and thumbnails the renderer

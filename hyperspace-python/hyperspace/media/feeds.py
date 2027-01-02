@@ -15,7 +15,7 @@ from ..channelnative import SAID
 from ..sources import Hub, Link, unit_name
 from . import live
 
-LISTED_S = 0.25         # how often what is there is read: a look over a dict
+LISTED_S = 0.1         # how often what is there is read: a look over a dict
 WAIT_S = 0.05           # one wait for a picture: how soon a close is seen
 OFTEN = 1000.0          # wanted as often as the feed sends them
 

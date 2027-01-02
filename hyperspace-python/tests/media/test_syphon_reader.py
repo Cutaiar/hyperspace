@@ -471,7 +471,7 @@ def test_a_killed_server_leaves_the_engines_feed_list_within_a_second(gl_window_
         killed = time.monotonic()
         while time.monotonic() < killed + 5.0 and listed():
             time.sleep(0.05)
-        assert not listed() and time.monotonic() - killed < 1.5
+        assert not listed() and time.monotonic() - killed < 1.0
     finally:
         if p.poll() is None:
             p.kill()

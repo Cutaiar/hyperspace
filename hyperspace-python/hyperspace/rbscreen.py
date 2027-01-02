@@ -291,13 +291,12 @@ def build_layout(nodes: list[Node]) -> Layout:
     readable = [n for n in nodes if n.role in ("AXStaticText", "AXTextArea")]
     anchors = []                             # (anchor, its '%' or None, its range or None)
     headed = {n.index for f in headers for n in f.values()}     # (a track may be called "WIDE" or "%")
-    for i, t in enumerate(texts):
-        if t.index in headed:
-            continue
+    rest = [t for t in texts if t.index not in headed]
+    for i, t in enumerate(rest):
         if _is_range(t):
-            pct = texts[i - 1] if i and _is_percent(texts[i - 1]) else None
+            pct = rest[i - 1] if i and _is_percent(rest[i - 1]) else None
             anchors.append((pct or t, pct, t))
-        elif _is_percent(t) and not (i + 1 < len(texts) and _is_range(texts[i + 1])):
+        elif _is_percent(t) and not (i + 1 < len(rest) and _is_range(rest[i + 1])):
             anchors.append((t, t, None))
     blocks = []
     for a, pct, rng in anchors:

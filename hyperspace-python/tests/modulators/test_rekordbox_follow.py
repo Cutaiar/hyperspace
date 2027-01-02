@@ -258,3 +258,6 @@ def test_a_track_called_what_a_tempo_range_is_called_is_a_track(title):
     vals = {(d, name): n.value for d, name, n in layout.poll_set()}
     assert layout.paired and [rbscreen.deck_state(vals, d)["title"] for d in range(len(layout.decks))] == [title] * 2
     assert [rbscreen.deck_state(vals, d)["tempo_pct"] for d in (0, 1)] == [1.5, 1.5]
+    bare = [n for n in deck(0) + deck(len(_nodes())) if n.index != len(_nodes()) - 1]      # the first shows no range
+    assert rbscreen.build_layout([rbscreen.Node(i, (i,), n.role, n.title, n.value, n.help, n.size)
+                                  for i, n in enumerate(bare)]).paired

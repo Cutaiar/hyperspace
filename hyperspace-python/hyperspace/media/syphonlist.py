@@ -16,7 +16,7 @@ without a client: Syphon's clients reach a server through a CFMessagePort named 
 with its process, so `Directory.sweep` looks that port up (``CFMessagePortCreateRemote``, no message
 sent) for each server listed and refuses one whose port has been gone `MISSES` sweeps running (one that
 comes back is let back). The program sweeps every `ALIVE_S`, so a killed app's feed leaves the list
-within about a second."""
+within half a second."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ import threading
 from collections.abc import Callable
 from typing import Any
 
-ALIVE_S = 0.4      # how often the listed servers' ports are looked up (`Directory.sweep`)
+ALIVE_S = 0.1      # how often the listed servers' ports are looked up (`Directory.sweep`)
 MISSES = 2         # sweeps running a server's port must be missing before it is refused
 
 
