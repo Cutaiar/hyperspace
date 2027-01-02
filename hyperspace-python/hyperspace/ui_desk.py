@@ -7,7 +7,7 @@ desk (a `generic` profile) has no layout to draw.
 
 A picture of the desk in the control window: every control of
 `apc40spec.LAYOUT` at its place on the device, with its glyph — the same
-glyph the ROUTING page prints first on a desk or meta row and Learn
+glyph a desk or meta row's words start with and Learn
 prints in its messages — so a row can be found on the device by looking.
 
 **It takes the room it has** (`room`): the space left of
@@ -43,8 +43,7 @@ serials or its rows changed — and what each control says and shows is
 read every frame.
 
 **A click picks a control** (`click`): it is
-framed in red here and on its ROUTING line (which the rows scroll to,
-`ui_routing.goto`), and the next click on a
+framed in red here, and the next click on a
 param's widget — on a page drawn dimmed, taking no other input
 (`Panel._draw`, `Panel._ctx`) — puts the control on that param, through
 the ``map`` verb (`Learn.map_picked`): the knob learn's road, its
@@ -84,7 +83,7 @@ from dataclasses import dataclass, fields, replace
 
 from imgui_bundle import imgui
 
-from . import apc40spec, ui, ui_client, ui_nav, ui_pane, ui_routing
+from . import apc40spec, ui, ui_client, ui_nav
 from .apc40spec import GREEN, GREEN_BLINK, RED, RED_BLINK, YELLOW, YELLOW_BLINK
 from .nodespec import NODE_MODE_RGB
 from .surface import Command, desks
@@ -382,10 +381,6 @@ def pick_line(panel, c: apc40spec.Control) -> tuple[str, bool]:
     got = _control(panel)
     why = got.get("why") if got is not None else None
     if why is None:
-        if panel.open and ui_pane.shown(panel, ui_pane.ROUTING):
-            # ROUTING is never dimmed: a click there is the widget's own
-            return (f"{c.glyph} picked: its line is framed · in any other section, click a "
-                    f"param to put it there · click {c.glyph} again to let go"), True
         return (f"{c.glyph} picked: click a param to put it here · click {c.glyph} again "
                 "to let go"), True
     d = _desk(panel)
@@ -415,8 +410,6 @@ def status_line(panel, now: float | None = None) -> tuple[str, bool] | None:
     secs = math.ceil(left(panel, now))
     if not can:
         return f"{line} ({secs} s)", False
-    if ui_pane.shown(panel, ui_pane.ROUTING):
-        return f"{c.glyph} picked ({secs} s): click a param in any other section", True
     return f"{c.glyph} picked ({secs} s): click a param to put it here", True
 
 
@@ -554,9 +547,7 @@ def click(panel, c: apc40spec.Control) -> None:
     2. A hand learn is armed → nothing: the status line keeps saying what the
        learn waits for.
     3. The control is the picked one → it is let go.
-    4. Otherwise → it is picked (``pick``); ROUTING scrolls to its line if
-       it is open, or when it next is (`ui_routing.goto` — the page is not
-       changed), its filter cleared; and a hidden panel comes back (the
+    4. Otherwise → it is picked (``pick``) and a hidden panel comes back (the
        desk shrinks to its column and the pick is still framed)."""
     cl = ui_client.of(panel)
     got = cl.desk_control(c.source, clicked=True) if cl is not None else None
@@ -576,7 +567,6 @@ def click(panel, c: apc40spec.Control) -> None:
     cl.send(Command("pick", args={"source": c.source}), label=f"pick {c.glyph}")
     m = imgui.get_mouse_pos()
     _stamp(panel, c.source, frame=imgui.get_frame_count(), pos=(m.x, m.y))
-    ui_routing.goto(panel, c.source)        # ROUTING scrolls to its line, if or when it is open
     if not panel.open:
         _show_panel(panel, True)
 

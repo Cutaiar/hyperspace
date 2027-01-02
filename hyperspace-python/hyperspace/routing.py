@@ -257,6 +257,7 @@ import copy
 import json
 import math
 import os
+import re
 import sys
 import time
 import tomllib
@@ -265,7 +266,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass, field, replace
 from functools import cache, lru_cache
 from pathlib import Path
-from typing import Any, NamedTuple, Protocol
+from typing import Any, NamedTuple, Protocol, cast
 
 import numpy as np
 
@@ -787,7 +788,7 @@ class Binding(writes.Observed):
         return who
 
 
-# a row is edited in place (the ROUTING page, Learn): an edit of what undo compares marks
+# a row is edited in place (the panel, Learn): an edit of what undo compares marks
 writes.watch(Binding, *undo_steps.ROW_FIELDS)
 
 
@@ -1387,30 +1388,116 @@ def seed_factory(rows: Iterable[Binding], profile: str = "apc40"
 # a macro moves its depth subscribers only. Polarity is per subscriber; a
 # depth range may cross zero, flipping the route partway through the throw.
 
+# A subscriber's range is four params, ``macro.<k>.s<n>.<key>``, over its two
+# stored ends: the ends themselves, and the window's centre and width. The pair
+# the range is shown as (`Sub.window`) is the one a lane may drive.
+RANGE_GROUP = "macro.range"
+RANGE_KEYS = ("lo", "hi", "center", "width")
+WINDOW_KEYS = ("center", "width")
+DEPTH_REACH = 1.0        # a depth subscriber's ends: -DEPTH_REACH … DEPTH_REACH
+_RANGE_ID = re.compile(r"(macro\.\d+)\.s\d+\.(?:lo|hi|center|width)")
+
+
+def range_id(mid: str, n: int | None, key: str) -> str:
+    return f"{mid}.s{n}.{key}"
+
+
+def range_macro(pid: str | None) -> str | None:
+    """The macro whose range param `pid` is, or None."""
+    m = _RANGE_ID.fullmatch(pid or "")
+    return m.group(1) if m else None
+
+
 @dataclass
 class Sub:
     """One subscriber: `base` names a param, or `depth` names a route by
-    (source, target); `lo` / `hi` are the file's `from` / `to`."""
+    (source, target); `lo` / `hi` are the file's `from` / `to`. `window`: the
+    range is held by its centre and width, not by its ends. `n` numbers it
+    within its macro, for its range params' ids."""
     base: str | None = None
     depth: tuple[str, str] | None = None
     lo: float = 0.0
     hi: float = 1.0
+    window: bool = False
+    n: int | None = field(default=None, compare=False)
+    # its range params by key, while a registry has them
+    params: dict = field(default_factory=dict, compare=False, repr=False)
+
+    @property
+    def limits(self) -> tuple[float, float]:
+        """What the range lives in: a fader's 0…1, or a depth's reach."""
+        return (0.0, 1.0) if self.depth is None else (-DEPTH_REACH, DEPTH_REACH)
+
+    def _span(self, lo: float, hi: float) -> tuple[float, float]:
+        """`lo`…`hi` as it acts: a window keeps its width and stops its centre
+        where an end would pass a limit. (Rounded: a centre put back must not
+        read as an edit.)"""
+        if self.window:
+            bottom, top = self.limits
+            half = min(abs(hi - lo), top - bottom) / 2
+            mid = min(max((lo + hi) / 2, bottom + half), top - half)
+            lo, hi = (mid - half, mid + half) if hi >= lo else (mid + half, mid - half)
+        return round(lo, 9), round(hi, 9)
+
+    def stored(self) -> tuple[float, float]:
+        """(from, to) as set: the params' bases, whatever is riding them."""
+        p = self.params
+        if self.window and "center" in p and p["center"].modulated | p["width"].modulated:
+            c, w = float(p["center"].base), float(p["width"].base)
+            return round(c - w / 2, 9), round(c + w / 2, 9)
+        lo, hi = (float(p[k].base) if k in p and p[k].modulated else v
+                  for k, v in (("lo", self.lo), ("hi", self.hi)))
+        return lo, hi
+
+    @property
+    def ridden(self) -> bool:
+        """Is a lane on its range this frame?"""
+        return any(p.modulated for p in self.params.values())
 
     def at(self, m: float) -> float:
-        return self.lo + m * (self.hi - self.lo)
+        """The range's value at `m`, a lane on the range included."""
+        lo, hi = self._span(self.lo, self.hi)
+        return lo + m * (hi - lo)
+
+    def rest_at(self, m: float) -> float:
+        """The range's value at `m` as set."""
+        lo, hi = self._span(*self.stored())
+        return lo + m * (hi - lo)
+
+    def release(self) -> None:
+        """Hand the stored ends their bases back."""
+        for p in self.params.values():
+            if p.modulated:
+                p._held = False
+                p.apply()
+
+    def show_as(self, window: bool) -> None:
+        """Hold the range by its window or by its ends; neither moves it."""
+        if window == self.window:
+            return
+        self.release()
+        if not window:
+            self.lo, self.hi = self._span(self.lo, self.hi)
+        self.window = window
 
     def to_json(self) -> dict:
         d: dict = ({"base": self.base} if self.depth is None else
                    {"depth": {"source": self.depth[0], "target": self.depth[1]}})
-        return {**d, "from": self.lo, "to": self.hi}
+        lo, hi = self.stored()
+        d = {**d, "from": lo, "to": hi}
+        if self.window:
+            d["window"] = True
+        return d
 
     @classmethod
     def from_json(cls, d: dict) -> Sub:
         lo, hi = float(d.get("from", 0.0)), float(d.get("to", 1.0))
+        rest = {"lo": lo, "hi": hi, "window": bool(d.get("window", False)),
+                "n": int(d["id"]) if "id" in d else None}
         if "depth" in d:
             dep = d["depth"]
-            return cls(depth=(str(dep["source"]), str(dep["target"])), lo=lo, hi=hi)
-        return cls(base=str(d["base"]), lo=lo, hi=hi)
+            return cls(depth=(str(dep["source"]), str(dep["target"])), **rest)
+        return cls(base=str(d["base"]), **rest)
 
 
 def base_sub(p) -> Sub:
@@ -1418,7 +1505,7 @@ def base_sub(p) -> Sub:
     `to` the top of its fader — or its bottom when it already sits at the
     top — so the knob has a throw from the day it lands: at 0 the scene as
     designed, at 1 the fader's end. The ends stay the performer's to
-    edit on ROUTING's subscriber line."""
+    edit on the macro's panel."""
     at = float(p.norm)
     return Sub(base=p.id, lo=at, hi=1.0 if at < 1.0 else 0.0)
 
@@ -1428,9 +1515,26 @@ class Macro:
     label: str = ""
     subs: list[Sub] = field(default_factory=list)
 
+    def number(self) -> None:
+        """Give every subscriber a number no other has."""
+        taken: set[int] = set()
+        for s in self.subs:
+            if s.n is not None and s.n not in taken:
+                taken.add(s.n)
+            else:
+                s.n = None
+        for s in self.subs:
+            if s.n is None:
+                s.n = max(taken, default=0) + 1
+                taken.add(s.n)
+
     def to_json(self) -> dict:
+        self.number()
         d: dict = {"label": self.label} if self.label else {}
-        return {**d, "subs": [s.to_json() for s in self.subs]}
+        # (a number is written only where its place does not give it)
+        subs = [s.to_json() if s.n == k else {**s.to_json(), "id": s.n}
+                for k, s in enumerate(self.subs, 1)]
+        return {**d, "subs": subs}
 
     def meta_subs(self) -> list[str]:
         """The meta params this macro's subscribers name, a depth
@@ -1440,7 +1544,13 @@ class Macro:
 
     @classmethod
     def from_json(cls, d: dict) -> Macro:
-        return cls(str(d.get("label", "")), [Sub.from_json(s) for s in d.get("subs", [])])
+        m = cls(str(d.get("label", "")), [Sub.from_json(s) for s in d.get("subs", [])])
+        # a subscriber with no number written has its place's
+        for k, s in enumerate(m.subs, 1):
+            if s.n is None:
+                s.n = k
+        m.number()
+        return m
 
     @property
     def empty(self) -> bool:
@@ -1701,6 +1811,32 @@ def declare_modifiers(reg: Registry, mods: Iterable[Modifier]) -> None:
                 reg.continuous(pid, label, lambda v=vals, k=k: v[k],
                                lambda x, v=vals, k=k: v.__setitem__(k, float(x)),
                                lo=sp.lo, hi=sp.hi, group=g, tip=tip, widget=sp.widget)
+
+
+def _declare_range(reg: Registry, mid: str, s: Sub, label: str, playable: bool) -> None:
+    """Subscriber `s`'s four range params on `reg`, over its stored ends; lanes
+    may drive the pair it is shown as where the range is `playable`."""
+    bottom, top = s.limits
+    wide = top - bottom
+    fmt = ((lambda v: f"{v * 100:.0f} %") if s.depth is None else (lambda v: f"{v:+.2f}"))
+
+    def centre_put(v: float, s=s) -> None:
+        half = (s.hi - s.lo) / 2
+        s.lo, s.hi = round(float(v) - half, 9), round(float(v) + half, 9)
+
+    def width_put(v: float, s=s) -> None:
+        mid_ = (s.lo + s.hi) / 2
+        s.lo, s.hi = round(mid_ - float(v) / 2, 9), round(mid_ + float(v) / 2, 9)
+
+    rows = {"lo": ("at 0", lambda s=s: s.lo, lambda v, s=s: setattr(s, "lo", float(v)), bottom, top),
+            "hi": ("at full", lambda s=s: s.hi, lambda v, s=s: setattr(s, "hi", float(v)), bottom, top),
+            "center": ("center", lambda s=s: (s.lo + s.hi) / 2, centre_put, bottom, top),
+            "width": ("width", lambda s=s: s.hi - s.lo, width_put, -wide, wide)}
+    for key, (word, get, put, lo, hi) in rows.items():
+        s.params[key] = reg.continuous(
+            range_id(mid, s.n, key), f"{label} {word}", get, put, lo=lo, hi=hi, fmt=fmt,
+            group=RANGE_GROUP, persist=False, widget="knob",
+            modulatable=playable and (key in WINDOW_KEYS) == s.window)
 
 
 PAD_FEEL = "desk.pad"     # the pad's feel: PAD_FEEL + ".feel" / ".attack" / …
@@ -2263,10 +2399,10 @@ class Bindings:
         self.__dict__["_meta_table"] = meta_table
         meta_table.follow(self)
         # what the referee refused from the last loadable patch or file, (row, why),
-        # for the ROUTING page to show until the next edit
+        # for the status line to show until the next edit
         self.dropped: list[tuple[Binding, str]] = []
         # what the last load did to the table (`load`: a factory row added),
-        # shown on the ROUTING page next to `dropped` until the next edit
+        # shown on the status line next to `dropped` until the next edit
         self.notes: list[str] = []
         # the macros' subscribers, {"macro.N": Macro}
         self.macros: dict[str, Macro] = {}
@@ -2274,7 +2410,7 @@ class Bindings:
         # a desk replacement redraws every ring and LED and clears the
         # faders' catch: the MIDI adapter watches this
         self.desk_serial = 0
-        # an edit of a desk row in place (the ROUTING page): a redraw only,
+        # an edit of a desk row in place (the panel): a redraw only,
         # never the faders' catch cleared — no base moved
         self.redraw_serial = 0
         # any row edited in place (`enable`, `move_route`, `replace_owner`'s
@@ -2748,25 +2884,31 @@ class Bindings:
         `base_refusal` refuses."""
         if sub.base is not None and (why := base_refusal(sub.base, reg)) is not None:
             raise ValueError(f"{sub.base}: {why}")
-        self.macros.setdefault(mid, Macro()).subs.append(sub)
+        m = self.macros.setdefault(mid, Macro())
+        m.subs.append(sub)
+        m.number()
         self.macros_serial += 1
 
     def set_sub(self, mid: str, k: int, reg: Registry | None = None, **cells: Any) -> None:
         """Subscriber `k` of macro `mid` given `cells` (``base``, ``depth``,
-        ``lo``, ``hi``); a base subscriber's ``base`` and a depth one's
+        ``lo``, ``hi``, ``window``); a base subscriber's ``base`` and a depth one's
         ``depth`` only. Raises `ValueError` before anything moves for no
         such subscriber, a cell it has not, or a base `base_refusal` refuses."""
         m = self.macros.get(mid)
         if m is None or not 0 <= k < len(m.subs):
             raise ValueError(f"{mid} has no subscriber {k}")
         s = m.subs[k]
-        allowed = {"lo", "hi", "depth" if s.depth is not None else "base"}
+        allowed = {"lo", "hi", "window", "depth" if s.depth is not None else "base"}
         bad = sorted(set(cells) - allowed)
         if bad:
             raise ValueError(f"subscriber {k} of {mid} takes {', '.join(sorted(allowed))}, "
                              f"not {', '.join(bad)}")
         if cells.get("base") is not None and (why := base_refusal(cells["base"], reg)) is not None:
             raise ValueError(f"{cells['base']}: {why}")
+        if "window" in cells:
+            s.show_as(bool(cells.pop("window")))
+        if {"lo", "hi"} & set(cells):
+            s.release()
         for name, v in cells.items():
             setattr(s, name, v)
         self.macros_serial += 1
@@ -2777,9 +2919,23 @@ class Bindings:
         m = self.macros.get(mid)
         if m is None or not 0 <= k < len(m.subs):
             raise ValueError(f"{mid} has no subscriber {k}")
+        m.number()
         gone = m.subs.pop(k)
+        self.forget_range(mid, gone)
         self.macros_serial += 1
         return gone
+
+    def forget_range(self, mid: str, s: Sub) -> None:
+        """A subscriber is going: the rows onto its range go with it."""
+        s.release()
+        if s.n is None:
+            return
+        ids = {range_id(mid, s.n, key) for key in RANGE_KEYS}
+        if any(b.target in ids for b in self.bindings):
+            self.bindings = [b for b in self.bindings if b.target not in ids]
+            self.rows_serial = getattr(self, "rows_serial", 0) + 1
+        if any(t.param in ids for t in self.tags):
+            self.set_tags([t for t in self.tags if t.param not in ids])
 
     def depth_subs(self, b: Binding) -> list[tuple[str, Sub]]:
         """(macro id, subscriber) for every depth subscriber naming `b`'s route."""
@@ -2821,9 +2977,12 @@ class Bindings:
         if old == new or any(x.op in MOD_OPS and (x.source, x.target) == old
                              for x in self.bindings):
             return
-        for m in self.macros.values():
+        for mid, m in self.macros.items():
             if new is None:
-                m.subs = [s for s in m.subs if s.depth != old]
+                m.number()
+                for s in [s for s in m.subs if s.depth == old]:
+                    m.subs.remove(s)
+                    self.forget_range(mid, s)
             else:
                 for s in m.subs:
                     if s.depth == old:
@@ -3238,7 +3397,7 @@ class Bindings:
         """Input `k` of modifier `mid` reads `source` ("" / None: none):
         the modifier replaced whole (`set_modifiers`, every modifier's
         params at their bases in `reg`). The callers push the undo step
-        (ROUTING's input combo, the GRAPH page's cable). Returns its notes."""
+        (a modifier's input combo, a cable). Returns its notes."""
         docs = self.modifiers_doc(reg)
         for d in docs:
             if d["id"] == mid:
@@ -3316,7 +3475,10 @@ class Router:
         # macros_serial as last seen — a start acts on nothing (the bases
         # the project landed stand) until a macro's base moves
         self._macro_bases: dict[str, float] = {}
+        self._range_ends: dict[int, tuple[float, float, bool]] = {}
+        self._range_key: tuple = ()
         self._macros_seen = table.macros_serial
+        self._sync_ranges()
         self._note_macro_bases()
 
     # ---- the shared sources (routing_sources.py), read through ----
@@ -3447,9 +3609,48 @@ class Router:
         """`Sources.address`: lane `i` of `scheme` as a row names it."""
         return self.sources.address(scheme, i)
 
+    def on_reload(self) -> None:
+        """After the reloader re-classes this router: the state the range
+        params need, and the table's subscribers made by this module."""
+        d = self.__dict__
+        d.setdefault("_range_key", ())
+        d.setdefault("_range_ends", {})
+        self.table.macros = {mid: Macro.from_json(m.to_json())
+                             for mid, m in self.table.macros.items()}
+
     def _note_macro_bases(self) -> None:
         for p in self.reg.group("macro"):
             self._macro_bases[p.id] = float(p.base)
+        self._range_ends = {id(s): (*s.stored(), s.window)
+                            for m in self.table.macros.values() for s in m.subs}
+
+    def _sync_ranges(self) -> None:
+        """The range params follow the table's subscribers, declared afresh
+        when one comes, goes or changes the pair it is shown as."""
+        reg = self.reg
+        macros = self.table.macros
+        for m in macros.values():
+            if any(s.n is None for s in m.subs):
+                m.number()
+        subs = [(mid, m, s) for mid, m in sorted(macros.items()) for s in m.subs]
+        key = tuple((mid, id(s), s.n, s.window, s.depth is None) for mid, _, s in subs)
+        if key == self._range_key and all(
+                range_id(mid, s.n, "lo") in reg for mid, _, s in subs if mid in reg):
+            return
+        self._range_key = key
+        for p in reg.group(RANGE_GROUP):
+            reg.remove(p.id)
+        for mid, m, s in subs:
+            s.params.clear()
+            macro = reg.get(mid)
+            if macro is None:
+                continue
+            what = s.depth[1] if s.depth is not None else s.base or ""
+            target = reg.get(what)
+            said = target.label if target is not None else what
+            playable = s.depth is not None or target is None or (
+                target.modulatable and target.kind not in (Kind.TRIGGER, Kind.TEXT))
+            _declare_range(reg, mid, s, f"{m.label or macro.label} → {said}", playable)
 
     def sync_macros(self) -> None:
         """Mark the macros as they stand — every macro's base and the
@@ -3459,30 +3660,40 @@ class Router:
         itself, and a re-landing would write the subscribers over the
         values restored."""
         self._macros_seen = self.table.macros_serial
+        self._sync_ranges()
         self._note_macro_bases()
 
     def follow_macros(self, force: bool = False) -> list[str]:
         """The macros' base subscribers, a scene-setter step: once a frame, before the hands and the
-        modulation pass, every macro whose **base** moved since the last
+        modulation pass, every subscriber whose macro's **base** or whose own
+        stored range moved since the last
         call — a knob, the panel, a restore; never a performer's offset —
-        sets each base subscriber's param base to `from + m · (to − from)`
+        sets its param's base to `from + m · (to − from)`
         along that param's fader, without snapping to a detent. Through the
         ordinary base setter, so a performer on the target keeps its offset
         on top. Two macros on one param: the later in id order wins. A
         `set_macros` (or `force`) re-lands every macro. Returns the ids
         written."""
+        self._sync_ranges()
         if self.table.macros_serial != self._macros_seen:
             self._macros_seen, force = self.table.macros_serial, True
         written: list[str] = []
+        moved_range = False
         for mid in sorted(self.table.macros, key=_macro_n):
             p = self.reg.get(mid)
             if p is None:
                 continue
             m = float(p.base)
-            if not force and self._macro_bases.get(mid) == m:
-                continue
+            turned = force or self._macro_bases.get(mid) != m
             self._macro_bases[mid] = m
             for s in self.table.macros[mid].subs:
+                ends = (*s.stored(), s.window)
+                was = self._range_ends.get(id(s))
+                self._range_ends[id(s)] = ends
+                if was is not None and was != ends:
+                    moved_range = True
+                elif not turned:
+                    continue
                 if s.base is None:
                     continue
                 q = self.reg.get(s.base)
@@ -3493,9 +3704,28 @@ class Router:
                     continue
                 if not self.reg.lands(q):
                     continue                  # (a shared meta param is the lead's)
-                q.set(q._value_of_norm(min(1.0, max(0.0, s.at(m)))))
+                q.set(q._value_of_norm(min(1.0, max(0.0, s.rest_at(m)))))
                 written.append(q.id)
+        if moved_range:
+            # what reads the table's ranges by its serial reads them again
+            self.table.macros_serial += 1
+            self._macros_seen = self.table.macros_serial
         return written
+
+    def _range_push(self, pid: str, ranged: list) -> tuple[Param, float] | None:
+        """(param, offset) for a lane on a base subscriber's range: what the
+        range now says less what it is set to say, so the base stays the
+        knobs'. None when nothing rides it or no lane may drive the param."""
+        p = self.reg.get(pid)
+        if p is None or not p.modulatable or p.kind in (Kind.TRIGGER, Kind.TEXT):
+            return None
+        mid, s = ranged[-1]             # two macros on one param: the later wins
+        mp = self.reg.get(mid)
+        if mp is None or not s.ridden:
+            return None
+        m = float(cast("float", mp.base))
+        clamp = lambda u: min(1.0, max(0.0, u))
+        return p, clamp(s.at(m)) - clamp(s.rest_at(m))
 
     def describe(self, b: Binding) -> str:
         """`Binding.describe` with the adapter's names in place of the
@@ -4028,6 +4258,11 @@ class Router:
             for s in t.macros[mid].subs:
                 if s.base is not None:
                     g.link(param(mid), param(s.base), "base")
+                onto = s.depth[1] if s.depth is not None else s.base or ""
+                for key in RANGE_KEYS:
+                    rid = range_id(mid, s.n, key) if s.n is not None else None
+                    if rid in g.nodes:
+                        g.link(rid, param(onto), "range")
         voices = [(n.id, n.kind) for n in g.nodes.values() if n.kind in BANKS]
         for nid, scheme in voices:
             cls = BANKS[scheme]
@@ -4050,7 +4285,7 @@ class Router:
         """The table's modulation patch as `modulate` runs it: `build_modgraph`,
         with every loop that passes through no delay modifier broken at its
         last cable in table order — that cable's edges disabled and a note
-        in `modgraph_notes` (ROUTING's head shows it), the row itself left in
+        in `modgraph_notes` (the status line shows it), the row itself left in
         the table and the file as it is. Cached: rebuilt when `_modgraph_key`
         moves (the table, the banks' ids, the registry's params), with the
         evaluation plan `modulate` walks."""
@@ -4142,6 +4377,11 @@ class Router:
         early = {e.dst for e in live if id(e) not in ordered}
         dormant = {node for _, node in cut_in}
         plan: list[tuple] = []
+        ranged: dict[str, list] = {}
+        for mid in sorted(t.macros, key=_macro_n):
+            for s in t.macros[mid].subs:
+                if s.base is not None:
+                    ranged.setdefault(s.base, []).append((mid, s))
         self._forget_lost_rows(by_target)
         for node in modgraph.order(g):
             if node.kind in banks:
@@ -4154,8 +4394,9 @@ class Router:
             elif node.kind in ("param", "macro"):
                 rows = by_target.get(node.id, [])
                 land = node.id in reads
-                if rows or land:
-                    plan.append(("param", node.id, rows, land))
+                on = ranged.get(node.id, [])
+                if rows or land or on:
+                    plan.append(("param", node.id, rows, land, on))
         d = self.__dict__
         d["_modgraph"], d["_plan"], d["_modgraph_seen"] = g, plan, key
         d["_modgraph_notes"], d["_modgraph_cut"] = notes, cut | cut_in
@@ -4297,6 +4538,7 @@ class Router:
         dt = 1 / 60 if dt is None else dt
         reg = self.reg
         self._sync_modifiers()                   # the ``mod:<n>`` lanes
+        self._sync_ranges()
         self.modgraph                                # noqa: B018 — the cached plan, current
         plan = self.__dict__["_plan"]
         begin = getattr(self.reg, "begin_frame", None)
@@ -4333,61 +4575,70 @@ class Router:
             if kind == "modifier":
                 self._step_modifier(step[1], dt, early=step[2], cut=step[3])
                 continue
-            for b, subs in step[2]:
-                hit = cache.get(b.source)
-                if hit is None or names.get(hit[0]) is not hit[1]:
-                    hit = self._resolve_lane(b.source)
-                    cache = self.__dict__["_lanes"]
-                scheme, _, i = hit
-                vec = feeds.get(scheme)
-                if vec is None or not 0 <= i < len(vec):
-                    continue
-                u = float(vec[i])
-                if math.isnan(u):    # this lane's source is out of view
-                    continue
-                if b.when is not None and not self.gated(b, feeds):
-                    continue         # gate open: apply() writes the base back
-                p = reg.get(b.target)
-                if p is None or not p.modulatable:
-                    continue         # (no lane may drive it: dormant, on any deck)
-                depth = b.value
-                if b.scale is not None:
-                    sp = self.reg.get(b.scale)
-                    if sp is None:
+            # a ridden range goes last, as a row with no binding
+            for b, subs in (*step[2], (None, ())) if step[4] else step[2]:
+                if b is None:
+                    got = self._range_push(step[1], step[4])
+                    if got is None:
                         continue
-                    depth *= float(sp.value)
-                # the macros' depth subscribers on this route: × from + m·(to − from),
-                # m the macro's effective value — this frame's: its node ran first
-                dormant = False
-                for mid, s in subs:
-                    mp = self.reg.get(mid)
-                    if mp is None:
-                        dormant = True
-                        break
-                    depth *= s.at(float(mp.value))
-                if dormant:
-                    continue
-                if b.op == TURN_OP:
-                    self._turn(b, p, u, depth)
-                    continue
-                m = self.feel_of(b)
-                if m.on:
-                    u = self._move(b, m, u, p, depth, dt, movers, rests)
-                    moved.add((b.source, b.target))
-                if b.op == "push":
-                    # centred where the source rests — the row's own number, or
-                    # the source's as published this frame: idle adds nothing
-                    rest = b.rest if b.rest is not None else self.rest_of(b.source, rests)
-                    x = depth * (u - rest)
+                    p, x = got
+                    position = played = False
                 else:
-                    # position: the source is the fader — the offset that lands
-                    # it (p.norm is the base while modulated, the object before)
-                    if p.kind is Kind.TEXT:
+                    hit = cache.get(b.source)
+                    if hit is None or names.get(hit[0]) is not hit[1]:
+                        hit = self._resolve_lane(b.source)
+                        cache = self.__dict__["_lanes"]
+                    scheme, _, i = hit
+                    vec = feeds.get(scheme)
+                    if vec is None or not 0 <= i < len(vec):
                         continue
-                    x = min(1.0, max(0.0, depth * u)) - p.norm
+                    u = float(vec[i])
+                    if math.isnan(u):    # this lane's source is out of view
+                        continue
+                    if b.when is not None and not self.gated(b, feeds):
+                        continue         # gate open: apply() writes the base back
+                    p = reg.get(b.target)
+                    if p is None or not p.modulatable:
+                        continue         # (no lane may drive it: dormant, on any deck)
+                    depth = b.value
+                    if b.scale is not None:
+                        sp = self.reg.get(b.scale)
+                        if sp is None:
+                            continue
+                        depth *= float(sp.value)
+                    # the macros' depth subscribers on this route: × from + m·(to − from),
+                    # m the macro's effective value — this frame's: its node ran first
+                    dormant = False
+                    for mid, s in subs:
+                        mp = self.reg.get(mid)
+                        if mp is None:
+                            dormant = True
+                            break
+                        depth *= s.at(float(mp.value))
+                    if dormant:
+                        continue
+                    if b.op == TURN_OP:
+                        self._turn(b, p, u, depth)
+                        continue
+                    m = self.feel_of(b)
+                    if m.on:
+                        u = self._move(b, m, u, p, depth, dt, movers, rests)
+                        moved.add((b.source, b.target))
+                    if b.op == "push":
+                        # centred where the source rests — the row's own number, or
+                        # the source's as published this frame: idle adds nothing
+                        rest = b.rest if b.rest is not None else self.rest_of(b.source, rests)
+                        x = depth * (u - rest)
+                    else:
+                        # position: the source is the fader — the offset that lands
+                        # it (p.norm is the base while modulated, the object before)
+                        if p.kind is Kind.TEXT:
+                            continue
+                        x = min(1.0, max(0.0, depth * u)) - p.norm
+                    position, played = b.op != "push", b.is_played
                 # (a position row's share: the base chase's ledger leaves it out;
                 # a played row's: the only share the chase commits)
-                p.modulate(x, position=b.op != "push", played=b.is_played)
+                p.modulate(x, position=position, played=played)
             if step[3]:              # something later in the pass reads it: land it now
                 q = reg.get(step[1])
                 if q is not None and q._base is not None:

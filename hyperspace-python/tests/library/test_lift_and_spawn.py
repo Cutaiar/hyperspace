@@ -246,7 +246,7 @@ def test_a_spawn_renames_the_modulation_and_says_what_will_not_fit():
     doc["lfos"], doc["envs"] = [1], [6]
     doc["routes"] += [{"source": "lfo:0", "target": "acid.1.twist", "op": "push"},
                       {"source": "env:5", "target": "wobble.1.freq", "op": "push"}]
-    doc["macros"] = {"macro.2": {"subs": [{"base": "acid.1.reach", "from": 0, "to": 1}]}}
+    doc["macros"] = {"macro.2": {"subs": [{"id": 3, "base": "acid.1.reach", "from": 0, "to": 1}]}}
     doc["desk"].append({"source": "cc:0:49", "target": "macro.2", "op": "abs"})
     doc["layout"]["lfo.1"] = [0, 300]
     assert patches.check(doc) == []
@@ -260,7 +260,7 @@ def test_a_spawn_renames_the_modulation_and_says_what_will_not_fit():
     assert {r["source"] for r in landing.routes} == {"mod:7", "lane@analyzer:0", "lfo:5", "env:5"}
     assert {"acid.3.twist", "acid.3.speed"} <= {r["target"] for r in landing.routes}
     assert landing.macros == {"macro.3": {"subs": [
-        {"base": "acid.3.reach", "from": 0, "to": 1}]}}
+        {"id": 3, "base": "acid.3.reach", "from": 0, "to": 1}]}}
     assert {"source": "cc:0:49", "target": "macro.3", "op": "abs"} in landing.desk
     assert landing.modifiers[0]["id"] == "mod.7"
     assert landing.layout == {"render:acid.3": [100, 50], "render:wobble.1": [360, 50],
@@ -297,7 +297,7 @@ def test_a_spawn_renames_the_modulation_and_says_what_will_not_fit():
     _no_lane(landing)
     assert landing.modifiers[1]["in"] == ["mod:1", None]
     assert landing.macros == {"macro.3": {"subs": [
-        {"base": "acid.1.reach", "from": 0, "to": 1}]}}
+        {"id": 3, "base": "acid.1.reach", "from": 0, "to": 1}]}}
     assert "lfo.1" not in landing.group["nodes"]
 
     # a bank whose next id is past `modbank.MAX_ID` has no room, however few voices it holds

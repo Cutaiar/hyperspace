@@ -77,7 +77,7 @@ replaces rows, never an offset. In order:
    persisted) is set to the file's when it has one, else left spinning;
 3. replace every performer row with ``routes`` (`Bindings.set_routes`;
    the referee is first-wins, the rest in ``table.dropped`` for the
-   ROUTING page);
+   panel);
 4. replace the desk's patch layer with ``desk`` (`Bindings.set_desk`: a
    row on an invariant control or a meta param is dropped and its note joins step 1's;
    the desk drops to the patch layer, and the MIDI adapter redraws
@@ -102,7 +102,7 @@ A save (`document`) writes the performance snapshot, every performer row
 (disabled ones too), the table's patch-layer rows (`Bindings.desk`, a
 row's ``layer`` left out: every desk row is the loadable patch's), the table's
 macros (`Bindings.macros_doc`), the bus cuts and the node mode. The dirty dot (`signature`) covers all of it, so a Learn,
-an Unbind or a ROUTING-page edit, which change the table and write no
+an Unbind or an edit on the panel, which change the table and write no
 file, shows as the loaded patch edited; only a save (⇧F, a pad, the
 strip's save / as) writes it.
 
@@ -200,7 +200,7 @@ from .params import (  # noqa: F401 — UNITS, POSE_IDS…: re-exported, loadabl
     part_of_id,
     store_kind,
 )
-from .routing import MOD_OPS, Binding, is_continuous, meta_row_refusal
+from .routing import MOD_OPS, Binding, is_continuous, meta_row_refusal, range_macro
 
 # what every save writes and the one schema a load reads
 SAVE_SCHEMA = schema.SAVE_SCHEMA
@@ -1185,7 +1185,10 @@ class LoadedPatch:
             # on a meta param goes on to the referee, which drops it in its
             # own words, so a later save writes the file without it
             tp = reg.get(b.target)
-            if tp is not None and not tp.modulatable and not is_meta_id(b.target):
+            # (a macro's range is held by what this file's macros say, not the
+            # ones loaded now: its row is kept, dormant if the pair differs)
+            if (tp is not None and not tp.modulatable and not is_meta_id(b.target)
+                    and range_macro(b.target) is None):
                 notes.append(f"dropped {b.source} → {b.target}: not modulatable")
                 continue
             routes.append(b)
@@ -1378,7 +1381,8 @@ class LoadedPatch:
         kept_tags = []
         for t in tags:
             tp = reg.get(t.param)
-            if tp is not None and not tp.modulatable and not is_meta_id(t.param):
+            if (tp is not None and not tp.modulatable and not is_meta_id(t.param)
+                    and range_macro(t.param) is None):
                 notes.append(f"dropped the listening tag on {t.param}: not modulatable")
                 continue
             kept_tags.append(t)

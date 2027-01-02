@@ -11,7 +11,7 @@ when it returns. The output y ∈ [0, 1] goes two ways:
   * inside Hyperspace, as ``hand:<name>`` sources in the routing table
     (routing.py) at float precision — ``hand:right.roll``,
     ``hand:left.present``, ``hand:left.pinch.index`` (`Layout`): right-click → Learn writes a
-    `position` route (the hand is the fader), and the ROUTING page can
+    `position` route (the hand is the fader), and a route's row can
     `push` or `position` anything with it — one performer per param, the
     table's referee asks before a hand takes over. No MIDI in between,
     so no 7-bit steps and no channel shared with the APC40.
@@ -795,7 +795,7 @@ def register(reg, settings: HandSettings) -> None:
     cont(f"{GROUP}.learn_depth", "Learn depth", g, "learn_depth", 0.05, 1.0,
          fmt=lambda v: f"{v:.2f}",
          tip="The depth a hand Learn lands with when it lands as a push — the number "
-             "the ROUTING row shows. 0.25: the whole tilt moves the param a quarter of "
+             "the route's row shows. 0.25: the whole tilt moves the param a quarter of "
              "its throw, half each way from where you set it. Rows you already have "
              "keep theirs.")
     cont(f"{GROUP}.rate", "MIDI rate", g, "rate", 0, 1000, integer=True,

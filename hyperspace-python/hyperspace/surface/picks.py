@@ -1,5 +1,5 @@
 """The params a picker offers, read by rule: one read for every combo and
-menu that lists params to choose from (ROUTING's target, scale, base and desk
+menu that lists params to choose from (a target, scale, base and desk
 combos; GRAPH's Route from ▸ and its macro picker).
 
 `params(surface, by, rule, args)` lists `by`'s deck's params that `rule`

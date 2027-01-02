@@ -133,7 +133,7 @@ def test_macro_subscribers_on_a_meta_param_are_dropped_with_a_note(tmp_path):
     assert real.value == pytest.approx(trim)
     assert reg["shape.1.bright"].norm == pytest.approx(0.3, abs=1e-6)
     assert table.macros_doc()["macro.1"] == {"label": "Mixed", "subs": [
-        {"base": "shape.1.bright", "from": 0.0, "to": 0.6}]}
+        {"base": "shape.1.bright", "from": 0.0, "to": 0.6, "id": 3}]}
     assert not table.routes_to("band.analyzer.gain")
     notes = r.loaded_patch.notes
     assert any("macro.1's depth subscriber on hand:1 → band.analyzer.gain" in n for n in notes)

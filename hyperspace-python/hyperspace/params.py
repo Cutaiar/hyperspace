@@ -211,7 +211,7 @@ F_KEYS = 8
 PATCH_GROUPS = ("view", "rot", "transform", "camera", "instances", "pattern", "fx", "channel",
                       "composite", "switch", "resize", "matte", "cut", "segment", "key", "delay",
                       "hands.node", "guide",
-                      "cloud", "lfo", "env", "seq", "macro", "pad", "grip", "handmask", "bodymask", "mod",
+                      "cloud", "lfo", "env", "seq", "macro", "macro.range", "pad", "grip", "handmask", "bodymask", "mod",
                       "light")
 # `grip` (the hand rig): a patch's own, each deck's. The on-air deck's acts on the one world
 # `world`: `world.reset`, over the one `world.World` both decks draw from

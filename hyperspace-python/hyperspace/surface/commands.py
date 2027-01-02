@@ -199,7 +199,8 @@ The verbs and their arguments (`VERBS`):
   ``route`` (``[source, target]``), from ``lo`` to ``hi`` (a base
   subscriber given neither: from where its param sits to its fader's end;
   else 0 and 1 where not given); ``edit_sub``:
-  its subscriber ``at``'s ``base``, ``route``, ``lo`` or ``hi``;
+  its subscriber ``at``'s ``base``, ``route``, ``lo``, ``hi`` or ``window``
+  (held by its centre and width rather than its ends);
   ``remove_sub``: its subscriber ``at`` taken out; ``add_modifier``: a
   modifier of kind `id` reading ``inputs`` with ``params``;
   ``modifier_input``: modifier `id`'s input ``at`` reading ``source``
@@ -343,7 +344,7 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "unmap": ((), ("source",)),
     "label_macro": (("label",), ()),
     "add_sub": (("base", "route"), ("lo", "hi")),
-    "edit_sub": ((), ("at", "base", "route", "lo", "hi")),
+    "edit_sub": ((), ("at", "base", "route", "lo", "hi", "window")),
     "remove_sub": ((), ("at",)),
     "listen": ((), ("to", "depth")),
     "drive": (("to", "source"), ()),

@@ -119,7 +119,7 @@ def _the_referees_refusals(rig, tmp_path, monkeypatch):
     q = ui_routing.route_asked(panel)
     assert (q["detail"]["performer"], q["detail"]["target"]) == ("ax7 positions", "shape.1.bright")
     assert q["detail"]["asks"].startswith("lane 0 ")
-    assert ui_routing._state(panel)["error"] == ""
+    assert not ui_client.of(panel).warning
     assert [b.source for b in router.table.routes_to("shape.1.bright")] == ["hand:7"]
     frame(panel)                                                           # the notice, the modal
     answered(panel, ui_routing.answer(panel, False))                                        # Keep
