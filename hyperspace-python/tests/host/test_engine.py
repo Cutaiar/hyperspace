@@ -172,6 +172,7 @@ def test_kill_usr1_dumps_an_engine_into_its_stall_log_each_dump_whole(rig):
             time.sleep(0.05)
     text = log.read_text()
     assert text.count("Current thread") == 2 and daemon.alive(pid), text[-2000:]
+    assert "<freed thread state>" not in text, text[-2000:]    # faulthandler's mark of a cut dump
     # every line one faulthandler writes in a dump (a thread caught in a
     # collection has "  Garbage-collecting" over its frames)
     assert all(ln.startswith(("Current thread", "Thread 0x", "  File ", "  <", "<"))
