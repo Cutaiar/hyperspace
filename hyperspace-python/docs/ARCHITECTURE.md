@@ -784,7 +784,12 @@ pane's groups all read that rule, never their own: an unfed effect wired
 onward (`graph.hungry`) is "fed by nothing — wire its input" on both, a
 picture effect as a field op, wherever its path leads. Colour (`colour.glsl`,
 row 1115) is a picture generator by the first clause: one flat colour on the
-HSV cylinder, no input port.
+HSV cylinder, no input port. Cymatics (`cymatics.glsl`) is another: a thin plate
+shaken at one point at one frequency, drawn as Chladni's sand, a lit water
+surface or the still lines. Its physics is `_lib.glsl`'s `plate_motion` (the
+plate's modes, each ringing by its resonance and by how the drive point moves
+in it), which Plate (`plate.glsl`) shares knob for knob as a field generator,
+for a Waveform or a Displace.
 
 **Wires; outputs as nodes** (plan 28 N4). A loadable patch's graph may also carry
 a wire list, `{"from": "<node>", "to": "<node>.<port>"}`: into an

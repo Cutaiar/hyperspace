@@ -545,7 +545,12 @@ HOW = {"mandel": ("size", "tier", "skip")}
 # same four wrapped clocks; Spins picks which clock a level reads. The sweep
 # runs under every Spins with the others at their defaults
 # (`tests/render/test_nest.py` holds the dive and the spin to no jump in every style).
-DRAWN = {"nest": ("shape", "other", "fit", "style")}
+# Cymatics' and Plate's Shape and Material pick the plate, which no clock reads:
+# Shimmer's is their one clock, read the same on every plate. Their sweep runs
+# under every Look (Out) with those at their defaults (`tests/render/test_cymatics.py`
+# holds each shape and material to the plate's physics).
+DRAWN = {"nest": ("shape", "other", "fit", "style"),
+         "cymatics": ("shape", "material"), "plate": ("shape", "material")}
 
 
 def detent(r: Registry, state: fx.FxState, name: str, key: str) -> tuple[float, float]:
