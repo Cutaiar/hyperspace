@@ -195,6 +195,8 @@ LOCATORS = {
 REMAINING = re.compile(r"^-\d+:\d\d$")
 ELAPSED = re.compile(r"^\d+:\d\d$")
 TENTHS = re.compile(r"^\.\d$")
+RANGE = re.compile(r"±\s*\d{1,3}|WIDE")
+BPM = re.compile(r"\d{1,3}\.\d\d")
 
 
 @dataclass
@@ -231,8 +233,7 @@ def _is_percent(n: Node) -> bool:
 
 
 def _is_range(n: Node) -> bool:
-    v = (n.value or "").strip()
-    return "±" in v or v == "WIDE"
+    return RANGE.fullmatch((n.value or "").strip()) is not None
 
 
 def build_layout(nodes: list[Node]) -> Layout:
@@ -242,6 +243,7 @@ def build_layout(nodes: list[Node]) -> Layout:
     # header blocks: anchored on each 'Key:' text
     keys = [n for n in nodes if n.role == "AXStaticText" and n.help == "Key:"]
     headers = []
+    named: set[int] = set()        # the indices of titles and track info: any text at all
     for k, key in enumerate(keys):
         nxt = keys[k + 1].index if k + 1 < len(keys) else len(nodes)
         end = next((n.index + 1 for n in nodes[key.index:nxt]
@@ -263,6 +265,7 @@ def build_layout(nodes: list[Node]) -> Layout:
         for i, t in enumerate(infos[:2]):
             f[f"info_{i}"] = t
         f["key"] = key
+        named.update(t.index for t in [*infos, *([title] if title else [])])
         after = []
         for n in block:
             fld = HELP.get(n.help or "")
@@ -290,20 +293,20 @@ def build_layout(nodes: list[Node]) -> Layout:
     # 'Deck BPM display:'; an empty deck's is an AXStaticText)
     readable = [n for n in nodes if n.role in ("AXStaticText", "AXTextArea")]
     anchors = []                             # (anchor, its '%' or None, its range or None)
-    headed = {n.index for f in headers for n in f.values()}     # (a track may be called "WIDE" or "%")
-    rest = [t for t in texts if t.index not in headed]
-    for i, t in enumerate(rest):
+    drawn = [t for t in texts if t.index not in named]
+    for i, t in enumerate(drawn):
         if _is_range(t):
-            pct = rest[i - 1] if i and _is_percent(rest[i - 1]) else None
+            pct = drawn[i - 1] if i and _is_percent(drawn[i - 1]) else None
             anchors.append((pct or t, pct, t))
-        elif _is_percent(t) and not (i + 1 < len(rest) and _is_range(rest[i + 1])):
+        elif _is_percent(t) and not (i + 1 < len(drawn) and _is_range(drawn[i + 1])):
             anchors.append((t, t, None))
     blocks = []
     for a, pct, rng in anchors:
         before = [t for t in readable if a.index - 8 <= t.index < a.index]
         big = next((t for t in reversed(before) if t.help == "Deck BPM display:"), None) \
             or next((t for t in reversed(before) if t.size and t.size[1] >= 18), None)
-        if big is not None or pct is not None:        # else a range that is no deck's
+        # a range with no '%' is a deck's only with a BPM before it
+        if pct is not None or (big is not None and BPM.fullmatch((big.value or "").strip())):
             blocks.append((a, pct, rng, before, big))
     bpms = []
     for k, (a, pct, rng, before, big) in enumerate(blocks):
