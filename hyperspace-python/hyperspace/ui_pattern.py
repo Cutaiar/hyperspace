@@ -462,18 +462,21 @@ def neutral_all(panel, name: str) -> None:
 
 
 def show_driver(panel, pid: str) -> None:
-    """The canvas on what drives `pid`: its first route's cable selected (its
-    row in the side pane), else the macro that sets its base."""
+    """The canvas on what drives `pid`: the cable of its first route, else of
+    its first desk or meta control (its row in the side pane), else the macro
+    that sets its base."""
     c = ui_client.of(panel)
     if c is None:
         return
     got = c.rows(pid)
-    if got["routes"]:
-        r = got["routes"][0]
-        ui_routing._state(panel)["reveal"] = RowRef(r["source"], pid, r["op"])
-        return
+    for kind in ("routes", "desk", "meta"):
+        if got[kind]:
+            r = got[kind][0]
+            ui_routing._state(panel)["reveal"] = RowRef(r["source"], pid, r["op"],
+                                                        meta=kind == "meta")
+            return
     for mid, m in ui_routing.table_read(panel)["macros"].items():
-        if (m["label"] or mid) in got["macros"]:
+        if any(s["base"] == pid for s in m["subs"]):
             panel.select_graph_node(mid)
             return
 

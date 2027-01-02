@@ -7,7 +7,7 @@ from support.analyzer import feed
 from support.loadable import boot, put
 from support.routing import rig
 
-from hyperspace import routing
+from hyperspace import listening, routing
 from hyperspace.bands import CEIL
 from hyperspace.library import LibraryError
 from hyperspace.routing import Binding, Bindings, Router
@@ -288,3 +288,53 @@ def test_a_range_keeps_its_id_when_another_goes_and_takes_its_own_rows_with_it()
     assert doc["macro.1"]["subs"][0]["id"] == 2
     table.set_macros(doc, reg)
     assert table.macros["macro.1"].subs[0].n == 2
+
+
+def test_a_subscriber_that_goes_takes_its_tags_and_rows_however_it_goes():
+    r = rig()
+    reg = r.reg
+    table = Bindings([])
+    table.set_macros({"macro.1": {"subs": [{"base": "shape.1.speed"}]}})
+    router = Router(reg, table)
+    table.set_tags([listening.Tag("macro.1.s1.hi", "audio:bass")])
+    table.remove_sub("macro.1", 0)
+    assert table.tags == ()
+    # a depth subscriber that goes with the route it scales
+    route = Binding("lfo:0", "shape.1.bright", "push", 0.5)
+    table.add(route)
+    table.set_macros({"macro.1": {"subs": [
+        {"depth": {"source": "lfo:0", "target": "shape.1.bright"}}]}})
+    frame(router, reg)
+    table.add(Binding("lfo:1", "macro.1.s1.lo", "push", 0.1))
+    table.set_tags([listening.Tag("macro.1.s1.hi", "audio:bass")])
+    table.remove(route)
+    assert table.tags == () and table.routes() == []
+
+
+def test_a_range_over_a_param_no_lane_may_drive_takes_no_lane():
+    reg, table, router = ranged()
+    speed = reg["shape.1.speed"]
+    speed.modulatable = False
+    table.set_macros({"macro.1": {"subs": [{"base": "shape.1.speed"}]}}, reg)
+    frame(router, reg)
+    assert not any(p.modulatable for p in range_params(reg, "lo", "hi", "center", "width"))
+
+
+def test_a_reloaded_router_goes_on_following_its_macros():
+    reg, _, router = ranged()
+    del router._range_key, router._range_ends
+    router.on_reload()
+    reg["macro.1"].set_norm(1.0)
+    frame(router, reg)
+    assert reg["shape.1.speed"].norm == pytest.approx(0.4)
+
+
+def test_a_load_keeps_a_row_on_a_range_the_loaded_macros_hold_the_other_way(tmp_path):
+    subs = [{"base": "shape.1.speed", "from": 0.2, "to": 0.4}]
+    put(tmp_path, "Window", macros={"macro.1": {"subs": [{**subs[0], "window": True}]}},
+        routes=[{"source": "lfo:0", "target": "macro.1.s1.center", "op": "push", "value": 0.4}])
+    put(tmp_path, "Ends", macros={"macro.1": {"subs": subs}})
+    app = boot(tmp_path)
+    for name in ("window", "ends", "window"):
+        app.loaded_patch.load(name)
+    assert [b.target for b in app.router.table.routes()] == ["macro.1.s1.center"]

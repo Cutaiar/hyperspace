@@ -1445,9 +1445,9 @@ class Sub:
         if self.window and "center" in p and p["center"].modulated | p["width"].modulated:
             c, w = float(p["center"].base), float(p["width"].base)
             return round(c - w / 2, 9), round(c + w / 2, 9)
-        ends = [float(p[k].base) if k in p and p[k].modulated else v
-                for k, v in (("lo", self.lo), ("hi", self.hi))]
-        return round(ends[0], 9), round(ends[1], 9)
+        lo, hi = (float(p[k].base) if k in p and p[k].modulated else v
+                  for k, v in (("lo", self.lo), ("hi", self.hi)))
+        return lo, hi
 
     @property
     def ridden(self) -> bool:
@@ -1813,19 +1813,20 @@ def declare_modifiers(reg: Registry, mods: Iterable[Modifier]) -> None:
                                lo=sp.lo, hi=sp.hi, group=g, tip=tip, widget=sp.widget)
 
 
-def _declare_range(reg: Registry, mid: str, s: Sub, label: str) -> None:
-    """Subscriber `s`'s four range params on `reg`, over its stored ends."""
+def _declare_range(reg: Registry, mid: str, s: Sub, label: str, playable: bool) -> None:
+    """Subscriber `s`'s four range params on `reg`, over its stored ends; lanes
+    may drive the pair it is shown as where the range is `playable`."""
     bottom, top = s.limits
     wide = top - bottom
     fmt = ((lambda v: f"{v * 100:.0f} %") if s.depth is None else (lambda v: f"{v:+.2f}"))
 
     def centre_put(v: float, s=s) -> None:
         half = (s.hi - s.lo) / 2
-        s.lo, s.hi = float(v) - half, float(v) + half
+        s.lo, s.hi = round(float(v) - half, 9), round(float(v) + half, 9)
 
     def width_put(v: float, s=s) -> None:
         mid_ = (s.lo + s.hi) / 2
-        s.lo, s.hi = mid_ - float(v) / 2, mid_ + float(v) / 2
+        s.lo, s.hi = round(mid_ - float(v) / 2, 9), round(mid_ + float(v) / 2, 9)
 
     rows = {"lo": ("at 0", lambda s=s: s.lo, lambda v, s=s: setattr(s, "lo", float(v)), bottom, top),
             "hi": ("at full", lambda s=s: s.hi, lambda v, s=s: setattr(s, "hi", float(v)), bottom, top),
@@ -1835,7 +1836,7 @@ def _declare_range(reg: Registry, mid: str, s: Sub, label: str) -> None:
         s.params[key] = reg.continuous(
             range_id(mid, s.n, key), f"{label} {word}", get, put, lo=lo, hi=hi, fmt=fmt,
             group=RANGE_GROUP, persist=False, widget="knob",
-            modulatable=(key in WINDOW_KEYS) == s.window)
+            modulatable=playable and (key in WINDOW_KEYS) == s.window)
 
 
 PAD_FEEL = "desk.pad"     # the pad's feel: PAD_FEEL + ".feel" / ".attack" / …
@@ -2933,6 +2934,8 @@ class Bindings:
         if any(b.target in ids for b in self.bindings):
             self.bindings = [b for b in self.bindings if b.target not in ids]
             self.rows_serial = getattr(self, "rows_serial", 0) + 1
+        if any(t.param in ids for t in self.tags):
+            self.set_tags([t for t in self.tags if t.param not in ids])
 
     def depth_subs(self, b: Binding) -> list[tuple[str, Sub]]:
         """(macro id, subscriber) for every depth subscriber naming `b`'s route."""
@@ -2974,9 +2977,12 @@ class Bindings:
         if old == new or any(x.op in MOD_OPS and (x.source, x.target) == old
                              for x in self.bindings):
             return
-        for m in self.macros.values():
+        for mid, m in self.macros.items():
             if new is None:
-                m.subs = [s for s in m.subs if s.depth != old]
+                m.number()
+                for s in [s for s in m.subs if s.depth == old]:
+                    m.subs.remove(s)
+                    self.forget_range(mid, s)
             else:
                 for s in m.subs:
                     if s.depth == old:
@@ -3603,6 +3609,15 @@ class Router:
         """`Sources.address`: lane `i` of `scheme` as a row names it."""
         return self.sources.address(scheme, i)
 
+    def on_reload(self) -> None:
+        """After the reloader re-classes this router: the state the range
+        params need, and the table's subscribers made by this module."""
+        d = self.__dict__
+        d.setdefault("_range_key", ())
+        d.setdefault("_range_ends", {})
+        self.table.macros = {mid: Macro.from_json(m.to_json())
+                             for mid, m in self.table.macros.items()}
+
     def _note_macro_bases(self) -> None:
         for p in self.reg.group("macro"):
             self._macro_bases[p.id] = float(p.base)
@@ -3633,7 +3648,9 @@ class Router:
             what = s.depth[1] if s.depth is not None else s.base or ""
             target = reg.get(what)
             said = target.label if target is not None else what
-            _declare_range(reg, mid, s, f"{m.label or macro.label} → {said}")
+            playable = s.depth is not None or target is None or (
+                target.modulatable and target.kind not in (Kind.TRIGGER, Kind.TEXT))
+            _declare_range(reg, mid, s, f"{m.label or macro.label} → {said}", playable)
 
     def sync_macros(self) -> None:
         """Mark the macros as they stand — every macro's base and the
@@ -3695,20 +3712,20 @@ class Router:
             self._macros_seen = self.table.macros_serial
         return written
 
-    def _push_ranges(self, pid: str, ranged: list) -> None:
-        """A lane on a base subscriber's range moves its param by what the
-        range now says less what it is set to say: an offset, so the base
-        stays the knobs'."""
+    def _range_push(self, pid: str, ranged: list) -> tuple[Param, float] | None:
+        """(param, offset) for a lane on a base subscriber's range: what the
+        range now says less what it is set to say, so the base stays the
+        knobs'. None when nothing rides it or no lane may drive the param."""
         p = self.reg.get(pid)
         if p is None or not p.modulatable or p.kind in (Kind.TRIGGER, Kind.TEXT):
-            return
+            return None
         mid, s = ranged[-1]             # two macros on one param: the later wins
         mp = self.reg.get(mid)
         if mp is None or not s.ridden:
-            return
+            return None
         m = float(cast("float", mp.base))
         clamp = lambda u: min(1.0, max(0.0, u))
-        p.modulate(clamp(s.at(m)) - clamp(s.rest_at(m)))
+        return p, clamp(s.at(m)) - clamp(s.rest_at(m))
 
     def describe(self, b: Binding) -> str:
         """`Binding.describe` with the adapter's names in place of the
@@ -4558,63 +4575,70 @@ class Router:
             if kind == "modifier":
                 self._step_modifier(step[1], dt, early=step[2], cut=step[3])
                 continue
-            for b, subs in step[2]:
-                hit = cache.get(b.source)
-                if hit is None or names.get(hit[0]) is not hit[1]:
-                    hit = self._resolve_lane(b.source)
-                    cache = self.__dict__["_lanes"]
-                scheme, _, i = hit
-                vec = feeds.get(scheme)
-                if vec is None or not 0 <= i < len(vec):
-                    continue
-                u = float(vec[i])
-                if math.isnan(u):    # this lane's source is out of view
-                    continue
-                if b.when is not None and not self.gated(b, feeds):
-                    continue         # gate open: apply() writes the base back
-                p = reg.get(b.target)
-                if p is None or not p.modulatable:
-                    continue         # (no lane may drive it: dormant, on any deck)
-                depth = b.value
-                if b.scale is not None:
-                    sp = self.reg.get(b.scale)
-                    if sp is None:
+            # a ridden range goes last, as a row with no binding
+            for b, subs in (*step[2], (None, ())) if step[4] else step[2]:
+                if b is None:
+                    got = self._range_push(step[1], step[4])
+                    if got is None:
                         continue
-                    depth *= float(sp.value)
-                # the macros' depth subscribers on this route: × from + m·(to − from),
-                # m the macro's effective value — this frame's: its node ran first
-                dormant = False
-                for mid, s in subs:
-                    mp = self.reg.get(mid)
-                    if mp is None:
-                        dormant = True
-                        break
-                    depth *= s.at(float(mp.value))
-                if dormant:
-                    continue
-                if b.op == TURN_OP:
-                    self._turn(b, p, u, depth)
-                    continue
-                m = self.feel_of(b)
-                if m.on:
-                    u = self._move(b, m, u, p, depth, dt, movers, rests)
-                    moved.add((b.source, b.target))
-                if b.op == "push":
-                    # centred where the source rests — the row's own number, or
-                    # the source's as published this frame: idle adds nothing
-                    rest = b.rest if b.rest is not None else self.rest_of(b.source, rests)
-                    x = depth * (u - rest)
+                    p, x = got
+                    position = played = False
                 else:
-                    # position: the source is the fader — the offset that lands
-                    # it (p.norm is the base while modulated, the object before)
-                    if p.kind is Kind.TEXT:
+                    hit = cache.get(b.source)
+                    if hit is None or names.get(hit[0]) is not hit[1]:
+                        hit = self._resolve_lane(b.source)
+                        cache = self.__dict__["_lanes"]
+                    scheme, _, i = hit
+                    vec = feeds.get(scheme)
+                    if vec is None or not 0 <= i < len(vec):
                         continue
-                    x = min(1.0, max(0.0, depth * u)) - p.norm
+                    u = float(vec[i])
+                    if math.isnan(u):    # this lane's source is out of view
+                        continue
+                    if b.when is not None and not self.gated(b, feeds):
+                        continue         # gate open: apply() writes the base back
+                    p = reg.get(b.target)
+                    if p is None or not p.modulatable:
+                        continue         # (no lane may drive it: dormant, on any deck)
+                    depth = b.value
+                    if b.scale is not None:
+                        sp = self.reg.get(b.scale)
+                        if sp is None:
+                            continue
+                        depth *= float(sp.value)
+                    # the macros' depth subscribers on this route: × from + m·(to − from),
+                    # m the macro's effective value — this frame's: its node ran first
+                    dormant = False
+                    for mid, s in subs:
+                        mp = self.reg.get(mid)
+                        if mp is None:
+                            dormant = True
+                            break
+                        depth *= s.at(float(mp.value))
+                    if dormant:
+                        continue
+                    if b.op == TURN_OP:
+                        self._turn(b, p, u, depth)
+                        continue
+                    m = self.feel_of(b)
+                    if m.on:
+                        u = self._move(b, m, u, p, depth, dt, movers, rests)
+                        moved.add((b.source, b.target))
+                    if b.op == "push":
+                        # centred where the source rests — the row's own number, or
+                        # the source's as published this frame: idle adds nothing
+                        rest = b.rest if b.rest is not None else self.rest_of(b.source, rests)
+                        x = depth * (u - rest)
+                    else:
+                        # position: the source is the fader — the offset that lands
+                        # it (p.norm is the base while modulated, the object before)
+                        if p.kind is Kind.TEXT:
+                            continue
+                        x = min(1.0, max(0.0, depth * u)) - p.norm
+                    position, played = b.op != "push", b.is_played
                 # (a position row's share: the base chase's ledger leaves it out;
                 # a played row's: the only share the chase commits)
-                p.modulate(x, position=b.op != "push", played=b.is_played)
-            if step[4]:
-                self._push_ranges(step[1], step[4])
+                p.modulate(x, position=position, played=played)
             if step[3]:              # something later in the pass reads it: land it now
                 q = reg.get(step[1])
                 if q is not None and q._base is not None:

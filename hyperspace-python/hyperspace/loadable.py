@@ -200,7 +200,7 @@ from .params import (  # noqa: F401 — UNITS, POSE_IDS…: re-exported, loadabl
     part_of_id,
     store_kind,
 )
-from .routing import MOD_OPS, Binding, is_continuous, meta_row_refusal
+from .routing import MOD_OPS, Binding, is_continuous, meta_row_refusal, range_macro
 
 # what every save writes and the one schema a load reads
 SAVE_SCHEMA = schema.SAVE_SCHEMA
@@ -1185,7 +1185,10 @@ class LoadedPatch:
             # on a meta param goes on to the referee, which drops it in its
             # own words, so a later save writes the file without it
             tp = reg.get(b.target)
-            if tp is not None and not tp.modulatable and not is_meta_id(b.target):
+            # (a macro's range is held by what this file's macros say, not the
+            # ones loaded now: its row is kept, dormant if the pair differs)
+            if (tp is not None and not tp.modulatable and not is_meta_id(b.target)
+                    and range_macro(b.target) is None):
                 notes.append(f"dropped {b.source} → {b.target}: not modulatable")
                 continue
             routes.append(b)
@@ -1378,7 +1381,8 @@ class LoadedPatch:
         kept_tags = []
         for t in tags:
             tp = reg.get(t.param)
-            if tp is not None and not tp.modulatable and not is_meta_id(t.param):
+            if (tp is not None and not tp.modulatable and not is_meta_id(t.param)
+                    and range_macro(t.param) is None):
                 notes.append(f"dropped the listening tag on {t.param}: not modulatable")
                 continue
             kept_tags.append(t)
