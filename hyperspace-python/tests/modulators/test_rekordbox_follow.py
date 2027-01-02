@@ -282,3 +282,68 @@ def test_a_decks_fields_are_found_and_parsed():
     s = rbscreen.deck_state(vals, 0)
     assert (s["title"], s["bpm"], s["tempo_pct"]) == ("My Track", 124.0, 1.5)
     assert s["elapsed_s"] == pytest.approx(62.5) and s["remaining_s"] == pytest.approx(180.4)
+
+
+def _screen(monkeypatch, *walks):
+    """A `rekordboxfollow.Screen` whose successive walks of the window give `walks`."""
+    layouts = iter(rbscreen.build_layout(nodes) for nodes in walks)
+
+    class AX:
+        trusted = True
+
+        def __init__(self, pid):
+            pass
+
+        def value(self, ref):
+            return 0, ref
+
+    monkeypatch.setattr(rbscreen, "rekordbox_pid", lambda: 1)
+    monkeypatch.setattr(rbscreen, "AX", AX)
+    monkeypatch.setattr(rbscreen, "discover_layout", lambda ax: (next(layouts), 0.0))
+    return rekordboxfollow.Screen()
+
+
+def test_a_window_with_no_decks_in_it_is_unreadable_and_not_an_empty_one(monkeypatch):
+    bare = [rbscreen.Node(0, (0,), "AXStaticText", None, "rekordbox", None, None)]
+    with pytest.raises(Unreadable, match=rekordboxfollow.UNREADABLE):
+        _screen(monkeypatch, bare).decks()
+
+
+def test_a_layout_that_cannot_pair_its_tempos_with_its_decks_is_refused(monkeypatch):
+    """A second deck's header with no tempo block of its own: pairing in order
+    would give one deck another's tempo."""
+    nodes = _nodes()
+    extra = [rbscreen.Node(len(nodes) + i, (len(nodes) + i,), role, None, value, hlp, size)
+             for i, (role, value, hlp, size) in enumerate(
+                 [("AXStaticText", "Other", None, (400, 18)), ("AXStaticText", "9A", "Key:", (30, 12))])]
+    assert not rbscreen.build_layout(nodes + extra).paired
+    with pytest.raises(Unreadable, match=rekordboxfollow.OTHER_LAYOUT):
+        _screen(monkeypatch, nodes + extra).decks()
+
+
+def test_a_synced_decks_tempo_is_found_and_stays_its_own():
+    """A synced deck shows its track's BPM where the others show a percentage."""
+    synced = _nodes()[:9] + [rbscreen.Node(i, (i,), "AXStaticText", None, value, None, None)
+                             for i, value in ((9, "128.01"), (10, "±10"))]
+    other = [rbscreen.Node(11 + n.index, (11 + n.index,), n.role, n.title, n.value, n.help, n.size)
+             for n in _nodes()]
+    layout = rbscreen.build_layout(synced + other)
+    vals = {(d, name): n.value for d, name, n in layout.poll_set()}
+    one, two = rbscreen.deck_state(vals, 0), rbscreen.deck_state(vals, 1)
+    assert layout.paired and len(layout.decks) == 2
+    assert (one["bpm"], one["tempo_pct"]) == (124.0, None)
+    assert (two["bpm"], two["tempo_pct"]) == (124.0, 1.5)
+
+
+@pytest.mark.parametrize("artist", ["Artist ± Guest", "±6", "WIDE"])
+def test_track_info_that_reads_like_a_tempo_range_is_no_tempo_block(artist):
+    """Two decks, each crediting an artist spelled like a range."""
+    def deck(at):
+        rows = [(n.role, n.value, n.help, n.size) for n in _nodes()]
+        rows.insert(1, ("AXStaticText", artist, None, (200, 12)))
+        return [rbscreen.Node(at + i, (at + i,), role, None, value, hlp, size)
+                for i, (role, value, hlp, size) in enumerate(rows)]
+
+    layout = rbscreen.build_layout(deck(0) + deck(20))
+    assert layout.paired and len(layout.decks) == 2
+    assert [d["bpm"].value for d in layout.decks] == ["124.00", "124.00"]
