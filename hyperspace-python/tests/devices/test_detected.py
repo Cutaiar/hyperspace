@@ -158,16 +158,18 @@ def test_every_detected_kind_is_one_the_set_takes_from_detection(found, kind):
     assert d.entries[0]["kind"] == kind
 
 
-def test_the_apps_own_are_always_listed_and_this_macs_settings_turn_one_off(tmp_path):
+def test_the_apps_own_are_always_listed_and_settings_turn_any_off_but_what_every_source_comes_by(tmp_path):
     entries, problems, _notes = DeviceSet(_detector(tmp_path), own=detected.OWN).checked()
     got = _roles(entries)
     assert problems == []
-    assert {role: (got[role]["kind"], got[role]["enabled"]) for role, _ in detected.OWN} == {
+    assert {role: (got[role]["kind"], got[role]["enabled"]) for role, *_ in detected.OWN} == {
         "ndi": ("ndi", True), "syphon": ("syphon", True), "camera": ("camera", True),
         "control": ("control", True)}
-    devicesettings.keep(tmp_path, "control", {"enabled": False})
+    for role in ("ndi", "control"):
+        devicesettings.keep(tmp_path, role, {"enabled": False, "extra": 1})
     entries, _p, _n = DeviceSet(_detector(tmp_path), own=detected.OWN).checked()
-    assert _roles(entries)["control"]["enabled"] is False
+    got = _roles(entries)
+    assert got["ndi"]["enabled"] is False and got["control"]["enabled"] is True
 
 
 def test_the_meta_controllers_own_devices_are_listed_from_it():
