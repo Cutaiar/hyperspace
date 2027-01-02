@@ -94,7 +94,7 @@ TILT_STEP = 0.5                     # the tilt slider's detent, degrees
 NOT_SAVED = ("for this run: they are the entry's, and nothing writes them back. Set them "
              "in this Mac's device settings (machine.json, devices) to keep them.")
 NO_SENSOR = "no Kinect is connected"
-DRIVEN = "driven by a sink row (ROUTING, sinks): it is the route's now"
+DRIVEN = "driven by a sink row (its device's node, sends out): it is the route's now"
 HOLD_TIP = "sent when you let go"
 
 RADAR_ID = "kinect.radar"

@@ -375,7 +375,7 @@ class Bridge:
 
     @property
     def labels(self) -> list[str]:
-        """The ext lanes' names, as routes and the ROUTING page show them."""
+        """The ext lanes' names, as routes show them."""
         return [f"ext {i}" for i in range(self.decoder.n)]
 
     def _connected(self) -> None:
@@ -416,7 +416,7 @@ class Bridge:
 
     def publish(self, router) -> None:
         """The ext lanes' labels and rests, like every source (the
-        ROUTING page reads the count from here, not a constant). An
+        panel reads the count from here, not a constant). An
         ext lane rests at 0 — what a push row with no rest of its own has
         always been centred on."""
         if router.labels.get("ext") != self.labels:

@@ -49,7 +49,7 @@ def _add_route(rig):  # noqa: F811
     table = deck_of(panel).router.table
     assert answered(panel, ui_routing.add_route(panel, "band.analyzer.gain")) is None
     assert not table.routes_to("band.analyzer.gain")
-    assert ui_routing._state(panel)["error"]
+    assert ui_client.of(panel).warning
 
 
 def _route_from_items(rig):  # noqa: F811

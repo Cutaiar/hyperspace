@@ -65,7 +65,11 @@ only faulthandler writes and only ever grows; the thread moves what is new
 in each into the log once it has stopped growing for a look (`_collect`), and
 renames the side file to say how much it moved (``….<moved>``), so a process
 killed before it moved a dump leaves it to the next process that opens the
-log, which moves the rest and removes the file. A dump is a few kilobytes
+log, which moves the rest and removes the file. faulthandler ends a dump at
+a thread that is ending as it walks them (``<freed thread state>``), often
+before the main thread's stack; where a ``kill -USR1`` dump is cut so, the
+thread takes another in its place, a look or two after the signal
+(`Watchdog._mended`). A dump is a few kilobytes
 written in a few milliseconds; a look is `PERIOD`. A dump taken while the
 process holds the GIL waits in its side file until the process lets go, or
 until the next launch moves it (DEBT: gil-held-dump-waits-in-its-side-file).
@@ -96,6 +100,10 @@ LIMIT = 2.0          # seconds without a completed frame before it counts as a s
 PERIOD = 0.25        # how often the thread looks
 POLL = 0.5           # how often RenderWatch reads the render window's attributes
 LOG_NAME = "stall.log"
+RETAKES = 20         # the most dumps taken to replace one that was cut
+CUT = b"<freed thread state>"     # faulthandler's last line where a thread ended under its walk
+# between two dumps: a blank line parts the threads of one dump, none parts two dumps
+NEXT_DUMP = re.compile(rb"(?<=[^\n]\n)(?=Current thread 0x|Thread 0x|<freed thread state>)")
 SIDE = re.compile(r"\.(\d+)\.(usr1|timer)\.(\d+)$")   # a side file's pid, source and bytes moved
 try:
     import fcntl
@@ -210,15 +218,19 @@ class Watchdog:
             head = f"\n=== {kind} {_stamp(self.wall())} · patch {name or '(none)'}: {headline} ===\n"
             if body:
                 head += body if body.endswith("\n") else body + "\n"
-            with tempfile.TemporaryFile() as t:
-                faulthandler.dump_traceback(file=t, all_threads=True)
-                t.seek(0)
-                stacks = t.read()
-            self._append(head.encode("utf-8", "replace") + stacks)
+            self._append(head.encode("utf-8", "replace") + self._stacks())
             return True
         except Exception as e:  # noqa: BLE001 — the log must never stop the show
             self.error = f"stall log: {type(e).__name__}: {e}"[:160]
             return False
+
+    @staticmethod
+    def _stacks() -> bytes:
+        """Every thread's stack now, the calling thread's marked current."""
+        with tempfile.TemporaryFile() as t:
+            faulthandler.dump_traceback(file=t, all_threads=True)
+            t.seek(0)
+            return t.read()
 
     # ---- faulthandler's side files ----
 
@@ -237,10 +249,33 @@ class Watchdog:
         self._side[source] = [f, path, 0, 0]
         return f
 
+    def _mended(self, data: bytes) -> bytes:
+        """`data`, the SIGUSR1 dumps in it, with each one that was cut replaced by
+        a whole one taken now. Holding the GIL makes a cut rare, not impossible,
+        so a retake that is cut is taken again, up to `RETAKES`; with none
+        whole, the cut dump stays as it is."""
+        if CUT not in data:
+            return data
+        dumps = NEXT_DUMP.split(data)
+        for i, dump in enumerate(dumps):
+            if CUT not in dump:
+                continue
+            for _ in range(RETAKES):
+                try:
+                    whole = self._stacks()
+                except OSError as e:
+                    self.error = f"stall log: {e}"[:160]
+                    break
+                if CUT not in whole:
+                    dumps[i] = whole
+                    break
+                time.sleep(0.001)        # lets the GIL go, so the ending thread can end
+        return b"".join(dumps)
+
     def _collect(self, last: bool = False) -> None:
         """What faulthandler added to a side file since the last move, moved
         into the log once its size held for a look (`last`: whatever there is)."""
-        for got in self._side.values():
+        for source, got in self._side.items():
             f, path, moved, seen = got
             try:
                 size = os.fstat(f.fileno()).st_size
@@ -252,7 +287,7 @@ class Watchdog:
             with open(path, "rb") as r:
                 r.seek(moved)
                 data = r.read(size - moved)
-            self._append(data)
+            self._append(self._mended(data) if source == "usr1" else data)
             moved += len(data)
             m = SIDE.search(path.name)
             new = path.with_name(f"{path.name[:m.start()]}.{m[1]}.{m[2]}.{moved}") if m else path

@@ -39,8 +39,7 @@ bottom (``page``):
               the trash: an archive icon that opens its own popup —
               restore per file, "empty trash…" asked twice in place
 
-The ROUTING page's head is the loadable patch strip's save / as over the
-same ``presets`` group (ui_routing.head). The meta controller has no line
+The meta controller has no line
 here: it saves itself (`metastore`).
 
 Everything here reaches the library through the panel's client
@@ -353,7 +352,7 @@ def strip_name_field(panel, group: str, said: dict, commit) -> bool:
 
 def save_label(lib, group: str) -> str:
     """The save chip's words — "save" (one tier: every save writes the
-    loaded patch's own file; kept as a function for ROUTING's head)."""
+    loaded patch's own file)."""
     return SAVE_WORD
 
 
@@ -391,7 +390,7 @@ def save_chip(panel, group: str, label: str, lit: bool, *, key: str | None = Non
     Disabled while nothing is loaded. Returns whether it was clicked; its
     rect (``<key>.save``) and its words and whether it was lit
     (``save[<key>]``) are kept in `_state` for the tests — `key` is
-    ``strip.<group>`` for a strip, ``head`` for ROUTING's head."""
+    ``strip.<group>`` for a strip."""
     said = _read(panel, group)          # (the strip's own read, this frame)
     cur = said["current"] if said is not None else None
     key = key or f"strip.{group}"

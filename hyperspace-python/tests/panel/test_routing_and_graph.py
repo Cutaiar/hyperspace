@@ -10,11 +10,22 @@ from support.paired_axes import ScriptedPad, clear_pad_rows
 from support.paired_axes import rig as pad_rig  # noqa: F401
 from support.ui_shell import answered, deck_of, frame, landed, rig  # noqa: F401
 from support.wire import heard
+from ui_driver import Driver
 
-from hyperspace import devices, graphmodel, graphview, routing, ui_client, ui_graph, ui_routing
+from hyperspace import (
+    devices,
+    graphmodel,
+    graphview,
+    routing,
+    ui_client,
+    ui_graph,
+    ui_macro,
+    ui_routing,
+)
 from hyperspace.learn import TAKE_OVER, Learn
 from hyperspace.motion import DEFAULT_ROUTE_FEEL
 from hyperspace.routing import Binding, Bindings, Router
+from hyperspace.surface import Command
 from hyperspace.surface.rows import glyph
 
 from ._2 import TARGET, UP_DOWN, rows, with_router
@@ -71,12 +82,12 @@ def test_a_cable_from_a_pad_pair_lands_the_row_learn_would(pad_rig):  # noqa: F8
 
 
 def test_each_routing_edit_is_one_undo_step(rig, tmp_path, monkeypatch):  # noqa: F811
-    """The page's replacing actions each push one undo step before they
+    """The replacing actions each push one undo step before they
     change the table: a route's × (its depth subscribers go with it, and
-    come back with it), a desk row's ×, a macro subscriber's ×, and
+    come back with it), a desk row's unmap, a macro subscriber's ×, and
     Replace in the Replace / Keep prompt — once, also when it lands a held
     learn. Keep is no step."""
-    from hyperspace import ui, undo
+    from hyperspace import undo
 
     panel, reg = rig.panel, rig.reg
     router = with_router(rig, tmp_path)
@@ -100,26 +111,21 @@ def test_each_routing_edit_is_one_undo_step(rig, tmp_path, monkeypatch):  # noqa
                 table.macros_doc())
 
     def click(what):
-        """One frame of the page with the first × of `what` pressed."""
+        """The first × of `what` pressed: a route's on its row, a subscriber's
+        on its macro's panel."""
         go = [what]
-        row, sub, cell, chip = (ui_routing._row, ui_routing._sub, ui_routing._control_cell,
-                                ui.chip)
-        in_desk = []
+        row, sub = ui_routing._row, ui_macro._sub
         with monkeypatch.context() as m:
             m.setattr(ui_routing, "_row", lambda *a: bool(
                 row(*a) or (go == ["route"] and a[1] == graphmodel.row_key(victim)
-                                     and not go.clear())))
-            m.setattr(ui_routing, "_sub", lambda *a: bool(
+                            and not go.clear())))
+            m.setattr(ui_macro, "_sub", lambda *a: bool(
                 sub(*a) or (go == ["sub"] and not go.clear())))
-            m.setattr(ui_routing, "_control_cell",
-                      lambda *a, **k: (in_desk.append(1), cell(*a, **k))[1])
-            m.setattr(ui, "chip", lambda label, *a, **k: bool(
-                chip(label, *a, **k) or (label == "×" and in_desk and go == ["desk"]
-                                         and not go.clear())))
+            m.setattr(type(panel), "_page_system", lambda p, dt: ui_macro.draw(p, "macro.1"))
             for _ in range(4):
-                if go:                      # a route's × is on GRAPH's side pane
-                    rows(panel) if what == "route" else frame(panel, "routing")
-        assert not go, f"the page never drew a {what} ×"
+                if go:
+                    rows(panel) if what == "route" else frame(panel, "system")
+        assert not go, f"no {what} × was drawn"
         landed(panel)
         quiet()
 
@@ -132,7 +138,9 @@ def test_each_routing_edit_is_one_undo_step(rig, tmp_path, monkeypatch):  # noqa
     assert u.undo() and state() == was
     quiet()
     first = table.desk()[0]
-    click("desk")
+    answered(panel, ui_routing.edit(panel, Command("unmap", first.target, {"source": first.source}),
+                                    label=f"unmap {glyph(table, first)}"))
+    quiet()
     assert len(table.desk()) == len(was[1]) - 1
     assert [s.label for s in u.stack] == [f"panel: unmap {glyph(table, first)}"]
     assert u.undo() and state() == was
@@ -245,37 +253,57 @@ def test_a_routes_source_moved_onto_a_pair_asks_only_when_taken(shell, taken):
     assert not any(x.source in ("hat:N", "hat:S") for x in table.bindings)
 
 
-def test_routings_head_says_the_learn_the_loads_notes_and_saves_by_the_librarys_verb(
-        rig, monkeypatch):  # noqa: F811
-    """The head reads the Learn, the library and the table through the panel's
-    client: the last learn's refusal, the desk rows the last load dropped,
-    what the referee refused and the table's notes, the layer up; its save
-    chip saves by the library's ``save``."""
-    panel, table = rig.panel, rig.router.table
-    deck_of(panel).learn = Learn(rig.reg, table)
-    deck_of(panel).learn.last, deck_of(panel).learn.refused = "that control is invariant", True
-    rig.loaded_patch.desk_notes = ["cc:0:14 → shape.1.bright: invariant", "cc:0:15 → x: invariant"]
-    table.dropped = [(Binding("hand:9", "shape.1.bright", "push", 0.1), "taken")]
-    table.notes = ["moved a row"]
-    said = []
-    for name in ("text_colored", "text_disabled", "text_wrapped"):
-        real = getattr(ui_routing.imgui, name)
-        monkeypatch.setattr(ui_routing.imgui, name,
-                            lambda *a, _real=real, **k: (said.append(a[-1]), _real(*a, **k))[1])
-    frame(panel, "routing")
-    assert "learn: that control is invariant" in said
-    assert "desk: cc:0:14 → shape.1.bright: invariant  (+1 more)" in said
-    assert "dropped hand:9 → shape.1.bright: taken" in said and "moved a row" in said
-    assert ui_routing.desk_lines(panel)["layer"] == "preset"
-    sent = []
-    monkeypatch.setattr(ui_routing.ui_loadable, "save_chip", lambda *a, **k: True)
-    monkeypatch.setattr(ui_routing.ui_loadable, "_send",
-                        lambda panel, cmd, label, keys=(), heard=None: sent.append(cmd) or True)
-    frame(panel, "routing")
-    assert not rig.lib.unsaved("loadable")          # opened from a file: save writes over it
-    assert [(c.verb, c.id) for c in sent] == [("save", "loadable")]
-    sent.clear()
-    rig.loaded_patch.new((0.0, 0.0))                # never opened from a file: save names it
-    assert rig.lib.unsaved("loadable")
-    frame(panel, "routing")
-    assert sent == [] and ui_routing.ui_loadable._state(panel)["naming"] == ui_routing.NAMING
+def test_what_is_wrong_with_the_patch_stands_on_the_status_line(rig, tmp_path):  # noqa: F811
+    """A loop the patch cannot run is said on every page for as long as it
+    stands, and a refused edit is said there when it is refused."""
+    panel = rig.panel
+    router = with_router(rig, tmp_path)
+    frame(panel)
+    assert not any("patch warning" in words for words, _, _ in panel._standing())
+    router.table.add(Binding("mod:1", "lfo.1.rate", "push", 0.2))
+    router.table.add_modifier("combine", ["lfo:0"], rig.reg)
+    router.modulate()
+    frame(panel)
+    frame(panel)
+    (got,) = [(w, hover) for w, hover, _ in panel._standing() if "patch warning" in w]
+    assert "needs a delay" in got[1]
+    answered(panel, ui_routing.edit(panel, Command("remove_sub", "macro.1", {"at": 9})))
+    assert ui_client.of(panel).warning
+
+
+def test_a_value_going_out_is_a_cable_into_its_devices_node(rig, tmp_path):  # noqa: F811
+    """A sink row is drawn from its param's own output pin into a port on the
+    receiving node, and deleting the cable stops the send."""
+    panel = rig.panel
+    router = with_router(rig, tmp_path)
+    router.table.add(Binding(f"param:{TARGET}", "bridge:2", "send"))
+    frame(panel)
+    view = graphview.build(router.table, panel.reg, router)
+    (c,) = [c for c in view.cables if c.kind == graphmodel.SINK]
+    assert graphmodel.node_of(view, c.src_port) == graphmodel.node_of(view, f"base:{TARGET}")
+    assert graphmodel.node_of(view, c.dst_port) == "device:bridge"
+    answered(panel, ui_routing.edit(panel, Command("unroute", "bridge:2",
+                                                   {"source": f"param:{TARGET}"})))
+    assert not router.table.sinks(enabled=False)
+    view = graphview.build(router.table, panel.reg, router)
+    assert not [c for c in view.cables if c.kind == graphmodel.SINK]
+
+
+def test_the_receiving_nodes_pane_holds_and_stops_a_value_going_out(rig, tmp_path, monkeypatch):  # noqa: F811
+    panel = rig.panel
+    router = with_router(rig, tmp_path)
+    router.table.add(Binding(f"param:{TARGET}", "bridge:2", "send"))
+
+    def draw(p, dt):
+        view = graphview.build(router.table, p.reg, router)
+        node = next((n for n in view.nodes if n.id == "device:bridge"), None)
+        if node is not None:
+            ui_graph._sends_block(p, view, node)
+
+    monkeypatch.setattr(type(panel), "_page_system", draw)
+    d = Driver(step=lambda: frame(panel, "system"))
+    d.record(monkeypatch.setattr)
+    d.run(d.click(f"graph.side.send.param:{TARGET}>bridge:2"))
+    assert router.table.sinks(enabled=False) and not router.table.sinks()
+    d.run(d.click(f"graph.side.stop.param:{TARGET}>bridge:2"))
+    assert not router.table.sinks(enabled=False)

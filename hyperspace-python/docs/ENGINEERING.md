@@ -3241,8 +3241,9 @@ thread's stack, for:
 - `stranded target` — a frame that began on an offscreen framebuffer;
 - `non-finite` — a param that dropped a NaN or inf.
 
-`kill -USR1 <pid>` dumps every thread on demand, and a stall that holds
-the GIL is caught by faulthandler's timer. The SYSTEM page shows the
+`kill -USR1 <pid>` dumps every thread on demand (a dump cut short by a
+thread that was ending is replaced by one taken a moment later), and a stall
+that holds the GIL is caught by faulthandler's timer. The SYSTEM page shows the
 log's line once it has entries. Nothing in the watchdog can stop the
 show: a log that will not open is kept as an error and the loop goes on.
 

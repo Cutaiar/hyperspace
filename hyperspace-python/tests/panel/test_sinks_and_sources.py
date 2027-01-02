@@ -112,7 +112,7 @@ def _a_performer_landing_first_makes_the_route_ask_replace_or_keep(faces, monkey
     assert ui_routing.route_asked(faces.panel) is None
 
 
-def _a_routed_input_shows_its_source_and_a_click_opens_routing(faces):
+def _a_routed_input_shows_its_source_and_a_click_shows_its_cable(faces):
     table = faces.router.table
     table.add(Binding("lane@analyzer:1", "pattern.1.mod.1", "push", 0.5))
     faces.reg["pattern.1.mode"].set(1)
@@ -122,8 +122,8 @@ def _a_routed_input_shows_its_source_and_a_click_opens_routing(faces):
     assert "drv.pattern.1.mod.1" in faces.rects
     assert "drv.pattern.1.mod.0" not in faces.rects                   # nothing on SCALE
     faces.click("drv.pattern.1.mod.1")
-    assert faces.panel.page == ui.PAGE_KEYS.index("routing")
-    assert ui_routing._state(faces.panel)["find"] == "pattern.1.mod.1"
+    shown = ui_routing._state(faces.panel)["reveal"]      # the canvas takes it at its next draw
+    assert (shown.source, shown.target) == ("lane@analyzer:1", "pattern.1.mod.1")
 
 
 def _a_meta_control_on_an_input_is_named_and_nothing_is_offered(faces):
@@ -139,7 +139,7 @@ def _a_meta_control_on_an_input_is_named_and_nothing_is_offered(faces):
 @pytest.mark.parametrize("scenario", [
     _an_undriven_input_offers_the_conventions_source_and_stays_here,
     _a_performer_landing_first_makes_the_route_ask_replace_or_keep,
-    _a_routed_input_shows_its_source_and_a_click_opens_routing,
+    _a_routed_input_shows_its_source_and_a_click_shows_its_cable,
     _a_meta_control_on_an_input_is_named_and_nothing_is_offered,
 ], ids=lambda f: f.__name__.lstrip("_"))
 def test_the_faces_source_chip_adds_a_push_through_the_table(request, scenario):

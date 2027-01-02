@@ -14,7 +14,7 @@ from support.local_client import local_client
 from support.undo_stacks import go, here_is_meta, rig  # noqa: F401
 from ui_driver import Driver
 
-from hyperspace import ui_client, ui_loadable, ui_pane, ui_routing, undo
+from hyperspace import ui_client, ui_loadable, ui_macro, ui_pane, ui_routing, undo
 from hyperspace.library import LOADABLE
 from hyperspace.surface import Command
 from hyperspace.ui import MESSAGE_S, Panel, apply_style, load_fonts
@@ -251,7 +251,7 @@ def test_a_value_typed_into_a_slider_commits_at_enter_or_tab_and_takes_focus(scr
 @pytest.mark.parametrize("writer", ["fader", "raw_slider", "macro_label"])
 def test_every_typed_writer_reports_the_hand_before_it_writes(screen, writer):
     """The strip fader, a raw slider with no `Param` whose caller writes through the
-    client, and a macro label on the real macros panel: the typed commit takes focus to
+    client, and a macro label on the real macro panel: the typed commit takes focus to
     the deck and opens it."""
     rig = screen.rig
     if writer == "fader":
@@ -289,9 +289,9 @@ def test_every_typed_writer_reports_the_hand_before_it_writes(screen, writer):
     else:
         meta_has_the_focus(rig)
         screen.panel.router = rig.one.router        # the page's table is the deck's
-        screen.body = lambda: ui_routing.macros(screen.panel)
+        screen.body = lambda: ui_macro.draw(screen.panel, "macro.1")
         screen.frame(2)
-        click_for_text(screen.frame, screen.d.centre("label"))
+        click_for_text(screen.frame, screen.d.centre("macro_label"))
         assert undo._focused is rig.meta.undo
         typed(screen.frame, "kick")
         c = ui_client.of(screen.panel)

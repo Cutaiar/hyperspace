@@ -327,14 +327,9 @@ def _the_status_line_shows_the_pick_on_every_page(rig, monkeypatch):
     d3, sm = _control("D3"), _control("SM")
     assert status("seq") == []
     lrn.pick(d3.source)
-    said_on = {}
     for page in ("seq", "system", "hands"):
         (said,) = status(page)
-        said_on[page] = said[0]
         assert d3.glyph in said[0] and f"({ui_desk.PICK_S:.0f} s)" in said[0], page
-    # ROUTING is not dimmed, a click there is the widget's own, and its line says otherwise
-    (said,) = status("routing")
-    assert d3.glyph in said[0] and said[0] != said_on["seq"]
     assert [x for x in lines() if x[0].startswith(f"{d3.glyph} picked")]
     frame(panel, SHAPE_BODY)
     clock[0] += 7.2
@@ -450,8 +445,7 @@ def test_while_picked_every_page_but_routing_is_dimmed(rig, monkeypatch):
     assert pages() == idle
     lrn.pick(_control("D3").source)
     dimmed = pages()
-    assert dimmed.pop("routing") == (0, False)
-    assert dimmed == {k: (1, True) for k in DRAWN if k != "routing"}
+    assert dimmed == {k: (1, True) for k in DRAWN}
     assert panel._picking is False                           # only while the page draws
     lrn.pick(_control("SM").source)                          # invariant: picked for the look only
     assert ui_desk.picked(panel) is not None and pages() == idle
