@@ -191,7 +191,7 @@ impl Intake {
             };
             shared.lock().unwrap_or_else(|e| e.into_inner()).fault = Some(fault);
         };
-        let thread = std::thread::Builder::new().name("hs-channel".into()).spawn(keep).map_err(|e| e.to_string())?;
+        let thread = crate::thread("hs-channel", keep).map_err(|e| e.to_string())?;
         Ok(Intake { between, bell: Mutex::new(bell), thread: Some(thread), at, shelf })
     }
 

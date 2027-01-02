@@ -3,9 +3,11 @@
 For the session that packages every outstanding Mac test. Branch `claude/input-channel`.
 Nothing here has run on a Mac or with real hardware; the Linux suites pass.
 
-**Ready to run.** Test the tip of `claude/input-channel`. Row 4 passed on `3e84181c0` (6 of 6); run it once
-more, as a source that closes is now let go of at once. Main is merged in up to #946 (`de55afd8d`), which
-is the baseline for the benches.
+**Passed on `9a952329a`:** 1, 2, 4, 5 and 7. A source that closes is gone at once. The real app lost no
+picture while its Syphon program was killed and started again.
+
+**Left of the must-pass rows:** 6, 3, 8, 9, 11, and those of 15 to 23 whose hardware is at hand. Main is
+merged in up to #946 (`de55afd8d`), which is the baseline for the benches.
 
 **Must pass before it merges, in this order:** 1, 2, 4, 5, 6, 7, 3, 8, 9, 11, then those of 15 to 23
 whose hardware is at hand and used in a show. **Can follow:** 10, 12 to 14, and 24 to 27 (two Macs).

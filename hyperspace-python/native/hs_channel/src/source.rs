@@ -164,7 +164,7 @@ impl Source {
             sound: Deadline::new(LATE), pieces: VecDeque::new(), stop: false,
         }));
         let mine = shared.clone();
-        let thread = std::thread::Builder::new().name("hs-source".into()).spawn(move || keep(line, &mine))
+        let thread = crate::thread("hs-source", move || keep(line, &mine))
             .map_err(|e| e.to_string())?;
         Ok(Source { shared, bell: Arc::new(Mutex::new(bell)), thread: Some(thread) })
     }
