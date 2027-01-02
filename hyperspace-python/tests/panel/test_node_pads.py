@@ -32,6 +32,8 @@ def select(r, d, node: str) -> None:
         assert panel_edit(r.panel).add_node(ADDED[node]) is None
     r.panel.select_graph_node(node)
     d.run(d.wait(6))
+    if node == CAMERA[0]:                   # its target is folded away until asked for
+        d.run(d.click("section.camera.1.aim"), d.park(), d.wait(6))
 
 
 def tall_rig(r, monkeypatch, layout: str) -> Driver:

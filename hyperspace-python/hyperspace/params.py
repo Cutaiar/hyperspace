@@ -2347,14 +2347,14 @@ def _camera_params(r: Registry, name: str, st: CameraState) -> None:
     g = CAMERA_GROUP
     n = name.rpartition(".")[2]
     r.continuous(f"{name}.fov", f"Camera {n} field of view", *_attr(st, "fov"),
-                 lo=EYE_FOV_RANGE[0], hi=EYE_FOV_RANGE[1],
+                 lo=EYE_FOV_RANGE[0], hi=EYE_FOV_RANGE[1], widget="knob",
                  fmt=lambda v: f"{v:.1f}°", group=g,
                  tip="How wide the camera sees, across the shorter side of the picture. "
                      f"Wider shows more of the world, smaller; {EYE_FOV:.1f}° is the "
                      "default camera's.")
     r.continuous(f"{name}.distance", f"Camera {n} distance",
                  *_orbit_cell(st, lambda o: o.distance, lambda o, v: setattr(o, "distance", v)),
-                 lo=EYE_DISTANCE_RANGE[0], hi=EYE_DISTANCE_RANGE[1], log=True,
+                 lo=EYE_DISTANCE_RANGE[0], hi=EYE_DISTANCE_RANGE[1], log=True, widget="knob",
                  fmt=lambda v: f"{v:.2f}", group=g,
                  tip="How far the camera stands from its target, in shape radii. Nearer: "
                      f"a stronger perspective and a bigger picture. {EYE_DISTANCE:.2f} is "
@@ -2374,7 +2374,7 @@ def _camera_params(r: Registry, name: str, st: CameraState) -> None:
                      "up to just short of straight down.")
     for i, axis in enumerate("xyz"):
         r.continuous(f"{name}.target.{axis}", f"Camera {n} target {axis}",
-                     *_target_cell(st, i), lo=-CAMERA_TARGET_RANGE, hi=CAMERA_TARGET_RANGE,
+                     *_target_cell(st, i), lo=-CAMERA_TARGET_RANGE, hi=CAMERA_TARGET_RANGE, widget="knob",
                      fmt=lambda v: f"{v:+.2f}", group=g,
                      tip="The point the camera orbits and looks at, in world units (shape "
                          "radii): x right, y up, z toward the default camera. 0 is the "
@@ -2406,16 +2406,16 @@ def _flight_params(r: Registry, name: str, st: CameraState) -> None:
                  "the orbit places it.")
     for key, word, does in _FLY_TURNS:
         r.continuous(f"{name}.fly.{key}", f"Camera {n} fly {word}",
-                     *_control_cell(st, key, float), lo=-1.0, hi=1.0,
+                     *_control_cell(st, key, float), lo=-1.0, hi=1.0, widget="knob",
                      fmt=lambda v: f"{v:+.2f}", group=g, persist=False,
                      tip=f"The flight stick's {word}, −1 to 1: +1 {does} at full rate, 0 holds. "
                          "A stick or a tilt routed here flies it.")
     r.continuous(f"{name}.fly.throttle", f"Camera {n} fly throttle",
-                 *_control_cell(st, "throttle", float), lo=0.0, hi=1.0, group=g,
+                 *_control_cell(st, "throttle", float), lo=0.0, hi=1.0, group=g, widget="knob",
                  tip="The speed asked for: 0 the slowest the camera flies (it never stops), "
                      "1 the fastest.")
     r.continuous(f"{name}.fly.brake", f"Camera {n} fly brake",
-                 *_control_cell(st, "brake", float), lo=0.0, hi=1.0, group=g, persist=False,
+                 *_control_cell(st, "brake", float), lo=0.0, hi=1.0, group=g, widget="knob", persist=False,
                  tip="Takes the speed back toward the slowest: 1 all the way.")
     r.toggle(f"{name}.fly.level", f"Camera {n} fly level", *_control_cell(st, "level", bool),
              group=g, tip="The wings level themselves whenever the roll is centred.")

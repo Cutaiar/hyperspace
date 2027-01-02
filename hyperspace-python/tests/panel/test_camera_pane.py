@@ -1,4 +1,4 @@
-"""The camera node's panel: its orbit yaw and pitch are knobs side by side."""
+"""The camera node's panel: its view is knobs two to a row, inside the pane."""
 
 from __future__ import annotations
 
@@ -43,22 +43,26 @@ def camera_pane(tmp_path, monkeypatch):
         d.run(d.wait(2))
         ui_graph._state(r.panel)["side_w"] = ui_graph.SIDE_W
         d.run(d.wait(4))
+        d.run(d.click("section.camera.1.aim"), d.park(), d.wait(4))
         yield r, d
 
 
-def test_the_camera_pane_draws_yaw_and_pitch_as_side_by_side_knobs(tmp_path, monkeypatch):
+def test_the_camera_pane_draws_its_view_as_knobs_two_to_a_row(tmp_path, monkeypatch):
     with camera_pane(tmp_path, monkeypatch) as (r, d):
         assert r.reg["camera.1.yaw"].widget is Widget.KNOB
         assert r.reg["camera.1.pitch"].widget is Widget.KNOB
-        assert r.reg["camera.1.distance"].widget is not Widget.KNOB
+        assert r.reg["camera.1.distance"].widget is Widget.KNOB
+        assert r.reg["camera.1.fov"].widget is Widget.KNOB
         yx0, yy0, yx1, yy1 = d.rect("camera.1.yaw")
         px0, py0, px1, py1 = d.rect("camera.1.pitch")
         assert yx1 <= px0 and abs(yy0 - py0) < 2          # one row, yaw left of pitch
         assert abs((yx1 - yx0) - (yy1 - yy0)) < 1         # a dial is square
         assert abs((px1 - px0) - (py1 - py0)) < 1
-        sx0, _, sx1, _ = d.rect("camera.1.distance")
-        assert sx1 - sx0 > 2 * (yx1 - yx0)                # distance stays a slider
-        assert sx0 <= yx0 and px1 <= sx1                  # both knobs inside the pane's column
+        dx0, dy0, dx1, _ = d.rect("camera.1.distance")
+        fx0, fy0, _, _ = d.rect("camera.1.fov")
+        assert dx1 <= fx0 and abs(dy0 - fy0) < 2          # the next row, distance left of fov
+        assert dy0 >= yy1
+        assert abs(dx0 - yx0) < 2 and abs(fx0 - px0) < 2  # in the same two columns
 
 
 def test_turning_yaw_wraps_and_turning_pitch_stops_at_its_limits(tmp_path, monkeypatch):
